@@ -1,0 +1,1146 @@
+{
+  "id": "chat-service",
+  "track": "system-design",
+  "order": 33,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a chat service",
+    "de": "Entwirf einen Chat-Dienst"
+  },
+  "description": {
+    "en": "Go system design exercise: design 1:1 and group chat for 50 million concurrent users with WebSocket gateways, per-conversation ordering, receipts and offline delivery, and size the gateway tier.",
+    "de": "Go-System-Design-Übung: Entwirf 1:1- und Gruppenchat für 50 Millionen gleichzeitige Nutzer mit WebSocket-Gateways, Reihenfolge pro Konversation, Bestätigungen und Offline-Zustellung und dimensioniere die Gateway-Schicht."
+  },
+  "intro": {
+    "en": "Your team builds a chat service for mobile and web. Users send 1:1 messages and post in groups of up to 500 members. At peak 50 million users are connected at the same time. Messages must arrive in order within a conversation, show delivery and read receipts, and reach users who are offline when they come back.",
+    "de": "Dein Team baut einen Chat-Dienst für Mobil und Web. Nutzer senden 1:1-Nachrichten und posten in Gruppen mit bis zu 500 Mitgliedern. Zur Spitze sind 50 Millionen Nutzer gleichzeitig verbunden. Nachrichten müssen innerhalb einer Konversation in Reihenfolge ankommen, Zustell- und Lesebestätigungen zeigen und Nutzer erreichen, die offline sind, wenn sie zurückkommen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "size",
+              "correct": true,
+              "text": {
+                "en": "How many users are connected at once, and how large can a group get?",
+                "de": "Wie viele Nutzer sind gleichzeitig verbunden, und wie groß kann eine Gruppe werden?"
+              },
+              "why": {
+                "en": "Concurrent connections size the gateways, group size sets the fan-out per message.",
+                "de": "Gleichzeitige Verbindungen bestimmen die Gateways, die Gruppengröße das Fan-out pro Nachricht."
+              }
+            },
+            {
+              "id": "order",
+              "correct": true,
+              "text": {
+                "en": "Which ordering is required: global, per conversation, or none?",
+                "de": "Welche Reihenfolge ist nötig: global, pro Konversation oder keine?"
+              },
+              "why": {
+                "en": "Per conversation is cheap and enough for chat. Global order is expensive and rarely needed.",
+                "de": "Pro Konversation ist billig und reicht für Chat. Globale Ordnung ist teuer und selten nötig."
+              }
+            },
+            {
+              "id": "receipts",
+              "correct": true,
+              "text": {
+                "en": "Do you need delivery and read receipts, and multiple devices per user?",
+                "de": "Brauchst du Zustell- und Lesebestätigungen und mehrere Geräte pro Nutzer?"
+              },
+              "why": {
+                "en": "Receipts are extra messages, and each device needs its own read position.",
+                "de": "Bestätigungen sind zusätzliche Nachrichten, und jedes Gerät braucht eine eigene Leseposition."
+              }
+            },
+            {
+              "id": "history",
+              "correct": true,
+              "text": {
+                "en": "How long is history kept, and is it end-to-end encrypted?",
+                "de": "Wie lange wird der Verlauf gespeichert, und ist er Ende-zu-Ende-verschlüsselt?"
+              },
+              "why": {
+                "en": "Encryption limits what the server can search or index.",
+                "de": "Verschlüsselung begrenzt, was der Server durchsuchen oder indizieren kann."
+              }
+            },
+            {
+              "id": "emoji",
+              "correct": false,
+              "text": {
+                "en": "Which emoji set do we ship?",
+                "de": "Welches Emoji-Set liefern wir aus?"
+              },
+              "why": {
+                "en": "It does not affect the architecture.",
+                "de": "Das beeinflusst die Architektur nicht."
+              }
+            },
+            {
+              "id": "db",
+              "correct": false,
+              "text": {
+                "en": "Should we pick the database with the nicest logo?",
+                "de": "Sollen wir die Datenbank mit dem schönsten Logo nehmen?"
+              },
+              "why": {
+                "en": "Pick storage from the access pattern, which the other questions define.",
+                "de": "Wähle den Speicher nach dem Zugriffsmuster, das die anderen Fragen festlegen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "At peak 50 million users hold an open connection. One gateway server holds 100,000 sockets. How many gateways do you need, before any headroom?",
+        "de": "Zur Spitze halten 50 Millionen Nutzer eine offene Verbindung. Ein Gateway-Server hält 100.000 Sockets. Wie viele Gateways brauchst du, noch ohne Reserve?"
+      },
+      "choices": [
+        {
+          "id": "five",
+          "valid": true,
+          "title": {
+            "en": "500 gateways.",
+            "de": "500 Gateways."
+          },
+          "body": {
+            "en": "50,000,000 / 100,000 = 500",
+            "de": "50.000.000 / 100.000 = 500"
+          },
+          "explanation": {
+            "en": "Correct. At about 10 KB of memory per socket, each gateway needs around 1 GB for connections. Idle sockets are cheap, so the limit is file descriptors and memory, not CPU. A crash drops 100,000 clients at once.",
+            "de": "Stimmt. Bei etwa 10 KB Speicher pro Socket braucht jedes Gateway rund 1 GB für Verbindungen. Ruhende Sockets sind billig, das Limit sind Dateideskriptoren und Speicher, nicht CPU. Ein Absturz trennt 100.000 Clients auf einmal."
+          }
+        },
+        {
+          "id": "fifty",
+          "valid": false,
+          "title": {
+            "en": "50 gateways.",
+            "de": "50 Gateways."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "That would be 1,000,000 sockets per server.",
+            "de": "Das wären 1.000.000 Sockets pro Server."
+          }
+        },
+        {
+          "id": "five-k",
+          "valid": false,
+          "title": {
+            "en": "5,000 gateways.",
+            "de": "5.000 Gateways."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "That assumes only 10,000 sockets per server.",
+            "de": "Das nimmt nur 10.000 Sockets pro Server an."
+          }
+        },
+        {
+          "id": "five-s",
+          "valid": false,
+          "title": {
+            "en": "5 gateways.",
+            "de": "5 Gateways."
+          },
+          "body": {
+            "en": "off by a factor of 100",
+            "de": "um den Faktor 100 daneben"
+          },
+          "explanation": {
+            "en": "That would be 10,000,000 sockets per server.",
+            "de": "Das wären 10.000.000 Sockets pro Server."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do clients receive messages?",
+        "de": "Wie erhalten Clients Nachrichten?"
+      },
+      "choices": [
+        {
+          "id": "ws",
+          "valid": true,
+          "title": {
+            "en": "Persistent WebSocket connections to a gateway tier, with a session registry that maps users to gateways.",
+            "de": "Dauerhafte WebSocket-Verbindungen zu einer Gateway-Schicht, mit einer Session-Registry, die Nutzer auf Gateways abbildet."
+          },
+          "body": {
+            "en": "send -> chat service -> registry lookup -> push",
+            "de": "Senden -> Chat-Dienst -> Registry-Lookup -> Push"
+          },
+          "explanation": {
+            "en": "Valid and the standard answer: bidirectional, low latency, one connection per client.",
+            "de": "Gültig und die Standardantwort: bidirektional, niedrige Latenz, eine Verbindung pro Client."
+          },
+          "diagram": {
+            "title": {
+              "en": "WebSocket gateways",
+              "de": "WebSocket-Gateways"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "gw"
+              ],
+              [
+                "chat",
+                "reg"
+              ],
+              [
+                "store"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "50 million connected",
+                  "de": "50 Millionen verbunden"
+                }
+              },
+              {
+                "id": "gw",
+                "label": {
+                  "en": "Gateways x500",
+                  "de": "Gateways x500"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "100,000 sockets each",
+                  "de": "je 100.000 Sockets"
+                }
+              },
+              {
+                "id": "chat",
+                "label": {
+                  "en": "Chat service",
+                  "de": "Chat-Dienst"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "assigns sequence numbers",
+                  "de": "vergibt Sequenznummern"
+                }
+              },
+              {
+                "id": "reg",
+                "label": {
+                  "en": "Session registry",
+                  "de": "Session-Registry"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "user to gateway",
+                  "de": "Nutzer zu Gateway"
+                }
+              },
+              {
+                "id": "store",
+                "label": {
+                  "en": "Message store",
+                  "de": "Nachrichtenspeicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "by conversation ID",
+                  "de": "nach Konversations-ID"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "gw",
+                "label": {
+                  "en": "WebSocket",
+                  "de": "WebSocket"
+                }
+              },
+              {
+                "from": "gw",
+                "to": "chat",
+                "label": {
+                  "en": "send",
+                  "de": "Senden"
+                }
+              },
+              {
+                "from": "chat",
+                "to": "reg",
+                "label": {
+                  "en": "where is user?",
+                  "de": "wo ist der Nutzer?"
+                }
+              },
+              {
+                "from": "chat",
+                "to": "store",
+                "label": {
+                  "en": "append",
+                  "de": "anhängen"
+                }
+              },
+              {
+                "from": "chat",
+                "to": "gw",
+                "label": {
+                  "en": "push",
+                  "de": "Push"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sse",
+          "valid": true,
+          "title": {
+            "en": "Server-sent events for delivery and plain HTTP POST for sending.",
+            "de": "Server-Sent Events für die Zustellung und einfaches HTTP-POST zum Senden."
+          },
+          "body": {
+            "en": "down: event stream, up: POST /send",
+            "de": "runter: Event-Stream, hoch: POST /send"
+          },
+          "explanation": {
+            "en": "Valid when proxies or corporate networks block WebSockets. It still holds one long-lived connection per client.",
+            "de": "Gültig, wenn Proxys oder Firmennetze WebSockets blockieren. Es hält weiter eine langlebige Verbindung pro Client."
+          },
+          "diagram": {
+            "title": {
+              "en": "SSE down, HTTP up",
+              "de": "SSE runter, HTTP hoch"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "edge"
+              ],
+              [
+                "chat"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "open event stream",
+                  "de": "offener Event-Stream"
+                }
+              },
+              {
+                "id": "edge",
+                "label": {
+                  "en": "Stream + API edge",
+                  "de": "Stream- + API-Edge"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "POST up, SSE down",
+                  "de": "POST hoch, SSE runter"
+                }
+              },
+              {
+                "id": "chat",
+                "label": {
+                  "en": "Chat service",
+                  "de": "Chat-Dienst"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "edge",
+                "label": {
+                  "en": "POST /send",
+                  "de": "POST /send"
+                }
+              },
+              {
+                "from": "edge",
+                "to": "chat"
+              },
+              {
+                "from": "chat",
+                "to": "edge",
+                "label": {
+                  "en": "event",
+                  "de": "Event"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "poll",
+          "valid": false,
+          "title": {
+            "en": "Every client asks for new messages every 2 seconds.",
+            "de": "Jeder Client fragt alle 2 Sekunden nach neuen Nachrichten."
+          },
+          "body": {
+            "en": "GET /new every 2 s",
+            "de": "GET /new alle 2 s"
+          },
+          "explanation": {
+            "en": "50 million clients / 2 s = 25,000,000 requests per second, nearly all with an empty answer, and every message waits up to 2 seconds.",
+            "de": "50 Millionen Clients / 2 s = 25.000.000 Requests pro Sekunde, fast alle mit leerer Antwort, und jede Nachricht wartet bis zu 2 Sekunden."
+          },
+          "diagram": {
+            "title": {
+              "en": "Short polling",
+              "de": "Short Polling"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "store"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "50M ask every 2 s",
+                  "de": "50 Mio. fragen alle 2 s"
+                }
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API servers",
+                  "de": "API-Server"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "25,000,000 req/s",
+                  "de": "25.000.000 Req/s"
+                }
+              },
+              {
+                "id": "store",
+                "label": {
+                  "en": "Message store",
+                  "de": "Nachrichtenspeicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "mostly empty replies",
+                  "de": "meist leere Antworten"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "GET /new",
+                  "de": "GET /new"
+                }
+              },
+              {
+                "from": "api",
+                "to": "store"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "ws": [
+          {
+            "id": "ws",
+            "options": [
+              {
+                "id": "lat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A message reaches an online recipient in one hop from the chat service, without polling delay.",
+                  "de": "Eine Nachricht erreicht einen Online-Empfänger in einem Hop vom Chat-Dienst, ohne Polling-Verzögerung."
+                },
+                "why": {
+                  "en": "The registry lookup is one cache read.",
+                  "de": "Der Registry-Lookup ist ein Cache-Lesezugriff."
+                }
+              },
+              {
+                "id": "state",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Gateways hold state, so deploys and crashes disconnect users and reconnects must be spread with jitter.",
+                  "de": "Gateways halten Zustand, Deployments und Abstürze trennen also Nutzer, und Reconnects müssen mit Jitter gestreut werden."
+                },
+                "why": {
+                  "en": "100,000 clients reconnecting within 30 seconds are about 3,333 connections per second.",
+                  "de": "100.000 Clients, die sich innerhalb von 30 Sekunden neu verbinden, sind etwa 3.333 Verbindungen pro Sekunde."
+                }
+              },
+              {
+                "id": "lb",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Load balancing is by connection count, not by request, so drain gateways before a deploy.",
+                  "de": "Lastverteilung erfolgt nach Verbindungszahl, nicht nach Request, entleere Gateways also vor einem Deployment."
+                },
+                "why": {
+                  "en": "Round robin of requests does not apply to long-lived sockets.",
+                  "de": "Round Robin von Requests gilt nicht für langlebige Sockets."
+                }
+              },
+              {
+                "id": "stateless",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Gateways are stateless, so any gateway can be restarted without effect.",
+                  "de": "Gateways sind zustandslos, jedes kann ohne Wirkung neu gestartet werden."
+                },
+                "why": {
+                  "en": "Each holds 100,000 live connections, so a restart disconnects them.",
+                  "de": "Jedes hält 100.000 offene Verbindungen, ein Neustart trennt sie."
+                }
+              }
+            ]
+          }
+        ],
+        "sse": [
+          {
+            "id": "sse",
+            "options": [
+              {
+                "id": "proxy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It uses plain HTTP, so it passes proxies and is easy to cache-bust and monitor.",
+                  "de": "Es nutzt einfaches HTTP, passiert also Proxys und lässt sich leicht überwachen."
+                },
+                "why": {
+                  "en": "Browsers reconnect automatically and send the last event ID.",
+                  "de": "Browser verbinden automatisch neu und senden die letzte Event-ID."
+                }
+              },
+              {
+                "id": "two",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Sending is a separate request, so typing indicators and receipts cost a full HTTP request each.",
+                  "de": "Senden ist ein eigener Request, Tipp-Anzeigen und Bestätigungen kosten also je einen vollen HTTP-Request."
+                },
+                "why": {
+                  "en": "A WebSocket sends them as small frames on the open connection.",
+                  "de": "Ein WebSocket sendet sie als kleine Frames über die offene Verbindung."
+                }
+              },
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The gateway still holds one connection per client, so the 500 gateway sizing and the reconnect spreading stay the same.",
+                  "de": "Das Gateway hält weiter eine Verbindung pro Client, die Dimensionierung mit 500 Gateways und das Streuen der Reconnects bleiben gleich."
+                },
+                "why": {
+                  "en": "The transport changes, the state problem stays.",
+                  "de": "Der Transport ändert sich, das Zustandsproblem bleibt."
+                }
+              },
+              {
+                "id": "noconn",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no long-lived connection.",
+                  "de": "Es braucht keine langlebige Verbindung."
+                },
+                "why": {
+                  "en": "The event stream is one.",
+                  "de": "Der Event-Stream ist eine."
+                }
+              }
+            ]
+          }
+        ],
+        "poll": [
+          {
+            "id": "poll",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is trivial to build and works behind every proxy.",
+                  "de": "Es ist trivial zu bauen und funktioniert hinter jedem Proxy."
+                },
+                "why": {
+                  "en": "Acceptable for a prototype with few users.",
+                  "de": "Akzeptabel für einen Prototyp mit wenigen Nutzern."
+                }
+              },
+              {
+                "id": "load",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "50 million clients / 2 s = 25,000,000 requests per second, almost all empty.",
+                  "de": "50 Millionen Clients / 2 s = 25.000.000 Requests pro Sekunde, fast alle leer."
+                },
+                "why": {
+                  "en": "The load grows with users, not with messages.",
+                  "de": "Die Last wächst mit Nutzern, nicht mit Nachrichten."
+                }
+              },
+              {
+                "id": "delay",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Delivery latency is up to the poll interval, and a shorter interval multiplies the load.",
+                  "de": "Die Zustell-Latenz beträgt bis zu das Poll-Intervall, ein kürzeres vervielfacht die Last."
+                },
+                "why": {
+                  "en": "Long polling reduces the empty answers but holds connections again.",
+                  "de": "Long Polling senkt die leeren Antworten, hält aber wieder Verbindungen."
+                }
+              },
+              {
+                "id": "cheap",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is cheap at scale because requests are stateless.",
+                  "de": "Es ist im großen Maßstab billig, weil Requests zustandslos sind."
+                },
+                "why": {
+                  "en": "Stateless requests are not cheap when there are 25 million per second.",
+                  "de": "Zustandslose Requests sind nicht billig, wenn es 25 Millionen pro Sekunde sind."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "registry",
+      "title": {
+        "en": "Find the recipient",
+        "de": "Den Empfänger finden"
+      },
+      "prompt": {
+        "en": "A message for user B arrives at the chat service. Which component tells it which of the 500 gateways holds B's connection? Tap it.",
+        "de": "Eine Nachricht für Nutzer B erreicht den Chat-Dienst. Welche Komponente sagt ihm, welches der 500 Gateways die Verbindung von B hält? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "WebSocket gateways",
+          "de": "WebSocket-Gateways"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "gw"
+          ],
+          [
+            "chat",
+            "reg"
+          ],
+          [
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "kind": "client",
+            "note": {
+              "en": "50 million connected",
+              "de": "50 Millionen verbunden"
+            }
+          },
+          {
+            "id": "gw",
+            "label": {
+              "en": "Gateways x500",
+              "de": "Gateways x500"
+            },
+            "kind": "service",
+            "note": {
+              "en": "100,000 sockets each",
+              "de": "je 100.000 Sockets"
+            }
+          },
+          {
+            "id": "chat",
+            "label": {
+              "en": "Chat service",
+              "de": "Chat-Dienst"
+            },
+            "kind": "service",
+            "note": {
+              "en": "assigns sequence numbers",
+              "de": "vergibt Sequenznummern"
+            }
+          },
+          {
+            "id": "reg",
+            "label": {
+              "en": "Session registry",
+              "de": "Session-Registry"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "user to gateway",
+              "de": "Nutzer zu Gateway"
+            }
+          },
+          {
+            "id": "store",
+            "label": {
+              "en": "Message store",
+              "de": "Nachrichtenspeicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "by conversation ID",
+              "de": "nach Konversations-ID"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "gw",
+            "label": {
+              "en": "WebSocket",
+              "de": "WebSocket"
+            }
+          },
+          {
+            "from": "gw",
+            "to": "chat",
+            "label": {
+              "en": "send",
+              "de": "Senden"
+            }
+          },
+          {
+            "from": "chat",
+            "to": "reg",
+            "label": {
+              "en": "where is user?",
+              "de": "wo ist der Nutzer?"
+            }
+          },
+          {
+            "from": "chat",
+            "to": "store",
+            "label": {
+              "en": "append",
+              "de": "anhängen"
+            }
+          },
+          {
+            "from": "chat",
+            "to": "gw",
+            "label": {
+              "en": "push",
+              "de": "Push"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "reg",
+          "nodes": [
+            "reg"
+          ],
+          "note": {
+            "en": "The session registry. It maps a user to the gateway of each of their devices, and the gateway writes the entry on connect with a TTL. If there is no entry, the message goes to the store and a push notification.",
+            "de": "Die Session-Registry. Sie bildet einen Nutzer auf das Gateway jedes seiner Geräte ab, und das Gateway schreibt den Eintrag beim Verbinden mit einer TTL. Gibt es keinen Eintrag, geht die Nachricht in den Speicher und als Push-Benachrichtigung hinaus."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "store"
+          ],
+          "text": {
+            "en": "The store keeps messages. It does not know who is online.",
+            "de": "Der Speicher hält Nachrichten. Er weiß nicht, wer online ist."
+          }
+        },
+        {
+          "nodes": [
+            "gw"
+          ],
+          "text": {
+            "en": "Each gateway only knows its own sockets.",
+            "de": "Jedes Gateway kennt nur seine eigenen Sockets."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "herd",
+              "correct": true,
+              "text": {
+                "en": "A gateway dies and 100,000 clients reconnect at once.",
+                "de": "Ein Gateway stirbt und 100.000 Clients verbinden sich gleichzeitig neu."
+              },
+              "why": {
+                "en": "Reconnect with exponential backoff and jitter, and resync from the last seen sequence number.",
+                "de": "Verbinde mit exponentiellem Backoff und Jitter neu und synchronisiere ab der zuletzt gesehenen Sequenznummer."
+              }
+            },
+            {
+              "id": "dup",
+              "correct": true,
+              "text": {
+                "en": "A client retries a send after a timeout and the message is stored twice.",
+                "de": "Ein Client wiederholt das Senden nach einem Timeout und die Nachricht wird doppelt gespeichert."
+              },
+              "why": {
+                "en": "Let the client generate a message ID and dedupe on it, giving at-least-once delivery with exactly-once effect.",
+                "de": "Lass den Client eine Nachrichten-ID erzeugen und deduplizieren, das ergibt at-least-once-Zustellung mit exactly-once-Wirkung."
+              }
+            },
+            {
+              "id": "order",
+              "correct": true,
+              "text": {
+                "en": "Two members send at the same moment and clients show different orders.",
+                "de": "Zwei Mitglieder senden im selben Moment und Clients zeigen verschiedene Reihenfolgen."
+              },
+              "why": {
+                "en": "Route a conversation to one shard, which assigns an increasing sequence number per conversation.",
+                "de": "Leite eine Konversation an einen Shard, der pro Konversation eine steigende Sequenznummer vergibt."
+              }
+            },
+            {
+              "id": "offline",
+              "correct": true,
+              "text": {
+                "en": "The recipient is offline for three days.",
+                "de": "Der Empfänger ist drei Tage offline."
+              },
+              "why": {
+                "en": "Keep the messages in the store, send a push notification, and sync everything after the last acknowledged sequence number on reconnect.",
+                "de": "Behalte die Nachrichten im Speicher, sende eine Push-Benachrichtigung und synchronisiere beim Verbinden alles nach der zuletzt bestätigten Sequenznummer."
+              }
+            },
+            {
+              "id": "clock",
+              "correct": false,
+              "text": {
+                "en": "Order messages by the timestamp the sending client attaches.",
+                "de": "Ordne Nachrichten nach dem Zeitstempel, den der sendende Client anhängt."
+              },
+              "why": {
+                "en": "Client clocks drift and can be set freely. Use the server-assigned sequence number.",
+                "de": "Client-Uhren weichen ab und lassen sich frei stellen. Nutze die vom Server vergebene Sequenznummer."
+              }
+            },
+            {
+              "id": "tcp",
+              "correct": false,
+              "text": {
+                "en": "TCP guarantees delivery to the user, so acknowledgements are unnecessary.",
+                "de": "TCP garantiert die Zustellung an den Nutzer, Bestätigungen sind also unnötig."
+              },
+              "why": {
+                "en": "TCP only covers the hop to the client socket. The app can still crash before it shows the message, so the client acknowledges its sequence number.",
+                "de": "TCP deckt nur den Hop zum Client-Socket ab. Die App kann vor der Anzeige abstürzen, also bestätigt der Client seine Sequenznummer."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about concurrent users, group size, ordering and receipts first. 50 million concurrent connections at 100,000 sockets per gateway need 500 gateways. Clients hold a WebSocket to a gateway, the chat service assigns an increasing sequence number per conversation (the conversation is one shard), appends to the message store, looks up the recipients' gateways in a session registry and pushes. Sequence numbers define order, client-generated message IDs make retries idempotent, and receipts are small messages that move a per-device read position. An offline recipient gets a push notification and syncs everything after the last acknowledged sequence number on reconnect. Polling every 2 seconds would cost 25,000,000 requests per second, so I only keep it as a fallback. Reconnects after a gateway crash use backoff with jitter, which turns 100,000 clients into about 3,333 connections per second over 30 seconds.",
+        "de": "Ich frage zuerst nach gleichzeitigen Nutzern, Gruppengröße, Reihenfolge und Bestätigungen. 50 Millionen gleichzeitige Verbindungen bei 100.000 Sockets pro Gateway brauchen 500 Gateways. Clients halten einen WebSocket zu einem Gateway, der Chat-Dienst vergibt pro Konversation eine steigende Sequenznummer (die Konversation ist ein Shard), hängt an den Nachrichtenspeicher an, schlägt die Gateways der Empfänger in einer Session-Registry nach und pusht. Sequenznummern definieren die Reihenfolge, vom Client erzeugte Nachrichten-IDs machen Wiederholungen idempotent, und Bestätigungen sind kleine Nachrichten, die eine Leseposition pro Gerät bewegen. Ein Offline-Empfänger bekommt eine Push-Benachrichtigung und synchronisiert beim Verbinden alles nach der zuletzt bestätigten Sequenznummer. Polling alle 2 Sekunden würde 25.000.000 Requests pro Sekunde kosten, ich behalte es nur als Fallback. Reconnects nach einem Gateway-Absturz nutzen Backoff mit Jitter, das macht aus 100.000 Clients etwa 3.333 Verbindungen pro Sekunde über 30 Sekunden."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: chat service",
+          "de": "Referenz: Chat-Dienst"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "gw"
+          ],
+          [
+            "chat",
+            "reg"
+          ],
+          [
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "kind": "client",
+            "note": {
+              "en": "50 million connected",
+              "de": "50 Millionen verbunden"
+            }
+          },
+          {
+            "id": "gw",
+            "label": {
+              "en": "Gateways x500",
+              "de": "Gateways x500"
+            },
+            "kind": "service",
+            "note": {
+              "en": "100,000 sockets each",
+              "de": "je 100.000 Sockets"
+            }
+          },
+          {
+            "id": "chat",
+            "label": {
+              "en": "Chat service",
+              "de": "Chat-Dienst"
+            },
+            "kind": "service",
+            "note": {
+              "en": "assigns sequence numbers",
+              "de": "vergibt Sequenznummern"
+            }
+          },
+          {
+            "id": "reg",
+            "label": {
+              "en": "Session registry",
+              "de": "Session-Registry"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "user to gateway",
+              "de": "Nutzer zu Gateway"
+            }
+          },
+          {
+            "id": "store",
+            "label": {
+              "en": "Message store",
+              "de": "Nachrichtenspeicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "by conversation ID",
+              "de": "nach Konversations-ID"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "gw",
+            "label": {
+              "en": "WebSocket",
+              "de": "WebSocket"
+            }
+          },
+          {
+            "from": "gw",
+            "to": "chat",
+            "label": {
+              "en": "send",
+              "de": "Senden"
+            }
+          },
+          {
+            "from": "chat",
+            "to": "reg",
+            "label": {
+              "en": "where is user?",
+              "de": "wo ist der Nutzer?"
+            }
+          },
+          {
+            "from": "chat",
+            "to": "store",
+            "label": {
+              "en": "append",
+              "de": "anhängen"
+            }
+          },
+          {
+            "from": "chat",
+            "to": "gw",
+            "label": {
+              "en": "push",
+              "de": "Push"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

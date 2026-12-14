@@ -1,0 +1,1160 @@
+{
+  "id": "web-crawler",
+  "track": "system-design",
+  "order": 37,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a web crawler",
+    "de": "Entwirf einen Web-Crawler"
+  },
+  "description": {
+    "en": "Go system design exercise: design a web crawler for 1 billion pages per month with per-host politeness queues, robots.txt handling per RFC 9309, URL deduplication with a Bloom filter and content hashing, and scale the workers.",
+    "de": "Go-System-Design-Übung: Entwirf einen Web-Crawler für 1 Milliarde Seiten pro Monat mit Höflichkeits-Queues pro Host, robots.txt nach RFC 9309, URL-Deduplizierung per Bloom-Filter und Inhalts-Hash und skaliere die Worker."
+  },
+  "intro": {
+    "en": "Your team builds the crawler behind a search index. It starts from seed URLs, downloads pages, extracts links and fetches those too. The target is 1 billion pages per month at about 100 KB per page. The crawler must respect robots.txt, send at most 1 request per second to any one host, and avoid fetching the same page twice.",
+    "de": "Dein Team baut den Crawler hinter einem Suchindex. Er startet bei Seed-URLs, lädt Seiten, extrahiert Links und ruft auch diese ab. Das Ziel sind 1 Milliarde Seiten pro Monat bei etwa 100 KB pro Seite. Der Crawler muss robots.txt beachten, höchstens 1 Request pro Sekunde an einen Host senden und dieselbe Seite nicht zweimal abrufen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "goal",
+              "correct": true,
+              "text": {
+                "en": "What is the crawl for: a search index, archiving, or one vertical, and how fresh must pages be?",
+                "de": "Wofür ist der Crawl: Suchindex, Archivierung oder ein Vertikal, und wie frisch müssen Seiten sein?"
+              },
+              "why": {
+                "en": "Freshness decides the recrawl schedule, which is most of the workload.",
+                "de": "Frische bestimmt den Recrawl-Plan, der den größten Teil der Arbeit ausmacht."
+              }
+            },
+            {
+              "id": "scale",
+              "correct": true,
+              "text": {
+                "en": "How many pages per month and how large is an average page?",
+                "de": "Wie viele Seiten pro Monat und wie groß ist eine durchschnittliche Seite?"
+              },
+              "why": {
+                "en": "These numbers size fetchers, bandwidth and storage.",
+                "de": "Diese Zahlen bestimmen Fetcher, Bandbreite und Speicher."
+              }
+            },
+            {
+              "id": "polite",
+              "correct": true,
+              "text": {
+                "en": "Which rules must we follow: robots.txt, per-host rate limits, an identifying user agent?",
+                "de": "Welche Regeln müssen wir einhalten: robots.txt, Ratenlimits pro Host, ein identifizierender User-Agent?"
+              },
+              "why": {
+                "en": "Politeness is a design constraint, not an afterthought.",
+                "de": "Höflichkeit ist eine Entwurfsbedingung, kein Nachgedanke."
+              }
+            },
+            {
+              "id": "content",
+              "correct": true,
+              "text": {
+                "en": "Do we render JavaScript, and which content types do we keep?",
+                "de": "Rendern wir JavaScript, und welche Inhaltstypen behalten wir?"
+              },
+              "why": {
+                "en": "Rendering multiplies the cost per page by an order of magnitude.",
+                "de": "Rendering vervielfacht die Kosten pro Seite um eine Größenordnung."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Which HTML parser library has the nicest API?",
+                "de": "Welche HTML-Parser-Bibliothek hat die schönste API?"
+              },
+              "why": {
+                "en": "A library choice does not shape the architecture.",
+                "de": "Eine Bibliothekswahl prägt die Architektur nicht."
+              }
+            },
+            {
+              "id": "name",
+              "correct": false,
+              "text": {
+                "en": "What should the crawler be called?",
+                "de": "Wie soll der Crawler heißen?"
+              },
+              "why": {
+                "en": "The name goes into the user agent, not into the design.",
+                "de": "Der Name kommt in den User-Agent, nicht ins Design."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "The crawler must fetch 400 pages per second. An average fetch takes 500 ms from request to last byte. How many fetches run at the same time on average?",
+        "de": "Der Crawler muss 400 Seiten pro Sekunde abrufen. Ein durchschnittlicher Abruf dauert 500 ms von der Anfrage bis zum letzten Byte. Wie viele Abrufe laufen im Durchschnitt gleichzeitig?"
+      },
+      "choices": [
+        {
+          "id": "two-h",
+          "valid": true,
+          "title": {
+            "en": "200 concurrent fetches.",
+            "de": "200 parallele Abrufe."
+          },
+          "body": {
+            "en": "400 per s x 0.5 s = 200",
+            "de": "400 pro s x 0,5 s = 200"
+          },
+          "explanation": {
+            "en": "Correct, by Little's law: concurrency equals rate times time in the system. 1 billion pages per month is about 400 per second, and at 100 KB per page that is 100 TB per month. Slow hosts raise the latency, so plan for a multiple of 200 and use async I/O.",
+            "de": "Stimmt, nach dem Gesetz von Little: Parallelität ist Rate mal Verweilzeit im System. 1 Milliarde Seiten pro Monat sind etwa 400 pro Sekunde, und bei 100 KB pro Seite sind das 100 TB pro Monat. Langsame Hosts erhöhen die Latenz, plane also ein Vielfaches von 200 ein und nutze asynchrones I/O."
+          }
+        },
+        {
+          "id": "four",
+          "valid": false,
+          "title": {
+            "en": "400 concurrent fetches.",
+            "de": "400 parallele Abrufe."
+          },
+          "body": {
+            "en": "rate without the latency factor",
+            "de": "Rate ohne den Latenzfaktor"
+          },
+          "explanation": {
+            "en": "This ignores that each fetch takes only half a second.",
+            "de": "Das ignoriert, dass jeder Abruf nur eine halbe Sekunde dauert."
+          }
+        },
+        {
+          "id": "twenty",
+          "valid": false,
+          "title": {
+            "en": "20 concurrent fetches.",
+            "de": "20 parallele Abrufe."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "20 fetches finish only 40 pages per second.",
+            "de": "20 Abrufe schaffen nur 40 Seiten pro Sekunde."
+          }
+        },
+        {
+          "id": "two-k",
+          "valid": false,
+          "title": {
+            "en": "2,000 concurrent fetches.",
+            "de": "2.000 parallele Abrufe."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "That would be 4,000 pages per second.",
+            "de": "Das wären 4.000 Seiten pro Sekunde."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do you organize the URLs still to fetch, the frontier?",
+        "de": "Wie organisierst du die noch abzurufenden URLs, die Frontier?"
+      },
+      "choices": [
+        {
+          "id": "hostq",
+          "valid": true,
+          "title": {
+            "en": "Keep one queue per host with a next-allowed time, and a scheduler that hands out the host whose time is due.",
+            "de": "Pro Host eine Queue mit nächster erlaubter Zeit halten, und einen Scheduler, der den Host herausgibt, dessen Zeit fällig ist."
+          },
+          "body": {
+            "en": "pop host with min(nextAllowed) <= now",
+            "de": "Host mit min(nextAllowed) <= now entnehmen"
+          },
+          "explanation": {
+            "en": "Valid and the standard answer. Politeness is a property of the data structure, and a priority layer in front orders hosts by importance.",
+            "de": "Gültig und die Standardantwort. Höflichkeit ist eine Eigenschaft der Datenstruktur, und eine Prioritätsschicht davor ordnet Hosts nach Wichtigkeit."
+          },
+          "diagram": {
+            "title": {
+              "en": "Crawler with host queues",
+              "de": "Crawler mit Host-Queues"
+            },
+            "layers": [
+              [
+                "seen"
+              ],
+              [
+                "hostq"
+              ],
+              [
+                "fetch",
+                "robots"
+              ],
+              [
+                "parse",
+                "store"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "seen",
+                "label": {
+                  "en": "URL filter",
+                  "de": "URL-Filter"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "Bloom filter, 1.2 GB",
+                  "de": "Bloom-Filter, 1,2 GB"
+                }
+              },
+              {
+                "id": "hostq",
+                "label": {
+                  "en": "Host queues",
+                  "de": "Host-Queues"
+                },
+                "kind": "queue",
+                "note": {
+                  "en": "1 request/s per host",
+                  "de": "1 Request/s pro Host"
+                }
+              },
+              {
+                "id": "fetch",
+                "label": {
+                  "en": "Fetchers",
+                  "de": "Fetcher"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "200 concurrent fetches",
+                  "de": "200 parallele Abrufe"
+                }
+              },
+              {
+                "id": "robots",
+                "label": {
+                  "en": "robots.txt cache",
+                  "de": "robots.txt-Cache"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "refreshed every 24 h",
+                  "de": "alle 24 h erneuert"
+                }
+              },
+              {
+                "id": "parse",
+                "label": {
+                  "en": "Parser",
+                  "de": "Parser"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "new links go to the filter",
+                  "de": "neue Links gehen an den Filter"
+                }
+              },
+              {
+                "id": "store",
+                "label": {
+                  "en": "Page store",
+                  "de": "Seitenspeicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "content hash for dedup",
+                  "de": "Inhalts-Hash für Dedup"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "seen",
+                "to": "hostq",
+                "label": {
+                  "en": "new URLs",
+                  "de": "neue URLs"
+                }
+              },
+              {
+                "from": "hostq",
+                "to": "fetch",
+                "label": {
+                  "en": "next due URL",
+                  "de": "nächste fällige URL"
+                }
+              },
+              {
+                "from": "fetch",
+                "to": "robots",
+                "label": {
+                  "en": "allowed?",
+                  "de": "erlaubt?"
+                }
+              },
+              {
+                "from": "fetch",
+                "to": "parse"
+              },
+              {
+                "from": "parse",
+                "to": "store"
+              }
+            ]
+          }
+        },
+        {
+          "id": "shard",
+          "valid": true,
+          "title": {
+            "en": "Route every URL by hash of its host to one worker, which owns that host's queue and rate limit.",
+            "de": "Jede URL per Hash ihres Hosts an einen Worker leiten, der Queue und Ratenlimit dieses Hosts besitzt."
+          },
+          "body": {
+            "en": "worker = hash(host) mod N",
+            "de": "Worker = hash(Host) mod N"
+          },
+          "explanation": {
+            "en": "Valid and how the host queues scale out. No two workers can hit the same host, so the limit needs no shared lock.",
+            "de": "Gültig und so skalieren die Host-Queues. Zwei Worker können nie denselben Host treffen, das Limit braucht also keinen gemeinsamen Lock."
+          },
+          "diagram": {
+            "title": {
+              "en": "Hosts sharded over workers",
+              "de": "Hosts auf Worker verteilt"
+            },
+            "layers": [
+              [
+                "router"
+              ],
+              [
+                "w"
+              ],
+              [
+                "web"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "router",
+                "label": {
+                  "en": "URL router",
+                  "de": "URL-Router"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "hash(host) picks a worker",
+                  "de": "hash(Host) wählt Worker"
+                }
+              },
+              {
+                "id": "w",
+                "label": {
+                  "en": "Crawler workers",
+                  "de": "Crawler-Worker"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "each owns its hosts' queues",
+                  "de": "je eigene Host-Queues"
+                }
+              },
+              {
+                "id": "web",
+                "label": {
+                  "en": "Websites",
+                  "de": "Websites"
+                },
+                "kind": "external",
+                "note": {
+                  "en": "one worker per host",
+                  "de": "ein Worker pro Host"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "router",
+                "to": "w",
+                "label": {
+                  "en": "URLs by host",
+                  "de": "URLs nach Host"
+                }
+              },
+              {
+                "from": "w",
+                "to": "web",
+                "label": {
+                  "en": "polite fetches",
+                  "de": "höfliche Abrufe"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "fifo",
+          "valid": false,
+          "title": {
+            "en": "Use one global FIFO queue and let any fetcher take the next URL.",
+            "de": "Eine globale FIFO-Queue nutzen und jeden Fetcher die nächste URL nehmen lassen."
+          },
+          "body": {
+            "en": "url = queue.Pop()",
+            "de": "url = queue.Pop()"
+          },
+          "explanation": {
+            "en": "A page links to many pages of the same site, so consecutive URLs share a host. 200 fetchers then hit one site at once, which looks like an attack and gets you blocked.",
+            "de": "Eine Seite verlinkt viele Seiten derselben Website, aufeinanderfolgende URLs teilen also einen Host. 200 Fetcher treffen dann eine Website gleichzeitig, das sieht nach Angriff aus und führt zur Sperre."
+          },
+          "diagram": {
+            "title": {
+              "en": "One global FIFO queue",
+              "de": "Eine globale FIFO-Queue"
+            },
+            "layers": [
+              [
+                "q"
+              ],
+              [
+                "fetch"
+              ],
+              [
+                "web"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "q",
+                "label": {
+                  "en": "Global FIFO queue",
+                  "de": "Globale FIFO-Queue"
+                },
+                "kind": "queue",
+                "note": {
+                  "en": "links appended in page order",
+                  "de": "Links in Seitenreihenfolge"
+                }
+              },
+              {
+                "id": "fetch",
+                "label": {
+                  "en": "Fetchers",
+                  "de": "Fetcher"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "200 in parallel",
+                  "de": "200 parallel"
+                }
+              },
+              {
+                "id": "web",
+                "label": {
+                  "en": "One big site",
+                  "de": "Eine große Seite"
+                },
+                "kind": "external",
+                "note": {
+                  "en": "200 requests at once",
+                  "de": "200 Requests gleichzeitig"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "q",
+                "to": "fetch"
+              },
+              {
+                "from": "fetch",
+                "to": "web",
+                "label": {
+                  "en": "no per-host limit",
+                  "de": "kein Limit pro Host"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "hostq": [
+          {
+            "id": "hostq",
+            "options": [
+              {
+                "id": "polite",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "At 1 request per second per host, a site with 100,000 pages takes about 28 hours, so one big host cannot be sped up by adding fetchers.",
+                  "de": "Bei 1 Request pro Sekunde und Host braucht eine Website mit 100.000 Seiten etwa 28 Stunden, ein großer Host lässt sich also nicht durch mehr Fetcher beschleunigen."
+                },
+                "why": {
+                  "en": "Parallelism comes from the number of hosts.",
+                  "de": "Parallelität kommt aus der Zahl der Hosts."
+                }
+              },
+              {
+                "id": "order",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A priority layer in front lets important or frequently changing hosts come due first.",
+                  "de": "Eine Prioritätsschicht davor lässt wichtige oder oft geänderte Hosts zuerst fällig werden."
+                },
+                "why": {
+                  "en": "This is also where recrawl schedules plug in.",
+                  "de": "Dort hängen auch Recrawl-Pläne ein."
+                }
+              },
+              {
+                "id": "mem",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Millions of host queues are too big for memory, so keep queue heads in memory and the tails on disk.",
+                  "de": "Millionen Host-Queues sind zu groß für den Speicher, halte also die Queue-Köpfe im Speicher und die Enden auf Platte."
+                },
+                "why": {
+                  "en": "Only hosts with pending work need an entry.",
+                  "de": "Nur Hosts mit offener Arbeit brauchen einen Eintrag."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Fetchers need no coordination, because any fetcher can take any URL.",
+                  "de": "Fetcher brauchen keine Koordination, weil jeder Fetcher jede URL nehmen kann."
+                },
+                "why": {
+                  "en": "They coordinate through the scheduler that enforces the per-host time.",
+                  "de": "Sie koordinieren sich über den Scheduler, der die Zeit pro Host durchsetzt."
+                }
+              }
+            ]
+          }
+        ],
+        "shard": [
+          {
+            "id": "shard",
+            "options": [
+              {
+                "id": "lock",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The per-host limit is enforced locally, because one worker owns every request to its hosts.",
+                  "de": "Das Limit pro Host wird lokal durchgesetzt, weil ein Worker jeden Request an seine Hosts besitzt."
+                },
+                "why": {
+                  "en": "No distributed lock or shared counter is needed.",
+                  "de": "Es braucht keinen verteilten Lock oder gemeinsamen Zähler."
+                }
+              },
+              {
+                "id": "remap",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Changing the worker count remaps hosts, so use consistent hashing and hand queues over to the new owner.",
+                  "de": "Eine geänderte Worker-Zahl verschiebt Hosts, nutze also Consistent Hashing und übergib Queues an den neuen Besitzer."
+                },
+                "why": {
+                  "en": "Plain modulo hashing would move almost every host.",
+                  "de": "Einfaches Modulo-Hashing würde fast jeden Host verschieben."
+                }
+              },
+              {
+                "id": "skew",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A very large host fills one worker's queue while others idle.",
+                  "de": "Ein sehr großer Host füllt die Queue eines Workers, während andere leer laufen."
+                },
+                "why": {
+                  "en": "The host limit caps its speed anyway, so give such hosts a lower priority.",
+                  "de": "Das Host-Limit begrenzt sein Tempo ohnehin, gib solchen Hosts also eine niedrigere Priorität."
+                }
+              },
+              {
+                "id": "none",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A dead worker loses nothing, because the queues are replicated by default.",
+                  "de": "Ein toter Worker verliert nichts, weil die Queues standardmäßig repliziert sind."
+                },
+                "why": {
+                  "en": "Persist queue state or rebuild it by recrawling, otherwise its frontier is gone.",
+                  "de": "Persistiere den Queue-Zustand oder baue ihn per Recrawl neu auf, sonst ist seine Frontier weg."
+                }
+              }
+            ]
+          }
+        ],
+        "fifo": [
+          {
+            "id": "fifo",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is trivial to implement and fine for a toy crawl of one site you own.",
+                  "de": "Es ist trivial zu implementieren und passt für einen Spiel-Crawl einer eigenen Website."
+                },
+                "why": {
+                  "en": "Even then, keep a delay between requests.",
+                  "de": "Halte auch dann eine Pause zwischen Requests ein."
+                }
+              },
+              {
+                "id": "dos",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Fetchers hit the same host together, which overloads small sites and gets the crawler blocked.",
+                  "de": "Fetcher treffen denselben Host gemeinsam, das überlastet kleine Websites und führt zur Sperre des Crawlers."
+                },
+                "why": {
+                  "en": "Politeness is why large crawlers use per-host queues.",
+                  "de": "Höflichkeit ist der Grund, warum große Crawler Host-Queues nutzen."
+                }
+              },
+              {
+                "id": "depth",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Breadth-first order from a global queue spends effort on a few big sites and starves others.",
+                  "de": "Breitensuche aus einer globalen Queue steckt Aufwand in wenige große Websites und lässt andere verhungern."
+                },
+                "why": {
+                  "en": "A priority layer fixes the order.",
+                  "de": "Eine Prioritätsschicht korrigiert die Reihenfolge."
+                }
+              },
+              {
+                "id": "scale",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It scales to 400 pages per second by adding fetchers.",
+                  "de": "Es skaliert durch mehr Fetcher auf 400 Seiten pro Sekunde."
+                },
+                "why": {
+                  "en": "More fetchers only make the per-host burst worse.",
+                  "de": "Mehr Fetcher verschlimmern nur die Last pro Host."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "who-waits",
+      "title": {
+        "en": "Enforce politeness",
+        "de": "Höflichkeit durchsetzen"
+      },
+      "prompt": {
+        "en": "Only one request per second may go to any single host. Which component decides when the next URL of a host may be fetched? Tap it.",
+        "de": "An einen einzelnen Host darf nur ein Request pro Sekunde gehen. Welche Komponente entscheidet, wann die nächste URL eines Hosts abgerufen werden darf? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Crawler with host queues",
+          "de": "Crawler mit Host-Queues"
+        },
+        "layers": [
+          [
+            "seen"
+          ],
+          [
+            "hostq"
+          ],
+          [
+            "fetch",
+            "robots"
+          ],
+          [
+            "parse",
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "seen",
+            "label": {
+              "en": "URL filter",
+              "de": "URL-Filter"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "Bloom filter, 1.2 GB",
+              "de": "Bloom-Filter, 1,2 GB"
+            }
+          },
+          {
+            "id": "hostq",
+            "label": {
+              "en": "Host queues",
+              "de": "Host-Queues"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "1 request/s per host",
+              "de": "1 Request/s pro Host"
+            }
+          },
+          {
+            "id": "fetch",
+            "label": {
+              "en": "Fetchers",
+              "de": "Fetcher"
+            },
+            "kind": "service",
+            "note": {
+              "en": "200 concurrent fetches",
+              "de": "200 parallele Abrufe"
+            }
+          },
+          {
+            "id": "robots",
+            "label": {
+              "en": "robots.txt cache",
+              "de": "robots.txt-Cache"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "refreshed every 24 h",
+              "de": "alle 24 h erneuert"
+            }
+          },
+          {
+            "id": "parse",
+            "label": {
+              "en": "Parser",
+              "de": "Parser"
+            },
+            "kind": "service",
+            "note": {
+              "en": "new links go to the filter",
+              "de": "neue Links gehen an den Filter"
+            }
+          },
+          {
+            "id": "store",
+            "label": {
+              "en": "Page store",
+              "de": "Seitenspeicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "content hash for dedup",
+              "de": "Inhalts-Hash für Dedup"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "seen",
+            "to": "hostq",
+            "label": {
+              "en": "new URLs",
+              "de": "neue URLs"
+            }
+          },
+          {
+            "from": "hostq",
+            "to": "fetch",
+            "label": {
+              "en": "next due URL",
+              "de": "nächste fällige URL"
+            }
+          },
+          {
+            "from": "fetch",
+            "to": "robots",
+            "label": {
+              "en": "allowed?",
+              "de": "erlaubt?"
+            }
+          },
+          {
+            "from": "fetch",
+            "to": "parse"
+          },
+          {
+            "from": "parse",
+            "to": "store"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "hostq",
+          "nodes": [
+            "hostq"
+          ],
+          "note": {
+            "en": "The host queues. Each host has a next-allowed time, and the scheduler hands out only hosts whose time has come. Fetchers are interchangeable and just do what they are given.",
+            "de": "Die Host-Queues. Jeder Host hat eine nächste erlaubte Zeit, und der Scheduler gibt nur Hosts heraus, deren Zeit gekommen ist. Fetcher sind austauschbar und tun nur, was sie bekommen."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "robots"
+          ],
+          "text": {
+            "en": "The robots.txt cache says which paths are allowed. It does not schedule requests.",
+            "de": "Der robots.txt-Cache sagt, welche Pfade erlaubt sind. Er plant keine Requests."
+          }
+        },
+        {
+          "nodes": [
+            "fetch"
+          ],
+          "text": {
+            "en": "Fetchers are stateless workers. Giving them the limit would need shared state.",
+            "de": "Fetcher sind zustandslose Worker. Ihnen das Limit zu geben bräuchte gemeinsamen Zustand."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "robots",
+              "correct": true,
+              "text": {
+                "en": "robots.txt is unreachable or returns an error.",
+                "de": "robots.txt ist nicht erreichbar oder liefert einen Fehler."
+              },
+              "why": {
+                "en": "RFC 9309 says a 4xx lets the crawler access the site, while a 5xx or network error means assume a complete disallow. Cache the file for at most 24 hours.",
+                "de": "RFC 9309 sagt, dass ein 4xx den Zugriff auf die Website erlaubt, ein 5xx oder Netzwerkfehler aber vollständiges Verbot annehmen lässt. Cache die Datei höchstens 24 Stunden."
+              }
+            },
+            {
+              "id": "trap",
+              "correct": true,
+              "text": {
+                "en": "A crawler trap generates endless URLs, such as a calendar with infinite next-month links.",
+                "de": "Eine Crawler-Falle erzeugt endlos URLs, etwa ein Kalender mit unendlichen Nächster-Monat-Links."
+              },
+              "why": {
+                "en": "Limit depth and URLs per host, and normalize URLs by removing session IDs and sorting query parameters.",
+                "de": "Begrenze Tiefe und URLs pro Host und normalisiere URLs, indem du Session-IDs entfernst und Query-Parameter sortierst."
+              }
+            },
+            {
+              "id": "seen",
+              "correct": true,
+              "text": {
+                "en": "The set of seen URLs outgrows memory.",
+                "de": "Die Menge gesehener URLs wächst über den Speicher hinaus."
+              },
+              "why": {
+                "en": "A Bloom filter for 1 billion URLs at a 1 percent false-positive rate needs about 9.6 bits per URL, 1.2 GB in total, against 8 GB for exact 8-byte hashes. A false positive skips one page and nothing worse.",
+                "de": "Ein Bloom-Filter für 1 Milliarde URLs mit 1 Prozent Falsch-Positiv-Rate braucht etwa 9,6 Bit pro URL, zusammen 1,2 GB, gegen 8 GB für exakte 8-Byte-Hashes. Ein falsch positiver Treffer überspringt eine Seite und nichts Schlimmeres."
+              }
+            },
+            {
+              "id": "dup",
+              "correct": true,
+              "text": {
+                "en": "Different URLs return the same content.",
+                "de": "Verschiedene URLs liefern denselben Inhalt."
+              },
+              "why": {
+                "en": "Hash the normalized content and skip pages whose hash is already stored. Near duplicates need a similarity hash.",
+                "de": "Hashe den normalisierten Inhalt und überspringe Seiten, deren Hash schon gespeichert ist. Beinahe-Duplikate brauchen einen Ähnlichkeits-Hash."
+              }
+            },
+            {
+              "id": "retry",
+              "correct": false,
+              "text": {
+                "en": "Retry a failing host immediately until it answers.",
+                "de": "Einen fehlschlagenden Host sofort wiederholen, bis er antwortet."
+              },
+              "why": {
+                "en": "Back off per host. Hammering a failing site makes it worse.",
+                "de": "Weiche pro Host mit Backoff aus. Einen fehlschlagenden Host zu bombardieren macht es schlimmer."
+              }
+            },
+            {
+              "id": "exact",
+              "correct": false,
+              "text": {
+                "en": "An exact in-memory set is the only correct way to track seen URLs.",
+                "de": "Eine exakte Menge im Speicher ist der einzige korrekte Weg, gesehene URLs zu verfolgen."
+              },
+              "why": {
+                "en": "A Bloom filter errs only toward skipping a page, which a crawler tolerates.",
+                "de": "Ein Bloom-Filter irrt nur in Richtung Überspringen einer Seite, was ein Crawler toleriert."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about the purpose, freshness, scale and politeness rules first. 1 billion pages per month is about 400 pages per second, and with 500 ms per fetch Little's law gives 200 concurrent fetches. At 100 KB per page that is 100 TB per month. The frontier is a set of per-host queues with a next-allowed time, so 1 request per second per host is a property of the data structure, with a priority layer in front for importance and recrawl. Hosts are sharded over workers by consistent hashing, so each worker enforces the limit locally. New URLs are normalized and checked in a Bloom filter (1.2 GB for 1 billion URLs at 1 percent), pages are deduplicated by content hash, and robots.txt is cached for up to 24 hours, following RFC 9309: 4xx means allowed, 5xx means disallowed. Crawler traps are capped by depth and URLs per host.",
+        "de": "Ich frage zuerst nach Zweck, Frische, Umfang und Höflichkeitsregeln. 1 Milliarde Seiten pro Monat sind etwa 400 Seiten pro Sekunde, und bei 500 ms pro Abruf ergibt das Gesetz von Little 200 parallele Abrufe. Bei 100 KB pro Seite sind das 100 TB pro Monat. Die Frontier besteht aus Queues pro Host mit nächster erlaubter Zeit, 1 Request pro Sekunde und Host ist also eine Eigenschaft der Datenstruktur, davor liegt eine Prioritätsschicht für Wichtigkeit und Recrawl. Hosts werden per Consistent Hashing auf Worker verteilt, jeder Worker setzt das Limit lokal durch. Neue URLs werden normalisiert und in einem Bloom-Filter geprüft (1,2 GB für 1 Milliarde URLs bei 1 Prozent), Seiten werden per Inhalts-Hash dedupliziert, und robots.txt wird bis zu 24 Stunden gecacht, nach RFC 9309: 4xx heißt erlaubt, 5xx heißt verboten. Crawler-Fallen werden über Tiefe und URLs pro Host begrenzt."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: web crawler",
+          "de": "Referenz: Web-Crawler"
+        },
+        "layers": [
+          [
+            "seen"
+          ],
+          [
+            "hostq"
+          ],
+          [
+            "fetch",
+            "robots"
+          ],
+          [
+            "parse",
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "seen",
+            "label": {
+              "en": "URL filter",
+              "de": "URL-Filter"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "Bloom filter, 1.2 GB",
+              "de": "Bloom-Filter, 1,2 GB"
+            }
+          },
+          {
+            "id": "hostq",
+            "label": {
+              "en": "Host queues",
+              "de": "Host-Queues"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "1 request/s per host",
+              "de": "1 Request/s pro Host"
+            }
+          },
+          {
+            "id": "fetch",
+            "label": {
+              "en": "Fetchers",
+              "de": "Fetcher"
+            },
+            "kind": "service",
+            "note": {
+              "en": "200 concurrent fetches",
+              "de": "200 parallele Abrufe"
+            }
+          },
+          {
+            "id": "robots",
+            "label": {
+              "en": "robots.txt cache",
+              "de": "robots.txt-Cache"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "refreshed every 24 h",
+              "de": "alle 24 h erneuert"
+            }
+          },
+          {
+            "id": "parse",
+            "label": {
+              "en": "Parser",
+              "de": "Parser"
+            },
+            "kind": "service",
+            "note": {
+              "en": "new links go to the filter",
+              "de": "neue Links gehen an den Filter"
+            }
+          },
+          {
+            "id": "store",
+            "label": {
+              "en": "Page store",
+              "de": "Seitenspeicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "content hash for dedup",
+              "de": "Inhalts-Hash für Dedup"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "seen",
+            "to": "hostq",
+            "label": {
+              "en": "new URLs",
+              "de": "neue URLs"
+            }
+          },
+          {
+            "from": "hostq",
+            "to": "fetch",
+            "label": {
+              "en": "next due URL",
+              "de": "nächste fällige URL"
+            }
+          },
+          {
+            "from": "fetch",
+            "to": "robots",
+            "label": {
+              "en": "allowed?",
+              "de": "erlaubt?"
+            }
+          },
+          {
+            "from": "fetch",
+            "to": "parse"
+          },
+          {
+            "from": "parse",
+            "to": "store"
+          }
+        ]
+      }
+    }
+  ]
+}

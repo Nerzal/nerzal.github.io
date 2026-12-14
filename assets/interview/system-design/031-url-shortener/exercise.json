@@ -1,0 +1,1247 @@
+{
+  "id": "url-shortener",
+  "track": "system-design",
+  "order": 31,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a URL shortener",
+    "de": "Entwirf einen URL-Shortener"
+  },
+  "description": {
+    "en": "Go system design exercise: design a URL shortener for 6 billion links and 4,000 redirects per second and weigh counter, hash and random codes, 301 against 302 per RFC 9110 and a cache for hot links.",
+    "de": "Go-System-Design-Übung: Entwirf einen URL-Shortener für 6 Milliarden Links und 4.000 Redirects pro Sekunde und wäge Zähler, Hash und Zufallscodes, 301 gegen 302 nach RFC 9110 und einen Cache für heiße Links ab."
+  },
+  "intro": {
+    "en": "A product team asks you to design a URL shortener. Users paste a long URL and get a short link such as short.example/aZ3k9Q. Opening the short link redirects to the long URL. The service creates 100 million links per month, keeps them for 5 years and sees about 100 reads for every write.",
+    "de": "Ein Produktteam bittet dich, einen URL-Shortener zu entwerfen. Nutzer fügen eine lange URL ein und erhalten einen Kurzlink wie short.example/aZ3k9Q. Das Öffnen des Kurzlinks leitet auf die lange URL weiter. Der Dienst legt 100 Millionen Links pro Monat an, behält sie 5 Jahre und sieht etwa 100 Lesezugriffe pro Schreibzugriff."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "custom",
+              "correct": true,
+              "text": {
+                "en": "Can users pick their own alias, and may a link be deleted or expire?",
+                "de": "Dürfen Nutzer einen eigenen Alias wählen, und darf ein Link gelöscht werden oder ablaufen?"
+              },
+              "why": {
+                "en": "Custom aliases need a uniqueness check, and expiry decides what you can delete from the store.",
+                "de": "Eigene Aliase brauchen einen Eindeutigkeitstest, und Ablauf entscheidet, was du aus dem Speicher löschen darfst."
+              }
+            },
+            {
+              "id": "ratio",
+              "correct": true,
+              "text": {
+                "en": "What is the read to write ratio, and how many new links per month?",
+                "de": "Wie ist das Verhältnis von Lesen zu Schreiben, und wie viele neue Links pro Monat?"
+              },
+              "why": {
+                "en": "These two numbers size the cache, the store and the code length.",
+                "de": "Diese beiden Zahlen bestimmen Cache, Speicher und Codelänge."
+              }
+            },
+            {
+              "id": "guess",
+              "correct": true,
+              "text": {
+                "en": "Must codes be unguessable, or may they be sequential?",
+                "de": "Müssen Codes unvorhersagbar sein, oder dürfen sie fortlaufend sein?"
+              },
+              "why": {
+                "en": "Sequential codes let anyone enumerate every link.",
+                "de": "Fortlaufende Codes erlauben es jedem, alle Links aufzuzählen."
+              }
+            },
+            {
+              "id": "stats",
+              "correct": true,
+              "text": {
+                "en": "Do you need click analytics per link?",
+                "de": "Brauchst du Klick-Statistiken pro Link?"
+              },
+              "why": {
+                "en": "Analytics decide whether the redirect may be cached by the browser.",
+                "de": "Statistiken entscheiden, ob der Redirect vom Browser gecacht werden darf."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Which web framework should the redirect service use?",
+                "de": "Welches Web-Framework soll der Redirect-Dienst nutzen?"
+              },
+              "why": {
+                "en": "The framework does not change the design.",
+                "de": "Das Framework ändert das Design nicht."
+              }
+            },
+            {
+              "id": "color",
+              "correct": false,
+              "text": {
+                "en": "What color should the short domain's landing page have?",
+                "de": "Welche Farbe soll die Startseite der Kurzdomain haben?"
+              },
+              "why": {
+                "en": "It has no effect on the architecture.",
+                "de": "Das hat keinen Einfluss auf die Architektur."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "The service creates 100 million links per month and keeps them for 5 years, which is 6 billion links. A code is a base62 string of [a-zA-Z0-9]. What is the shortest code length that holds 6 billion links?",
+        "de": "Der Dienst legt 100 Millionen Links pro Monat an und behält sie 5 Jahre, das sind 6 Milliarden Links. Ein Code ist ein Base62-String aus [a-zA-Z0-9]. Wie kurz darf der Code sein, damit 6 Milliarden Links hineinpassen?"
+      },
+      "choices": [
+        {
+          "id": "six",
+          "valid": true,
+          "title": {
+            "en": "6 characters.",
+            "de": "6 Zeichen."
+          },
+          "body": {
+            "en": "62^6 = 56,800,235,584",
+            "de": "62^6 = 56.800.235.584"
+          },
+          "explanation": {
+            "en": "Correct. 62^6 is about 56.8 billion, nearly 10 times the 6 billion links. Storage is 6 billion x 500 bytes = 3 TB, which fits on a sharded store. At 100 million per month you see about 40 writes and, with a 100:1 ratio, about 4,000 redirects per second.",
+            "de": "Stimmt. 62^6 sind rund 56,8 Milliarden, fast das Zehnfache der 6 Milliarden Links. Der Speicher beträgt 6 Milliarden x 500 Byte = 3 TB, das passt auf einen geshardeten Speicher. Bei 100 Millionen pro Monat siehst du etwa 40 Schreibzugriffe und bei 100:1 etwa 4.000 Redirects pro Sekunde."
+          }
+        },
+        {
+          "id": "five",
+          "valid": false,
+          "title": {
+            "en": "5 characters.",
+            "de": "5 Zeichen."
+          },
+          "body": {
+            "en": "62^5 = 916,132,832",
+            "de": "62^5 = 916.132.832"
+          },
+          "explanation": {
+            "en": "62^5 is about 916 million, far below 6 billion links.",
+            "de": "62^5 sind rund 916 Millionen, weit unter 6 Milliarden Links."
+          }
+        },
+        {
+          "id": "seven",
+          "valid": false,
+          "title": {
+            "en": "7 characters.",
+            "de": "7 Zeichen."
+          },
+          "body": {
+            "en": "62^7 is about 3.5 trillion",
+            "de": "62^7 sind rund 3,5 Billionen"
+          },
+          "explanation": {
+            "en": "It works but is longer than needed. The question asks for the shortest code.",
+            "de": "Es funktioniert, ist aber länger als nötig. Gefragt ist der kürzeste Code."
+          }
+        },
+        {
+          "id": "eight",
+          "valid": false,
+          "title": {
+            "en": "8 characters.",
+            "de": "8 Zeichen."
+          },
+          "body": {
+            "en": "62^8 is about 218 trillion",
+            "de": "62^8 sind rund 218 Billionen"
+          },
+          "explanation": {
+            "en": "Far more room than 6 billion links need, and a longer URL for every user.",
+            "de": "Weit mehr Platz als 6 Milliarden Links brauchen, und eine längere URL für jeden Nutzer."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do you generate the code of a new link?",
+        "de": "Wie erzeugst du den Code eines neuen Links?"
+      },
+      "choices": [
+        {
+          "id": "counter",
+          "valid": true,
+          "title": {
+            "en": "Take a number from a counter and encode it in base62.",
+            "de": "Eine Zahl aus einem Zähler nehmen und in Base62 kodieren."
+          },
+          "body": {
+            "en": "code = base62(nextID())",
+            "de": "Code = base62(nextID())"
+          },
+          "explanation": {
+            "en": "Valid. No collisions by construction. The counter must not become a bottleneck, so each API server leases a range of 1,000 IDs.",
+            "de": "Gültig. Kollisionen sind konstruktionsbedingt ausgeschlossen. Der Zähler darf kein Engpass werden, deshalb least jeder API-Server einen Bereich von 1.000 IDs."
+          },
+          "diagram": {
+            "title": {
+              "en": "ID from a counter",
+              "de": "ID aus einem Zähler"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "alloc",
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API servers",
+                  "de": "API-Server"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "encode ID as base62",
+                  "de": "ID als Base62"
+                }
+              },
+              {
+                "id": "alloc",
+                "label": {
+                  "en": "ID allocator",
+                  "de": "ID-Vergabe"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "leases 1,000 IDs",
+                  "de": "vergibt je 1.000 IDs"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Link store",
+                  "de": "Link-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "code to long URL",
+                  "de": "Code zu langer URL"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api"
+              },
+              {
+                "from": "api",
+                "to": "alloc",
+                "label": {
+                  "en": "lease a range",
+                  "de": "Bereich leasen"
+                }
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "label": {
+                  "en": "insert",
+                  "de": "Insert"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "hash",
+          "valid": true,
+          "title": {
+            "en": "Hash the long URL and keep the first 6 base62 characters.",
+            "de": "Die lange URL hashen und die ersten 6 Base62-Zeichen behalten."
+          },
+          "body": {
+            "en": "code = base62(sha256(url))[:6]",
+            "de": "Code = base62(sha256(url))[:6]"
+          },
+          "explanation": {
+            "en": "Valid when you handle collisions with a unique key and a retry, for example with a salt.",
+            "de": "Gültig, wenn du Kollisionen mit einem Unique-Key und einem Retry behandelst, zum Beispiel mit einem Salt."
+          },
+          "diagram": {
+            "title": {
+              "en": "Hash of the URL",
+              "de": "Hash der URL"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API servers",
+                  "de": "API-Server"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "first 6 chars of digest",
+                  "de": "erste 6 Zeichen des Digests"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Link store",
+                  "de": "Link-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "unique key on code",
+                  "de": "Unique-Key auf dem Code"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api"
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "label": {
+                  "en": "insert, retry on clash",
+                  "de": "Insert, bei Kollision neu"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "random",
+          "valid": true,
+          "title": {
+            "en": "Draw 6 random base62 characters and insert them if the code is free.",
+            "de": "6 zufällige Base62-Zeichen ziehen und einfügen, wenn der Code frei ist."
+          },
+          "body": {
+            "en": "code = random(6); INSERT ... IF NOT EXISTS",
+            "de": "Code = random(6); INSERT ... IF NOT EXISTS"
+          },
+          "explanation": {
+            "en": "Valid. Codes are unguessable and need no coordination between servers, only a conditional insert.",
+            "de": "Gültig. Codes sind unvorhersagbar und brauchen keine Abstimmung zwischen Servern, nur einen bedingten Insert."
+          },
+          "diagram": {
+            "title": {
+              "en": "Random code",
+              "de": "Zufälliger Code"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API servers",
+                  "de": "API-Server"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "6 random base62 chars",
+                  "de": "6 zufällige Base62-Zeichen"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Link store",
+                  "de": "Link-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "insert if absent",
+                  "de": "Insert, wenn frei"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api"
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "label": {
+                  "en": "conditional insert",
+                  "de": "bedingter Insert"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "base64",
+          "valid": false,
+          "title": {
+            "en": "Use the base64 encoding of the long URL as the code.",
+            "de": "Die Base64-Kodierung der langen URL als Code verwenden."
+          },
+          "body": {
+            "en": "code = base64(url)",
+            "de": "Code = base64(url)"
+          },
+          "explanation": {
+            "en": "Base64 turns 3 bytes into 4 characters, so the code is 33 percent longer than the URL. The result is not short.",
+            "de": "Base64 macht aus 3 Byte 4 Zeichen, der Code ist also 33 Prozent länger als die URL. Das Ergebnis ist nicht kurz."
+          },
+          "diagram": {
+            "title": {
+              "en": "Base64 of the URL",
+              "de": "Base64 der URL"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API servers",
+                  "de": "API-Server"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "code = base64(URL)",
+                  "de": "Code = Base64(URL)"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "code is 33% longer",
+                  "de": "Code ist 33 % länger"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "counter": [
+          {
+            "id": "counter",
+            "options": [
+              {
+                "id": "coll",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Two servers never produce the same code, because every ID is handed out once.",
+                  "de": "Zwei Server erzeugen nie denselben Code, weil jede ID nur einmal vergeben wird."
+                },
+                "why": {
+                  "en": "This removes the retry loop of the other designs.",
+                  "de": "Das spart die Retry-Schleife der anderen Designs."
+                }
+              },
+              {
+                "id": "lease",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Leasing ranges of 1,000 means the allocator sees one call per 1,000 new links.",
+                  "de": "Das Leasen von Bereichen zu 1.000 heißt, dass die ID-Vergabe einen Aufruf pro 1.000 neue Links sieht."
+                },
+                "why": {
+                  "en": "A crashed server wastes at most 1,000 IDs, which is harmless with 56.8 billion possible codes.",
+                  "de": "Ein abgestürzter Server verschwendet höchstens 1.000 IDs, bei 56,8 Milliarden möglichen Codes ist das harmlos."
+                }
+              },
+              {
+                "id": "enum",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Sequential IDs let anyone enumerate links. Scramble the number with a keyed permutation if that matters.",
+                  "de": "Fortlaufende IDs erlauben es jedem, Links aufzuzählen. Verwürfle die Zahl mit einer Schlüssel-Permutation, wenn das wichtig ist."
+                },
+                "why": {
+                  "en": "Without that step, code 100001 is a neighbour of code 100000.",
+                  "de": "Ohne diesen Schritt liegt Code 100001 neben Code 100000."
+                }
+              },
+              {
+                "id": "secret",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Codes are unguessable.",
+                  "de": "Codes sind unvorhersagbar."
+                },
+                "why": {
+                  "en": "They follow a counter, so the next code is easy to predict.",
+                  "de": "Sie folgen einem Zähler, der nächste Code ist also leicht vorherzusagen."
+                }
+              }
+            ]
+          }
+        ],
+        "hash": [
+          {
+            "id": "hash",
+            "options": [
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The same URL gives the same code, so duplicates are free to detect.",
+                  "de": "Dieselbe URL ergibt denselben Code, Duplikate sind also kostenlos erkennbar."
+                },
+                "why": {
+                  "en": "This only holds without a per-user salt.",
+                  "de": "Das gilt nur ohne Salt pro Nutzer."
+                }
+              },
+              {
+                "id": "clash",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "With 6 billion links in 56.8 billion codes, about 10 percent of new inserts hit an existing code and must retry.",
+                  "de": "Bei 6 Milliarden Links in 56,8 Milliarden Codes treffen etwa 10 Prozent der neuen Inserts auf einen vorhandenen Code und müssen wiederholen."
+                },
+                "why": {
+                  "en": "The rate grows as the table fills, so the unique key and the retry are mandatory.",
+                  "de": "Die Rate wächst mit dem Füllstand, Unique-Key und Retry sind also Pflicht."
+                }
+              },
+              {
+                "id": "two",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Two different URLs can share a prefix, so the hash alone cannot be the identity.",
+                  "de": "Zwei verschiedene URLs können dasselbe Präfix haben, der Hash allein kann also nicht die Identität sein."
+                },
+                "why": {
+                  "en": "The store must compare the long URL on a clash.",
+                  "de": "Der Speicher muss bei einer Kollision die lange URL vergleichen."
+                }
+              },
+              {
+                "id": "never",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A 6 character prefix of a hash never collides.",
+                  "de": "Ein 6-stelliges Präfix eines Hashes kollidiert nie."
+                },
+                "why": {
+                  "en": "Truncating a hash removes the collision resistance of the full digest.",
+                  "de": "Das Kürzen eines Hashes entfernt die Kollisionsresistenz des vollen Digests."
+                }
+              }
+            ]
+          }
+        ],
+        "random": [
+          {
+            "id": "random",
+            "options": [
+              {
+                "id": "nocoord",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Servers need no shared counter, only a conditional insert.",
+                  "de": "Server brauchen keinen gemeinsamen Zähler, nur einen bedingten Insert."
+                },
+                "why": {
+                  "en": "The store enforces uniqueness for every code.",
+                  "de": "Der Speicher erzwingt Eindeutigkeit für jeden Code."
+                }
+              },
+              {
+                "id": "unguess",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Codes are unguessable, so private links stay private.",
+                  "de": "Codes sind unvorhersagbar, private Links bleiben also privat."
+                },
+                "why": {
+                  "en": "Do not call that security. Anyone with the link can still open it.",
+                  "de": "Nenne das keine Sicherheit. Wer den Link hat, kann ihn weiter öffnen."
+                }
+              },
+              {
+                "id": "retry",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "About 10 percent of inserts retry once the table holds 6 billion links.",
+                  "de": "Etwa 10 Prozent der Inserts wiederholen, sobald die Tabelle 6 Milliarden Links enthält."
+                },
+                "why": {
+                  "en": "At 40 writes per second, that is a few retries per second, which is cheap.",
+                  "de": "Bei 40 Schreibzugriffen pro Sekunde sind das einige Wiederholungen pro Sekunde, das ist billig."
+                }
+              },
+              {
+                "id": "nocheck",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The uniqueness check can be skipped, because random codes do not collide.",
+                  "de": "Der Eindeutigkeitstest kann entfallen, weil zufällige Codes nicht kollidieren."
+                },
+                "why": {
+                  "en": "They collide, and the birthday effect makes it common at 6 billion links.",
+                  "de": "Sie kollidieren, und der Geburtstagseffekt macht es bei 6 Milliarden Links häufig."
+                }
+              }
+            ]
+          }
+        ],
+        "base64": [
+          {
+            "id": "base64",
+            "options": [
+              {
+                "id": "long",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The code is 33 percent longer than the URL, so nothing is shortened.",
+                  "de": "Der Code ist 33 Prozent länger als die URL, es wird also nichts gekürzt."
+                },
+                "why": {
+                  "en": "Short links are the product.",
+                  "de": "Kurze Links sind das Produkt."
+                }
+              },
+              {
+                "id": "slash",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Base64 contains + and / and padding, which are awkward in a URL path.",
+                  "de": "Base64 enthält + und / sowie Padding, das im URL-Pfad unpraktisch ist."
+                },
+                "why": {
+                  "en": "Base64url exists for this reason, but the length problem remains.",
+                  "de": "Dafür gibt es Base64url, das Längenproblem bleibt aber."
+                }
+              },
+              {
+                "id": "nostore",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is better because no store is needed.",
+                  "de": "Es ist besser, weil kein Speicher nötig ist."
+                },
+                "why": {
+                  "en": "You also lose analytics, deletion and expiry, because nothing is stored.",
+                  "de": "Du verlierst auch Statistiken, Löschen und Ablauf, weil nichts gespeichert ist."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "redirect-code",
+      "title": {
+        "en": "Redirect status",
+        "de": "Redirect-Status"
+      },
+      "prompt": {
+        "en": "Which statements about 301 and 302 are correct? Select all that apply.",
+        "de": "Welche Aussagen zu 301 und 302 stimmen? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "c301",
+              "correct": true,
+              "text": {
+                "en": "A 301 is heuristically cacheable (RFC 9110, section 15.4.2), so browsers can skip your service on repeat visits. That cuts load and hides the clicks from your analytics.",
+                "de": "Ein 301 ist heuristisch cachebar (RFC 9110, Abschnitt 15.4.2), Browser können deinen Dienst bei Wiederholungsbesuchen also überspringen. Das senkt die Last und verbirgt die Klicks vor deiner Statistik."
+              },
+              "why": {
+                "en": "Use 301 when links never change and you do not count clicks.",
+                "de": "Nutze 301, wenn Links sich nie ändern und du keine Klicks zählst."
+              }
+            },
+            {
+              "id": "c302",
+              "correct": true,
+              "text": {
+                "en": "A 302 tells the client to keep using the original URI for future requests (RFC 9110, section 15.4.3), so each click reaches the service and can be counted.",
+                "de": "Ein 302 sagt dem Client, für künftige Anfragen weiter die ursprüngliche URI zu nutzen (RFC 9110, Abschnitt 15.4.3), jeder Klick erreicht also den Dienst und lässt sich zählen."
+              },
+              "why": {
+                "en": "Use 302 for analytics or links that can be edited or expired.",
+                "de": "Nutze 302 für Statistiken oder für Links, die bearbeitet werden oder ablaufen können."
+              }
+            },
+            {
+              "id": "c308",
+              "correct": true,
+              "text": {
+                "en": "Both codes allow a user agent to change POST to GET, so use 308 or 307 if the method must stay.",
+                "de": "Beide Codes erlauben dem User Agent, POST in GET zu ändern, nutze also 308 oder 307, wenn die Methode bleiben muss."
+              },
+              "why": {
+                "en": "For plain GET links this rarely matters.",
+                "de": "Bei einfachen GET-Links spielt das selten eine Rolle."
+              }
+            },
+            {
+              "id": "edit",
+              "correct": false,
+              "text": {
+                "en": "A 301 is the right choice when owners can later edit the target.",
+                "de": "Ein 301 ist richtig, wenn Besitzer das Ziel später ändern dürfen."
+              },
+              "why": {
+                "en": "Browsers may keep the old target for a long time, and you cannot invalidate their cache.",
+                "de": "Browser behalten das alte Ziel womöglich lange, und du kannst ihren Cache nicht invalidieren."
+              }
+            },
+            {
+              "id": "never",
+              "correct": false,
+              "text": {
+                "en": "Redirect responses can never be cached.",
+                "de": "Redirect-Antworten können nie gecacht werden."
+              },
+              "why": {
+                "en": "A 301 is cacheable by default, and a 302 can be cached with explicit Cache-Control.",
+                "de": "Ein 301 ist standardmäßig cachebar, und ein 302 lässt sich mit explizitem Cache-Control cachen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "pick-nodes",
+      "id": "hot-reads",
+      "title": {
+        "en": "Protect the store",
+        "de": "Den Speicher schützen"
+      },
+      "prompt": {
+        "en": "The service answers 4,000 redirects per second, and one viral link can take a large share of them. Which component absorbs the repeated lookups so the store does not see them? Tap it.",
+        "de": "Der Dienst beantwortet 4.000 Redirects pro Sekunde, und ein viraler Link kann einen großen Teil davon ausmachen. Welche Komponente fängt die wiederholten Lookups ab, damit der Speicher sie nicht sieht? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Redirect read path",
+          "de": "Lesepfad des Redirects"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "api"
+          ],
+          [
+            "cache",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "kind": "client",
+            "note": {
+              "en": "4,000 reads/s",
+              "de": "4.000 Reads/s"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Redirect service",
+              "de": "Redirect-Dienst"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Cache",
+              "de": "Cache"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "code to URL in memory",
+              "de": "Code zu URL im Speicher"
+            }
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Link store",
+              "de": "Link-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "3 TB of links",
+              "de": "3 TB Links"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "cache",
+            "label": {
+              "en": "lookup",
+              "de": "Lookup"
+            }
+          },
+          {
+            "from": "api",
+            "to": "db",
+            "label": {
+              "en": "on miss",
+              "de": "bei Miss"
+            }
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "cache",
+          "nodes": [
+            "cache"
+          ],
+          "note": {
+            "en": "The cache. Links are written once and read many times, so a small in-memory cache keeps the hot codes and the store only sees misses. A CDN in front of a 301 does the same job at the edge.",
+            "de": "Der Cache. Links werden einmal geschrieben und oft gelesen, ein kleiner Cache im Speicher hält die heißen Codes, und der Speicher sieht nur Misses. Ein CDN vor einem 301 leistet am Rand dasselbe."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "db"
+          ],
+          "text": {
+            "en": "The store holds the truth. It is the component you want to protect.",
+            "de": "Der Speicher hält die Wahrheit. Ihn willst du schützen."
+          }
+        },
+        {
+          "nodes": [
+            "client"
+          ],
+          "text": {
+            "en": "Clients only send requests.",
+            "de": "Clients senden nur Requests."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "viral",
+              "correct": true,
+              "text": {
+                "en": "One link goes viral and a single cache key takes most of the traffic.",
+                "de": "Ein Link geht viral, und ein einzelner Cache-Key trägt den Großteil des Verkehrs."
+              },
+              "why": {
+                "en": "Replicate hot keys across cache nodes or let the CDN serve a 301.",
+                "de": "Repliziere heiße Keys über Cache-Knoten oder lass das CDN einen 301 ausliefern."
+              }
+            },
+            {
+              "id": "race",
+              "correct": true,
+              "text": {
+                "en": "Two creates draw the same code at the same moment.",
+                "de": "Zwei Anlegevorgänge ziehen im selben Moment denselben Code."
+              },
+              "why": {
+                "en": "A unique key on the code makes the second insert fail, and it retries with a new code.",
+                "de": "Ein Unique-Key auf dem Code lässt den zweiten Insert scheitern, und er versucht es mit neuem Code erneut."
+              }
+            },
+            {
+              "id": "abuse",
+              "correct": true,
+              "text": {
+                "en": "Users shorten phishing or malware URLs.",
+                "de": "Nutzer kürzen Phishing- oder Malware-URLs."
+              },
+              "why": {
+                "en": "Check targets against a blocklist and rate-limit creation per account.",
+                "de": "Prüfe Ziele gegen eine Blockliste und begrenze das Anlegen pro Konto."
+              }
+            },
+            {
+              "id": "cachestale",
+              "correct": true,
+              "text": {
+                "en": "A deleted or expired link still redirects from the cache.",
+                "de": "Ein gelöschter oder abgelaufener Link leitet weiter aus dem Cache weiter."
+              },
+              "why": {
+                "en": "Give cache entries a TTL no longer than your tolerance, and purge on delete.",
+                "de": "Gib Cache-Einträgen eine TTL, die nicht länger als deine Toleranz ist, und lösche beim Entfernen."
+              }
+            },
+            {
+              "id": "cachesafe",
+              "correct": false,
+              "text": {
+                "en": "Because reads are cached, the store never needs replicas.",
+                "de": "Weil Lesezugriffe gecacht sind, braucht der Speicher nie Replikas."
+              },
+              "why": {
+                "en": "A cold cache or a restart sends all reads to the store, and the store is also the only copy of 3 TB of data.",
+                "de": "Ein kalter Cache oder ein Neustart schickt alle Reads an den Speicher, und er ist zugleich die einzige Kopie von 3 TB Daten."
+              }
+            },
+            {
+              "id": "delete",
+              "correct": false,
+              "text": {
+                "en": "Reusing the code of an expired link immediately is safe.",
+                "de": "Den Code eines abgelaufenen Links sofort wiederzuverwenden ist unbedenklich."
+              },
+              "why": {
+                "en": "Old copies of the short link still exist in documents and caches, so the new target would receive that traffic.",
+                "de": "Alte Kopien des Kurzlinks existieren weiter in Dokumenten und Caches, das neue Ziel würde diesen Verkehr erhalten."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about aliases, expiry, analytics and the read to write ratio first. 100 million links per month for 5 years are 6 billion links, 62^6 = 56.8 billion codes cover that with 6 characters, and the store holds 6 billion x 500 bytes = 3 TB, sharded by code. Traffic is about 40 writes and 4,000 redirects per second. For the code I lease ranges of 1,000 IDs per server and encode them in base62, because that has no collisions, and I scramble the number if links must not be enumerable. Random codes with a conditional insert are the alternative, and they retry on about 10 percent of inserts when the table is full. The redirect path reads a cache first and the store only on a miss. I return 302 when I count clicks or allow edits and 301 for permanent links, since a 301 is heuristically cacheable (RFC 9110, 15.4.2). I handle viral links with replicated cache keys or the CDN, and I check targets for abuse.",
+        "de": "Ich frage zuerst nach Aliasen, Ablauf, Statistiken und dem Verhältnis von Lesen zu Schreiben. 100 Millionen Links pro Monat über 5 Jahre sind 6 Milliarden Links, 62^6 = 56,8 Milliarden Codes decken das mit 6 Zeichen ab, und der Speicher hält 6 Milliarden x 500 Byte = 3 TB, geshardet nach Code. Der Verkehr beträgt etwa 40 Schreibzugriffe und 4.000 Redirects pro Sekunde. Für den Code leihe ich pro Server Bereiche zu 1.000 IDs und kodiere sie in Base62, weil das keine Kollisionen hat, und ich verwürfle die Zahl, wenn Links nicht aufzählbar sein dürfen. Zufällige Codes mit bedingtem Insert sind die Alternative, sie wiederholen bei etwa 10 Prozent der Inserts, wenn die Tabelle voll ist. Der Redirect-Pfad liest zuerst den Cache und den Speicher nur bei einem Miss. Ich liefere 302, wenn ich Klicks zähle oder Änderungen erlaube, und 301 für dauerhafte Links, denn ein 301 ist heuristisch cachebar (RFC 9110, 15.4.2). Virale Links fange ich mit replizierten Cache-Keys oder dem CDN ab, und ich prüfe Ziele auf Missbrauch."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference design",
+          "de": "Referenzdesign"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "api"
+          ],
+          [
+            "cache",
+            "alloc"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "kind": "client",
+            "note": {
+              "en": "4,000 redirects/s",
+              "de": "4.000 Redirects/s"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Redirect service",
+              "de": "Redirect-Dienst"
+            },
+            "kind": "service",
+            "note": {
+              "en": "stateless, scale out",
+              "de": "zustandslos, skalierbar"
+            }
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Cache",
+              "de": "Cache"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "hot codes in memory",
+              "de": "heiße Codes im Speicher"
+            }
+          },
+          {
+            "id": "alloc",
+            "label": {
+              "en": "ID allocator",
+              "de": "ID-Vergabe"
+            },
+            "kind": "service",
+            "note": {
+              "en": "ranges of 1,000",
+              "de": "Bereiche zu 1.000"
+            }
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Link store",
+              "de": "Link-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "3 TB, sharded by code",
+              "de": "3 TB, Shard nach Code"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "cache",
+            "label": {
+              "en": "read first",
+              "de": "zuerst lesen"
+            }
+          },
+          {
+            "from": "api",
+            "to": "alloc",
+            "label": {
+              "en": "on create",
+              "de": "beim Anlegen"
+            }
+          },
+          {
+            "from": "cache",
+            "to": "db",
+            "label": {
+              "en": "on miss",
+              "de": "bei Miss"
+            }
+          },
+          {
+            "from": "alloc",
+            "to": "db"
+          }
+        ]
+      }
+    }
+  ]
+}

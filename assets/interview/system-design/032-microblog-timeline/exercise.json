@@ -1,0 +1,1249 @@
+{
+  "id": "microblog-timeline",
+  "track": "system-design",
+  "order": 32,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a microblogging home timeline",
+    "de": "Entwirf die Home-Timeline eines Microblogs"
+  },
+  "description": {
+    "en": "Go system design exercise: build the home timeline of a microblogging service for 200 million users and compare fan-out on write, fan-out on read and a hybrid for accounts with 50 million followers, with the cost of each.",
+    "de": "Go-System-Design-Übung: Baue die Home-Timeline eines Microblogging-Dienstes für 200 Millionen Nutzer und vergleiche Fan-out beim Schreiben, Fan-out beim Lesen und ein Hybrid für Konten mit 50 Millionen Followern, jeweils mit den Kosten."
+  },
+  "intro": {
+    "en": "Your team builds the home timeline of a microblogging platform. 200 million users open the app 10 times a day, 5,000 posts arrive per second, and an average account has 200 followers and follows 300 accounts. The biggest account has 50 million followers. The timeline is reverse chronological, and a new post should show up within a few seconds.",
+    "de": "Dein Team baut die Home-Timeline einer Microblogging-Plattform. 200 Millionen Nutzer öffnen die App 10 Mal am Tag, pro Sekunde kommen 5.000 Posts an, ein durchschnittliches Konto hat 200 Follower und folgt 300 Konten. Das größte Konto hat 50 Millionen Follower. Die Timeline ist umgekehrt chronologisch, und ein neuer Post soll innerhalb weniger Sekunden erscheinen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "rank",
+              "correct": true,
+              "text": {
+                "en": "Is the timeline reverse chronological or ranked?",
+                "de": "Ist die Timeline umgekehrt chronologisch oder gerankt?"
+              },
+              "why": {
+                "en": "Ranking needs candidate lists plus a scoring step, chronological order only a merge.",
+                "de": "Ranking braucht Kandidatenlisten plus einen Bewertungsschritt, chronologische Ordnung nur einen Merge."
+              }
+            },
+            {
+              "id": "dist",
+              "correct": true,
+              "text": {
+                "en": "How are followers distributed, and how large is the biggest account?",
+                "de": "Wie sind die Follower verteilt, und wie groß ist das größte Konto?"
+              },
+              "why": {
+                "en": "Fan-out cost is the follower count of the author, so the tail decides the design.",
+                "de": "Die Fan-out-Kosten sind die Follower-Zahl des Autors, der Ausreißer entscheidet also das Design."
+              }
+            },
+            {
+              "id": "fresh",
+              "correct": true,
+              "text": {
+                "en": "How soon must a new post appear in a follower's timeline?",
+                "de": "Wie schnell muss ein neuer Post in der Timeline eines Followers erscheinen?"
+              },
+              "why": {
+                "en": "Seconds allow asynchronous fan-out, instant visibility does not.",
+                "de": "Sekunden erlauben asynchrones Fan-out, sofortige Sichtbarkeit nicht."
+              }
+            },
+            {
+              "id": "rw",
+              "correct": true,
+              "text": {
+                "en": "How often do users open the app compared with how often they post?",
+                "de": "Wie oft öffnen Nutzer die App im Vergleich dazu, wie oft sie posten?"
+              },
+              "why": {
+                "en": "Reads dominate, which favors work at write time.",
+                "de": "Lesen überwiegt, was Arbeit beim Schreiben begünstigt."
+              }
+            },
+            {
+              "id": "font",
+              "correct": false,
+              "text": {
+                "en": "Which font does the timeline use?",
+                "de": "Welche Schrift nutzt die Timeline?"
+              },
+              "why": {
+                "en": "It does not change the backend design.",
+                "de": "Das ändert das Backend-Design nicht."
+              }
+            },
+            {
+              "id": "orm",
+              "correct": false,
+              "text": {
+                "en": "Which ORM should the post service use?",
+                "de": "Welchen ORM soll der Post-Dienst nutzen?"
+              },
+              "why": {
+                "en": "A library choice comes after the architecture.",
+                "de": "Eine Bibliothekswahl kommt nach der Architektur."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Fan-out workers write 100,000 timeline entries per second. An account with 50 million followers posts. How long until the last follower has the post in their timeline?",
+        "de": "Fan-out-Worker schreiben 100.000 Timeline-Einträge pro Sekunde. Ein Konto mit 50 Millionen Followern postet. Wie lange dauert es, bis der letzte Follower den Post in seiner Timeline hat?"
+      },
+      "choices": [
+        {
+          "id": "five",
+          "valid": true,
+          "title": {
+            "en": "500 seconds, about 8 minutes.",
+            "de": "500 Sekunden, rund 8 Minuten."
+          },
+          "body": {
+            "en": "50,000,000 / 100,000 = 500 s",
+            "de": "50.000.000 / 100.000 = 500 s"
+          },
+          "explanation": {
+            "en": "Correct. And the pool does nothing else meanwhile: ordinary posts, at 5,000 posts per second with 200 followers on average, already need 5,000 x 200 = 1,000,000 inserts per second. The celebrity post waits in the same queue, or starves the others.",
+            "de": "Stimmt. Und der Pool tut in der Zeit nichts anderes: Normale Posts brauchen bei 5.000 Posts pro Sekunde und durchschnittlich 200 Followern schon 5.000 x 200 = 1.000.000 Inserts pro Sekunde. Der Promi-Post wartet in derselben Queue oder hungert die anderen aus."
+          }
+        },
+        {
+          "id": "one",
+          "valid": false,
+          "title": {
+            "en": "5 seconds.",
+            "de": "5 Sekunden."
+          },
+          "body": {
+            "en": "off by a factor of 100",
+            "de": "um den Faktor 100 daneben"
+          },
+          "explanation": {
+            "en": "50 million / 100,000 is 500, not 5.",
+            "de": "50 Millionen / 100.000 sind 500, nicht 5."
+          }
+        },
+        {
+          "id": "fifty",
+          "valid": false,
+          "title": {
+            "en": "50 seconds.",
+            "de": "50 Sekunden."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "This divides by 1,000,000 instead of 100,000.",
+            "de": "Das teilt durch 1.000.000 statt durch 100.000."
+          }
+        },
+        {
+          "id": "thousand",
+          "valid": false,
+          "title": {
+            "en": "5,000 seconds.",
+            "de": "5.000 Sekunden."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "This divides by 10,000 instead of 100,000.",
+            "de": "Das teilt durch 10.000 statt durch 100.000."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do you build the home timeline?",
+        "de": "Wie baust du die Home-Timeline?"
+      },
+      "choices": [
+        {
+          "id": "push",
+          "valid": true,
+          "title": {
+            "en": "Fan-out on write: on every post, insert its ID into each follower's timeline list.",
+            "de": "Fan-out beim Schreiben: Bei jedem Post wird seine ID in die Timeline-Liste jedes Followers eingefügt."
+          },
+          "body": {
+            "en": "on post: for f in followers: timelines[f].push(id)",
+            "de": "bei Post: für f in Followern: timelines[f].push(id)"
+          },
+          "explanation": {
+            "en": "Valid for accounts with a moderate follower count. Reads become one list lookup.",
+            "de": "Gültig für Konten mit moderater Follower-Zahl. Lesen wird zu einem Listen-Lookup."
+          },
+          "diagram": {
+            "title": {
+              "en": "Fan-out on write",
+              "de": "Fan-out beim Schreiben"
+            },
+            "layers": [
+              [
+                "author"
+              ],
+              [
+                "post"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "tl"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "author",
+                "label": {
+                  "en": "Author",
+                  "de": "Autor"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "posts once",
+                  "de": "postet einmal"
+                }
+              },
+              {
+                "id": "post",
+                "label": {
+                  "en": "Post service",
+                  "de": "Post-Dienst"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "stores the post",
+                  "de": "speichert den Post"
+                }
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Fan-out queue",
+                  "de": "Fan-out-Queue"
+                },
+                "kind": "queue",
+                "note": {
+                  "en": "one job per post",
+                  "de": "ein Job pro Post"
+                }
+              },
+              {
+                "id": "tl",
+                "label": {
+                  "en": "Timeline cache",
+                  "de": "Timeline-Cache"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "one list per follower",
+                  "de": "eine Liste pro Follower"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "author",
+                "to": "post"
+              },
+              {
+                "from": "post",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "tl",
+                "label": {
+                  "en": "insert per follower",
+                  "de": "Insert pro Follower"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "pull",
+          "valid": true,
+          "title": {
+            "en": "Fan-out on read: at load time, fetch recent posts of every followed account and merge them.",
+            "de": "Fan-out beim Lesen: Beim Laden die neuen Posts jedes gefolgten Kontos holen und mischen."
+          },
+          "body": {
+            "en": "on open: merge(recent(a) for a in following)",
+            "de": "beim Öffnen: merge(recent(a) für a in following)"
+          },
+          "explanation": {
+            "en": "Valid when writes must stay cheap. It moves the cost to the far more frequent read.",
+            "de": "Gültig, wenn Schreiben billig bleiben muss. Es verschiebt die Kosten auf das viel häufigere Lesen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Fan-out on read",
+              "de": "Fan-out beim Lesen"
+            },
+            "layers": [
+              [
+                "reader"
+              ],
+              [
+                "tl"
+              ],
+              [
+                "posts"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "reader",
+                "label": {
+                  "en": "Reader",
+                  "de": "Leser"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "opens the app",
+                  "de": "öffnet die App"
+                }
+              },
+              {
+                "id": "tl",
+                "label": {
+                  "en": "Timeline service",
+                  "de": "Timeline-Dienst"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "merges 300 feeds",
+                  "de": "mischt 300 Feeds"
+                }
+              },
+              {
+                "id": "posts",
+                "label": {
+                  "en": "Post store",
+                  "de": "Post-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "recent posts per author",
+                  "de": "neue Posts je Autor"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "reader",
+                "to": "tl"
+              },
+              {
+                "from": "tl",
+                "to": "posts",
+                "label": {
+                  "en": "300 lookups per open",
+                  "de": "300 Lookups pro Öffnen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "hybrid",
+          "valid": true,
+          "title": {
+            "en": "Hybrid: push for normal accounts, pull for accounts above a follower threshold, merged at read time.",
+            "de": "Hybrid: Push für normale Konten, Pull für Konten über einer Follower-Schwelle, beim Lesen gemischt."
+          },
+          "body": {
+            "en": "push if followers < 100,000 else pull",
+            "de": "Push, wenn Follower < 100.000, sonst Pull"
+          },
+          "explanation": {
+            "en": "Valid and the usual answer. It bounds both the write amplification and the read merge.",
+            "de": "Gültig und die übliche Antwort. Es begrenzt sowohl die Schreibverstärkung als auch den Lese-Merge."
+          },
+          "diagram": {
+            "title": {
+              "en": "Hybrid",
+              "de": "Hybrid"
+            },
+            "layers": [
+              [
+                "author"
+              ],
+              [
+                "post"
+              ],
+              [
+                "queue",
+                "posts"
+              ],
+              [
+                "tl"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "author",
+                "label": {
+                  "en": "Author",
+                  "de": "Autor"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "post",
+                "label": {
+                  "en": "Post service",
+                  "de": "Post-Dienst"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "checks follower count",
+                  "de": "prüft Follower-Zahl"
+                }
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Fan-out queue",
+                  "de": "Fan-out-Queue"
+                },
+                "kind": "queue",
+                "note": {
+                  "en": "only normal accounts",
+                  "de": "nur normale Konten"
+                }
+              },
+              {
+                "id": "posts",
+                "label": {
+                  "en": "Post store",
+                  "de": "Post-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "celebrity posts live here",
+                  "de": "Promi-Posts liegen hier"
+                }
+              },
+              {
+                "id": "tl",
+                "label": {
+                  "en": "Timeline service",
+                  "de": "Timeline-Dienst"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "pushed list + celebrities",
+                  "de": "Push-Liste + Promis"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "author",
+                "to": "post"
+              },
+              {
+                "from": "post",
+                "to": "queue",
+                "label": {
+                  "en": "under 100k followers",
+                  "de": "unter 100k Follower"
+                }
+              },
+              {
+                "from": "post",
+                "to": "posts"
+              },
+              {
+                "from": "queue",
+                "to": "tl"
+              },
+              {
+                "from": "posts",
+                "to": "tl",
+                "label": {
+                  "en": "pulled at read",
+                  "de": "beim Lesen geholt"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "join",
+          "valid": false,
+          "title": {
+            "en": "Query the relational database with a join of follows and posts on every timeline load.",
+            "de": "Bei jedem Laden der Timeline die relationale Datenbank mit einem Join aus Follows und Posts abfragen."
+          },
+          "body": {
+            "en": "SELECT ... JOIN follows ... ORDER BY time LIMIT 50",
+            "de": "SELECT ... JOIN follows ... ORDER BY time LIMIT 50"
+          },
+          "explanation": {
+            "en": "At about 23,000 opens per second every query touches 300 authors, and one database cannot sort that at interactive latency.",
+            "de": "Bei etwa 23.000 Öffnungen pro Sekunde berührt jede Abfrage 300 Autoren, und eine Datenbank sortiert das nicht in interaktiver Latenz."
+          },
+          "diagram": {
+            "title": {
+              "en": "One SQL join",
+              "de": "Ein SQL-Join"
+            },
+            "layers": [
+              [
+                "reader"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "reader",
+                "label": {
+                  "en": "Readers",
+                  "de": "Leser"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "23,000 opens/s",
+                  "de": "23.000 Öffnungen/s"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Relational DB",
+                  "de": "Relationale DB"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "JOIN follows, posts",
+                  "de": "JOIN follows, posts"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "reader",
+                "to": "db",
+                "label": {
+                  "en": "ORDER BY time LIMIT 50",
+                  "de": "ORDER BY time LIMIT 50"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "push": [
+          {
+            "id": "push",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A timeline read is one list lookup, so latency is low and flat.",
+                  "de": "Ein Timeline-Lesen ist ein Listen-Lookup, die Latenz ist niedrig und konstant."
+                },
+                "why": {
+                  "en": "Storage is bounded: 800 post IDs x 8 bytes x 200 million users = 1.28 TB.",
+                  "de": "Der Speicher ist begrenzt: 800 Post-IDs x 8 Byte x 200 Millionen Nutzer = 1,28 TB."
+                }
+              },
+              {
+                "id": "amp",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "5,000 posts per second x 200 followers = 1,000,000 inserts per second of write amplification.",
+                  "de": "5.000 Posts pro Sekunde x 200 Follower = 1.000.000 Inserts pro Sekunde Schreibverstärkung."
+                },
+                "why": {
+                  "en": "Most of those entries belong to users who never open the app that day.",
+                  "de": "Die meisten dieser Einträge gehören Nutzern, die an dem Tag die App nie öffnen."
+                }
+              },
+              {
+                "id": "celeb",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A post from a 50 million follower account needs 500 seconds of the whole pool.",
+                  "de": "Ein Post eines Kontos mit 50 Millionen Followern braucht 500 Sekunden des ganzen Pools."
+                },
+                "why": {
+                  "en": "Followers see it at very different times.",
+                  "de": "Follower sehen ihn zu sehr verschiedenen Zeitpunkten."
+                }
+              },
+              {
+                "id": "cheap",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Writes are cheap, because the work happens at read time.",
+                  "de": "Schreiben ist billig, weil die Arbeit beim Lesen passiert."
+                },
+                "why": {
+                  "en": "That describes fan-out on read. Here the work happens at write time.",
+                  "de": "Das beschreibt Fan-out beim Lesen. Hier passiert die Arbeit beim Schreiben."
+                }
+              }
+            ]
+          }
+        ],
+        "pull": [
+          {
+            "id": "pull",
+            "options": [
+              {
+                "id": "cheapw",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A post is one insert, no matter how many followers the author has.",
+                  "de": "Ein Post ist ein Insert, egal wie viele Follower der Autor hat."
+                },
+                "why": {
+                  "en": "Celebrity posts cost the same as any other.",
+                  "de": "Promi-Posts kosten dasselbe wie jeder andere."
+                }
+              },
+              {
+                "id": "heavy",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "About 23,000 opens per second x 300 followed accounts = roughly 7 million lookups per second.",
+                  "de": "Etwa 23.000 Öffnungen pro Sekunde x 300 gefolgte Konten = rund 7 Millionen Lookups pro Sekunde."
+                },
+                "why": {
+                  "en": "The read path dominates, and read latency depends on the slowest of 300 lookups.",
+                  "de": "Der Lesepfad dominiert, und die Lese-Latenz hängt vom langsamsten von 300 Lookups ab."
+                }
+              },
+              {
+                "id": "tail",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Tail latency grows with the number of followed accounts, because the merge waits for the slowest shard.",
+                  "de": "Die Tail-Latenz wächst mit der Zahl gefolgter Konten, weil der Merge auf den langsamsten Shard wartet."
+                },
+                "why": {
+                  "en": "Cache recent posts per author to flatten it.",
+                  "de": "Cache die neuen Posts pro Autor, um sie zu glätten."
+                }
+              },
+              {
+                "id": "stor",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It needs a stored timeline per user, so storage is the bottleneck.",
+                  "de": "Es braucht eine gespeicherte Timeline pro Nutzer, der Speicher ist also der Engpass."
+                },
+                "why": {
+                  "en": "There is no stored timeline. That belongs to fan-out on write.",
+                  "de": "Es gibt keine gespeicherte Timeline. Das gehört zu Fan-out beim Schreiben."
+                }
+              }
+            ]
+          }
+        ],
+        "hybrid": [
+          {
+            "id": "hybrid",
+            "options": [
+              {
+                "id": "bound",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Write amplification is bounded: no post fans out to more than 100,000 timelines.",
+                  "de": "Die Schreibverstärkung ist begrenzt: Kein Post verteilt sich auf mehr als 100.000 Timelines."
+                },
+                "why": {
+                  "en": "The read merge only adds the few celebrities a user follows.",
+                  "de": "Der Lese-Merge ergänzt nur die wenigen Promis, denen ein Nutzer folgt."
+                }
+              },
+              {
+                "id": "two",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "There are two code paths and a threshold, so an account that crosses 100,000 followers changes path and needs a migration of its recent posts.",
+                  "de": "Es gibt zwei Codepfade und eine Schwelle, ein Konto, das 100.000 Follower überschreitet, wechselt also den Pfad und braucht eine Migration seiner neuen Posts."
+                },
+                "why": {
+                  "en": "Use hysteresis so accounts near the threshold do not flip.",
+                  "de": "Nutze Hysterese, damit Konten nahe der Schwelle nicht hin und her springen."
+                }
+              },
+              {
+                "id": "skip",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Fan-out can skip users inactive for 30 days and build their timeline on their next open.",
+                  "de": "Das Fan-out kann Nutzer überspringen, die 30 Tage inaktiv sind, und baut ihre Timeline beim nächsten Öffnen."
+                },
+                "why": {
+                  "en": "This cuts most of the wasted inserts.",
+                  "de": "Das spart den Großteil der verschwendeten Inserts."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the simplest design, with a single code path.",
+                  "de": "Es ist das einfachste Design mit einem einzigen Codepfad."
+                },
+                "why": {
+                  "en": "It combines both paths, so it is the most complex of the three.",
+                  "de": "Es kombiniert beide Pfade, ist also das komplexeste der drei."
+                }
+              }
+            ]
+          }
+        ],
+        "join": [
+          {
+            "id": "join",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is simple and correct for a small user base.",
+                  "de": "Es ist einfach und korrekt für eine kleine Nutzerbasis."
+                },
+                "why": {
+                  "en": "Start here for a prototype and measure.",
+                  "de": "Starte hier für einen Prototyp und miss."
+                }
+              },
+              {
+                "id": "sort",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every load sorts the posts of 300 authors, and the load grows with each follow.",
+                  "de": "Jedes Laden sortiert die Posts von 300 Autoren, und die Last wächst mit jedem Follow."
+                },
+                "why": {
+                  "en": "Indexes help the lookup, not the merge across authors.",
+                  "de": "Indizes helfen beim Lookup, nicht beim Merge über Autoren."
+                }
+              },
+              {
+                "id": "spof",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The single database serves all reads, so it is both the bottleneck and a single point of failure.",
+                  "de": "Die eine Datenbank bedient alle Lesezugriffe, sie ist also Engpass und Single Point of Failure."
+                },
+                "why": {
+                  "en": "Sharding by author makes the join cross-shard.",
+                  "de": "Sharding nach Autor macht den Join shardübergreifend."
+                }
+              },
+              {
+                "id": "scales",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It scales to 23,000 opens per second with enough indexes.",
+                  "de": "Es skaliert mit genug Indizes auf 23.000 Öffnungen pro Sekunde."
+                },
+                "why": {
+                  "en": "Indexes do not remove the per-request merge of 300 authors.",
+                  "de": "Indizes beseitigen den Merge von 300 Autoren pro Request nicht."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "skip-fanout",
+      "title": {
+        "en": "Skip the queue",
+        "de": "Die Queue umgehen"
+      },
+      "prompt": {
+        "en": "In the hybrid design, posts from accounts above the threshold must not enter the fan-out path. Which component would otherwise receive 50 million inserts for one post? Tap it.",
+        "de": "Im Hybrid-Design dürfen Posts von Konten über der Schwelle nicht in den Fan-out-Pfad. Welche Komponente würde sonst 50 Millionen Inserts für einen Post erhalten? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Hybrid",
+          "de": "Hybrid"
+        },
+        "layers": [
+          [
+            "author"
+          ],
+          [
+            "post"
+          ],
+          [
+            "queue",
+            "posts"
+          ],
+          [
+            "tl"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "author",
+            "label": {
+              "en": "Author",
+              "de": "Autor"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "post",
+            "label": {
+              "en": "Post service",
+              "de": "Post-Dienst"
+            },
+            "kind": "service",
+            "note": {
+              "en": "checks follower count",
+              "de": "prüft Follower-Zahl"
+            }
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Fan-out queue",
+              "de": "Fan-out-Queue"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "only normal accounts",
+              "de": "nur normale Konten"
+            }
+          },
+          {
+            "id": "posts",
+            "label": {
+              "en": "Post store",
+              "de": "Post-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "celebrity posts live here",
+              "de": "Promi-Posts liegen hier"
+            }
+          },
+          {
+            "id": "tl",
+            "label": {
+              "en": "Timeline service",
+              "de": "Timeline-Dienst"
+            },
+            "kind": "service",
+            "note": {
+              "en": "pushed list + celebrities",
+              "de": "Push-Liste + Promis"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "author",
+            "to": "post"
+          },
+          {
+            "from": "post",
+            "to": "queue",
+            "label": {
+              "en": "under 100k followers",
+              "de": "unter 100k Follower"
+            }
+          },
+          {
+            "from": "post",
+            "to": "posts"
+          },
+          {
+            "from": "queue",
+            "to": "tl"
+          },
+          {
+            "from": "posts",
+            "to": "tl",
+            "label": {
+              "en": "pulled at read",
+              "de": "beim Lesen geholt"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "queue",
+          "nodes": [
+            "queue"
+          ],
+          "note": {
+            "en": "The fan-out queue and the workers behind it. Celebrity posts skip it and go only to the post store, where readers pull them at read time.",
+            "de": "Die Fan-out-Queue und die Worker dahinter. Promi-Posts überspringen sie und gehen nur in den Post-Speicher, wo Leser sie beim Lesen holen."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "posts"
+          ],
+          "text": {
+            "en": "The post store receives one write per post, whatever the follower count.",
+            "de": "Der Post-Speicher erhält einen Schreibzugriff pro Post, egal wie viele Follower es gibt."
+          }
+        },
+        {
+          "nodes": [
+            "author"
+          ],
+          "text": {
+            "en": "The author sends one request.",
+            "de": "Der Autor sendet einen Request."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "burst",
+              "correct": true,
+              "text": {
+                "en": "A burst of celebrity posts backs up the fan-out queue and delays everyone's timeline.",
+                "de": "Eine Welle von Promi-Posts staut die Fan-out-Queue und verzögert die Timeline aller."
+              },
+              "why": {
+                "en": "Separate queues by account size and cap the fan-out per job.",
+                "de": "Trenne Queues nach Kontogröße und begrenze das Fan-out pro Job."
+              }
+            },
+            {
+              "id": "delete",
+              "correct": true,
+              "text": {
+                "en": "A deleted post still sits in the stored timelines of its followers.",
+                "de": "Ein gelöschter Post steht weiter in den gespeicherten Timelines seiner Follower."
+              },
+              "why": {
+                "en": "Store only IDs and filter on read against the post store, instead of rewriting millions of lists.",
+                "de": "Speichere nur IDs und filtere beim Lesen gegen den Post-Speicher, statt Millionen Listen umzuschreiben."
+              }
+            },
+            {
+              "id": "lost",
+              "correct": true,
+              "text": {
+                "en": "The timeline cache loses a node.",
+                "de": "Der Timeline-Cache verliert einen Knoten."
+              },
+              "why": {
+                "en": "Rebuild the affected timelines lazily from the post store with the pull path.",
+                "de": "Baue die betroffenen Timelines träge aus dem Post-Speicher mit dem Pull-Pfad neu auf."
+              }
+            },
+            {
+              "id": "dup",
+              "correct": true,
+              "text": {
+                "en": "A fan-out job is retried after a crash.",
+                "de": "Ein Fan-out-Job wird nach einem Absturz wiederholt."
+              },
+              "why": {
+                "en": "Key the entry by post ID in a sorted list, so a second insert changes nothing.",
+                "de": "Schlüssele den Eintrag nach Post-ID in einer sortierten Liste, ein zweiter Insert ändert dann nichts."
+              }
+            },
+            {
+              "id": "noretry",
+              "correct": false,
+              "text": {
+                "en": "Fan-out jobs must never be retried, because duplicates would appear in timelines.",
+                "de": "Fan-out-Jobs dürfen nie wiederholt werden, weil Duplikate in Timelines erscheinen würden."
+              },
+              "why": {
+                "en": "With idempotent inserts a retry is safe, and without retries a crash loses posts.",
+                "de": "Mit idempotenten Inserts ist ein Retry sicher, und ohne Retries verliert ein Absturz Posts."
+              }
+            },
+            {
+              "id": "order",
+              "correct": false,
+              "text": {
+                "en": "Sorting timelines by arrival time at the worker gives the author's order.",
+                "de": "Das Sortieren der Timelines nach Ankunftszeit beim Worker liefert die Reihenfolge des Autors."
+              },
+              "why": {
+                "en": "Workers run in parallel and finish out of order. Sort by post ID or timestamp.",
+                "de": "Worker laufen parallel und enden in beliebiger Reihenfolge. Sortiere nach Post-ID oder Zeitstempel."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about ranking, the follower distribution and the freshness target first. Reads dominate: about 23,000 opens per second against 5,000 posts per second. Pure fan-out on write costs 5,000 x 200 = 1,000,000 inserts per second, and one post from a 50 million follower account needs 500 seconds of a 100,000 inserts per second pool. Pure fan-out on read costs roughly 7 million lookups per second. So I use a hybrid: push for accounts below 100,000 followers into a list of 800 post IDs per user (1.28 TB for 200 million users), skip inactive users, and pull celebrity posts at read time and merge them. Fan-out jobs are idempotent by post ID, queues are split by account size, and deleted posts are filtered on read.",
+        "de": "Ich frage zuerst nach Ranking, der Follower-Verteilung und dem Frische-Ziel. Lesen dominiert: etwa 23.000 Öffnungen pro Sekunde gegen 5.000 Posts pro Sekunde. Reines Fan-out beim Schreiben kostet 5.000 x 200 = 1.000.000 Inserts pro Sekunde, und ein Post eines Kontos mit 50 Millionen Followern braucht 500 Sekunden eines Pools mit 100.000 Inserts pro Sekunde. Reines Fan-out beim Lesen kostet rund 7 Millionen Lookups pro Sekunde. Deshalb nutze ich ein Hybrid: Push für Konten unter 100.000 Followern in eine Liste von 800 Post-IDs pro Nutzer (1,28 TB für 200 Millionen Nutzer), inaktive Nutzer überspringen, und Promi-Posts beim Lesen holen und mischen. Fan-out-Jobs sind idempotent über die Post-ID, Queues sind nach Kontogröße getrennt, und gelöschte Posts werden beim Lesen gefiltert."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: hybrid timeline",
+          "de": "Referenz: Hybrid-Timeline"
+        },
+        "layers": [
+          [
+            "author"
+          ],
+          [
+            "post"
+          ],
+          [
+            "queue",
+            "posts"
+          ],
+          [
+            "tl"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "author",
+            "label": {
+              "en": "Authors",
+              "de": "Autoren"
+            },
+            "kind": "client",
+            "note": {
+              "en": "5,000 posts/s",
+              "de": "5.000 Posts/s"
+            }
+          },
+          {
+            "id": "post",
+            "label": {
+              "en": "Post service",
+              "de": "Post-Dienst"
+            },
+            "kind": "service",
+            "note": {
+              "en": "threshold 100,000",
+              "de": "Schwelle 100.000"
+            }
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Fan-out queue",
+              "de": "Fan-out-Queue"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "1,000,000 inserts/s",
+              "de": "1.000.000 Inserts/s"
+            }
+          },
+          {
+            "id": "posts",
+            "label": {
+              "en": "Post store",
+              "de": "Post-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "celebrity posts",
+              "de": "Promi-Posts"
+            }
+          },
+          {
+            "id": "tl",
+            "label": {
+              "en": "Timeline service",
+              "de": "Timeline-Dienst"
+            },
+            "kind": "service",
+            "note": {
+              "en": "800 IDs per user",
+              "de": "800 IDs pro Nutzer"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "author",
+            "to": "post"
+          },
+          {
+            "from": "post",
+            "to": "queue"
+          },
+          {
+            "from": "post",
+            "to": "posts"
+          },
+          {
+            "from": "queue",
+            "to": "tl"
+          },
+          {
+            "from": "posts",
+            "to": "tl",
+            "label": {
+              "en": "merge at read",
+              "de": "Merge beim Lesen"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

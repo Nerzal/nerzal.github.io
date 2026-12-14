@@ -1,0 +1,1181 @@
+{
+  "id": "notification-service",
+  "track": "system-design",
+  "order": 34,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a notification service",
+    "de": "Entwirf einen Notification-Dienst"
+  },
+  "description": {
+    "en": "Go system design exercise: design a notification service for push, email and SMS with queues per channel, retries with backoff, user preferences, per-user limits and idempotency, and size the workers for a 12 million user campaign.",
+    "de": "Go-System-Design-Übung: Entwirf einen Notification-Dienst für Push, E-Mail und SMS mit Queues pro Kanal, Retries mit Backoff, Nutzerpräferenzen, Limits pro Nutzer und Idempotenz und dimensioniere die Worker für eine Kampagne an 12 Millionen Nutzer."
+  },
+  "intro": {
+    "en": "Several product teams want to send push, email and SMS messages to users: password resets, order updates and marketing campaigns. You build one shared notification service. Campaigns reach up to 12 million users within 10 minutes. Users can mute channels, and marketing messages are capped at 5 per user per day.",
+    "de": "Mehrere Produktteams wollen Push-, E-Mail- und SMS-Nachrichten an Nutzer senden: Passwort-Resets, Bestellupdates und Marketing-Kampagnen. Du baust einen gemeinsamen Notification-Dienst. Kampagnen erreichen bis zu 12 Millionen Nutzer innerhalb von 10 Minuten. Nutzer können Kanäle stummschalten, und Marketing-Nachrichten sind auf 5 pro Nutzer und Tag begrenzt."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "kinds",
+              "correct": true,
+              "text": {
+                "en": "Which channels and which kinds of messages: transactional, such as a password reset, or marketing?",
+                "de": "Welche Kanäle und welche Arten von Nachrichten: transaktional, etwa ein Passwort-Reset, oder Marketing?"
+              },
+              "why": {
+                "en": "Transactional messages need priority and low latency, marketing needs throttling and opt-outs.",
+                "de": "Transaktionale Nachrichten brauchen Priorität und niedrige Latenz, Marketing braucht Drosselung und Opt-outs."
+              }
+            },
+            {
+              "id": "peak",
+              "correct": true,
+              "text": {
+                "en": "What is the biggest burst, for example a campaign to all users?",
+                "de": "Was ist die größte Lastspitze, etwa eine Kampagne an alle Nutzer?"
+              },
+              "why": {
+                "en": "The burst sizes the workers and the queue, not the daily average.",
+                "de": "Die Spitze bestimmt Worker und Queue, nicht der Tagesdurchschnitt."
+              }
+            },
+            {
+              "id": "guarantee",
+              "correct": true,
+              "text": {
+                "en": "Is a duplicate acceptable, or must each notification arrive at most once?",
+                "de": "Ist ein Duplikat akzeptabel, oder muss jede Benachrichtigung höchstens einmal ankommen?"
+              },
+              "why": {
+                "en": "Retries give at-least-once delivery. At-most-once needs a dedupe key.",
+                "de": "Retries ergeben at-least-once-Zustellung. At-most-once braucht einen Dedupe-Key."
+              }
+            },
+            {
+              "id": "prefs",
+              "correct": true,
+              "text": {
+                "en": "Where do user preferences live, and may users mute by channel or time of day?",
+                "de": "Wo liegen Nutzerpräferenzen, und dürfen Nutzer nach Kanal oder Tageszeit stummschalten?"
+              },
+              "why": {
+                "en": "The check happens before sending and decides how much the system drops.",
+                "de": "Die Prüfung erfolgt vor dem Senden und entscheidet, wie viel das System verwirft."
+              }
+            },
+            {
+              "id": "tpl",
+              "correct": false,
+              "text": {
+                "en": "Which template engine renders the email body?",
+                "de": "Welche Template-Engine rendert den E-Mail-Text?"
+              },
+              "why": {
+                "en": "Rendering is a detail inside one worker.",
+                "de": "Rendering ist ein Detail innerhalb eines Workers."
+              }
+            },
+            {
+              "id": "logo",
+              "correct": false,
+              "text": {
+                "en": "What does the unsubscribe button look like?",
+                "de": "Wie sieht der Abmelde-Button aus?"
+              },
+              "why": {
+                "en": "The design is a UI question. The data behind it is the architecture question.",
+                "de": "Das Design ist eine UI-Frage. Die Daten dahinter sind die Architekturfrage."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "A campaign sends a push notification to 12 million users within 10 minutes (600 seconds). One push worker sends 500 notifications per second. How many workers do you need?",
+        "de": "Eine Kampagne sendet eine Push-Benachrichtigung an 12 Millionen Nutzer innerhalb von 10 Minuten (600 Sekunden). Ein Push-Worker sendet 500 Benachrichtigungen pro Sekunde. Wie viele Worker brauchst du?"
+      },
+      "choices": [
+        {
+          "id": "forty",
+          "valid": true,
+          "title": {
+            "en": "40 workers.",
+            "de": "40 Worker."
+          },
+          "body": {
+            "en": "12,000,000 / 600 = 20,000 per s\n20,000 / 500 = 40",
+            "de": "12.000.000 / 600 = 20.000 pro s\n20.000 / 500 = 40"
+          },
+          "explanation": {
+            "en": "Correct. The queue absorbs the burst, so you size workers for the target duration instead of for the instant. The daily average is far lower, and workers scale back down after the campaign.",
+            "de": "Stimmt. Die Queue fängt die Spitze ab, du dimensionierst Worker also nach der Zieldauer statt nach dem Augenblick. Der Tagesdurchschnitt liegt weit darunter, und Worker skalieren nach der Kampagne zurück."
+          }
+        },
+        {
+          "id": "four",
+          "valid": false,
+          "title": {
+            "en": "4 workers.",
+            "de": "4 Worker."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "4 workers send 2,000 per second and need 100 minutes.",
+            "de": "4 Worker senden 2.000 pro Sekunde und brauchen 100 Minuten."
+          }
+        },
+        {
+          "id": "four-h",
+          "valid": false,
+          "title": {
+            "en": "400 workers.",
+            "de": "400 Worker."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "That finishes in 1 minute, ten times faster than needed.",
+            "de": "Das ist in 1 Minute fertig, zehnmal schneller als nötig."
+          }
+        },
+        {
+          "id": "twenty",
+          "valid": false,
+          "title": {
+            "en": "20 workers.",
+            "de": "20 Worker."
+          },
+          "body": {
+            "en": "off by a factor of 2",
+            "de": "um den Faktor 2 daneben"
+          },
+          "explanation": {
+            "en": "20 workers send 10,000 per second and need 20 minutes.",
+            "de": "20 Worker senden 10.000 pro Sekunde und brauchen 20 Minuten."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How does a product event become a delivered notification?",
+        "de": "Wie wird aus einem Produkt-Event eine zugestellte Benachrichtigung?"
+      },
+      "choices": [
+        {
+          "id": "queue",
+          "valid": true,
+          "title": {
+            "en": "A notification API validates the request, checks preferences and limits, and enqueues one job per channel for dedicated workers.",
+            "de": "Eine Notification-API validiert die Anfrage, prüft Präferenzen und Limits und reiht pro Kanal einen Job für eigene Worker ein."
+          },
+          "body": {
+            "en": "api -> prefs check -> queue[channel] -> worker -> provider",
+            "de": "API -> Präferenzprüfung -> Queue[Kanal] -> Worker -> Anbieter"
+          },
+          "explanation": {
+            "en": "Valid. The queue decouples the product from slow providers and absorbs bursts. One queue per channel keeps a slow SMS provider from blocking push.",
+            "de": "Gültig. Die Queue entkoppelt das Produkt von langsamen Anbietern und fängt Spitzen ab. Eine Queue pro Kanal verhindert, dass ein langsamer SMS-Anbieter Push blockiert."
+          },
+          "diagram": {
+            "title": {
+              "en": "Queue per channel",
+              "de": "Queue pro Kanal"
+            },
+            "layers": [
+              [
+                "prod"
+              ],
+              [
+                "api"
+              ],
+              [
+                "prefs",
+                "queue"
+              ],
+              [
+                "workers"
+              ],
+              [
+                "prov"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "prod",
+                "label": {
+                  "en": "Product services",
+                  "de": "Produktdienste"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "send event + user",
+                  "de": "Event + Nutzer senden"
+                }
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Notification API",
+                  "de": "Notification-API"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "validates, dedupes",
+                  "de": "validiert, dedupliziert"
+                }
+              },
+              {
+                "id": "prefs",
+                "label": {
+                  "en": "Preferences + limits",
+                  "de": "Präferenzen + Limits"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "opt-outs, 5 per day",
+                  "de": "Opt-outs, 5 pro Tag"
+                }
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue per channel",
+                  "de": "Queue pro Kanal"
+                },
+                "kind": "queue",
+                "note": {
+                  "en": "push, email, SMS",
+                  "de": "Push, E-Mail, SMS"
+                }
+              },
+              {
+                "id": "workers",
+                "label": {
+                  "en": "Channel workers",
+                  "de": "Kanal-Worker"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "retry with backoff",
+                  "de": "Retry mit Backoff"
+                }
+              },
+              {
+                "id": "prov",
+                "label": {
+                  "en": "Providers",
+                  "de": "Anbieter"
+                },
+                "kind": "external",
+                "note": {
+                  "en": "push, email, SMS gateways",
+                  "de": "Push-, E-Mail-, SMS-Gateways"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "prod",
+                "to": "api"
+              },
+              {
+                "from": "api",
+                "to": "prefs",
+                "label": {
+                  "en": "check",
+                  "de": "prüfen"
+                }
+              },
+              {
+                "from": "api",
+                "to": "queue",
+                "label": {
+                  "en": "enqueue",
+                  "de": "einreihen"
+                }
+              },
+              {
+                "from": "queue",
+                "to": "workers"
+              },
+              {
+                "from": "workers",
+                "to": "prov",
+                "label": {
+                  "en": "send",
+                  "de": "senden"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "outbox",
+          "valid": true,
+          "title": {
+            "en": "The product service writes an outbox row in the same database transaction as its own data, and a relay publishes it to the queue.",
+            "de": "Der Produktdienst schreibt eine Outbox-Zeile in derselben Datenbanktransaktion wie seine eigenen Daten, und ein Relay veröffentlicht sie in die Queue."
+          },
+          "body": {
+            "en": "BEGIN; write order; write outbox; COMMIT",
+            "de": "BEGIN; Order schreiben; Outbox schreiben; COMMIT"
+          },
+          "explanation": {
+            "en": "Valid when a notification must never be lost or sent for a rolled-back change. It feeds the same queue and workers.",
+            "de": "Gültig, wenn eine Benachrichtigung nie verloren gehen oder für eine zurückgerollte Änderung gesendet werden darf. Es speist dieselbe Queue und Worker."
+          },
+          "diagram": {
+            "title": {
+              "en": "Transactional outbox",
+              "de": "Transactional Outbox"
+            },
+            "layers": [
+              [
+                "prod"
+              ],
+              [
+                "db"
+              ],
+              [
+                "relay"
+              ],
+              [
+                "queue"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "prod",
+                "label": {
+                  "en": "Product service",
+                  "de": "Produktdienst"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "one DB transaction",
+                  "de": "eine DB-Transaktion"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Orders + outbox",
+                  "de": "Orders + Outbox"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "event row commits with data",
+                  "de": "Event-Zeile mit Daten"
+                }
+              },
+              {
+                "id": "relay",
+                "label": {
+                  "en": "Outbox relay",
+                  "de": "Outbox-Relay"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "polls unsent rows",
+                  "de": "liest ungesendete Zeilen"
+                }
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Notification queue",
+                  "de": "Notification-Queue"
+                },
+                "kind": "queue"
+              }
+            ],
+            "edges": [
+              {
+                "from": "prod",
+                "to": "db",
+                "label": {
+                  "en": "write both",
+                  "de": "beides schreiben"
+                }
+              },
+              {
+                "from": "db",
+                "to": "relay"
+              },
+              {
+                "from": "relay",
+                "to": "queue",
+                "label": {
+                  "en": "publish, mark sent",
+                  "de": "senden, markieren"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sync",
+          "valid": false,
+          "title": {
+            "en": "The product service calls the SMS, email and push providers directly inside the user's request.",
+            "de": "Der Produktdienst ruft SMS-, E-Mail- und Push-Anbieter direkt im Request des Nutzers auf."
+          },
+          "body": {
+            "en": "for each channel: provider.Send(msg)",
+            "de": "für jeden Kanal: provider.Send(msg)"
+          },
+          "explanation": {
+            "en": "A provider outage or slow answer now slows or fails the user's request, there is no retry after a crash, and bursts hit the providers' rate limits directly.",
+            "de": "Ein Anbieterausfall oder eine langsame Antwort verlangsamt oder bricht nun den Request des Nutzers, nach einem Absturz gibt es keinen Retry, und Spitzen treffen direkt auf die Ratenlimits der Anbieter."
+          },
+          "diagram": {
+            "title": {
+              "en": "Send in the request",
+              "de": "Senden im Request"
+            },
+            "layers": [
+              [
+                "user"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "prov"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "user",
+                "label": {
+                  "en": "User request",
+                  "de": "Nutzer-Request"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "waits for the answer",
+                  "de": "wartet auf Antwort"
+                }
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Product service",
+                  "de": "Produktdienst"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "calls provider inline",
+                  "de": "ruft Anbieter inline auf"
+                }
+              },
+              {
+                "id": "prov",
+                "label": {
+                  "en": "SMS provider",
+                  "de": "SMS-Anbieter"
+                },
+                "kind": "external",
+                "note": {
+                  "en": "slow, rate limited",
+                  "de": "langsam, limitiert"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "user",
+                "to": "svc"
+              },
+              {
+                "from": "svc",
+                "to": "prov",
+                "label": {
+                  "en": "blocks on it",
+                  "de": "blockiert darauf"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "queue": [
+          {
+            "id": "queue",
+            "options": [
+              {
+                "id": "buf",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The queue buffers a burst: 20,000 per second in, 40 workers x 500 per second out, and the product service never waits for providers.",
+                  "de": "Die Queue puffert eine Spitze: 20.000 pro Sekunde rein, 40 Worker x 500 pro Sekunde raus, und der Produktdienst wartet nie auf Anbieter."
+                },
+                "why": {
+                  "en": "Backlog age is the metric to alert on.",
+                  "de": "Das Alter des Backlogs ist die Metrik für Alarme."
+                }
+              },
+              {
+                "id": "retry",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Workers retry failed sends with exponential backoff: waits of 1, 2, 4, 8 and 16 seconds add up to 31 seconds, then the job goes to a dead-letter queue.",
+                  "de": "Worker wiederholen fehlgeschlagene Sendungen mit exponentiellem Backoff: Wartezeiten von 1, 2, 4, 8 und 16 Sekunden ergeben 31 Sekunden, dann landet der Job in einer Dead-Letter-Queue."
+                },
+                "why": {
+                  "en": "Add jitter so retries do not arrive in waves.",
+                  "de": "Füge Jitter hinzu, damit Retries nicht in Wellen kommen."
+                }
+              },
+              {
+                "id": "dup",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Delivery is at least once, so a worker that crashes after sending but before acknowledging sends twice, unless the job carries an idempotency key.",
+                  "de": "Die Zustellung ist at-least-once, ein Worker, der nach dem Senden und vor der Bestätigung abstürzt, sendet also doppelt, sofern der Job keinen Idempotenz-Schlüssel trägt."
+                },
+                "why": {
+                  "en": "Use user ID plus event ID as the key and check it before sending.",
+                  "de": "Nutze Nutzer-ID plus Event-ID als Schlüssel und prüfe ihn vor dem Senden."
+                }
+              },
+              {
+                "id": "once",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Each notification is delivered exactly once.",
+                  "de": "Jede Benachrichtigung wird genau einmal zugestellt."
+                },
+                "why": {
+                  "en": "The provider call and the acknowledgement cannot be atomic, so exactly once is not available.",
+                  "de": "Anbieteraufruf und Bestätigung können nicht atomar sein, exactly once ist also nicht verfügbar."
+                }
+              }
+            ]
+          }
+        ],
+        "outbox": [
+          {
+            "id": "outbox",
+            "options": [
+              {
+                "id": "atomic",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The event exists if and only if the business change committed.",
+                  "de": "Das Event existiert genau dann, wenn die fachliche Änderung committet wurde."
+                },
+                "why": {
+                  "en": "This closes the gap between write and publish.",
+                  "de": "Das schließt die Lücke zwischen Schreiben und Veröffentlichen."
+                }
+              },
+              {
+                "id": "relay",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The relay is another component that can lag, and it publishes at least once, so consumers must dedupe.",
+                  "de": "Das Relay ist eine weitere Komponente, die zurückfallen kann, und es veröffentlicht at-least-once, Konsumenten müssen also deduplizieren."
+                },
+                "why": {
+                  "en": "Alert on the age of the oldest unsent outbox row.",
+                  "de": "Alarmiere auf das Alter der ältesten ungesendeten Outbox-Zeile."
+                }
+              },
+              {
+                "id": "load",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The outbox table adds writes to the product database, and sent rows must be deleted or partitioned away.",
+                  "de": "Die Outbox-Tabelle erzeugt zusätzliche Schreibzugriffe auf die Produktdatenbank, und gesendete Zeilen müssen gelöscht oder wegpartitioniert werden."
+                },
+                "why": {
+                  "en": "A 12 million recipient campaign should not be 12 million outbox rows. Expand recipients later.",
+                  "de": "Eine Kampagne an 12 Millionen Empfänger sollte nicht 12 Millionen Outbox-Zeilen sein. Expandiere Empfänger später."
+                }
+              },
+              {
+                "id": "noqueue",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It removes the need for a queue.",
+                  "de": "Es macht die Queue überflüssig."
+                },
+                "why": {
+                  "en": "The relay still publishes into a queue so workers can scale and retry.",
+                  "de": "Das Relay veröffentlicht weiter in eine Queue, damit Worker skalieren und wiederholen können."
+                }
+              }
+            ]
+          }
+        ],
+        "sync": [
+          {
+            "id": "sync",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It has the fewest parts and is fine for one email per signup.",
+                  "de": "Es hat die wenigsten Teile und passt für eine E-Mail pro Anmeldung."
+                },
+                "why": {
+                  "en": "Even then, move it to a background job once volume grows.",
+                  "de": "Verlagere es auch dann in einen Hintergrund-Job, sobald das Volumen wächst."
+                }
+              },
+              {
+                "id": "block",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The request latency now includes the provider's latency, and its outage fails the user's action.",
+                  "de": "Die Request-Latenz enthält nun die Latenz des Anbieters, und dessen Ausfall lässt die Aktion des Nutzers scheitern."
+                },
+                "why": {
+                  "en": "Notifications are a side effect and should not be able to fail the main flow.",
+                  "de": "Benachrichtigungen sind ein Nebeneffekt und sollten den Hauptablauf nicht scheitern lassen."
+                }
+              },
+              {
+                "id": "burst",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A campaign at 20,000 per second hits the provider's rate limit with no buffer to hold the rest.",
+                  "de": "Eine Kampagne mit 20.000 pro Sekunde trifft das Ratenlimit des Anbieters ohne Puffer für den Rest."
+                },
+                "why": {
+                  "en": "Rejected sends are lost unless the caller retries.",
+                  "de": "Abgewiesene Sendungen gehen verloren, sofern der Aufrufer nicht wiederholt."
+                }
+              },
+              {
+                "id": "retry",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The HTTP client of the product service retries safely, so nothing is lost.",
+                  "de": "Der HTTP-Client des Produktdienstes wiederholt sicher, also geht nichts verloren."
+                },
+                "why": {
+                  "en": "If the service crashes mid-request, nothing remembers the pending notification.",
+                  "de": "Stürzt der Dienst mitten im Request ab, erinnert sich nichts an die offene Benachrichtigung."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "prefs-check",
+      "title": {
+        "en": "Honor opt-outs",
+        "de": "Opt-outs beachten"
+      },
+      "prompt": {
+        "en": "A user muted marketing push and already received 5 notifications today, which is the daily cap. Which component do you ask before enqueueing so the message is dropped early? Tap it.",
+        "de": "Ein Nutzer hat Marketing-Push stummgeschaltet und heute schon 5 Benachrichtigungen erhalten, das Tageslimit. Welche Komponente fragst du vor dem Einreihen, damit die Nachricht früh verworfen wird? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Queue per channel",
+          "de": "Queue pro Kanal"
+        },
+        "layers": [
+          [
+            "prod"
+          ],
+          [
+            "api"
+          ],
+          [
+            "prefs",
+            "queue"
+          ],
+          [
+            "workers"
+          ],
+          [
+            "prov"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "prod",
+            "label": {
+              "en": "Product services",
+              "de": "Produktdienste"
+            },
+            "kind": "client",
+            "note": {
+              "en": "send event + user",
+              "de": "Event + Nutzer senden"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Notification API",
+              "de": "Notification-API"
+            },
+            "kind": "service",
+            "note": {
+              "en": "validates, dedupes",
+              "de": "validiert, dedupliziert"
+            }
+          },
+          {
+            "id": "prefs",
+            "label": {
+              "en": "Preferences + limits",
+              "de": "Präferenzen + Limits"
+            },
+            "kind": "store",
+            "note": {
+              "en": "opt-outs, 5 per day",
+              "de": "Opt-outs, 5 pro Tag"
+            }
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue per channel",
+              "de": "Queue pro Kanal"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "push, email, SMS",
+              "de": "Push, E-Mail, SMS"
+            }
+          },
+          {
+            "id": "workers",
+            "label": {
+              "en": "Channel workers",
+              "de": "Kanal-Worker"
+            },
+            "kind": "service",
+            "note": {
+              "en": "retry with backoff",
+              "de": "Retry mit Backoff"
+            }
+          },
+          {
+            "id": "prov",
+            "label": {
+              "en": "Providers",
+              "de": "Anbieter"
+            },
+            "kind": "external",
+            "note": {
+              "en": "push, email, SMS gateways",
+              "de": "Push-, E-Mail-, SMS-Gateways"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "prod",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "prefs",
+            "label": {
+              "en": "check",
+              "de": "prüfen"
+            }
+          },
+          {
+            "from": "api",
+            "to": "queue",
+            "label": {
+              "en": "enqueue",
+              "de": "einreihen"
+            }
+          },
+          {
+            "from": "queue",
+            "to": "workers"
+          },
+          {
+            "from": "workers",
+            "to": "prov",
+            "label": {
+              "en": "send",
+              "de": "senden"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "prefs",
+          "nodes": [
+            "prefs"
+          ],
+          "note": {
+            "en": "The preferences and limits store. Checking opt-outs, quiet hours and the daily cap before enqueueing keeps dropped messages out of the queue and the workers. Check again at send time for long queues.",
+            "de": "Der Speicher für Präferenzen und Limits. Opt-outs, Ruhezeiten und das Tageslimit vor dem Einreihen zu prüfen hält verworfene Nachrichten aus Queue und Workern heraus. Prüfe bei langen Queues beim Senden erneut."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "prov"
+          ],
+          "text": {
+            "en": "The providers know nothing about your users' opt-outs.",
+            "de": "Die Anbieter wissen nichts über die Opt-outs deiner Nutzer."
+          }
+        },
+        {
+          "nodes": [
+            "workers"
+          ],
+          "text": {
+            "en": "Workers could check, but then dropped messages already cost queue capacity.",
+            "de": "Worker könnten prüfen, aber dann haben verworfene Nachrichten schon Queue-Kapazität gekostet."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "outage",
+              "correct": true,
+              "text": {
+                "en": "A provider is down for an hour.",
+                "de": "Ein Anbieter ist eine Stunde ausgefallen."
+              },
+              "why": {
+                "en": "Back off, keep the jobs queued, and fail over to a second provider for transactional messages. Cap the queue age for time-sensitive ones.",
+                "de": "Weiche mit Backoff aus, halte die Jobs in der Queue und wechsle für transaktionale Nachrichten zu einem zweiten Anbieter. Begrenze das Alter bei zeitkritischen."
+              }
+            },
+            {
+              "id": "poison",
+              "correct": true,
+              "text": {
+                "en": "A job fails every time, for example for an invalid device token.",
+                "de": "Ein Job scheitert jedes Mal, zum Beispiel bei einem ungültigen Geräte-Token."
+              },
+              "why": {
+                "en": "Stop after the retry budget, move it to a dead-letter queue, and remove the invalid token.",
+                "de": "Höre nach dem Retry-Budget auf, verschiebe ihn in eine Dead-Letter-Queue und entferne das ungültige Token."
+              }
+            },
+            {
+              "id": "dupe",
+              "correct": true,
+              "text": {
+                "en": "The same event is published twice by an upstream retry.",
+                "de": "Dasselbe Event wird durch einen Retry im Vorgänger doppelt veröffentlicht."
+              },
+              "why": {
+                "en": "Dedupe on the idempotency key in the notification API.",
+                "de": "Dedupliziere in der Notification-API über den Idempotenz-Schlüssel."
+              }
+            },
+            {
+              "id": "priority",
+              "correct": true,
+              "text": {
+                "en": "A campaign fills the queue and a password reset waits behind it.",
+                "de": "Eine Kampagne füllt die Queue und ein Passwort-Reset wartet dahinter."
+              },
+              "why": {
+                "en": "Use separate queues or priorities for transactional messages.",
+                "de": "Nutze getrennte Queues oder Prioritäten für transaktionale Nachrichten."
+              }
+            },
+            {
+              "id": "fast",
+              "correct": false,
+              "text": {
+                "en": "Retry immediately and without limit, because the provider will recover soon.",
+                "de": "Sofort und unbegrenzt wiederholen, weil sich der Anbieter bald erholt."
+              },
+              "why": {
+                "en": "Immediate retries add load to a struggling provider and can get you blocked.",
+                "de": "Sofortige Retries belasten einen angeschlagenen Anbieter zusätzlich und können zur Sperre führen."
+              }
+            },
+            {
+              "id": "receipt",
+              "correct": false,
+              "text": {
+                "en": "A provider's accepted response proves the user saw the message.",
+                "de": "Eine Akzeptiert-Antwort des Anbieters beweist, dass der Nutzer die Nachricht gesehen hat."
+              },
+              "why": {
+                "en": "It proves the provider took it. Delivery and reading are separate, later signals.",
+                "de": "Sie beweist, dass der Anbieter sie angenommen hat. Zustellung und Lesen sind getrennte, spätere Signale."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about channels, message kinds, burst size and duplicate tolerance first. A campaign to 12 million users in 600 seconds is 20,000 sends per second, and at 500 per worker that needs 40 push workers. Product services call a notification API that validates the request, dedupes on user ID plus event ID, checks preferences, quiet hours and the daily cap of 5, and enqueues one job per channel. Separate queues and priorities keep transactional messages ahead of campaigns, and dedicated workers per channel retry with exponential backoff and jitter (1, 2, 4, 8, 16 seconds, 31 in total), then use a dead-letter queue. Delivery is at least once, so the idempotency key matters, and where the event must survive a rollback I add a transactional outbox. A provider outage keeps jobs queued, and a second provider takes over for transactional messages.",
+        "de": "Ich frage zuerst nach Kanälen, Nachrichtenarten, Spitzengröße und Duplikat-Toleranz. Eine Kampagne an 12 Millionen Nutzer in 600 Sekunden sind 20.000 Sendungen pro Sekunde, und bei 500 pro Worker brauche ich 40 Push-Worker. Produktdienste rufen eine Notification-API auf, die die Anfrage validiert, über Nutzer-ID plus Event-ID dedupliziert, Präferenzen, Ruhezeiten und das Tageslimit von 5 prüft und pro Kanal einen Job einreiht. Getrennte Queues und Prioritäten halten transaktionale Nachrichten vor Kampagnen, und eigene Worker pro Kanal wiederholen mit exponentiellem Backoff und Jitter (1, 2, 4, 8, 16 Sekunden, zusammen 31), danach folgt eine Dead-Letter-Queue. Die Zustellung ist at-least-once, deshalb zählt der Idempotenz-Schlüssel, und wo das Event einen Rollback überleben muss, ergänze ich ein Transactional Outbox. Ein Anbieterausfall hält Jobs in der Queue, und ein zweiter Anbieter übernimmt bei transaktionalen Nachrichten."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: notification service",
+          "de": "Referenz: Notification-Dienst"
+        },
+        "layers": [
+          [
+            "prod"
+          ],
+          [
+            "api"
+          ],
+          [
+            "prefs",
+            "queue"
+          ],
+          [
+            "workers"
+          ],
+          [
+            "prov"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "prod",
+            "label": {
+              "en": "Product services",
+              "de": "Produktdienste"
+            },
+            "kind": "client",
+            "note": {
+              "en": "send event + user",
+              "de": "Event + Nutzer senden"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Notification API",
+              "de": "Notification-API"
+            },
+            "kind": "service",
+            "note": {
+              "en": "validates, dedupes",
+              "de": "validiert, dedupliziert"
+            }
+          },
+          {
+            "id": "prefs",
+            "label": {
+              "en": "Preferences + limits",
+              "de": "Präferenzen + Limits"
+            },
+            "kind": "store",
+            "note": {
+              "en": "opt-outs, 5 per day",
+              "de": "Opt-outs, 5 pro Tag"
+            }
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue per channel",
+              "de": "Queue pro Kanal"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "push, email, SMS",
+              "de": "Push, E-Mail, SMS"
+            }
+          },
+          {
+            "id": "workers",
+            "label": {
+              "en": "Channel workers",
+              "de": "Kanal-Worker"
+            },
+            "kind": "service",
+            "note": {
+              "en": "retry with backoff",
+              "de": "Retry mit Backoff"
+            }
+          },
+          {
+            "id": "prov",
+            "label": {
+              "en": "Providers",
+              "de": "Anbieter"
+            },
+            "kind": "external",
+            "note": {
+              "en": "push, email, SMS gateways",
+              "de": "Push-, E-Mail-, SMS-Gateways"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "prod",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "prefs",
+            "label": {
+              "en": "check",
+              "de": "prüfen"
+            }
+          },
+          {
+            "from": "api",
+            "to": "queue",
+            "label": {
+              "en": "enqueue",
+              "de": "einreihen"
+            }
+          },
+          {
+            "from": "queue",
+            "to": "workers"
+          },
+          {
+            "from": "workers",
+            "to": "prov",
+            "label": {
+              "en": "send",
+              "de": "senden"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

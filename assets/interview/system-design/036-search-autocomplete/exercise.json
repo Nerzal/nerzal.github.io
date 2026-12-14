@@ -1,0 +1,1133 @@
+{
+  "id": "search-autocomplete",
+  "track": "system-design",
+  "order": 36,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design search autocomplete",
+    "de": "Entwirf Autocomplete für die Suche"
+  },
+  "description": {
+    "en": "Go system design exercise: design search autocomplete for 17,400 requests per second at peak and compare precomputed top-k per prefix, an in-memory trie and a SQL LIKE query, with caching and the update pipeline.",
+    "de": "Go-System-Design-Übung: Entwirf Autocomplete für die Suche mit 17.400 Anfragen pro Sekunde zur Spitze und vergleiche vorberechnete Top-k pro Präfix, einen Trie im Speicher und eine SQL-LIKE-Abfrage, mit Caching und Update-Pipeline."
+  },
+  "intro": {
+    "en": "Your team adds autocomplete to the search box of a large site. While the user types, the box shows the 5 most popular matching queries for the current prefix. Suggestions must appear within 100 ms, there are 100 million searches per day with about 5 prefix requests each, and traffic peaks at 3 times the average.",
+    "de": "Dein Team ergänzt Autocomplete im Suchfeld einer großen Website. Während der Nutzer tippt, zeigt das Feld die 5 beliebtesten passenden Anfragen zum aktuellen Präfix. Vorschläge müssen innerhalb von 100 ms erscheinen, es gibt 100 Millionen Suchen pro Tag mit je etwa 5 Präfix-Anfragen, und der Verkehr erreicht das Dreifache des Durchschnitts."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "lat",
+              "correct": true,
+              "text": {
+                "en": "What latency must suggestions meet, for example 100 ms at p99 end to end?",
+                "de": "Welche Latenz müssen Vorschläge erreichen, etwa 100 ms bei p99 Ende zu Ende?"
+              },
+              "why": {
+                "en": "The budget decides whether a network hop to a store per keystroke is affordable.",
+                "de": "Das Budget entscheidet, ob ein Netzwerk-Hop zu einem Speicher pro Tastendruck tragbar ist."
+              }
+            },
+            {
+              "id": "rank",
+              "correct": true,
+              "text": {
+                "en": "How are suggestions ranked: global popularity, recency, or personal history?",
+                "de": "Wie werden Vorschläge gerankt: globale Beliebtheit, Aktualität oder persönlicher Verlauf?"
+              },
+              "why": {
+                "en": "Personalization breaks shared caches. Recency needs a fast update path.",
+                "de": "Personalisierung bricht gemeinsame Caches. Aktualität braucht einen schnellen Update-Pfad."
+              }
+            },
+            {
+              "id": "fresh",
+              "correct": true,
+              "text": {
+                "en": "How fast must a new trending query show up?",
+                "de": "Wie schnell muss eine neue Trendanfrage auftauchen?"
+              },
+              "why": {
+                "en": "Hourly rebuilds and minute-level streaming are different pipelines.",
+                "de": "Stündliche Rebuilds und Streaming im Minutentakt sind verschiedene Pipelines."
+              }
+            },
+            {
+              "id": "filter",
+              "correct": true,
+              "text": {
+                "en": "Which queries must never be suggested?",
+                "de": "Welche Anfragen dürfen nie vorgeschlagen werden?"
+              },
+              "why": {
+                "en": "Offensive or private terms need a blocklist applied at build time.",
+                "de": "Anstößige oder private Begriffe brauchen eine Blockliste beim Bauen."
+              }
+            },
+            {
+              "id": "fuzzy",
+              "correct": false,
+              "text": {
+                "en": "Which spelling of the word autocomplete do we use in the UI?",
+                "de": "Welche Schreibweise von Autocomplete nutzen wir in der Oberfläche?"
+              },
+              "why": {
+                "en": "It has no effect on the design.",
+                "de": "Das hat keinen Einfluss auf das Design."
+              }
+            },
+            {
+              "id": "cdn",
+              "correct": false,
+              "text": {
+                "en": "Which brand of load balancer do we buy?",
+                "de": "Welche Marke von Load Balancer kaufen wir?"
+              },
+              "why": {
+                "en": "The brand does not shape the data structure or the pipeline.",
+                "de": "Die Marke prägt weder Datenstruktur noch Pipeline."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "100 million searches per day, 5 prefix requests per search, a peak of 3 times the average. That is about 17,400 requests per second at peak. Short popular prefixes make an edge cache answer 90 percent of them. How many requests per second reach the prefix store at peak?",
+        "de": "100 Millionen Suchen pro Tag, 5 Präfix-Anfragen pro Suche, eine Spitze vom Dreifachen des Durchschnitts. Das sind etwa 17.400 Anfragen pro Sekunde zur Spitze. Kurze, beliebte Präfixe lassen einen Edge-Cache 90 Prozent davon beantworten. Wie viele Anfragen pro Sekunde erreichen den Präfix-Speicher zur Spitze?"
+      },
+      "choices": [
+        {
+          "id": "tenth",
+          "valid": true,
+          "title": {
+            "en": "About 1,740 requests per second.",
+            "de": "Etwa 1.740 Anfragen pro Sekunde."
+          },
+          "body": {
+            "en": "17,400 x (1 - 0.90) = 1,740",
+            "de": "17.400 x (1 - 0,90) = 1.740"
+          },
+          "explanation": {
+            "en": "Correct. The average is 100,000,000 x 5 / 86,400, about 5,800 per second. The store sees the 10 percent misses, so a modest cluster serves it. The data is small too: 10 million queries x 100 bytes = 1 GB.",
+            "de": "Stimmt. Der Durchschnitt ist 100.000.000 x 5 / 86.400, etwa 5.800 pro Sekunde. Der Speicher sieht die 10 Prozent Misses, ein bescheidener Cluster bedient das. Die Daten sind ebenfalls klein: 10 Millionen Anfragen x 100 Byte = 1 GB."
+          }
+        },
+        {
+          "id": "most",
+          "valid": false,
+          "title": {
+            "en": "About 15,660 requests per second.",
+            "de": "Etwa 15.660 Anfragen pro Sekunde."
+          },
+          "body": {
+            "en": "17,400 x 0.90",
+            "de": "17.400 x 0,90"
+          },
+          "explanation": {
+            "en": "That is the hit traffic. The store only sees the misses.",
+            "de": "Das ist der Treffer-Verkehr. Der Speicher sieht nur die Misses."
+          }
+        },
+        {
+          "id": "hundred",
+          "valid": false,
+          "title": {
+            "en": "About 174 requests per second.",
+            "de": "Etwa 174 Anfragen pro Sekunde."
+          },
+          "body": {
+            "en": "17,400 x 0.01",
+            "de": "17.400 x 0,01"
+          },
+          "explanation": {
+            "en": "That assumes a 99 percent hit rate.",
+            "de": "Das nimmt eine Trefferquote von 99 Prozent an."
+          }
+        },
+        {
+          "id": "half",
+          "valid": false,
+          "title": {
+            "en": "About 8,700 requests per second.",
+            "de": "Etwa 8.700 Anfragen pro Sekunde."
+          },
+          "body": {
+            "en": "17,400 / 2",
+            "de": "17.400 / 2"
+          },
+          "explanation": {
+            "en": "That assumes a 50 percent hit rate.",
+            "de": "Das nimmt eine Trefferquote von 50 Prozent an."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do you serve suggestions for a prefix?",
+        "de": "Wie lieferst du Vorschläge für ein Präfix?"
+      },
+      "choices": [
+        {
+          "id": "topk",
+          "valid": true,
+          "title": {
+            "en": "Precompute the top 5 suggestions for every prefix in a key-value store and refresh them from query logs.",
+            "de": "Die Top 5 Vorschläge für jedes Präfix in einem Key-Value-Speicher vorberechnen und aus Query-Logs aktualisieren."
+          },
+          "body": {
+            "en": "GET prefix:\"how t\" -> [5 suggestions]",
+            "de": "GET prefix:\"how t\" -> [5 Vorschläge]"
+          },
+          "explanation": {
+            "en": "Valid and the usual answer. A lookup is one key read, it caches well, and ranking work happens offline.",
+            "de": "Gültig und die übliche Antwort. Ein Lookup ist ein Key-Lesezugriff, es lässt sich gut cachen, und die Ranking-Arbeit passiert offline."
+          },
+          "diagram": {
+            "title": {
+              "en": "Precomputed top-k per prefix",
+              "de": "Vorberechnete Top-k pro Präfix"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "cache",
+                "kv"
+              ],
+              [
+                "logs",
+                "builder"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Search box",
+                  "de": "Suchfeld"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "debounced by 150 ms",
+                  "de": "150 ms entprellt"
+                }
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Suggest API",
+                  "de": "Suggest-API"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "one lookup per prefix",
+                  "de": "ein Lookup pro Präfix"
+                }
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Edge cache",
+                  "de": "Edge-Cache"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "90% of lookups end here",
+                  "de": "90 % der Lookups enden hier"
+                }
+              },
+              {
+                "id": "kv",
+                "label": {
+                  "en": "Prefix store",
+                  "de": "Präfix-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "prefix to top 5",
+                  "de": "Präfix zu Top 5"
+                }
+              },
+              {
+                "id": "logs",
+                "label": {
+                  "en": "Query logs",
+                  "de": "Query-Logs"
+                },
+                "kind": "queue",
+                "note": {
+                  "en": "every submitted search",
+                  "de": "jede abgesendete Suche"
+                }
+              },
+              {
+                "id": "builder",
+                "label": {
+                  "en": "Top-k builder",
+                  "de": "Top-k-Builder"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "counts, ranks, publishes",
+                  "de": "zählt, rankt, veröffentlicht"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api"
+              },
+              {
+                "from": "api",
+                "to": "cache",
+                "label": {
+                  "en": "lookup",
+                  "de": "Lookup"
+                }
+              },
+              {
+                "from": "cache",
+                "to": "kv",
+                "label": {
+                  "en": "on miss",
+                  "de": "bei Miss"
+                }
+              },
+              {
+                "from": "logs",
+                "to": "builder"
+              },
+              {
+                "from": "builder",
+                "to": "kv",
+                "label": {
+                  "en": "publish new top 5",
+                  "de": "neue Top 5 schreiben"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "trie",
+          "valid": true,
+          "title": {
+            "en": "Keep a trie in memory on the suggest servers, with the top 5 stored at every node.",
+            "de": "Einen Trie im Speicher der Suggest-Server halten, mit den Top 5 an jedem Knoten."
+          },
+          "body": {
+            "en": "node = root; for ch in prefix { node = node.next[ch] }",
+            "de": "node = root; for ch in prefix { node = node.next[ch] }"
+          },
+          "explanation": {
+            "en": "Valid and fastest per lookup, because there is no network hop to a store. The trie must be rebuilt or patched and shipped to every server.",
+            "de": "Gültig und pro Lookup am schnellsten, weil kein Netzwerk-Hop zu einem Speicher nötig ist. Der Trie muss neu gebaut oder gepatcht und an jeden Server verteilt werden."
+          },
+          "diagram": {
+            "title": {
+              "en": "In-memory trie",
+              "de": "Trie im Speicher"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "trie"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Search box",
+                  "de": "Suchfeld"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Suggest servers",
+                  "de": "Suggest-Server"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "route by first letters",
+                  "de": "Routing nach Anfangsbuchstaben"
+                }
+              },
+              {
+                "id": "trie",
+                "label": {
+                  "en": "Trie per server",
+                  "de": "Trie pro Server"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "top 5 cached at each node",
+                  "de": "Top 5 an jedem Knoten"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api"
+              },
+              {
+                "from": "api",
+                "to": "trie",
+                "label": {
+                  "en": "walk the prefix",
+                  "de": "Präfix ablaufen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "like",
+          "valid": false,
+          "title": {
+            "en": "Query a relational table with LIKE 'prefix%' ordered by count on every keystroke.",
+            "de": "Bei jedem Tastendruck eine relationale Tabelle mit LIKE 'präfix%' nach Anzahl sortiert abfragen."
+          },
+          "body": {
+            "en": "SELECT q FROM queries WHERE q LIKE ? ORDER BY n DESC LIMIT 5",
+            "de": "SELECT q FROM queries WHERE q LIKE ? ORDER BY n DESC LIMIT 5"
+          },
+          "explanation": {
+            "en": "A one-letter prefix matches millions of rows that the database must sort before it returns 5. At 17,400 requests per second that cannot meet a 100 ms budget.",
+            "de": "Ein Ein-Buchstaben-Präfix trifft Millionen Zeilen, die die Datenbank sortieren muss, bevor sie 5 liefert. Bei 17.400 Anfragen pro Sekunde hält das kein 100-ms-Budget ein."
+          },
+          "diagram": {
+            "title": {
+              "en": "LIKE query per keystroke",
+              "de": "LIKE-Abfrage pro Tastendruck"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Search box",
+                  "de": "Suchfeld"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "17,400 requests/s",
+                  "de": "17.400 Requests/s"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Relational DB",
+                  "de": "Relationale DB"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "LIKE 'pre%' ORDER BY n",
+                  "de": "LIKE 'pre%' ORDER BY n"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "db",
+                "label": {
+                  "en": "every keystroke",
+                  "de": "jeder Tastendruck"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "topk": [
+          {
+            "id": "topk",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A lookup is one key read and the answer is the same for every user, so an edge cache absorbs 90 percent of the traffic.",
+                  "de": "Ein Lookup ist ein Key-Lesezugriff und die Antwort ist für jeden Nutzer gleich, ein Edge-Cache fängt also 90 Prozent des Verkehrs ab."
+                },
+                "why": {
+                  "en": "Cache by prefix and normalize case and whitespace first.",
+                  "de": "Cache nach Präfix und normalisiere vorher Groß-/Kleinschreibung und Leerzeichen."
+                }
+              },
+              {
+                "id": "space",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every prefix is a key, so storage grows with the number of distinct prefixes. Limit the prefix length and drop prefixes below a query count.",
+                  "de": "Jedes Präfix ist ein Key, der Speicher wächst also mit der Zahl verschiedener Präfixe. Begrenze die Präfixlänge und verwirf Präfixe unter einer Anfragezahl."
+                },
+                "why": {
+                  "en": "A 2-word query shares prefixes with thousands of others.",
+                  "de": "Eine Anfrage aus 2 Wörtern teilt Präfixe mit Tausenden anderer."
+                }
+              },
+              {
+                "id": "stale",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Suggestions are as fresh as the last build, so trending queries need a faster path next to the batch.",
+                  "de": "Vorschläge sind so frisch wie der letzte Build, Trendanfragen brauchen also neben dem Batch einen schnelleren Pfad."
+                },
+                "why": {
+                  "en": "Merge a small streaming top list into the batch result.",
+                  "de": "Mische eine kleine Streaming-Topliste in das Batch-Ergebnis."
+                }
+              },
+              {
+                "id": "live",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A new query appears in suggestions the second it is typed.",
+                  "de": "Eine neue Anfrage erscheint in den Vorschlägen in der Sekunde, in der sie getippt wird."
+                },
+                "why": {
+                  "en": "Suggestions come from the last published build, not from live traffic.",
+                  "de": "Vorschläge stammen vom zuletzt veröffentlichten Build, nicht vom Live-Verkehr."
+                }
+              }
+            ]
+          }
+        ],
+        "trie": [
+          {
+            "id": "trie",
+            "options": [
+              {
+                "id": "speed",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A lookup walks at most as many nodes as the prefix has characters, with the top 5 already stored in the node, and needs no hop to a store.",
+                  "de": "Ein Lookup läuft höchstens so viele Knoten ab, wie das Präfix Zeichen hat, die Top 5 liegen schon im Knoten, und es braucht keinen Hop zu einem Speicher."
+                },
+                "why": {
+                  "en": "Latency is microseconds on the server.",
+                  "de": "Die Latenz liegt auf dem Server im Mikrosekundenbereich."
+                }
+              },
+              {
+                "id": "ship",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Updating means building a new trie and swapping it in on every server, so the update path is slower than a key-value write.",
+                  "de": "Aktualisieren heißt, einen neuen Trie zu bauen und auf jedem Server auszutauschen, der Update-Pfad ist also langsamer als ein Key-Value-Schreibzugriff."
+                },
+                "why": {
+                  "en": "Build once, publish a snapshot, swap atomically.",
+                  "de": "Einmal bauen, Snapshot veröffentlichen, atomar austauschen."
+                }
+              },
+              {
+                "id": "mem",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The trie must fit in memory on each replica, and 10 million queries x 100 bytes = 1 GB does, but a much larger corpus needs sharding by prefix.",
+                  "de": "Der Trie muss in den Speicher jedes Replikas passen, 10 Millionen Anfragen x 100 Byte = 1 GB passen, ein viel größerer Korpus braucht aber Sharding nach Präfix."
+                },
+                "why": {
+                  "en": "Shard by the first one or two letters, and watch the hot letters.",
+                  "de": "Shard nach den ersten ein bis zwei Buchstaben und beachte die heißen Buchstaben."
+                }
+              },
+              {
+                "id": "nobuild",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no offline pipeline, because the trie updates itself from searches.",
+                  "de": "Es braucht keine Offline-Pipeline, weil sich der Trie aus Suchen selbst aktualisiert."
+                },
+                "why": {
+                  "en": "Counting and ranking still happen in a pipeline.",
+                  "de": "Zählen und Ranken passieren weiterhin in einer Pipeline."
+                }
+              }
+            ]
+          }
+        ],
+        "like": [
+          {
+            "id": "like",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is trivial to build and correct for a small catalog.",
+                  "de": "Es ist trivial zu bauen und korrekt für einen kleinen Katalog."
+                },
+                "why": {
+                  "en": "An index on the column helps a prefix scan, not the sort over millions of matches.",
+                  "de": "Ein Index auf der Spalte hilft dem Präfix-Scan, nicht der Sortierung über Millionen Treffer."
+                }
+              },
+              {
+                "id": "short",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Short prefixes match the most rows and are exactly the most frequent requests.",
+                  "de": "Kurze Präfixe treffen die meisten Zeilen und sind genau die häufigsten Anfragen."
+                },
+                "why": {
+                  "en": "The worst case is also the common case.",
+                  "de": "Der schlimmste Fall ist auch der häufige Fall."
+                }
+              },
+              {
+                "id": "load",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "17,400 queries per second go to the primary database, and every keystroke is a request.",
+                  "de": "17.400 Abfragen pro Sekunde gehen an die Primär-Datenbank, und jeder Tastendruck ist ein Request."
+                },
+                "why": {
+                  "en": "This also competes with the transactional workload.",
+                  "de": "Das konkurriert zudem mit der transaktionalen Last."
+                }
+              },
+              {
+                "id": "cache",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A cache in front fixes it, because every user types a unique prefix.",
+                  "de": "Ein Cache davor löst es, weil jeder Nutzer ein einzigartiges Präfix tippt."
+                },
+                "why": {
+                  "en": "Short prefixes repeat across users, but the misses still run the full query.",
+                  "de": "Kurze Präfixe wiederholen sich über Nutzer, aber die Misses führen weiter die volle Abfrage aus."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "builder",
+      "title": {
+        "en": "Keep ranking off the request path",
+        "de": "Ranking vom Request-Pfad fernhalten"
+      },
+      "prompt": {
+        "en": "Counting queries and recomputing the top 5 per prefix is heavy work. Which component does it so the suggest API never has to? Tap it.",
+        "de": "Anfragen zu zählen und die Top 5 pro Präfix neu zu berechnen ist schwere Arbeit. Welche Komponente übernimmt sie, damit die Suggest-API es nie muss? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Precomputed top-k per prefix",
+          "de": "Vorberechnete Top-k pro Präfix"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "api"
+          ],
+          [
+            "cache",
+            "kv"
+          ],
+          [
+            "logs",
+            "builder"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Search box",
+              "de": "Suchfeld"
+            },
+            "kind": "client",
+            "note": {
+              "en": "debounced by 150 ms",
+              "de": "150 ms entprellt"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Suggest API",
+              "de": "Suggest-API"
+            },
+            "kind": "service",
+            "note": {
+              "en": "one lookup per prefix",
+              "de": "ein Lookup pro Präfix"
+            }
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Edge cache",
+              "de": "Edge-Cache"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "90% of lookups end here",
+              "de": "90 % der Lookups enden hier"
+            }
+          },
+          {
+            "id": "kv",
+            "label": {
+              "en": "Prefix store",
+              "de": "Präfix-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "prefix to top 5",
+              "de": "Präfix zu Top 5"
+            }
+          },
+          {
+            "id": "logs",
+            "label": {
+              "en": "Query logs",
+              "de": "Query-Logs"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "every submitted search",
+              "de": "jede abgesendete Suche"
+            }
+          },
+          {
+            "id": "builder",
+            "label": {
+              "en": "Top-k builder",
+              "de": "Top-k-Builder"
+            },
+            "kind": "service",
+            "note": {
+              "en": "counts, ranks, publishes",
+              "de": "zählt, rankt, veröffentlicht"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "cache",
+            "label": {
+              "en": "lookup",
+              "de": "Lookup"
+            }
+          },
+          {
+            "from": "cache",
+            "to": "kv",
+            "label": {
+              "en": "on miss",
+              "de": "bei Miss"
+            }
+          },
+          {
+            "from": "logs",
+            "to": "builder"
+          },
+          {
+            "from": "builder",
+            "to": "kv",
+            "label": {
+              "en": "publish new top 5",
+              "de": "neue Top 5 schreiben"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "builder",
+          "nodes": [
+            "builder"
+          ],
+          "note": {
+            "en": "The top-k builder. It reads the query logs, counts with a time decay, applies the blocklist and publishes new top-5 lists per prefix. The read path stays a plain key lookup.",
+            "de": "Der Top-k-Builder. Er liest die Query-Logs, zählt mit Zeitabklingen, wendet die Blockliste an und veröffentlicht neue Top-5-Listen pro Präfix. Der Lesepfad bleibt ein einfacher Key-Lookup."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "kv"
+          ],
+          "text": {
+            "en": "The store only holds the published result and serves reads.",
+            "de": "Der Speicher hält nur das veröffentlichte Ergebnis und bedient Lesezugriffe."
+          }
+        },
+        {
+          "nodes": [
+            "api"
+          ],
+          "text": {
+            "en": "The API should stay a thin lookup layer.",
+            "de": "Die API sollte eine dünne Lookup-Schicht bleiben."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "typing",
+              "correct": true,
+              "text": {
+                "en": "A fast typist sends a request per keystroke and old answers arrive after new ones.",
+                "de": "Ein schneller Tipper sendet pro Tastendruck einen Request, und alte Antworten kommen nach neuen an."
+              },
+              "why": {
+                "en": "Debounce by about 150 ms, cancel in-flight requests and ignore responses for an outdated prefix.",
+                "de": "Entprelle um etwa 150 ms, brich laufende Requests ab und ignoriere Antworten für ein veraltetes Präfix."
+              }
+            },
+            {
+              "id": "bad",
+              "correct": true,
+              "text": {
+                "en": "A harmful or private query becomes popular and is suggested to everyone.",
+                "de": "Eine schädliche oder private Anfrage wird beliebt und allen vorgeschlagen."
+              },
+              "why": {
+                "en": "Apply a blocklist and a minimum number of distinct users before a query becomes a suggestion.",
+                "de": "Wende eine Blockliste und eine Mindestzahl verschiedener Nutzer an, bevor eine Anfrage zum Vorschlag wird."
+              }
+            },
+            {
+              "id": "build",
+              "correct": true,
+              "text": {
+                "en": "The builder is late or fails, and the data ages.",
+                "de": "Der Builder kommt zu spät oder fällt aus, und die Daten altern."
+              },
+              "why": {
+                "en": "Keep serving the last good snapshot and alert on its age. Never publish a partial build.",
+                "de": "Liefere weiter den letzten guten Snapshot und alarmiere auf sein Alter. Veröffentliche nie einen unvollständigen Build."
+              }
+            },
+            {
+              "id": "hot",
+              "correct": true,
+              "text": {
+                "en": "A news event makes one prefix spike far above the average.",
+                "de": "Ein Nachrichtenereignis lässt ein Präfix weit über den Durchschnitt springen."
+              },
+              "why": {
+                "en": "Edge caches absorb it, and a short TTL keeps the list fresh enough.",
+                "de": "Edge-Caches fangen es ab, und eine kurze TTL hält die Liste frisch genug."
+              }
+            },
+            {
+              "id": "every",
+              "correct": false,
+              "text": {
+                "en": "Count every keystroke as a query for ranking.",
+                "de": "Jeden Tastendruck als Anfrage fürs Ranking zählen."
+              },
+              "why": {
+                "en": "That counts abandoned prefixes. Count submitted searches.",
+                "de": "Das zählt abgebrochene Präfixe. Zähle abgesendete Suchen."
+              }
+            },
+            {
+              "id": "cache",
+              "correct": false,
+              "text": {
+                "en": "Cache with a TTL of one day, so trending queries always appear instantly.",
+                "de": "Mit einer TTL von einem Tag cachen, damit Trendanfragen immer sofort erscheinen."
+              },
+              "why": {
+                "en": "A day-long TTL does the opposite and freezes the list.",
+                "de": "Eine TTL von einem Tag bewirkt das Gegenteil und friert die Liste ein."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about the latency budget, ranking, freshness and blocked terms first. At 100 million searches per day with 5 prefix requests each, the average is about 5,800 and the peak about 17,400 requests per second. An edge cache with a 90 percent hit rate leaves about 1,740 per second for the store. I precompute the top 5 per prefix in a key-value store, so a lookup is one key read, and a builder reads query logs, counts submitted searches with time decay, applies the blocklist and publishes new lists. An in-memory trie with top 5 at each node is the alternative when the corpus fits (10 million queries x 100 bytes = 1 GB). The client debounces by 150 ms and drops stale responses, trending queries get a short streaming path, and the last good snapshot keeps serving if a build fails.",
+        "de": "Ich frage zuerst nach dem Latenzbudget, Ranking, Aktualität und gesperrten Begriffen. Bei 100 Millionen Suchen pro Tag mit je 5 Präfix-Anfragen liegt der Durchschnitt bei etwa 5.800 und die Spitze bei etwa 17.400 Anfragen pro Sekunde. Ein Edge-Cache mit 90 Prozent Trefferquote lässt etwa 1.740 pro Sekunde für den Speicher übrig. Ich berechne die Top 5 pro Präfix in einem Key-Value-Speicher vor, ein Lookup ist also ein Key-Lesezugriff, und ein Builder liest Query-Logs, zählt abgesendete Suchen mit Zeitabklingen, wendet die Blockliste an und veröffentlicht neue Listen. Ein Trie im Speicher mit Top 5 an jedem Knoten ist die Alternative, wenn der Korpus passt (10 Millionen Anfragen x 100 Byte = 1 GB). Der Client entprellt um 150 ms und verwirft veraltete Antworten, Trendanfragen bekommen einen kurzen Streaming-Pfad, und der letzte gute Snapshot liefert weiter, wenn ein Build scheitert."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: autocomplete",
+          "de": "Referenz: Autocomplete"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "api"
+          ],
+          [
+            "cache",
+            "kv"
+          ],
+          [
+            "logs",
+            "builder"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Search box",
+              "de": "Suchfeld"
+            },
+            "kind": "client",
+            "note": {
+              "en": "debounced by 150 ms",
+              "de": "150 ms entprellt"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Suggest API",
+              "de": "Suggest-API"
+            },
+            "kind": "service",
+            "note": {
+              "en": "one lookup per prefix",
+              "de": "ein Lookup pro Präfix"
+            }
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Edge cache",
+              "de": "Edge-Cache"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "90% of lookups end here",
+              "de": "90 % der Lookups enden hier"
+            }
+          },
+          {
+            "id": "kv",
+            "label": {
+              "en": "Prefix store",
+              "de": "Präfix-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "prefix to top 5",
+              "de": "Präfix zu Top 5"
+            }
+          },
+          {
+            "id": "logs",
+            "label": {
+              "en": "Query logs",
+              "de": "Query-Logs"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "every submitted search",
+              "de": "jede abgesendete Suche"
+            }
+          },
+          {
+            "id": "builder",
+            "label": {
+              "en": "Top-k builder",
+              "de": "Top-k-Builder"
+            },
+            "kind": "service",
+            "note": {
+              "en": "counts, ranks, publishes",
+              "de": "zählt, rankt, veröffentlicht"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "cache",
+            "label": {
+              "en": "lookup",
+              "de": "Lookup"
+            }
+          },
+          {
+            "from": "cache",
+            "to": "kv",
+            "label": {
+              "en": "on miss",
+              "de": "bei Miss"
+            }
+          },
+          {
+            "from": "logs",
+            "to": "builder"
+          },
+          {
+            "from": "builder",
+            "to": "kv",
+            "label": {
+              "en": "publish new top 5",
+              "de": "neue Top 5 schreiben"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1241 @@
+{
+  "id": "file-sync",
+  "track": "system-design",
+  "order": 35,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a file sync service",
+    "de": "Entwirf einen Datei-Sync-Dienst"
+  },
+  "description": {
+    "en": "Go system design exercise: design a Dropbox-like file sync with content-defined chunking, SHA-256 deduplication, a metadata database separate from the blob store, resumable uploads and conflict copies.",
+    "de": "Go-System-Design-Übung: Entwirf einen Dropbox-ähnlichen Datei-Sync mit Content-defined Chunking, SHA-256-Deduplizierung, einer Metadaten-Datenbank getrennt vom Blob-Speicher, fortsetzbaren Uploads und Konfliktkopien."
+  },
+  "intro": {
+    "en": "Your team builds a file sync service. A desktop client watches a folder and keeps it identical on all of a user's devices. Files range from small documents to disk images of several GiB, users edit on laptops that go offline, and links to files can be shared with other users. Syncing a small edit should not re-upload the whole file.",
+    "de": "Dein Team baut einen Datei-Sync-Dienst. Ein Desktop-Client beobachtet einen Ordner und hält ihn auf allen Geräten eines Nutzers identisch. Dateien reichen von kleinen Dokumenten bis zu Disk-Images von mehreren GiB, Nutzer arbeiten auf Laptops, die offline gehen, und Links auf Dateien lassen sich mit anderen Nutzern teilen. Das Synchronisieren einer kleinen Änderung soll nicht die ganze Datei erneut hochladen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "conflict",
+              "correct": true,
+              "text": {
+                "en": "What happens when two devices edit the same file offline?",
+                "de": "Was passiert, wenn zwei Geräte dieselbe Datei offline bearbeiten?"
+              },
+              "why": {
+                "en": "This decides between last-writer-wins, a conflict copy and merging.",
+                "de": "Das entscheidet zwischen Last-Writer-Wins, einer Konfliktkopie und Zusammenführen."
+              }
+            },
+            {
+              "id": "size",
+              "correct": true,
+              "text": {
+                "en": "What are typical and maximum file sizes, and how often do large files change?",
+                "de": "Wie groß sind typische und maximale Dateien, und wie oft ändern sich große Dateien?"
+              },
+              "why": {
+                "en": "Large files that change often reward chunking, small files do not.",
+                "de": "Große Dateien, die sich oft ändern, belohnen Chunking, kleine nicht."
+              }
+            },
+            {
+              "id": "share",
+              "correct": true,
+              "text": {
+                "en": "Is data shared between users, and is deduplication allowed across accounts?",
+                "de": "Werden Daten zwischen Nutzern geteilt, und ist Deduplizierung über Konten hinweg erlaubt?"
+              },
+              "why": {
+                "en": "Cross-account dedup saves space and leaks whether someone else has a file.",
+                "de": "Dedup über Konten spart Platz und verrät, ob jemand anderes eine Datei hat."
+              }
+            },
+            {
+              "id": "history",
+              "correct": true,
+              "text": {
+                "en": "How many versions are kept, and for how long?",
+                "de": "Wie viele Versionen werden behalten, und wie lange?"
+              },
+              "why": {
+                "en": "Versions decide how long chunks stay referenced.",
+                "de": "Versionen entscheiden, wie lange Chunks referenziert bleiben."
+              }
+            },
+            {
+              "id": "icons",
+              "correct": false,
+              "text": {
+                "en": "Which icon theme should the sync status overlay use?",
+                "de": "Welches Icon-Thema soll die Sync-Statusanzeige nutzen?"
+              },
+              "why": {
+                "en": "It has no effect on the sync design.",
+                "de": "Das hat keinen Einfluss auf das Sync-Design."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Should the client be written in Go or Rust?",
+                "de": "Soll der Client in Go oder Rust geschrieben werden?"
+              },
+              "why": {
+                "en": "Both can implement the same protocol.",
+                "de": "Beide können dasselbe Protokoll umsetzen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "A client splits files into fixed 4 MiB chunks and uploads only chunks whose hash is new. A user inserts a single byte at the start of a 1 GiB file (1,024 MiB). How much does the client upload?",
+        "de": "Ein Client teilt Dateien in feste 4-MiB-Chunks und lädt nur Chunks mit neuem Hash hoch. Ein Nutzer fügt am Anfang einer 1-GiB-Datei (1.024 MiB) ein einzelnes Byte ein. Wie viel lädt der Client hoch?"
+      },
+      "choices": [
+        {
+          "id": "all",
+          "valid": true,
+          "title": {
+            "en": "About 1 GiB, all 256 chunks.",
+            "de": "Rund 1 GiB, alle 256 Chunks."
+          },
+          "body": {
+            "en": "1,024 MiB / 4 MiB = 256 chunks",
+            "de": "1.024 MiB / 4 MiB = 256 Chunks"
+          },
+          "explanation": {
+            "en": "Correct. The insert shifts every later byte by one, so every fixed boundary cuts different data and every hash changes. Content-defined chunking sets boundaries from the data itself, so an insert changes only the chunk around it and the rest keeps its hash.",
+            "de": "Stimmt. Das Einfügen verschiebt jedes spätere Byte um eins, jede feste Grenze schneidet andere Daten, und jeder Hash ändert sich. Content-defined Chunking setzt Grenzen aus den Daten selbst, ein Einfügen ändert nur den Chunk darum, der Rest behält seinen Hash."
+          }
+        },
+        {
+          "id": "one",
+          "valid": false,
+          "title": {
+            "en": "4 MiB, one chunk.",
+            "de": "4 MiB, ein Chunk."
+          },
+          "body": {
+            "en": "this holds for an overwrite, not an insert",
+            "de": "das gilt für Überschreiben, nicht für Einfügen"
+          },
+          "explanation": {
+            "en": "Changing a byte in place affects one chunk. Inserting moves all later bytes.",
+            "de": "Ein Byte an Ort und Stelle zu ändern betrifft einen Chunk. Einfügen verschiebt alle späteren Bytes."
+          }
+        },
+        {
+          "id": "two",
+          "valid": false,
+          "title": {
+            "en": "8 MiB, two chunks.",
+            "de": "8 MiB, zwei Chunks."
+          },
+          "body": {
+            "en": "this is what content-defined chunking approaches",
+            "de": "das erreicht Content-defined Chunking ungefähr"
+          },
+          "explanation": {
+            "en": "Fixed boundaries cannot absorb a shift.",
+            "de": "Feste Grenzen können eine Verschiebung nicht auffangen."
+          }
+        },
+        {
+          "id": "byte",
+          "valid": false,
+          "title": {
+            "en": "1 byte.",
+            "de": "1 Byte."
+          },
+          "body": {
+            "en": "this needs a binary delta",
+            "de": "das braucht ein binäres Delta"
+          },
+          "explanation": {
+            "en": "Chunk-level sync sends whole chunks, not byte deltas.",
+            "de": "Chunk-Sync sendet ganze Chunks, keine Byte-Deltas."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How does a client sync a changed file?",
+        "de": "Wie synchronisiert ein Client eine geänderte Datei?"
+      },
+      "choices": [
+        {
+          "id": "cdc",
+          "valid": true,
+          "title": {
+            "en": "Split the file into content-defined chunks, hash each with SHA-256, upload only the chunks the server lacks, then commit a manifest of hashes.",
+            "de": "Die Datei in Content-defined Chunks teilen, jeden mit SHA-256 hashen, nur die dem Server fehlenden hochladen und dann ein Manifest der Hashes committen."
+          },
+          "body": {
+            "en": "chunks = split(file); missing = api.Missing(hashes)",
+            "de": "chunks = split(file); missing = api.Missing(hashes)"
+          },
+          "explanation": {
+            "en": "Valid and the standard answer. Edits and inserts change few chunks, identical chunks are stored once, and an interrupted upload resumes by asking again which chunks are missing.",
+            "de": "Gültig und die Standardantwort. Änderungen und Einfügungen betreffen wenige Chunks, identische Chunks werden einmal gespeichert, und ein unterbrochener Upload setzt fort, indem er erneut fragt, welche Chunks fehlen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Chunked sync",
+              "de": "Chunk-Sync"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "meta",
+                "blob"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Desktop client",
+                  "de": "Desktop-Client"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "hash + upload missing",
+                  "de": "hashen + Fehlendes hochladen"
+                }
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Sync API",
+                  "de": "Sync-API"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "returns missing hashes",
+                  "de": "liefert fehlende Hashes"
+                }
+              },
+              {
+                "id": "meta",
+                "label": {
+                  "en": "Metadata DB",
+                  "de": "Metadaten-DB"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "file tree, manifests, versions",
+                  "de": "Dateibaum, Manifeste, Versionen"
+                }
+              },
+              {
+                "id": "blob",
+                "label": {
+                  "en": "Blob store",
+                  "de": "Blob-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "chunks by hash",
+                  "de": "Chunks nach Hash"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "which hashes are new?",
+                  "de": "welche Hashes sind neu?"
+                }
+              },
+              {
+                "from": "api",
+                "to": "meta",
+                "label": {
+                  "en": "check, then commit",
+                  "de": "prüfen, dann committen"
+                }
+              },
+              {
+                "from": "api",
+                "to": "blob",
+                "label": {
+                  "en": "presigned upload URLs",
+                  "de": "vorsignierte Upload-URLs"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "fixed",
+          "valid": true,
+          "title": {
+            "en": "Same protocol with fixed 4 MiB chunks.",
+            "de": "Dasselbe Protokoll mit festen 4-MiB-Chunks."
+          },
+          "body": {
+            "en": "chunk i = bytes [i*4MiB, (i+1)*4MiB)",
+            "de": "Chunk i = Bytes [i*4MiB, (i+1)*4MiB)"
+          },
+          "explanation": {
+            "en": "Valid and simpler. It works well for files that change in place, such as databases and disk images, and poorly for inserts.",
+            "de": "Gültig und einfacher. Es funktioniert gut für Dateien, die sich an Ort und Stelle ändern, etwa Datenbanken und Disk-Images, und schlecht bei Einfügungen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Fixed-size chunks",
+              "de": "Chunks fester Größe"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "meta",
+                "blob"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Desktop client",
+                  "de": "Desktop-Client"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "cut every 4 MiB",
+                  "de": "alle 4 MiB schneiden"
+                }
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Sync API",
+                  "de": "Sync-API"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "returns missing hashes",
+                  "de": "liefert fehlende Hashes"
+                }
+              },
+              {
+                "id": "meta",
+                "label": {
+                  "en": "Metadata DB",
+                  "de": "Metadaten-DB"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "file tree, manifests, versions",
+                  "de": "Dateibaum, Manifeste, Versionen"
+                }
+              },
+              {
+                "id": "blob",
+                "label": {
+                  "en": "Blob store",
+                  "de": "Blob-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "chunks by hash",
+                  "de": "Chunks nach Hash"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "which hashes are new?",
+                  "de": "welche Hashes sind neu?"
+                }
+              },
+              {
+                "from": "api",
+                "to": "meta",
+                "label": {
+                  "en": "check, then commit",
+                  "de": "prüfen, dann committen"
+                }
+              },
+              {
+                "from": "api",
+                "to": "blob",
+                "label": {
+                  "en": "presigned upload URLs",
+                  "de": "vorsignierte Upload-URLs"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "whole",
+          "valid": false,
+          "title": {
+            "en": "Upload the whole file as a new object on every change.",
+            "de": "Bei jeder Änderung die ganze Datei als neues Objekt hochladen."
+          },
+          "body": {
+            "en": "PUT /files/{id}/versions/{n}",
+            "de": "PUT /files/{id}/versions/{n}"
+          },
+          "explanation": {
+            "en": "A 1-byte change of a 1 GiB file uploads 1 GiB, nothing is deduplicated, and a dropped connection restarts the transfer from zero.",
+            "de": "Eine Änderung von 1 Byte an einer 1-GiB-Datei lädt 1 GiB hoch, nichts wird dedupliziert, und eine unterbrochene Verbindung startet die Übertragung bei null."
+          },
+          "diagram": {
+            "title": {
+              "en": "Whole-file upload",
+              "de": "Upload ganzer Dateien"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "blob"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Desktop client",
+                  "de": "Desktop-Client"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "1 byte changed",
+                  "de": "1 Byte geändert"
+                }
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Sync API",
+                  "de": "Sync-API"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "blob",
+                "label": {
+                  "en": "Blob store",
+                  "de": "Blob-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "one object per version",
+                  "de": "ein Objekt pro Version"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "uploads all 1 GiB",
+                  "de": "lädt alle 1 GiB hoch"
+                }
+              },
+              {
+                "from": "api",
+                "to": "blob"
+              }
+            ]
+          }
+        },
+        {
+          "id": "db",
+          "valid": false,
+          "title": {
+            "en": "Store the 4 MiB chunks as rows in the same database as the file metadata.",
+            "de": "Die 4-MiB-Chunks als Zeilen in derselben Datenbank wie die Dateimetadaten speichern."
+          },
+          "body": {
+            "en": "INSERT INTO chunks(hash, data BLOB)",
+            "de": "INSERT INTO chunks(hash, data BLOB)"
+          },
+          "explanation": {
+            "en": "Metadata needs small transactional rows and blobs need cheap bulk storage. Mixing them bloats the database, its backups and its cache.",
+            "de": "Metadaten brauchen kleine transaktionale Zeilen, Blobs billigen Massenspeicher. Beides zu mischen bläht Datenbank, Backups und Cache auf."
+          },
+          "diagram": {
+            "title": {
+              "en": "Chunks in the database",
+              "de": "Chunks in der Datenbank"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Desktop client",
+                  "de": "Desktop-Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Sync API",
+                  "de": "Sync-API"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "One database",
+                  "de": "Eine Datenbank"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "metadata and 4 MiB blobs",
+                  "de": "Metadaten und 4-MiB-Blobs"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "chunks + manifest",
+                  "de": "Chunks + Manifest"
+                }
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "label": {
+                  "en": "rows of 4 MiB",
+                  "de": "Zeilen zu 4 MiB"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "cdc": [
+          {
+            "id": "cdc",
+            "options": [
+              {
+                "id": "delta",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "An insert changes about one or two chunks instead of all 256.",
+                  "de": "Ein Einfügen ändert etwa ein bis zwei Chunks statt aller 256."
+                },
+                "why": {
+                  "en": "Boundaries come from a rolling hash over a small window of content.",
+                  "de": "Grenzen stammen aus einem Rolling Hash über ein kleines Inhaltsfenster."
+                }
+              },
+              {
+                "id": "manifest",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A 1 GiB file needs a manifest of 256 hashes x 32 bytes = 8 KiB, and the metadata DB stores only that, not the data.",
+                  "de": "Eine 1-GiB-Datei braucht ein Manifest aus 256 Hashes x 32 Byte = 8 KiB, und die Metadaten-DB speichert nur das, nicht die Daten."
+                },
+                "why": {
+                  "en": "Small, hot, transactional data stays in the database, bulk data goes to a blob store.",
+                  "de": "Kleine, heiße, transaktionale Daten bleiben in der Datenbank, Massendaten gehen in einen Blob-Speicher."
+                }
+              },
+              {
+                "id": "cpu",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The client pays CPU for the rolling hash and SHA-256 of every file it scans.",
+                  "de": "Der Client zahlt CPU für den Rolling Hash und SHA-256 jeder Datei, die er scannt."
+                },
+                "why": {
+                  "en": "Scan only files the file watcher marked as changed.",
+                  "de": "Scanne nur Dateien, die der File-Watcher als geändert markiert hat."
+                }
+              },
+              {
+                "id": "size",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Chunk sizes vary, so very small chunks add manifest and request overhead and very large ones lose dedup.",
+                  "de": "Chunkgrößen variieren, sehr kleine Chunks erhöhen den Manifest- und Request-Aufwand, sehr große verlieren Dedup."
+                },
+                "why": {
+                  "en": "Set a minimum and a maximum chunk size.",
+                  "de": "Lege eine minimale und eine maximale Chunkgröße fest."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Chunking needs no extra server logic.",
+                  "de": "Chunking braucht keine zusätzliche Server-Logik."
+                },
+                "why": {
+                  "en": "The server must answer which hashes are missing, commit manifests and garbage-collect unreferenced chunks.",
+                  "de": "Der Server muss beantworten, welche Hashes fehlen, Manifeste committen und unreferenzierte Chunks aufräumen."
+                }
+              }
+            ]
+          }
+        ],
+        "fixed": [
+          {
+            "id": "fixed",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Boundaries are trivial to compute and need no rolling hash.",
+                  "de": "Grenzen sind trivial zu berechnen und brauchen keinen Rolling Hash."
+                },
+                "why": {
+                  "en": "Parallel hashing of chunks is also easy.",
+                  "de": "Paralleles Hashen von Chunks ist ebenfalls einfach."
+                }
+              },
+              {
+                "id": "shift",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "An insert at the start of a 1 GiB file changes all 256 chunks, so the client re-uploads 1 GiB.",
+                  "de": "Ein Einfügen am Anfang einer 1-GiB-Datei ändert alle 256 Chunks, der Client lädt also 1 GiB erneut hoch."
+                },
+                "why": {
+                  "en": "Text and office documents change this way often.",
+                  "de": "Text- und Office-Dokumente ändern sich oft so."
+                }
+              },
+              {
+                "id": "inplace",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A change in place, such as one database page, touches one 4 MiB chunk.",
+                  "de": "Eine Änderung an Ort und Stelle, etwa eine Datenbankseite, berührt einen 4-MiB-Chunk."
+                },
+                "why": {
+                  "en": "This is the case where fixed chunks are good enough.",
+                  "de": "Das ist der Fall, in dem feste Chunks gut genug sind."
+                }
+              },
+              {
+                "id": "dedup",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Dedup across files is as good as with content-defined chunks.",
+                  "de": "Dedup über Dateien ist so gut wie mit Content-defined Chunks."
+                },
+                "why": {
+                  "en": "Copies at different offsets produce different chunks and are not found.",
+                  "de": "Kopien bei anderen Offsets erzeugen andere Chunks und werden nicht gefunden."
+                }
+              }
+            ]
+          }
+        ],
+        "whole": [
+          {
+            "id": "whole",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the simplest to build and fine for small files.",
+                  "de": "Es ist am einfachsten zu bauen und passt für kleine Dateien."
+                },
+                "why": {
+                  "en": "Keep it as the path for files below one chunk.",
+                  "de": "Behalte es als Pfad für Dateien unter einem Chunk."
+                }
+              },
+              {
+                "id": "bytes",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A 1 byte edit of a 1 GiB file uploads 1 GiB.",
+                  "de": "Eine Änderung von 1 Byte an einer 1-GiB-Datei lädt 1 GiB hoch."
+                },
+                "why": {
+                  "en": "The bandwidth cost is the full file size per edit.",
+                  "de": "Die Bandbreitenkosten sind pro Änderung die volle Dateigröße."
+                }
+              },
+              {
+                "id": "resume",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "An interrupted upload restarts at zero unless the API supports ranges.",
+                  "de": "Ein unterbrochener Upload startet bei null, sofern die API keine Ranges unterstützt."
+                },
+                "why": {
+                  "en": "Chunks give resume for free, because each is its own request.",
+                  "de": "Chunks geben Fortsetzen kostenlos, weil jeder ein eigener Request ist."
+                }
+              },
+              {
+                "id": "dedup",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Identical files from different users are stored once.",
+                  "de": "Identische Dateien verschiedener Nutzer werden einmal gespeichert."
+                },
+                "why": {
+                  "en": "Without content hashes the store cannot tell.",
+                  "de": "Ohne Inhalts-Hashes kann der Speicher das nicht erkennen."
+                }
+              }
+            ]
+          }
+        ],
+        "db": [
+          {
+            "id": "db",
+            "options": [
+              {
+                "id": "tx",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Chunk and manifest can commit in one transaction.",
+                  "de": "Chunk und Manifest können in einer Transaktion committen."
+                },
+                "why": {
+                  "en": "This is convenient for a prototype.",
+                  "de": "Das ist für einen Prototyp bequem."
+                }
+              },
+              {
+                "id": "bloat",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "4 MiB rows bloat the buffer cache, replication and backups, and hot metadata queries compete with bulk writes.",
+                  "de": "Zeilen zu 4 MiB blähen Buffer-Cache, Replikation und Backups auf, und heiße Metadaten-Abfragen konkurrieren mit Massenschreibzugriffen."
+                },
+                "why": {
+                  "en": "Blob stores are built for large immutable objects.",
+                  "de": "Blob-Speicher sind für große unveränderliche Objekte gebaut."
+                }
+              },
+              {
+                "id": "scale",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Scaling storage means scaling the database, which also holds the file tree.",
+                  "de": "Speicher zu skalieren heißt, die Datenbank zu skalieren, die auch den Dateibaum hält."
+                },
+                "why": {
+                  "en": "Capacity and transaction throughput should scale separately.",
+                  "de": "Kapazität und Transaktionsdurchsatz sollten getrennt skalieren."
+                }
+              },
+              {
+                "id": "cheap",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is cheaper than a blob store at petabyte scale.",
+                  "de": "Es ist im Petabyte-Bereich billiger als ein Blob-Speicher."
+                },
+                "why": {
+                  "en": "Database storage costs more per byte than object storage.",
+                  "de": "Datenbankspeicher kostet pro Byte mehr als Objektspeicher."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "have-it",
+      "title": {
+        "en": "Who knows the chunks?",
+        "de": "Wer kennt die Chunks?"
+      },
+      "prompt": {
+        "en": "Before uploading anything, the client sends its chunk hashes and asks which ones the server does not have yet. Which component answers that question? Tap it.",
+        "de": "Vor dem Hochladen sendet der Client seine Chunk-Hashes und fragt, welche der Server noch nicht hat. Welche Komponente beantwortet die Frage? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Chunked sync",
+          "de": "Chunk-Sync"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "api"
+          ],
+          [
+            "meta",
+            "blob"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Desktop client",
+              "de": "Desktop-Client"
+            },
+            "kind": "client",
+            "note": {
+              "en": "hash + upload missing",
+              "de": "hashen + Fehlendes hochladen"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Sync API",
+              "de": "Sync-API"
+            },
+            "kind": "service",
+            "note": {
+              "en": "returns missing hashes",
+              "de": "liefert fehlende Hashes"
+            }
+          },
+          {
+            "id": "meta",
+            "label": {
+              "en": "Metadata DB",
+              "de": "Metadaten-DB"
+            },
+            "kind": "store",
+            "note": {
+              "en": "file tree, manifests, versions",
+              "de": "Dateibaum, Manifeste, Versionen"
+            }
+          },
+          {
+            "id": "blob",
+            "label": {
+              "en": "Blob store",
+              "de": "Blob-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "chunks by hash",
+              "de": "Chunks nach Hash"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "api",
+            "label": {
+              "en": "which hashes are new?",
+              "de": "welche Hashes sind neu?"
+            }
+          },
+          {
+            "from": "api",
+            "to": "meta",
+            "label": {
+              "en": "check, then commit",
+              "de": "prüfen, dann committen"
+            }
+          },
+          {
+            "from": "api",
+            "to": "blob",
+            "label": {
+              "en": "presigned upload URLs",
+              "de": "vorsignierte Upload-URLs"
+            },
+            "dashed": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "meta",
+          "nodes": [
+            "meta"
+          ],
+          "note": {
+            "en": "The metadata database holds the index of known chunk hashes with reference counts. It answers the lookup, and the client then uploads only the missing chunks directly to the blob store, for example with presigned URLs.",
+            "de": "Die Metadaten-Datenbank hält den Index bekannter Chunk-Hashes mit Referenzzähler. Sie beantwortet den Lookup, und der Client lädt nur die fehlenden Chunks direkt in den Blob-Speicher hoch, zum Beispiel mit vorsignierten URLs."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "blob"
+          ],
+          "text": {
+            "en": "The blob store holds the bytes. Asking it per hash for millions of chunks is slow, so the index lives next to the metadata.",
+            "de": "Der Blob-Speicher hält die Bytes. Ihn pro Hash für Millionen Chunks zu fragen ist langsam, deshalb liegt der Index bei den Metadaten."
+          }
+        },
+        {
+          "nodes": [
+            "client"
+          ],
+          "text": {
+            "en": "The client asks the question and cannot answer it.",
+            "de": "Der Client stellt die Frage und kann sie nicht beantworten."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "conflict",
+              "correct": true,
+              "text": {
+                "en": "Two devices edit the same file offline and both sync later.",
+                "de": "Zwei Geräte bearbeiten dieselbe Datei offline und synchronisieren später."
+              },
+              "why": {
+                "en": "Commit with the base version the edit started from. The second commit sees a newer head, so keep both as a conflicted copy.",
+                "de": "Committe mit der Basisversion, von der die Änderung ausging. Der zweite Commit sieht einen neueren Stand, behalte also beide als Konfliktkopie."
+              }
+            },
+            {
+              "id": "resume",
+              "correct": true,
+              "text": {
+                "en": "The connection drops after 700 of 1,000 chunks.",
+                "de": "Die Verbindung bricht nach 700 von 1.000 Chunks ab."
+              },
+              "why": {
+                "en": "Chunks are immutable and keyed by hash, so the client asks again which are missing and sends only those.",
+                "de": "Chunks sind unveränderlich und nach Hash geschlüsselt, der Client fragt also erneut, welche fehlen, und sendet nur diese."
+              }
+            },
+            {
+              "id": "partial",
+              "correct": true,
+              "text": {
+                "en": "A manifest is committed that points to chunks that never arrived.",
+                "de": "Ein Manifest wird committet, das auf nie angekommene Chunks zeigt."
+              },
+              "why": {
+                "en": "Commit the manifest only after the server confirms every chunk exists. Chunks without a manifest are garbage and get collected later.",
+                "de": "Committe das Manifest erst, nachdem der Server bestätigt, dass jeder Chunk existiert. Chunks ohne Manifest sind Müll und werden später aufgeräumt."
+              }
+            },
+            {
+              "id": "verify",
+              "correct": true,
+              "text": {
+                "en": "A client sends bytes under a hash they do not match.",
+                "de": "Ein Client sendet Bytes unter einem Hash, zu dem sie nicht passen."
+              },
+              "why": {
+                "en": "Verify the SHA-256 on the server before storing, otherwise one user can poison a chunk that others dedupe against.",
+                "de": "Prüfe das SHA-256 auf dem Server vor dem Speichern, sonst kann ein Nutzer einen Chunk vergiften, gegen den andere deduplizieren."
+              }
+            },
+            {
+              "id": "lww",
+              "correct": false,
+              "text": {
+                "en": "Last writer wins is safe for documents, so conflicts need no handling.",
+                "de": "Last Writer Wins ist für Dokumente sicher, Konflikte brauchen also keine Behandlung."
+              },
+              "why": {
+                "en": "It silently discards one user's edit.",
+                "de": "Es verwirft stillschweigend die Änderung eines Nutzers."
+              }
+            },
+            {
+              "id": "trust",
+              "correct": false,
+              "text": {
+                "en": "The server can skip the hash check, because the client is our own app.",
+                "de": "Der Server kann die Hash-Prüfung auslassen, weil der Client unsere eigene App ist."
+              },
+              "why": {
+                "en": "A client is untrusted input, whoever wrote it.",
+                "de": "Ein Client ist nicht vertrauenswürdige Eingabe, egal wer ihn geschrieben hat."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about conflicts, file sizes, versions and cross-account dedup first. The client splits files into content-defined chunks, because with fixed 4 MiB chunks one inserted byte changes all 256 chunks of a 1 GiB file and the client re-uploads 1 GiB. It hashes each chunk with SHA-256 and asks the sync API which hashes are missing. The metadata database answers from its chunk index, the client uploads only those chunks to the blob store, and the server verifies each hash. Then the client commits a manifest, 256 hashes x 32 bytes = 8 KiB for a 1 GiB file, together with the version it started from. The metadata database holds the file tree, manifests, versions and chunk reference counts, and the blob store holds immutable chunks, so capacity and transactions scale separately. An interrupted upload resumes by asking again which chunks are missing, unreferenced chunks are garbage-collected, and a commit from a stale base version becomes a conflicted copy instead of an overwrite.",
+        "de": "Ich frage zuerst nach Konflikten, Dateigrößen, Versionen und Dedup über Konten. Der Client teilt Dateien in Content-defined Chunks, denn bei festen 4-MiB-Chunks ändert ein eingefügtes Byte alle 256 Chunks einer 1-GiB-Datei, und der Client lädt 1 GiB erneut hoch. Er hasht jeden Chunk mit SHA-256 und fragt die Sync-API, welche Hashes fehlen. Die Metadaten-Datenbank antwortet aus ihrem Chunk-Index, der Client lädt nur diese Chunks in den Blob-Speicher hoch, und der Server prüft jeden Hash. Dann committet der Client ein Manifest, 256 Hashes x 32 Byte = 8 KiB für eine 1-GiB-Datei, zusammen mit der Version, von der er ausging. Die Metadaten-Datenbank hält Dateibaum, Manifeste, Versionen und Referenzzähler der Chunks, der Blob-Speicher hält unveränderliche Chunks, Kapazität und Transaktionen skalieren also getrennt. Ein unterbrochener Upload setzt fort, indem er erneut fragt, welche Chunks fehlen, unreferenzierte Chunks werden aufgeräumt, und ein Commit von einer veralteten Basisversion wird zur Konfliktkopie statt zu einem Überschreiben."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: file sync",
+          "de": "Referenz: Datei-Sync"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "api"
+          ],
+          [
+            "meta",
+            "blob"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Desktop client",
+              "de": "Desktop-Client"
+            },
+            "kind": "client",
+            "note": {
+              "en": "content-defined chunks",
+              "de": "Content-defined Chunks"
+            }
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "Sync API",
+              "de": "Sync-API"
+            },
+            "kind": "service",
+            "note": {
+              "en": "verifies hashes",
+              "de": "prüft Hashes"
+            }
+          },
+          {
+            "id": "meta",
+            "label": {
+              "en": "Metadata DB",
+              "de": "Metadaten-DB"
+            },
+            "kind": "store",
+            "note": {
+              "en": "file tree, manifests, versions",
+              "de": "Dateibaum, Manifeste, Versionen"
+            }
+          },
+          {
+            "id": "blob",
+            "label": {
+              "en": "Blob store",
+              "de": "Blob-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "chunks by hash",
+              "de": "Chunks nach Hash"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "api",
+            "label": {
+              "en": "which hashes are new?",
+              "de": "welche Hashes sind neu?"
+            }
+          },
+          {
+            "from": "api",
+            "to": "meta",
+            "label": {
+              "en": "check, then commit",
+              "de": "prüfen, dann committen"
+            }
+          },
+          {
+            "from": "api",
+            "to": "blob",
+            "label": {
+              "en": "presigned upload URLs",
+              "de": "vorsignierte Upload-URLs"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

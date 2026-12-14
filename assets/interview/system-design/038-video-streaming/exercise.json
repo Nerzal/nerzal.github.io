@@ -1,0 +1,1094 @@
+{
+  "id": "video-streaming",
+  "track": "system-design",
+  "order": 38,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a video streaming platform",
+    "de": "Entwirf eine Video-Streaming-Plattform"
+  },
+  "description": {
+    "en": "Go system design exercise: design video upload, parallel transcoding into a bitrate ladder, adaptive 4-second segments and CDN delivery for 1 million concurrent viewers, with the storage and egress math.",
+    "de": "Go-System-Design-Übung: Entwirf Video-Upload, paralleles Transcoding in eine Bitraten-Leiter, adaptive 4-Sekunden-Segmente und CDN-Auslieferung für 1 Million gleichzeitige Zuschauer, mit Speicher- und Egress-Rechnung."
+  },
+  "intro": {
+    "en": "Your team builds a short-video platform. Creators upload videos of about 10 minutes, 100,000 uploads arrive per day, and a video should be playable a few minutes after the upload. Viewers watch on phones and TVs with very different connections, and a popular moment can bring 1 million concurrent viewers at an average of 3 Mbps.",
+    "de": "Dein Team baut eine Kurzvideo-Plattform. Creator laden Videos von etwa 10 Minuten hoch, pro Tag kommen 100.000 Uploads an, und ein Video soll wenige Minuten nach dem Upload abspielbar sein. Zuschauer schauen auf Handys und Fernsehern mit sehr verschiedenen Verbindungen, und ein beliebter Moment kann 1 Million gleichzeitige Zuschauer mit durchschnittlich 3 Mbit/s bringen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "catalog",
+              "correct": true,
+              "text": {
+                "en": "Is it on-demand video, live streaming, or both, and how long are videos?",
+                "de": "Geht es um Video on Demand, Live-Streaming oder beides, und wie lang sind Videos?"
+              },
+              "why": {
+                "en": "Live needs a low-latency path with no time for offline transcoding.",
+                "de": "Live braucht einen Pfad mit niedriger Latenz ohne Zeit für Offline-Transcoding."
+              }
+            },
+            {
+              "id": "devices",
+              "correct": true,
+              "text": {
+                "en": "Which devices and network conditions must be supported?",
+                "de": "Welche Geräte und Netzbedingungen müssen unterstützt werden?"
+              },
+              "why": {
+                "en": "They define the bitrate ladder and the codecs to produce.",
+                "de": "Sie bestimmen die Bitraten-Leiter und die zu erzeugenden Codecs."
+              }
+            },
+            {
+              "id": "viewers",
+              "correct": true,
+              "text": {
+                "en": "How many concurrent viewers, and where are they?",
+                "de": "Wie viele gleichzeitige Zuschauer, und wo sind sie?"
+              },
+              "why": {
+                "en": "Egress and CDN placement follow from that.",
+                "de": "Egress und CDN-Platzierung ergeben sich daraus."
+              }
+            },
+            {
+              "id": "delay",
+              "correct": true,
+              "text": {
+                "en": "How soon after upload must a video be playable?",
+                "de": "Wie schnell nach dem Upload muss ein Video abspielbar sein?"
+              },
+              "why": {
+                "en": "A short deadline favors chunked parallel transcoding.",
+                "de": "Eine kurze Frist begünstigt paralleles Transcoding in Chunks."
+              }
+            },
+            {
+              "id": "player",
+              "correct": false,
+              "text": {
+                "en": "What color is the play button?",
+                "de": "Welche Farbe hat der Play-Button?"
+              },
+              "why": {
+                "en": "It does not change the backend.",
+                "de": "Das ändert das Backend nicht."
+              }
+            },
+            {
+              "id": "name",
+              "correct": false,
+              "text": {
+                "en": "Which cloud provider logo goes on the slides?",
+                "de": "Welches Cloud-Anbieter-Logo kommt auf die Folien?"
+              },
+              "why": {
+                "en": "It has no effect on the architecture.",
+                "de": "Das hat keinen Einfluss auf die Architektur."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "1 million viewers watch at the same time, each at an average of 3 Mbps. What is the total egress?",
+        "de": "1 Million Zuschauer schauen gleichzeitig, jeder mit durchschnittlich 3 Mbit/s. Wie hoch ist der gesamte Egress?"
+      },
+      "choices": [
+        {
+          "id": "three-t",
+          "valid": true,
+          "title": {
+            "en": "3 Tbps, which is 3,000 Gbps.",
+            "de": "3 Tbit/s, das sind 3.000 Gbit/s."
+          },
+          "body": {
+            "en": "1,000,000 x 3 Mbps = 3,000,000 Mbps = 3 Tbps",
+            "de": "1.000.000 x 3 Mbit/s = 3.000.000 Mbit/s = 3 Tbit/s"
+          },
+          "explanation": {
+            "en": "Correct. No origin can serve that. With a CDN hit rate of 95 percent, the origin sees 5 percent, 150 Gbps. A single edge server with a 40 Gbps port carries 40,000 / 3 = about 13,000 viewers.",
+            "de": "Stimmt. Kein Origin kann das liefern. Bei einer CDN-Trefferquote von 95 Prozent sieht der Origin 5 Prozent, 150 Gbit/s. Ein einzelner Edge-Server mit 40-Gbit/s-Port trägt 40.000 / 3 = etwa 13.000 Zuschauer."
+          }
+        },
+        {
+          "id": "three-h",
+          "valid": false,
+          "title": {
+            "en": "300 Gbps.",
+            "de": "300 Gbit/s."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "That would be 100,000 viewers.",
+            "de": "Das wären 100.000 Zuschauer."
+          }
+        },
+        {
+          "id": "thirty",
+          "valid": false,
+          "title": {
+            "en": "30 Tbps.",
+            "de": "30 Tbit/s."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "That would be 10 million viewers.",
+            "de": "Das wären 10 Millionen Zuschauer."
+          }
+        },
+        {
+          "id": "three-g",
+          "valid": false,
+          "title": {
+            "en": "3 Gbps.",
+            "de": "3 Gbit/s."
+          },
+          "body": {
+            "en": "off by a factor of 1,000",
+            "de": "um den Faktor 1.000 daneben"
+          },
+          "explanation": {
+            "en": "That is the traffic of 1,000 viewers.",
+            "de": "Das ist der Verkehr von 1.000 Zuschauern."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do you turn an uploaded video into something 1 million people can watch?",
+        "de": "Wie machst du aus einem hochgeladenen Video etwas, das 1 Million Menschen schauen können?"
+      },
+      "choices": [
+        {
+          "id": "chunks",
+          "valid": true,
+          "title": {
+            "en": "Split the original at keyframes into chunks, transcode chunks in parallel into a bitrate ladder, package 4-second HLS or DASH segments and serve them through a CDN.",
+            "de": "Das Original an Keyframes in Chunks teilen, Chunks parallel in eine Bitraten-Leiter transcodieren, 4-Sekunden-Segmente für HLS oder DASH packen und über ein CDN ausliefern."
+          },
+          "body": {
+            "en": "split -> transcode x4 in parallel -> package -> CDN",
+            "de": "teilen -> transcodieren x4 parallel -> packen -> CDN"
+          },
+          "explanation": {
+            "en": "Valid and the standard answer. A 10-minute video becomes 150 chunks per rendition that run on many workers at once, so it is playable in minutes.",
+            "de": "Gültig und die Standardantwort. Ein Video von 10 Minuten wird zu 150 Chunks pro Rendition, die auf vielen Workern gleichzeitig laufen, es ist also in Minuten abspielbar."
+          },
+          "diagram": {
+            "title": {
+              "en": "Chunked parallel transcoding",
+              "de": "Paralleles Transcoding in Chunks"
+            },
+            "layers": [
+              [
+                "up"
+              ],
+              [
+                "raw",
+                "queue"
+              ],
+              [
+                "workers"
+              ],
+              [
+                "origin",
+                "cdn"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "up",
+                "label": {
+                  "en": "Uploader",
+                  "de": "Uploader"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "resumable upload",
+                  "de": "fortsetzbarer Upload"
+                }
+              },
+              {
+                "id": "raw",
+                "label": {
+                  "en": "Raw storage",
+                  "de": "Rohspeicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "original file",
+                  "de": "Originaldatei"
+                }
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Job queue",
+                  "de": "Job-Queue"
+                },
+                "kind": "queue",
+                "note": {
+                  "en": "150 chunk jobs per rendition",
+                  "de": "150 Chunk-Jobs je Rendition"
+                }
+              },
+              {
+                "id": "workers",
+                "label": {
+                  "en": "Transcode workers",
+                  "de": "Transcode-Worker"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "4 renditions, then package",
+                  "de": "4 Renditionen, dann packen"
+                }
+              },
+              {
+                "id": "origin",
+                "label": {
+                  "en": "Origin storage",
+                  "de": "Origin-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "segments + manifest",
+                  "de": "Segmente + Manifest"
+                }
+              },
+              {
+                "id": "cdn",
+                "label": {
+                  "en": "CDN",
+                  "de": "CDN"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "serves 95% of bytes",
+                  "de": "liefert 95 % der Bytes"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "up",
+                "to": "raw",
+                "label": {
+                  "en": "upload",
+                  "de": "Upload"
+                }
+              },
+              {
+                "from": "up",
+                "to": "queue",
+                "label": {
+                  "en": "enqueue",
+                  "de": "einreihen"
+                },
+                "dashed": true
+              },
+              {
+                "from": "raw",
+                "to": "workers"
+              },
+              {
+                "from": "queue",
+                "to": "workers"
+              },
+              {
+                "from": "workers",
+                "to": "origin",
+                "label": {
+                  "en": "write segments",
+                  "de": "Segmente schreiben"
+                }
+              },
+              {
+                "from": "origin",
+                "to": "cdn",
+                "label": {
+                  "en": "pull on miss",
+                  "de": "Pull bei Miss"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "whole",
+          "valid": true,
+          "title": {
+            "en": "One worker transcodes the whole video into all renditions, then packages it.",
+            "de": "Ein Worker transcodiert das ganze Video in alle Renditionen und packt es dann."
+          },
+          "body": {
+            "en": "worker.Transcode(video, ladder)",
+            "de": "worker.Transcode(video, ladder)"
+          },
+          "explanation": {
+            "en": "Valid for a small service. It is simple, but a long video occupies one worker for a long time, and a crash restarts the whole job.",
+            "de": "Gültig für einen kleinen Dienst. Es ist einfach, aber ein langes Video belegt einen Worker lange, und ein Absturz startet den ganzen Job neu."
+          },
+          "diagram": {
+            "title": {
+              "en": "One worker per video",
+              "de": "Ein Worker pro Video"
+            },
+            "layers": [
+              [
+                "raw"
+              ],
+              [
+                "worker"
+              ],
+              [
+                "origin"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "raw",
+                "label": {
+                  "en": "Raw storage",
+                  "de": "Rohspeicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "10 minute original",
+                  "de": "Original, 10 Minuten"
+                }
+              },
+              {
+                "id": "worker",
+                "label": {
+                  "en": "Transcode worker",
+                  "de": "Transcode-Worker"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "4 renditions in sequence",
+                  "de": "4 Renditionen nacheinander"
+                }
+              },
+              {
+                "id": "origin",
+                "label": {
+                  "en": "Origin storage",
+                  "de": "Origin-Speicher"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "raw",
+                "to": "worker"
+              },
+              {
+                "from": "worker",
+                "to": "origin",
+                "label": {
+                  "en": "after the whole video",
+                  "de": "nach dem ganzen Video"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "mp4",
+          "valid": false,
+          "title": {
+            "en": "Serve one MP4 file per video straight from the origin and let the browser seek with range requests.",
+            "de": "Pro Video eine MP4-Datei direkt vom Origin ausliefern und den Browser per Range-Requests springen lassen."
+          },
+          "body": {
+            "en": "GET /video.mp4 (Range: bytes=...)",
+            "de": "GET /video.mp4 (Range: bytes=...)"
+          },
+          "explanation": {
+            "en": "There is no adaptive bitrate, so a viewer on a slow network stalls, and without a CDN the origin must carry 3 Tbps.",
+            "de": "Es gibt keine adaptive Bitrate, ein Zuschauer in einem langsamen Netz stockt, und ohne CDN muss der Origin 3 Tbit/s tragen."
+          },
+          "diagram": {
+            "title": {
+              "en": "One MP4 file",
+              "de": "Eine MP4-Datei"
+            },
+            "layers": [
+              [
+                "viewer"
+              ],
+              [
+                "origin"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "viewer",
+                "label": {
+                  "en": "Viewers",
+                  "de": "Zuschauer"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "1,000,000 at 3 Mbps",
+                  "de": "1.000.000 mit 3 Mbit/s"
+                }
+              },
+              {
+                "id": "origin",
+                "label": {
+                  "en": "Origin server",
+                  "de": "Origin-Server"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "one file per video",
+                  "de": "eine Datei pro Video"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "viewer",
+                "to": "origin",
+                "label": {
+                  "en": "3 Tbps of egress",
+                  "de": "3 Tbit/s Egress"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "chunks": [
+          {
+            "id": "chunks",
+            "options": [
+              {
+                "id": "time",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "150 chunks per rendition run in parallel, so transcoding time drops from the video length to roughly the time of one chunk plus scheduling.",
+                  "de": "150 Chunks pro Rendition laufen parallel, die Transcoding-Zeit sinkt also von der Videolänge auf grob die Zeit eines Chunks plus Scheduling."
+                },
+                "why": {
+                  "en": "A failed chunk is retried alone.",
+                  "de": "Ein fehlgeschlagener Chunk wird einzeln wiederholt."
+                }
+              },
+              {
+                "id": "storage",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The ladder of 5, 3, 1.5 and 0.5 Mbps is 10 Mbps, so a 10-minute video needs 10 x 600 / 8 = 750 MB, and 100,000 uploads per day add 75 TB per day.",
+                  "de": "Die Leiter aus 5, 3, 1,5 und 0,5 Mbit/s ergibt 10 Mbit/s, ein Video von 10 Minuten braucht also 10 x 600 / 8 = 750 MB, und 100.000 Uploads pro Tag fügen 75 TB pro Tag hinzu."
+                },
+                "why": {
+                  "en": "Transcode rarely watched videos lazily, and move old renditions to cold storage.",
+                  "de": "Transcodiere selten gesehene Videos träge und verschiebe alte Renditionen in kalten Speicher."
+                }
+              },
+              {
+                "id": "seg",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "4-second segments give 150 files per rendition, 600 per video. Shorter segments switch quality faster and cost more requests, longer ones the opposite.",
+                  "de": "4-Sekunden-Segmente ergeben 150 Dateien pro Rendition, 600 pro Video. Kürzere Segmente wechseln die Qualität schneller und kosten mehr Requests, längere das Gegenteil."
+                },
+                "why": {
+                  "en": "Chunks must start at keyframes, or players cannot switch cleanly.",
+                  "de": "Chunks müssen an Keyframes beginnen, sonst können Player nicht sauber wechseln."
+                }
+              },
+              {
+                "id": "easy",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It has fewer moving parts than a single transcoder.",
+                  "de": "Es hat weniger bewegliche Teile als ein einzelner Transcoder."
+                },
+                "why": {
+                  "en": "It adds a splitter, a queue, a scheduler and a packaging step.",
+                  "de": "Es fügt Splitter, Queue, Scheduler und Packaging-Schritt hinzu."
+                }
+              }
+            ]
+          }
+        ],
+        "whole": [
+          {
+            "id": "whole",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "There is one job per video and no splitting or merging logic.",
+                  "de": "Es gibt einen Job pro Video und keine Split- oder Merge-Logik."
+                },
+                "why": {
+                  "en": "A good first version.",
+                  "de": "Eine gute erste Version."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Time to playable is about the sum of all renditions' encode times, which grows with the video length.",
+                  "de": "Die Zeit bis zur Abspielbarkeit entspricht etwa der Summe der Encode-Zeiten aller Renditionen und wächst mit der Videolänge."
+                },
+                "why": {
+                  "en": "Run renditions on separate workers to cut it.",
+                  "de": "Lass Renditionen auf getrennten Workern laufen, um sie zu kürzen."
+                }
+              },
+              {
+                "id": "crash",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A crash after 90 percent restarts the job from zero unless the worker checkpoints.",
+                  "de": "Ein Absturz bei 90 Prozent startet den Job bei null neu, sofern der Worker keine Checkpoints schreibt."
+                },
+                "why": {
+                  "en": "Chunks are natural checkpoints.",
+                  "de": "Chunks sind natürliche Checkpoints."
+                }
+              },
+              {
+                "id": "scale",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It scales linearly with workers for a single long video.",
+                  "de": "Es skaliert für ein einzelnes langes Video linear mit Workern."
+                },
+                "why": {
+                  "en": "One video still runs on one worker.",
+                  "de": "Ein Video läuft weiterhin auf einem Worker."
+                }
+              }
+            ]
+          }
+        ],
+        "mp4": [
+          {
+            "id": "mp4",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is trivial to produce and works in every browser.",
+                  "de": "Es ist trivial zu erzeugen und läuft in jedem Browser."
+                },
+                "why": {
+                  "en": "Fine for short clips on a small site.",
+                  "de": "Für kurze Clips auf einer kleinen Website in Ordnung."
+                }
+              },
+              {
+                "id": "abr",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "There is no adaptive bitrate, so the quality cannot follow the viewer's bandwidth.",
+                  "de": "Es gibt keine adaptive Bitrate, die Qualität kann der Bandbreite des Zuschauers also nicht folgen."
+                },
+                "why": {
+                  "en": "Players buffer, stall or waste data.",
+                  "de": "Player puffern, stocken oder verschwenden Daten."
+                }
+              },
+              {
+                "id": "egress",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "1 million viewers at 3 Mbps are 3 Tbps of egress from one origin.",
+                  "de": "1 Million Zuschauer mit 3 Mbit/s sind 3 Tbit/s Egress von einem Origin."
+                },
+                "why": {
+                  "en": "Only a CDN with cached files can carry that.",
+                  "de": "Das trägt nur ein CDN mit gecachten Dateien."
+                }
+              },
+              {
+                "id": "cacheable",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A CDN cannot help, because range requests cannot be cached.",
+                  "de": "Ein CDN kann nicht helfen, weil Range-Requests nicht gecacht werden können."
+                },
+                "why": {
+                  "en": "CDNs can cache ranges, but fixed segment files are far simpler and cache better.",
+                  "de": "CDNs können Ranges cachen, aber feste Segmentdateien sind viel einfacher und cachen besser."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "abr",
+      "title": {
+        "en": "Choose the quality",
+        "de": "Die Qualität wählen"
+      },
+      "prompt": {
+        "en": "During playback, the network changes. Which component decides which rendition to fetch for the next 4-second segment? Tap it.",
+        "de": "Während der Wiedergabe ändert sich das Netz. Welche Komponente entscheidet, welche Rendition für das nächste 4-Sekunden-Segment geholt wird? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Adaptive playback",
+          "de": "Adaptive Wiedergabe"
+        },
+        "layers": [
+          [
+            "player"
+          ],
+          [
+            "cdn"
+          ],
+          [
+            "origin"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "player",
+            "label": {
+              "en": "Player",
+              "de": "Player"
+            },
+            "kind": "client",
+            "note": {
+              "en": "measures throughput",
+              "de": "misst den Durchsatz"
+            }
+          },
+          {
+            "id": "cdn",
+            "label": {
+              "en": "CDN edge",
+              "de": "CDN-Edge"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "caches 4 s segments",
+              "de": "cacht 4-s-Segmente"
+            }
+          },
+          {
+            "id": "origin",
+            "label": {
+              "en": "Origin storage",
+              "de": "Origin-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "segments + manifest",
+              "de": "Segmente + Manifest"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "player",
+            "to": "cdn",
+            "label": {
+              "en": "GET next segment",
+              "de": "nächstes Segment holen"
+            }
+          },
+          {
+            "from": "cdn",
+            "to": "origin",
+            "label": {
+              "en": "on miss",
+              "de": "bei Miss"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "player",
+          "nodes": [
+            "player"
+          ],
+          "note": {
+            "en": "The player. The manifest lists every rendition, and the player measures download throughput and buffer level, then requests the next segment from the rendition that fits. Servers and CDNs only deliver files, which keeps the backend stateless and cacheable.",
+            "de": "Der Player. Das Manifest listet jede Rendition, und der Player misst Download-Durchsatz und Pufferstand und fordert dann das nächste Segment der passenden Rendition an. Server und CDNs liefern nur Dateien, das hält das Backend zustandslos und cachebar."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "cdn"
+          ],
+          "text": {
+            "en": "The CDN serves the file it is asked for and does not pick the quality.",
+            "de": "Das CDN liefert die angefragte Datei und wählt die Qualität nicht."
+          }
+        },
+        {
+          "nodes": [
+            "origin"
+          ],
+          "text": {
+            "en": "The origin stores all renditions and has no view of the viewer's network.",
+            "de": "Der Origin speichert alle Renditionen und sieht das Netz des Zuschauers nicht."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "worker",
+              "correct": true,
+              "text": {
+                "en": "A transcode worker dies halfway through a chunk.",
+                "de": "Ein Transcode-Worker stirbt mitten in einem Chunk."
+              },
+              "why": {
+                "en": "Make the job idempotent: the output key is derived from video, rendition and chunk number, so a retry overwrites the partial file.",
+                "de": "Mache den Job idempotent: Der Output-Key leitet sich aus Video, Rendition und Chunk-Nummer ab, ein Retry überschreibt die Teildatei."
+              }
+            },
+            {
+              "id": "viral",
+              "correct": true,
+              "text": {
+                "en": "A new video goes viral and every edge asks the origin for the same segments.",
+                "de": "Ein neues Video geht viral, und jede Edge fragt den Origin nach denselben Segmenten."
+              },
+              "why": {
+                "en": "Use an origin shield tier and request collapsing so one miss fills the cache for all.",
+                "de": "Nutze eine Origin-Shield-Schicht und Request Collapsing, damit ein Miss den Cache für alle füllt."
+              }
+            },
+            {
+              "id": "bad",
+              "correct": true,
+              "text": {
+                "en": "A corrupt or malicious file is uploaded.",
+                "de": "Eine beschädigte oder bösartige Datei wird hochgeladen."
+              },
+              "why": {
+                "en": "Probe the file first, transcode in a sandbox with time and memory limits, and send failures to a dead-letter queue.",
+                "de": "Prüfe die Datei zuerst, transcodiere in einer Sandbox mit Zeit- und Speicherlimit und schicke Fehlschläge in eine Dead-Letter-Queue."
+              }
+            },
+            {
+              "id": "manifest",
+              "correct": true,
+              "text": {
+                "en": "The manifest is published before all segments exist.",
+                "de": "Das Manifest wird veröffentlicht, bevor alle Segmente existieren."
+              },
+              "why": {
+                "en": "Write the manifest last, so a player never sees a segment that is missing.",
+                "de": "Schreibe das Manifest zuletzt, damit ein Player nie ein fehlendes Segment sieht."
+              }
+            },
+            {
+              "id": "long",
+              "correct": false,
+              "text": {
+                "en": "Use 60-second segments, because fewer files are always better.",
+                "de": "Nutze 60-Sekunden-Segmente, weil weniger Dateien immer besser sind."
+              },
+              "why": {
+                "en": "Long segments delay the start and the switch to another quality.",
+                "de": "Lange Segmente verzögern den Start und den Wechsel auf eine andere Qualität."
+              }
+            },
+            {
+              "id": "single",
+              "correct": false,
+              "text": {
+                "en": "Produce one 1080p rendition only, since bandwidth is cheap.",
+                "de": "Nur eine 1080p-Rendition erzeugen, weil Bandbreite billig ist."
+              },
+              "why": {
+                "en": "Mobile viewers on slow networks would stall, and every viewer would pay 5 Mbps.",
+                "de": "Mobile Zuschauer in langsamen Netzen würden stocken, und jeder Zuschauer würde 5 Mbit/s zahlen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about on-demand versus live, devices, viewer count and time to playable first. Egress is the main number: 1 million viewers at 3 Mbps are 3 Tbps, which only a CDN can serve, and a 95 percent hit rate leaves 150 Gbps for the origin. The upload goes to raw storage with a resumable protocol. A splitter cuts it at keyframes, a queue fans out chunk jobs, and workers transcode them in parallel into a ladder of 5, 3, 1.5 and 0.5 Mbps. A 10-minute video then has 150 segments of 4 seconds per rendition. The packager writes segments and the manifest last, and a 10-minute video needs 750 MB, so 100,000 uploads per day add 75 TB per day. The player chooses the rendition per segment from its measured throughput. Jobs are idempotent, an origin shield protects the origin from viral videos, and rarely watched renditions move to cold storage.",
+        "de": "Ich frage zuerst nach On-Demand gegen Live, Geräten, Zuschauerzahl und Zeit bis zur Abspielbarkeit. Der Egress ist die wichtigste Zahl: 1 Million Zuschauer mit 3 Mbit/s sind 3 Tbit/s, das kann nur ein CDN liefern, und eine Trefferquote von 95 Prozent lässt 150 Gbit/s für den Origin. Der Upload geht mit einem fortsetzbaren Protokoll in den Rohspeicher. Ein Splitter schneidet an Keyframes, eine Queue verteilt Chunk-Jobs, und Worker transcodieren sie parallel in eine Leiter aus 5, 3, 1,5 und 0,5 Mbit/s. Ein Video von 10 Minuten hat dann 150 Segmente zu 4 Sekunden pro Rendition. Der Packager schreibt Segmente und zuletzt das Manifest, ein Video von 10 Minuten braucht 750 MB, 100.000 Uploads pro Tag fügen also 75 TB pro Tag hinzu. Der Player wählt die Rendition pro Segment aus seinem gemessenen Durchsatz. Jobs sind idempotent, ein Origin Shield schützt den Origin vor viralen Videos, und selten gesehene Renditionen wandern in kalten Speicher."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: video streaming",
+          "de": "Referenz: Video-Streaming"
+        },
+        "layers": [
+          [
+            "up"
+          ],
+          [
+            "raw",
+            "queue"
+          ],
+          [
+            "workers"
+          ],
+          [
+            "origin",
+            "cdn"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "up",
+            "label": {
+              "en": "Uploader",
+              "de": "Uploader"
+            },
+            "kind": "client",
+            "note": {
+              "en": "resumable upload",
+              "de": "fortsetzbarer Upload"
+            }
+          },
+          {
+            "id": "raw",
+            "label": {
+              "en": "Raw storage",
+              "de": "Rohspeicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "original file",
+              "de": "Originaldatei"
+            }
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Job queue",
+              "de": "Job-Queue"
+            },
+            "kind": "queue",
+            "note": {
+              "en": "150 chunk jobs per rendition",
+              "de": "150 Chunk-Jobs je Rendition"
+            }
+          },
+          {
+            "id": "workers",
+            "label": {
+              "en": "Transcode workers",
+              "de": "Transcode-Worker"
+            },
+            "kind": "service",
+            "note": {
+              "en": "4 renditions, then package",
+              "de": "4 Renditionen, dann packen"
+            }
+          },
+          {
+            "id": "origin",
+            "label": {
+              "en": "Origin storage",
+              "de": "Origin-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "segments + manifest",
+              "de": "Segmente + Manifest"
+            }
+          },
+          {
+            "id": "cdn",
+            "label": {
+              "en": "CDN",
+              "de": "CDN"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "serves 95% of bytes",
+              "de": "liefert 95 % der Bytes"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "up",
+            "to": "raw",
+            "label": {
+              "en": "upload",
+              "de": "Upload"
+            }
+          },
+          {
+            "from": "up",
+            "to": "queue",
+            "label": {
+              "en": "enqueue",
+              "de": "einreihen"
+            },
+            "dashed": true
+          },
+          {
+            "from": "raw",
+            "to": "workers"
+          },
+          {
+            "from": "queue",
+            "to": "workers"
+          },
+          {
+            "from": "workers",
+            "to": "origin",
+            "label": {
+              "en": "write segments",
+              "de": "Segmente schreiben"
+            }
+          },
+          {
+            "from": "origin",
+            "to": "cdn",
+            "label": {
+              "en": "pull on miss",
+              "de": "Pull bei Miss"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

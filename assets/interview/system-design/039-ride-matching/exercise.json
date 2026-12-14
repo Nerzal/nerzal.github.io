@@ -1,0 +1,1147 @@
+{
+  "id": "ride-matching",
+  "track": "system-design",
+  "order": 39,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design ride matching",
+    "de": "Entwirf das Ride-Matching"
+  },
+  "description": {
+    "en": "Go system design exercise: design ride matching with 250,000 driver location updates per second, a grid or geohash index, candidate ranking and atomic driver state so one driver is never offered to two riders.",
+    "de": "Go-System-Design-Übung: Entwirf Ride-Matching mit 250.000 Fahrer-Positions-Updates pro Sekunde, einem Grid- oder Geohash-Index, Kandidaten-Ranking und atomarem Fahrerzustand, damit ein Fahrer nie zwei Fahrgästen angeboten wird."
+  },
+  "intro": {
+    "en": "Your team builds the matching backend of a ride-hailing app. 1 million drivers are online, each sends its position every 4 seconds, and about 1,000 ride requests arrive per second at peak. A request should find nearby drivers within a second, and a driver must never be assigned to two riders at once.",
+    "de": "Dein Team baut das Matching-Backend einer Ride-Hailing-App. 1 Million Fahrer sind online, jeder sendet seine Position alle 4 Sekunden, und zur Spitze kommen etwa 1.000 Fahrtanfragen pro Sekunde an. Eine Anfrage soll innerhalb einer Sekunde Fahrer in der Nähe finden, und ein Fahrer darf nie zwei Fahrgästen gleichzeitig zugewiesen werden."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "rate",
+              "correct": true,
+              "text": {
+                "en": "How many drivers are online and how often does each send its position?",
+                "de": "Wie viele Fahrer sind online und wie oft sendet jeder seine Position?"
+              },
+              "why": {
+                "en": "The update rate is the largest load in the system.",
+                "de": "Die Update-Rate ist die größte Last im System."
+              }
+            },
+            {
+              "id": "match",
+              "correct": true,
+              "text": {
+                "en": "How is a match decided: nearest driver, estimated arrival time, or fairness?",
+                "de": "Wie wird gematcht: nächster Fahrer, geschätzte Ankunftszeit oder Fairness?"
+              },
+              "why": {
+                "en": "Estimated arrival time needs road distance, not straight lines.",
+                "de": "Geschätzte Ankunftszeit braucht Straßendistanz, keine Luftlinie."
+              }
+            },
+            {
+              "id": "exclusive",
+              "correct": true,
+              "text": {
+                "en": "May a driver be offered to two riders at once?",
+                "de": "Darf ein Fahrer zwei Fahrgästen gleichzeitig angeboten werden?"
+              },
+              "why": {
+                "en": "The answer decides how strict driver state must be.",
+                "de": "Die Antwort entscheidet, wie streng der Fahrerzustand sein muss."
+              }
+            },
+            {
+              "id": "stale",
+              "correct": true,
+              "text": {
+                "en": "How stale may a driver position be?",
+                "de": "Wie alt darf eine Fahrerposition sein?"
+              },
+              "why": {
+                "en": "A few seconds allow in-memory approximations. A minute does not.",
+                "de": "Einige Sekunden erlauben Näherungen im Speicher. Eine Minute nicht."
+              }
+            },
+            {
+              "id": "map",
+              "correct": false,
+              "text": {
+                "en": "Which map tile style looks best?",
+                "de": "Welcher Kartenstil sieht am besten aus?"
+              },
+              "why": {
+                "en": "It does not change the matching backend.",
+                "de": "Das ändert das Matching-Backend nicht."
+              }
+            },
+            {
+              "id": "pay",
+              "correct": false,
+              "text": {
+                "en": "Which payment provider handles tips?",
+                "de": "Welcher Zahlungsanbieter wickelt Trinkgeld ab?"
+              },
+              "why": {
+                "en": "It is a separate subsystem.",
+                "de": "Das ist ein getrenntes Teilsystem."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "1 million drivers are online and each sends its position every 4 seconds. How many location updates per second does the system receive?",
+        "de": "1 Million Fahrer sind online und jeder sendet seine Position alle 4 Sekunden. Wie viele Positions-Updates pro Sekunde erhält das System?"
+      },
+      "choices": [
+        {
+          "id": "q",
+          "valid": true,
+          "title": {
+            "en": "250,000 updates per second.",
+            "de": "250.000 Updates pro Sekunde."
+          },
+          "body": {
+            "en": "1,000,000 / 4 s = 250,000 per s",
+            "de": "1.000.000 / 4 s = 250.000 pro s"
+          },
+          "explanation": {
+            "en": "Correct. At about 100 bytes each that is 25 MB per second of ingest. Ride requests are far fewer, about 1,000 per second, so the write path of positions dominates and must not go through a durable database.",
+            "de": "Stimmt. Bei etwa 100 Byte je Update sind das 25 MB pro Sekunde Eingang. Fahrtanfragen sind viel weniger, etwa 1.000 pro Sekunde, der Schreibpfad der Positionen dominiert also und darf nicht über eine dauerhafte Datenbank laufen."
+          }
+        },
+        {
+          "id": "m",
+          "valid": false,
+          "title": {
+            "en": "1,000,000 updates per second.",
+            "de": "1.000.000 Updates pro Sekunde."
+          },
+          "body": {
+            "en": "ignores the 4 second interval",
+            "de": "ignoriert das Intervall von 4 Sekunden"
+          },
+          "explanation": {
+            "en": "That would be one update per driver per second.",
+            "de": "Das wäre ein Update pro Fahrer und Sekunde."
+          }
+        },
+        {
+          "id": "k",
+          "valid": false,
+          "title": {
+            "en": "25,000 updates per second.",
+            "de": "25.000 Updates pro Sekunde."
+          },
+          "body": {
+            "en": "off by a factor of 10",
+            "de": "um den Faktor 10 daneben"
+          },
+          "explanation": {
+            "en": "That is an interval of 40 seconds.",
+            "de": "Das ist ein Intervall von 40 Sekunden."
+          }
+        },
+        {
+          "id": "f",
+          "valid": false,
+          "title": {
+            "en": "4,000,000 updates per second.",
+            "de": "4.000.000 Updates pro Sekunde."
+          },
+          "body": {
+            "en": "multiplied instead of divided",
+            "de": "multipliziert statt geteilt"
+          },
+          "explanation": {
+            "en": "Longer intervals mean fewer updates, not more.",
+            "de": "Längere Intervalle bedeuten weniger Updates, nicht mehr."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do you find the drivers near a rider?",
+        "de": "Wie findest du die Fahrer in der Nähe eines Fahrgasts?"
+      },
+      "choices": [
+        {
+          "id": "grid",
+          "valid": true,
+          "title": {
+            "en": "Divide the city into cells of about 1 km2, keep the latest position of each driver in memory per cell, and search the rider's cell plus its 8 neighbours.",
+            "de": "Die Stadt in Zellen von etwa 1 km2 teilen, die letzte Position jedes Fahrers pro Zelle im Speicher halten und die Zelle des Fahrgasts plus ihre 8 Nachbarn durchsuchen."
+          },
+          "body": {
+            "en": "cells = neighbours(cellOf(lat, lon)); drivers = union(index[c])",
+            "de": "Zellen = Nachbarn(Zelle(lat, lon)); Fahrer = Vereinigung(Index[c])"
+          },
+          "explanation": {
+            "en": "Valid and the usual answer. A city of 2,500 cells with 100,000 drivers has 40 drivers per cell, so a search ranks about 360 candidates.",
+            "de": "Gültig und die übliche Antwort. Eine Stadt mit 2.500 Zellen und 100.000 Fahrern hat 40 Fahrer pro Zelle, eine Suche rankt also etwa 360 Kandidaten."
+          },
+          "diagram": {
+            "title": {
+              "en": "Grid index in memory",
+              "de": "Grid-Index im Speicher"
+            },
+            "layers": [
+              [
+                "driver",
+                "rider"
+              ],
+              [
+                "gw"
+              ],
+              [
+                "loc"
+              ],
+              [
+                "match"
+              ],
+              [
+                "trips"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "driver",
+                "label": {
+                  "en": "Driver apps",
+                  "de": "Fahrer-Apps"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "250,000 updates/s",
+                  "de": "250.000 Updates/s"
+                }
+              },
+              {
+                "id": "rider",
+                "label": {
+                  "en": "Rider apps",
+                  "de": "Fahrgast-Apps"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "ride requests",
+                  "de": "Fahrtanfragen"
+                }
+              },
+              {
+                "id": "gw",
+                "label": {
+                  "en": "Gateway",
+                  "de": "Gateway"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "routes by cell",
+                  "de": "routet nach Zelle"
+                }
+              },
+              {
+                "id": "loc",
+                "label": {
+                  "en": "Location index",
+                  "de": "Positions-Index"
+                },
+                "kind": "cache",
+                "note": {
+                  "en": "latest position per cell",
+                  "de": "letzte Position je Zelle"
+                }
+              },
+              {
+                "id": "match",
+                "label": {
+                  "en": "Matcher",
+                  "de": "Matcher"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "9 cells, about 360 drivers",
+                  "de": "9 Zellen, etwa 360 Fahrer"
+                }
+              },
+              {
+                "id": "trips",
+                "label": {
+                  "en": "Trip store",
+                  "de": "Fahrten-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "durable assignments only",
+                  "de": "nur dauerhafte Zuweisungen"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "driver",
+                "to": "gw",
+                "label": {
+                  "en": "position every 4 s",
+                  "de": "Position alle 4 s"
+                }
+              },
+              {
+                "from": "rider",
+                "to": "gw"
+              },
+              {
+                "from": "gw",
+                "to": "loc"
+              },
+              {
+                "from": "loc",
+                "to": "match",
+                "label": {
+                  "en": "nearby drivers",
+                  "de": "Fahrer in der Nähe"
+                }
+              },
+              {
+                "from": "match",
+                "to": "trips",
+                "label": {
+                  "en": "claim + record",
+                  "de": "reservieren + speichern"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "geohash",
+          "valid": true,
+          "title": {
+            "en": "Store each driver under a geohash key in a sorted key-value store and scan the key prefix of the rider's area and its neighbours.",
+            "de": "Jeden Fahrer unter einem Geohash-Key in einem sortierten Key-Value-Speicher ablegen und das Key-Präfix des Gebiets des Fahrgasts und seiner Nachbarn scannen."
+          },
+          "body": {
+            "en": "scan(prefix(geohash(lat, lon), 6)) + neighbours",
+            "de": "scan(prefix(geohash(lat, lon), 6)) + Nachbarn"
+          },
+          "explanation": {
+            "en": "Valid. A geohash maps nearby points to shared key prefixes, so a range scan finds them. Every update moves a key, so the store must handle 250,000 writes per second.",
+            "de": "Gültig. Ein Geohash bildet nahe Punkte auf gemeinsame Key-Präfixe ab, ein Range-Scan findet sie also. Jedes Update verschiebt einen Key, der Speicher muss also 250.000 Schreibzugriffe pro Sekunde verkraften."
+          },
+          "diagram": {
+            "title": {
+              "en": "Geohash keys in a store",
+              "de": "Geohash-Keys im Speicher"
+            },
+            "layers": [
+              [
+                "gw"
+              ],
+              [
+                "kv"
+              ],
+              [
+                "match"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "gw",
+                "label": {
+                  "en": "Gateway",
+                  "de": "Gateway"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "computes the geohash",
+                  "de": "berechnet den Geohash"
+                }
+              },
+              {
+                "id": "kv",
+                "label": {
+                  "en": "Sorted key-value store",
+                  "de": "Sortierter KV-Speicher"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "key = geohash + driver",
+                  "de": "Key = Geohash + Fahrer"
+                }
+              },
+              {
+                "id": "match",
+                "label": {
+                  "en": "Matcher",
+                  "de": "Matcher"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "prefix scan + neighbours",
+                  "de": "Präfix-Scan + Nachbarn"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "gw",
+                "to": "kv",
+                "label": {
+                  "en": "write on each update",
+                  "de": "Schreiben je Update"
+                }
+              },
+              {
+                "from": "kv",
+                "to": "match",
+                "label": {
+                  "en": "range scan",
+                  "de": "Range-Scan"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "scan",
+          "valid": false,
+          "title": {
+            "en": "Keep drivers in a SQL table and order by distance to the rider on every request.",
+            "de": "Fahrer in einer SQL-Tabelle halten und bei jeder Anfrage nach Distanz zum Fahrgast sortieren."
+          },
+          "body": {
+            "en": "SELECT ... ORDER BY distance(pos, ?) LIMIT 10",
+            "de": "SELECT ... ORDER BY distance(pos, ?) LIMIT 10"
+          },
+          "explanation": {
+            "en": "Each request computes the distance for every driver row, and the table also takes 250,000 updates per second. It fails on both paths.",
+            "de": "Jede Anfrage berechnet die Distanz für jede Fahrerzeile, und die Tabelle nimmt zusätzlich 250.000 Updates pro Sekunde auf. Sie scheitert auf beiden Pfaden."
+          },
+          "diagram": {
+            "title": {
+              "en": "Distance over all rows",
+              "de": "Distanz über alle Zeilen"
+            },
+            "layers": [
+              [
+                "rider"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "rider",
+                "label": {
+                  "en": "Ride request",
+                  "de": "Fahrtanfrage"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "1,000 per second",
+                  "de": "1.000 pro Sekunde"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Drivers table",
+                  "de": "Fahrer-Tabelle"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "1,000,000 rows, ORDER BY distance",
+                  "de": "1.000.000 Zeilen, ORDER BY Distanz"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "rider",
+                "to": "db",
+                "label": {
+                  "en": "full scan per request",
+                  "de": "Full Scan pro Anfrage"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "grid": [
+          {
+            "id": "grid",
+            "options": [
+              {
+                "id": "write",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "An update overwrites one entry and moves the driver between cells at most when it crosses a border, so 250,000 updates per second fit in memory.",
+                  "de": "Ein Update überschreibt einen Eintrag und bewegt den Fahrer höchstens beim Überqueren einer Grenze zwischen Zellen, 250.000 Updates pro Sekunde passen also in den Speicher."
+                },
+                "why": {
+                  "en": "Shard the index by cell so one machine owns each area.",
+                  "de": "Shardiere den Index nach Zelle, damit jede Maschine ein Gebiet besitzt."
+                }
+              },
+              {
+                "id": "hot",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Cell sizes are fixed, so a stadium cell holds thousands of drivers while a suburb holds few. Split hot cells into smaller ones.",
+                  "de": "Zellgrößen sind fest, eine Stadion-Zelle hält also Tausende Fahrer, ein Vorort wenige. Teile heiße Zellen in kleinere."
+                },
+                "why": {
+                  "en": "A quadtree adapts cell size to density.",
+                  "de": "Ein Quadtree passt die Zellgröße an die Dichte an."
+                }
+              },
+              {
+                "id": "lost",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The index is ephemeral, so a restart loses it until drivers send their next update, within 4 seconds.",
+                  "de": "Der Index ist flüchtig, ein Neustart verliert ihn also, bis Fahrer ihr nächstes Update senden, innerhalb von 4 Sekunden."
+                },
+                "why": {
+                  "en": "Nothing needs a backup, because positions rebuild themselves.",
+                  "de": "Nichts braucht ein Backup, weil sich Positionen selbst neu aufbauen."
+                }
+              },
+              {
+                "id": "road",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Cell distance equals the pickup time.",
+                  "de": "Zellendistanz entspricht der Abholzeit."
+                },
+                "why": {
+                  "en": "A near driver across a river or on the wrong side of a one-way street is far away by road. Rank the 360 candidates by estimated arrival time.",
+                  "de": "Ein naher Fahrer jenseits eines Flusses oder auf der falschen Seite einer Einbahnstraße ist auf der Straße weit weg. Ranke die 360 Kandidaten nach geschätzter Ankunftszeit."
+                }
+              }
+            ]
+          }
+        ],
+        "geohash": [
+          {
+            "id": "geohash",
+            "options": [
+              {
+                "id": "prefix",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A prefix scan is a single range read in a sorted store, so the search code is short.",
+                  "de": "Ein Präfix-Scan ist ein einzelner Range-Read in einem sortierten Speicher, der Suchcode ist also kurz."
+                },
+                "why": {
+                  "en": "It also works with an existing database.",
+                  "de": "Es funktioniert auch mit einer vorhandenen Datenbank."
+                }
+              },
+              {
+                "id": "edge",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Two close points on either side of a cell edge can have very different prefixes, so always scan the neighbouring cells too.",
+                  "de": "Zwei nahe Punkte beiderseits einer Zellgrenze können sehr verschiedene Präfixe haben, scanne also immer auch die Nachbarzellen."
+                },
+                "why": {
+                  "en": "Forgetting the neighbours misses the closest driver.",
+                  "de": "Wer die Nachbarn vergisst, übersieht den nächsten Fahrer."
+                }
+              },
+              {
+                "id": "writes",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Each update deletes and inserts a key, so the store takes 250,000 writes per second of churn.",
+                  "de": "Jedes Update löscht und fügt einen Key ein, der Speicher nimmt also 250.000 Schreibzugriffe pro Sekunde an Fluktuation auf."
+                },
+                "why": {
+                  "en": "Use a TTL store and skip updates when the driver barely moved.",
+                  "de": "Nutze einen Speicher mit TTL und überspringe Updates, wenn sich der Fahrer kaum bewegt hat."
+                }
+              },
+              {
+                "id": "durable",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Every position must be durable, so a disk-based store is required.",
+                  "de": "Jede Position muss dauerhaft sein, ein plattenbasierter Speicher ist also nötig."
+                },
+                "why": {
+                  "en": "A position is useless after seconds. Durability belongs to assignments.",
+                  "de": "Eine Position ist nach Sekunden wertlos. Dauerhaftigkeit gehört zu Zuweisungen."
+                }
+              }
+            ]
+          }
+        ],
+        "scan": [
+          {
+            "id": "scan",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is correct and trivial for a few hundred drivers.",
+                  "de": "Es ist korrekt und trivial für einige hundert Fahrer."
+                },
+                "why": {
+                  "en": "Fine for a prototype.",
+                  "de": "Für einen Prototyp in Ordnung."
+                }
+              },
+              {
+                "id": "read",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Each request touches 1,000,000 rows to return 10.",
+                  "de": "Jede Anfrage berührt 1.000.000 Zeilen, um 10 zurückzugeben."
+                },
+                "why": {
+                  "en": "A spatial index would limit this, but it does not solve the write side.",
+                  "de": "Ein räumlicher Index würde das begrenzen, löst aber die Schreibseite nicht."
+                }
+              },
+              {
+                "id": "write",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The table takes 250,000 updates per second, which a transactional database does not sustain.",
+                  "de": "Die Tabelle nimmt 250.000 Updates pro Sekunde auf, was eine transaktionale Datenbank nicht dauerhaft schafft."
+                },
+                "why": {
+                  "en": "Writes and reads compete for the same rows.",
+                  "de": "Schreib- und Lesezugriffe konkurrieren um dieselben Zeilen."
+                }
+              },
+              {
+                "id": "index",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A B-tree index on latitude makes it fast.",
+                  "de": "Ein B-Baum-Index auf dem Breitengrad macht es schnell."
+                },
+                "why": {
+                  "en": "It narrows one dimension. A band of latitude still holds a huge part of the drivers.",
+                  "de": "Er engt eine Dimension ein. Ein Breitenband enthält immer noch einen großen Teil der Fahrer."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "hot-write",
+      "title": {
+        "en": "Where do positions land?",
+        "de": "Wo landen die Positionen?"
+      },
+      "prompt": {
+        "en": "250,000 location updates arrive per second, but only about 1,000 rides are assigned per second. Which component absorbs the updates and may lose them on restart? Tap it.",
+        "de": "250.000 Positions-Updates kommen pro Sekunde an, aber nur etwa 1.000 Fahrten werden pro Sekunde zugewiesen. Welche Komponente nimmt die Updates auf und darf sie bei einem Neustart verlieren? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Grid index in memory",
+          "de": "Grid-Index im Speicher"
+        },
+        "layers": [
+          [
+            "driver",
+            "rider"
+          ],
+          [
+            "gw"
+          ],
+          [
+            "loc"
+          ],
+          [
+            "match"
+          ],
+          [
+            "trips"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "driver",
+            "label": {
+              "en": "Driver apps",
+              "de": "Fahrer-Apps"
+            },
+            "kind": "client",
+            "note": {
+              "en": "250,000 updates/s",
+              "de": "250.000 Updates/s"
+            }
+          },
+          {
+            "id": "rider",
+            "label": {
+              "en": "Rider apps",
+              "de": "Fahrgast-Apps"
+            },
+            "kind": "client",
+            "note": {
+              "en": "ride requests",
+              "de": "Fahrtanfragen"
+            }
+          },
+          {
+            "id": "gw",
+            "label": {
+              "en": "Gateway",
+              "de": "Gateway"
+            },
+            "kind": "service",
+            "note": {
+              "en": "routes by cell",
+              "de": "routet nach Zelle"
+            }
+          },
+          {
+            "id": "loc",
+            "label": {
+              "en": "Location index",
+              "de": "Positions-Index"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "latest position per cell",
+              "de": "letzte Position je Zelle"
+            }
+          },
+          {
+            "id": "match",
+            "label": {
+              "en": "Matcher",
+              "de": "Matcher"
+            },
+            "kind": "service",
+            "note": {
+              "en": "9 cells, about 360 drivers",
+              "de": "9 Zellen, etwa 360 Fahrer"
+            }
+          },
+          {
+            "id": "trips",
+            "label": {
+              "en": "Trip store",
+              "de": "Fahrten-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "durable assignments only",
+              "de": "nur dauerhafte Zuweisungen"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "driver",
+            "to": "gw",
+            "label": {
+              "en": "position every 4 s",
+              "de": "Position alle 4 s"
+            }
+          },
+          {
+            "from": "rider",
+            "to": "gw"
+          },
+          {
+            "from": "gw",
+            "to": "loc"
+          },
+          {
+            "from": "loc",
+            "to": "match",
+            "label": {
+              "en": "nearby drivers",
+              "de": "Fahrer in der Nähe"
+            }
+          },
+          {
+            "from": "match",
+            "to": "trips",
+            "label": {
+              "en": "claim + record",
+              "de": "reservieren + speichern"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "loc",
+          "nodes": [
+            "loc"
+          ],
+          "note": {
+            "en": "The location index. It keeps only the latest position per driver in memory, overwrites it on every update and rebuilds itself within 4 seconds after a restart. The trip store receives only the assignments.",
+            "de": "Der Positions-Index. Er hält nur die letzte Position je Fahrer im Speicher, überschreibt sie bei jedem Update und baut sich nach einem Neustart innerhalb von 4 Sekunden neu auf. Der Fahrten-Speicher erhält nur die Zuweisungen."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "trips"
+          ],
+          "text": {
+            "en": "The trip store is durable and sees only about 1,000 writes per second. It must not take position updates.",
+            "de": "Der Fahrten-Speicher ist dauerhaft und sieht nur etwa 1.000 Schreibzugriffe pro Sekunde. Er darf keine Positions-Updates annehmen."
+          }
+        },
+        {
+          "nodes": [
+            "match"
+          ],
+          "text": {
+            "en": "The matcher reads positions and does not store them.",
+            "de": "Der Matcher liest Positionen und speichert sie nicht."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "double",
+              "correct": true,
+              "text": {
+                "en": "Two riders are matched to the same driver at the same moment.",
+                "de": "Zwei Fahrgäste werden im selben Moment demselben Fahrer zugeordnet."
+              },
+              "why": {
+                "en": "Claim the driver with an atomic compare-and-set from available to offered, owned by one trip. Only the winner proceeds.",
+                "de": "Reserviere den Fahrer mit einem atomaren Compare-and-Set von verfügbar auf angeboten, gehalten von einer Fahrt. Nur der Gewinner fährt fort."
+              }
+            },
+            {
+              "id": "noanswer",
+              "correct": true,
+              "text": {
+                "en": "The driver never answers the offer.",
+                "de": "Der Fahrer antwortet nie auf das Angebot."
+              },
+              "why": {
+                "en": "The offer expires after a timeout such as 15 seconds, the state returns to available, and the matcher tries the next candidate.",
+                "de": "Das Angebot läuft nach einem Timeout wie 15 Sekunden ab, der Zustand kehrt auf verfügbar zurück, und der Matcher versucht den nächsten Kandidaten."
+              }
+            },
+            {
+              "id": "ghost",
+              "correct": true,
+              "text": {
+                "en": "A driver's phone loses signal and the last position stays in the index.",
+                "de": "Das Handy eines Fahrers verliert das Signal und die letzte Position bleibt im Index."
+              },
+              "why": {
+                "en": "Give each entry a TTL of a few update intervals, for example 30 seconds, and evict it afterwards.",
+                "de": "Gib jedem Eintrag eine TTL von einigen Update-Intervallen, etwa 30 Sekunden, und entferne ihn danach."
+              }
+            },
+            {
+              "id": "crowd",
+              "correct": true,
+              "text": {
+                "en": "A concert ends and 5,000 riders request rides in one cell.",
+                "de": "Ein Konzert endet und 5.000 Fahrgäste fordern in einer Zelle Fahrten an."
+              },
+              "why": {
+                "en": "Split the cell, widen the search ring step by step, and queue requests instead of failing them.",
+                "de": "Teile die Zelle, weite den Suchring schrittweise aus und reihe Anfragen ein, statt sie scheitern zu lassen."
+              }
+            },
+            {
+              "id": "audit",
+              "correct": false,
+              "text": {
+                "en": "Write every position update to the trip database for auditing.",
+                "de": "Jedes Positions-Update für Audits in die Fahrten-Datenbank schreiben."
+              },
+              "why": {
+                "en": "That is 250,000 writes per second into the wrong store. Log sampled traces during a trip to a stream instead.",
+                "de": "Das sind 250.000 Schreibzugriffe pro Sekunde in den falschen Speicher. Logge stattdessen gesampelte Spuren während einer Fahrt in einen Stream."
+              }
+            },
+            {
+              "id": "strong",
+              "correct": false,
+              "text": {
+                "en": "Every driver position must be strongly consistent across all replicas.",
+                "de": "Jede Fahrerposition muss über alle Replikas stark konsistent sein."
+              },
+              "why": {
+                "en": "Positions are approximate and replaced in 4 seconds. Strict consistency belongs to the driver state transition.",
+                "de": "Positionen sind ungefähr und werden in 4 Sekunden ersetzt. Strikte Konsistenz gehört zum Zustandsübergang des Fahrers."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about the update rate, the matching rule, exclusivity and staleness first. 1 million drivers sending a position every 4 seconds are 250,000 updates per second, which only an in-memory index absorbs. The index keeps the latest position per driver, sharded by grid cell of about 1 km2, and a request searches the rider's cell and its 8 neighbours: with 100,000 drivers in 2,500 cells that is about 40 per cell and 360 candidates. A geohash in a sorted store works too, with the neighbour scan. Candidates are ranked by estimated arrival time, not by straight-line distance. Positions are ephemeral with a TTL of 30 seconds, and only assignments, about 1,000 per second, reach the durable trip store. Driver state moves between available, offered and on trip through an atomic compare-and-set, offers expire after 15 seconds, and hot cells are split.",
+        "de": "Ich frage zuerst nach Update-Rate, Matching-Regel, Exklusivität und Alter der Daten. 1 Million Fahrer, die alle 4 Sekunden eine Position senden, sind 250.000 Updates pro Sekunde, die nur ein Index im Speicher aufnimmt. Der Index hält die letzte Position pro Fahrer, geshardet nach Gitterzelle von etwa 1 km2, und eine Anfrage durchsucht die Zelle des Fahrgasts und ihre 8 Nachbarn: Bei 100.000 Fahrern in 2.500 Zellen sind das etwa 40 pro Zelle und 360 Kandidaten. Ein Geohash in einem sortierten Speicher geht auch, mit dem Nachbar-Scan. Kandidaten werden nach geschätzter Ankunftszeit gerankt, nicht nach Luftlinie. Positionen sind flüchtig mit einer TTL von 30 Sekunden, und nur Zuweisungen, etwa 1.000 pro Sekunde, erreichen den dauerhaften Fahrten-Speicher. Der Fahrerzustand wechselt zwischen verfügbar, angeboten und auf Fahrt über ein atomares Compare-and-Set, Angebote verfallen nach 15 Sekunden, und heiße Zellen werden geteilt."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: ride matching",
+          "de": "Referenz: Ride-Matching"
+        },
+        "layers": [
+          [
+            "driver",
+            "rider"
+          ],
+          [
+            "gw"
+          ],
+          [
+            "loc"
+          ],
+          [
+            "match"
+          ],
+          [
+            "trips"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "driver",
+            "label": {
+              "en": "Driver apps",
+              "de": "Fahrer-Apps"
+            },
+            "kind": "client",
+            "note": {
+              "en": "250,000 updates/s",
+              "de": "250.000 Updates/s"
+            }
+          },
+          {
+            "id": "rider",
+            "label": {
+              "en": "Rider apps",
+              "de": "Fahrgast-Apps"
+            },
+            "kind": "client",
+            "note": {
+              "en": "ride requests",
+              "de": "Fahrtanfragen"
+            }
+          },
+          {
+            "id": "gw",
+            "label": {
+              "en": "Gateway",
+              "de": "Gateway"
+            },
+            "kind": "service",
+            "note": {
+              "en": "routes by cell",
+              "de": "routet nach Zelle"
+            }
+          },
+          {
+            "id": "loc",
+            "label": {
+              "en": "Location index",
+              "de": "Positions-Index"
+            },
+            "kind": "cache",
+            "note": {
+              "en": "latest position per cell",
+              "de": "letzte Position je Zelle"
+            }
+          },
+          {
+            "id": "match",
+            "label": {
+              "en": "Matcher",
+              "de": "Matcher"
+            },
+            "kind": "service",
+            "note": {
+              "en": "9 cells, about 360 drivers",
+              "de": "9 Zellen, etwa 360 Fahrer"
+            }
+          },
+          {
+            "id": "trips",
+            "label": {
+              "en": "Trip store",
+              "de": "Fahrten-Speicher"
+            },
+            "kind": "store",
+            "note": {
+              "en": "durable assignments only",
+              "de": "nur dauerhafte Zuweisungen"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "driver",
+            "to": "gw",
+            "label": {
+              "en": "position every 4 s",
+              "de": "Position alle 4 s"
+            }
+          },
+          {
+            "from": "rider",
+            "to": "gw"
+          },
+          {
+            "from": "gw",
+            "to": "loc"
+          },
+          {
+            "from": "loc",
+            "to": "match",
+            "label": {
+              "en": "nearby drivers",
+              "de": "Fahrer in der Nähe"
+            }
+          },
+          {
+            "from": "match",
+            "to": "trips",
+            "label": {
+              "en": "claim + record",
+              "de": "reservieren + speichern"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

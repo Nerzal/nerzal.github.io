@@ -1,0 +1,1119 @@
+{
+  "id": "key-value-store",
+  "track": "system-design",
+  "order": 40,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a distributed key-value store",
+    "de": "Entwirf einen verteilten Key-Value-Speicher"
+  },
+  "description": {
+    "en": "Go system design exercise: design a distributed key-value store with consistent-hashing partitioning, N = 3 replication, quorum math for R and W, conflict resolution, hinted handoff and anti-entropy, and compare it with a leader-based design.",
+    "de": "Go-System-Design-Übung: Entwirf einen verteilten Key-Value-Speicher mit Consistent-Hashing-Partitionierung, Replikation mit N = 3, Quorum-Rechnung für R und W, Konfliktauflösung, Hinted Handoff und Anti-Entropy und vergleiche ihn mit einem Leader-basierten Design."
+  },
+  "intro": {
+    "en": "Your team builds a distributed key-value store for a product platform. It holds 50 TB of data, each key is stored on 3 replicas, and a node holds 2 TB. The store must stay writable when a node fails and must not lose acknowledged writes. Some callers want to read their own writes, others accept slightly stale data.",
+    "de": "Dein Team baut einen verteilten Key-Value-Speicher für eine Produktplattform. Er hält 50 TB Daten, jeder Key liegt auf 3 Replikas, und ein Knoten fasst 2 TB. Der Speicher muss bei einem Knotenausfall schreibbar bleiben und darf bestätigte Writes nicht verlieren. Manche Aufrufer wollen ihre eigenen Writes lesen, andere akzeptieren leicht veraltete Daten."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "cons",
+              "correct": true,
+              "text": {
+                "en": "Which consistency does the application need: read-your-writes, or are stale reads acceptable?",
+                "de": "Welche Konsistenz braucht die Anwendung: Read-your-writes, oder sind veraltete Lesezugriffe akzeptabel?"
+              },
+              "why": {
+                "en": "This chooses between quorums with tuning and a leader with consensus.",
+                "de": "Das entscheidet zwischen Quoren mit Tuning und einem Leader mit Konsens."
+              }
+            },
+            {
+              "id": "avail",
+              "correct": true,
+              "text": {
+                "en": "What must happen when a node or a datacenter is unreachable: keep accepting writes, or refuse?",
+                "de": "Was muss passieren, wenn ein Knoten oder ein Rechenzentrum nicht erreichbar ist: Writes weiter annehmen oder verweigern?"
+              },
+              "why": {
+                "en": "This is the availability against consistency decision of the CAP theorem.",
+                "de": "Das ist die Entscheidung Verfügbarkeit gegen Konsistenz des CAP-Theorems."
+              }
+            },
+            {
+              "id": "shape",
+              "correct": true,
+              "text": {
+                "en": "What are key and value sizes, the read to write ratio and the total data size?",
+                "de": "Wie groß sind Key und Value, wie ist das Verhältnis Lesen zu Schreiben und wie groß sind die Gesamtdaten?"
+              },
+              "why": {
+                "en": "They size the cluster and the per-node load.",
+                "de": "Sie bestimmen Cluster und Last pro Knoten."
+              }
+            },
+            {
+              "id": "ops",
+              "correct": true,
+              "text": {
+                "en": "Do we need range scans, transactions or secondary indexes?",
+                "de": "Brauchen wir Range-Scans, Transaktionen oder Sekundärindizes?"
+              },
+              "why": {
+                "en": "Hash partitioning gives up ordered range scans.",
+                "de": "Hash-Partitionierung gibt geordnete Range-Scans auf."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Which language should the storage engine be written in?",
+                "de": "In welcher Sprache soll die Storage-Engine geschrieben werden?"
+              },
+              "why": {
+                "en": "The language does not shape the distributed design.",
+                "de": "Die Sprache prägt das verteilte Design nicht."
+              }
+            },
+            {
+              "id": "proto",
+              "correct": false,
+              "text": {
+                "en": "Which logo should the client library use?",
+                "de": "Welches Logo soll die Client-Bibliothek nutzen?"
+              },
+              "why": {
+                "en": "It has no effect on the design.",
+                "de": "Das hat keinen Einfluss auf das Design."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "A store keeps N = 5 replicas of every key and acknowledges a write after W = 3 replicas. What is the smallest read quorum R that guarantees every read overlaps the latest acknowledged write?",
+        "de": "Ein Speicher hält N = 5 Replikas jedes Keys und bestätigt einen Write nach W = 3 Replikas. Was ist das kleinste Lese-Quorum R, das garantiert, dass jeder Read den letzten bestätigten Write überlappt?"
+      },
+      "choices": [
+        {
+          "id": "three",
+          "valid": true,
+          "title": {
+            "en": "R = 3.",
+            "de": "R = 3."
+          },
+          "body": {
+            "en": "R + W > N  =>  R > 5 - 3 = 2  =>  R = 3",
+            "de": "R + W > N  =>  R > 5 - 3 = 2  =>  R = 3"
+          },
+          "explanation": {
+            "en": "Correct. With R + W = 6 > 5, every read set and every write set share at least one replica. With R = 2, a read could hit exactly the 2 replicas that missed the write. A larger W makes writes slower and reads cheaper, and a larger R does the opposite.",
+            "de": "Stimmt. Mit R + W = 6 > 5 teilen sich jede Lese- und jede Schreibmenge mindestens ein Replikat. Bei R = 2 könnte ein Read genau die 2 Replikas treffen, die den Write verpasst haben. Ein größeres W macht Writes langsamer und Reads billiger, ein größeres R das Gegenteil."
+          }
+        },
+        {
+          "id": "two",
+          "valid": false,
+          "title": {
+            "en": "R = 2.",
+            "de": "R = 2."
+          },
+          "body": {
+            "en": "R + W = 5, not above N",
+            "de": "R + W = 5, nicht über N"
+          },
+          "explanation": {
+            "en": "5 is not greater than 5, so the read can miss the write.",
+            "de": "5 ist nicht größer als 5, der Read kann den Write also verfehlen."
+          }
+        },
+        {
+          "id": "one",
+          "valid": false,
+          "title": {
+            "en": "R = 1.",
+            "de": "R = 1."
+          },
+          "body": {
+            "en": "fast and stale",
+            "de": "schnell und veraltet"
+          },
+          "explanation": {
+            "en": "A single replica may be one that missed the write.",
+            "de": "Ein einzelnes Replikat kann eines sein, das den Write verpasst hat."
+          }
+        },
+        {
+          "id": "five",
+          "valid": false,
+          "title": {
+            "en": "R = 5.",
+            "de": "R = 5."
+          },
+          "body": {
+            "en": "correct but wasteful",
+            "de": "korrekt, aber verschwenderisch"
+          },
+          "explanation": {
+            "en": "It overlaps, but a read then fails if any replica is down. The question asks for the smallest R.",
+            "de": "Es überlappt, aber ein Read scheitert dann, wenn irgendein Replikat ausfällt. Gefragt ist das kleinste R."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How do you replicate and coordinate the data?",
+        "de": "Wie replizierst und koordinierst du die Daten?"
+      },
+      "choices": [
+        {
+          "id": "dynamo",
+          "valid": true,
+          "title": {
+            "en": "Leaderless: a consistent-hashing ring, N = 3 replicas per key, tunable quorums R and W, hinted handoff, read repair and anti-entropy.",
+            "de": "Leaderlos: ein Consistent-Hashing-Ring, N = 3 Replikas pro Key, einstellbare Quoren R und W, Hinted Handoff, Read Repair und Anti-Entropy."
+          },
+          "body": {
+            "en": "N = 3, W = 2, R = 2",
+            "de": "N = 3, W = 2, R = 2"
+          },
+          "explanation": {
+            "en": "Valid and the classic highly available design. With R + W = 4 > 3 reads overlap the latest write, and one node can be down for both reads and writes.",
+            "de": "Gültig und das klassische hochverfügbare Design. Mit R + W = 4 > 3 überlappen Reads den letzten Write, und ein Knoten kann für Reads und Writes ausfallen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Leaderless ring",
+              "de": "Leaderloser Ring"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "coord"
+              ],
+              [
+                "a",
+                "b",
+                "c"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "put(k, v)",
+                  "de": "put(k, v)"
+                }
+              },
+              {
+                "id": "coord",
+                "label": {
+                  "en": "Coordinator",
+                  "de": "Koordinator"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "any node, hashes the key",
+                  "de": "jeder Knoten, hasht den Key"
+                }
+              },
+              {
+                "id": "a",
+                "label": {
+                  "en": "Replica A",
+                  "de": "Replik A"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "owns the key range",
+                  "de": "besitzt den Key-Bereich"
+                }
+              },
+              {
+                "id": "b",
+                "label": {
+                  "en": "Replica B",
+                  "de": "Replik B"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "next on the ring",
+                  "de": "nächster auf dem Ring"
+                }
+              },
+              {
+                "id": "c",
+                "label": {
+                  "en": "Replica C",
+                  "de": "Replik C"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "next on the ring",
+                  "de": "nächster auf dem Ring"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "coord"
+              },
+              {
+                "from": "coord",
+                "to": "a",
+                "label": {
+                  "en": "write",
+                  "de": "schreiben"
+                }
+              },
+              {
+                "from": "coord",
+                "to": "b",
+                "label": {
+                  "en": "write",
+                  "de": "schreiben"
+                }
+              },
+              {
+                "from": "coord",
+                "to": "c",
+                "label": {
+                  "en": "write",
+                  "de": "schreiben"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "raft",
+          "valid": true,
+          "title": {
+            "en": "A leader per partition that replicates a log to followers with a consensus protocol and acknowledges after a majority.",
+            "de": "Ein Leader pro Partition, der ein Log per Konsensprotokoll an Follower repliziert und nach einer Mehrheit bestätigt."
+          },
+          "body": {
+            "en": "append to log; commit after 2 of 3",
+            "de": "ans Log anhängen; Commit nach 2 von 3"
+          },
+          "explanation": {
+            "en": "Valid and the choice when reads must be linearizable. The cost is that a partition without a majority cannot accept writes.",
+            "de": "Gültig und die Wahl, wenn Reads linearisierbar sein müssen. Der Preis ist, dass eine Partition ohne Mehrheit keine Writes annehmen kann."
+          },
+          "diagram": {
+            "title": {
+              "en": "Leader per partition",
+              "de": "Leader pro Partition"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "leader"
+              ],
+              [
+                "f1",
+                "f2"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "leader",
+                "label": {
+                  "en": "Partition leader",
+                  "de": "Partition-Leader"
+                },
+                "kind": "service",
+                "note": {
+                  "en": "orders writes, replicates",
+                  "de": "ordnet Writes, repliziert"
+                }
+              },
+              {
+                "id": "f1",
+                "label": {
+                  "en": "Follower 1",
+                  "de": "Follower 1"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "log replica",
+                  "de": "Log-Replik"
+                }
+              },
+              {
+                "id": "f2",
+                "label": {
+                  "en": "Follower 2",
+                  "de": "Follower 2"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "log replica",
+                  "de": "Log-Replik"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "leader"
+              },
+              {
+                "from": "leader",
+                "to": "f1",
+                "label": {
+                  "en": "append, majority ack",
+                  "de": "anhängen, Mehrheit"
+                }
+              },
+              {
+                "from": "leader",
+                "to": "f2",
+                "label": {
+                  "en": "append",
+                  "de": "anhängen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "async",
+          "valid": false,
+          "title": {
+            "en": "One primary acknowledges after its local write and copies to replicas asynchronously, and reads go to any replica.",
+            "de": "Ein Primary bestätigt nach seinem lokalen Write und kopiert asynchron an Replikas, Reads gehen an irgendein Replikat."
+          },
+          "body": {
+            "en": "ack after local fsync; replicate later",
+            "de": "Ack nach lokalem fsync; später replizieren"
+          },
+          "explanation": {
+            "en": "If the primary dies before the copy, an acknowledged write is lost, and reads from replicas return stale data. It breaks the requirement that acknowledged writes survive a node failure.",
+            "de": "Stirbt der Primary vor der Kopie, geht ein bestätigter Write verloren, und Reads von Replikas liefern veraltete Daten. Es bricht die Anforderung, dass bestätigte Writes den Ausfall eines Knotens überleben."
+          },
+          "diagram": {
+            "title": {
+              "en": "Async primary-replica",
+              "de": "Asynchron Primary-Replika"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "pri"
+              ],
+              [
+                "rep"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client",
+                "note": {
+                  "en": "gets an ack",
+                  "de": "bekommt ein Ack"
+                }
+              },
+              {
+                "id": "pri",
+                "label": {
+                  "en": "Primary",
+                  "de": "Primary"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "acks after local write",
+                  "de": "bestätigt nach lokalem Write"
+                }
+              },
+              {
+                "id": "rep",
+                "label": {
+                  "en": "Replicas",
+                  "de": "Replikas"
+                },
+                "kind": "store",
+                "note": {
+                  "en": "copy later, serve reads",
+                  "de": "kopieren später, lesen"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "pri",
+                "label": {
+                  "en": "write, ack",
+                  "de": "Write, Ack"
+                }
+              },
+              {
+                "from": "pri",
+                "to": "rep",
+                "label": {
+                  "en": "async copy",
+                  "de": "asynchrone Kopie"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "dynamo": [
+          {
+            "id": "dynamo",
+            "options": [
+              {
+                "id": "avail",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With N = 3, W = 2 and R = 2, one replica can be down and reads and writes still succeed.",
+                  "de": "Mit N = 3, W = 2 und R = 2 kann ein Replikat ausfallen, und Reads und Writes gelingen weiter."
+                },
+                "why": {
+                  "en": "Latency follows the second-fastest replica, which hides one slow node.",
+                  "de": "Die Latenz folgt dem zweitschnellsten Replikat, was einen langsamen Knoten verbirgt."
+                }
+              },
+              {
+                "id": "conflict",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Concurrent writes to the same key on different coordinators create conflicting versions that the store must resolve.",
+                  "de": "Gleichzeitige Writes auf denselben Key an verschiedenen Koordinatoren erzeugen konfliktierende Versionen, die der Speicher auflösen muss."
+                },
+                "why": {
+                  "en": "Last-write-wins is simple and silently drops one update. Vector clocks keep both versions for the client or a merge function.",
+                  "de": "Last-Write-Wins ist einfach und verwirft stillschweigend ein Update. Vektoruhren behalten beide Versionen für den Client oder eine Merge-Funktion."
+                }
+              },
+              {
+                "id": "sloppy",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Hinted handoff makes the quorum sloppy: the writes may sit on stand-in nodes, so R + W > N no longer guarantees overlap until the hints are replayed.",
+                  "de": "Hinted Handoff macht das Quorum schlampig: Die Writes können auf Ersatzknoten liegen, R + W > N garantiert also keine Überlappung mehr, bis die Hinweise abgespielt sind."
+                },
+                "why": {
+                  "en": "This buys write availability at the price of consistency.",
+                  "de": "Das kauft Schreib-Verfügbarkeit zum Preis der Konsistenz."
+                }
+              },
+              {
+                "id": "lin",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Reads are linearizable whenever R + W > N.",
+                  "de": "Reads sind linearisierbar, sobald R + W > N gilt."
+                },
+                "why": {
+                  "en": "Overlap alone does not order concurrent writes or rule out stale reads during repair, so it is weaker than consensus.",
+                  "de": "Überlappung allein ordnet gleichzeitige Writes nicht und schließt veraltete Reads während der Reparatur nicht aus, es ist also schwächer als Konsens."
+                }
+              }
+            ]
+          }
+        ],
+        "raft": [
+          {
+            "id": "raft",
+            "options": [
+              {
+                "id": "lin",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "All writes go through one ordered log, so reads from the leader are linearizable and conflicts cannot occur.",
+                  "de": "Alle Writes laufen durch ein geordnetes Log, Reads vom Leader sind also linearisierbar, und Konflikte können nicht entstehen."
+                },
+                "why": {
+                  "en": "Followers can serve reads only when stale reads are acceptable.",
+                  "de": "Follower dürfen Reads nur bedienen, wenn veraltete Reads akzeptabel sind."
+                }
+              },
+              {
+                "id": "part",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A partition that loses its majority, such as 2 of 3 nodes unreachable, refuses writes.",
+                  "de": "Eine Partition, die ihre Mehrheit verliert, etwa 2 von 3 Knoten nicht erreichbar, verweigert Writes."
+                },
+                "why": {
+                  "en": "This is the price of consistency during a network split.",
+                  "de": "Das ist der Preis der Konsistenz bei einer Netztrennung."
+                }
+              },
+              {
+                "id": "hot",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The leader takes all writes of its key range, so a hot key bounds throughput to one node.",
+                  "de": "Der Leader nimmt alle Writes seines Key-Bereichs an, ein heißer Key begrenzt den Durchsatz also auf einen Knoten."
+                },
+                "why": {
+                  "en": "Split the range, or spread writes with a better key design.",
+                  "de": "Teile den Bereich oder verteile Writes mit besserem Key-Design."
+                }
+              },
+              {
+                "id": "none",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A leader failure loses no availability.",
+                  "de": "Ein Leader-Ausfall kostet keine Verfügbarkeit."
+                },
+                "why": {
+                  "en": "Writes pause until a new leader is elected, for example for a few seconds.",
+                  "de": "Writes pausieren, bis ein neuer Leader gewählt ist, zum Beispiel einige Sekunden."
+                }
+              }
+            ]
+          }
+        ],
+        "async": [
+          {
+            "id": "async",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Writes are fast, because they wait for one local write only.",
+                  "de": "Writes sind schnell, weil sie nur auf einen lokalen Write warten."
+                },
+                "why": {
+                  "en": "This is the appeal of the design.",
+                  "de": "Das ist der Reiz des Designs."
+                }
+              },
+              {
+                "id": "loss",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A primary crash can lose every write that was acknowledged but not yet copied.",
+                  "de": "Ein Primary-Absturz kann jeden Write verlieren, der bestätigt, aber noch nicht kopiert war."
+                },
+                "why": {
+                  "en": "Semi-synchronous replication to one replica narrows the window.",
+                  "de": "Semi-synchrone Replikation zu einem Replikat verengt das Fenster."
+                }
+              },
+              {
+                "id": "stale",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Reads from replicas lag behind, so a user may not see their own write.",
+                  "de": "Reads von Replikas hinken hinterher, ein Nutzer sieht seinen eigenen Write also womöglich nicht."
+                },
+                "why": {
+                  "en": "Route a user's reads to the primary for a short time after a write.",
+                  "de": "Leite die Reads eines Nutzers nach einem Write kurz an den Primary."
+                }
+              },
+              {
+                "id": "scale",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It scales writes by adding replicas.",
+                  "de": "Es skaliert Writes durch mehr Replikas."
+                },
+                "why": {
+                  "en": "All writes still go through the one primary.",
+                  "de": "Alle Writes laufen weiterhin durch den einen Primary."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "hint",
+      "title": {
+        "en": "Where does the hint go?",
+        "de": "Wohin geht der Hinweis?"
+      },
+      "prompt": {
+        "en": "Replica C is down while a write with W = 2 arrives. A and B acknowledge, and the coordinator also hands the write for C to another node so C can catch up later. Which node holds it? Tap it.",
+        "de": "Replik C ist ausgefallen, während ein Write mit W = 2 eintrifft. A und B bestätigen, und der Koordinator übergibt den Write für C zusätzlich an einen anderen Knoten, damit C später aufholen kann. Welcher Knoten hält ihn? Tipp ihn an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Write while C is down",
+          "de": "Write, während C ausgefallen ist"
+        },
+        "layers": [
+          [
+            "coord"
+          ],
+          [
+            "a",
+            "b",
+            "d"
+          ],
+          [
+            "c"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "coord",
+            "label": {
+              "en": "Coordinator",
+              "de": "Koordinator"
+            },
+            "kind": "service",
+            "note": {
+              "en": "W = 2 needs two acks",
+              "de": "W = 2 braucht zwei Acks"
+            }
+          },
+          {
+            "id": "a",
+            "label": {
+              "en": "Replica A",
+              "de": "Replik A"
+            },
+            "kind": "store",
+            "note": {
+              "en": "acks",
+              "de": "bestätigt"
+            }
+          },
+          {
+            "id": "b",
+            "label": {
+              "en": "Replica B",
+              "de": "Replik B"
+            },
+            "kind": "store",
+            "note": {
+              "en": "acks",
+              "de": "bestätigt"
+            }
+          },
+          {
+            "id": "d",
+            "label": {
+              "en": "Node D",
+              "de": "Knoten D"
+            },
+            "kind": "store",
+            "note": {
+              "en": "next on the ring",
+              "de": "nächster auf dem Ring"
+            }
+          },
+          {
+            "id": "c",
+            "label": {
+              "en": "Replica C",
+              "de": "Replik C"
+            },
+            "kind": "store",
+            "note": {
+              "en": "down",
+              "de": "ausgefallen"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "coord",
+            "to": "a"
+          },
+          {
+            "from": "coord",
+            "to": "b"
+          },
+          {
+            "from": "coord",
+            "to": "d",
+            "label": {
+              "en": "write for C + hint",
+              "de": "Write für C + Hinweis"
+            }
+          },
+          {
+            "from": "d",
+            "to": "c",
+            "label": {
+              "en": "replay when C is back",
+              "de": "Replay, wenn C zurück ist"
+            },
+            "dashed": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "d",
+          "nodes": [
+            "d"
+          ],
+          "note": {
+            "en": "Node D, the next node on the ring after the key's replicas. It stores the write with a hint naming C and replays it when C returns. This is hinted handoff, and it keeps writes available at the cost of the strict quorum overlap.",
+            "de": "Knoten D, der nächste Knoten auf dem Ring nach den Replikas des Keys. Er speichert den Write mit einem Hinweis auf C und spielt ihn ab, wenn C zurückkehrt. Das ist Hinted Handoff, es hält Writes verfügbar auf Kosten der strikten Quorum-Überlappung."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "text": {
+            "en": "A and B already hold their own replicas and acknowledged the write.",
+            "de": "A und B halten bereits ihre eigenen Replikas und haben den Write bestätigt."
+          }
+        },
+        {
+          "nodes": [
+            "c"
+          ],
+          "text": {
+            "en": "C is down and cannot store anything.",
+            "de": "C ist ausgefallen und kann nichts speichern."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "diverge",
+              "correct": true,
+              "text": {
+                "en": "Replicas diverge after missed writes, for example because a node was down longer than hints are kept.",
+                "de": "Replikas laufen nach verpassten Writes auseinander, etwa weil ein Knoten länger ausfiel, als Hinweise gehalten werden."
+              },
+              "why": {
+                "en": "Run anti-entropy in the background: compare Merkle tree hashes of key ranges and sync only the ranges that differ. Read repair fixes stale replicas that a read happens to touch.",
+                "de": "Führe im Hintergrund Anti-Entropy aus: Vergleiche Merkle-Baum-Hashes von Key-Bereichen und synchronisiere nur abweichende Bereiche. Read Repair korrigiert veraltete Replikas, die ein Read zufällig berührt."
+              }
+            },
+            {
+              "id": "rebalance",
+              "correct": true,
+              "text": {
+                "en": "A node joins or leaves and keys must move.",
+                "de": "Ein Knoten kommt hinzu oder geht und Keys müssen wandern."
+              },
+              "why": {
+                "en": "Consistent hashing with virtual nodes moves about 1/76 of the keys, 1.3 percent, when a 76th node joins, while hash(key) mod N would move 99 percent.",
+                "de": "Consistent Hashing mit virtuellen Knoten verschiebt etwa 1/76 der Keys, 1,3 Prozent, wenn ein 76. Knoten dazukommt, während hash(key) mod N 99 Prozent verschieben würde."
+              }
+            },
+            {
+              "id": "clock",
+              "correct": true,
+              "text": {
+                "en": "Clock skew makes last-write-wins keep an older write.",
+                "de": "Uhrenabweichung lässt Last-Write-Wins einen älteren Write behalten."
+              },
+              "why": {
+                "en": "Prefer version vectors for data that matters, or accept LWW for data where overwrites are harmless.",
+                "de": "Bevorzuge Versionsvektoren für wichtige Daten oder akzeptiere LWW dort, wo Überschreiben harmlos ist."
+              }
+            },
+            {
+              "id": "hot",
+              "correct": true,
+              "text": {
+                "en": "One key takes a large share of the traffic.",
+                "de": "Ein Key trägt einen großen Teil des Verkehrs."
+              },
+              "why": {
+                "en": "Cache it in front, or split it into several sub-keys. More nodes do not help a single key.",
+                "de": "Cache ihn davor oder teile ihn in mehrere Teil-Keys. Mehr Knoten helfen einem einzelnen Key nicht."
+              }
+            },
+            {
+              "id": "r1",
+              "correct": false,
+              "text": {
+                "en": "R = 1 and W = 1 keep the data consistent, because every node stores everything.",
+                "de": "R = 1 und W = 1 halten die Daten konsistent, weil jeder Knoten alles speichert."
+              },
+              "why": {
+                "en": "With R + W = 2 not above N = 3, a read can hit a replica that missed the write.",
+                "de": "Mit R + W = 2, nicht über N = 3, kann ein Read ein Replikat treffen, das den Write verpasst hat."
+              }
+            },
+            {
+              "id": "merkle",
+              "correct": false,
+              "text": {
+                "en": "Anti-entropy compares every key of every replica pair on each run.",
+                "de": "Anti-Entropy vergleicht bei jedem Lauf jeden Key jedes Replikapaars."
+              },
+              "why": {
+                "en": "Merkle trees compare hashes of key ranges first, so only the differing ranges are scanned.",
+                "de": "Merkle-Bäume vergleichen zuerst Hashes von Key-Bereichen, nur abweichende Bereiche werden gescannt."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I ask about the consistency requirement, availability under failures, data size and operations first. For a highly available store I use a consistent-hashing ring with virtual nodes, so adding the 76th node moves 1.3 percent of the keys, where modulo hashing moves 99 percent. Every key has N = 3 replicas, and any node can coordinate. With W = 2 and R = 2, R + W = 4 > 3, so reads overlap the latest write and one node can fail. For N = 5 and W = 3, the smallest R is 3. Hinted handoff keeps writes available while a replica is down, at the price of a sloppy quorum. Conflicts from concurrent writes are resolved with version vectors, or last-write-wins where overwrites are harmless. Read repair and Merkle-tree anti-entropy bring diverged replicas back together. If reads must be linearizable, I choose a leader per partition with majority replication and accept that a partition without a majority refuses writes. A primary with asynchronous replicas loses acknowledged writes, so I rule it out.",
+        "de": "Ich frage zuerst nach der Konsistenzanforderung, Verfügbarkeit bei Ausfällen, Datenmenge und Operationen. Für einen hochverfügbaren Speicher nutze ich einen Consistent-Hashing-Ring mit virtuellen Knoten, sodass der 76. Knoten 1,3 Prozent der Keys verschiebt, wo Modulo-Hashing 99 Prozent verschiebt. Jeder Key hat N = 3 Replikas, und jeder Knoten kann koordinieren. Mit W = 2 und R = 2 gilt R + W = 4 > 3, Reads überlappen also den letzten Write, und ein Knoten darf ausfallen. Bei N = 5 und W = 3 ist das kleinste R gleich 3. Hinted Handoff hält Writes verfügbar, während ein Replikat ausgefallen ist, zum Preis eines schlampigen Quorums. Konflikte durch gleichzeitige Writes löse ich mit Versionsvektoren oder mit Last-Write-Wins dort, wo Überschreiben harmlos ist. Read Repair und Merkle-Baum-Anti-Entropy führen auseinandergelaufene Replikas wieder zusammen. Müssen Reads linearisierbar sein, wähle ich einen Leader pro Partition mit Mehrheitsreplikation und akzeptiere, dass eine Partition ohne Mehrheit Writes verweigert. Ein Primary mit asynchronen Replikas verliert bestätigte Writes, ich schließe ihn also aus."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: replicated key-value store",
+          "de": "Referenz: replizierter Key-Value-Speicher"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "coord"
+          ],
+          [
+            "a",
+            "b",
+            "c"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Client",
+              "de": "Client"
+            },
+            "kind": "client",
+            "note": {
+              "en": "put(k, v)",
+              "de": "put(k, v)"
+            }
+          },
+          {
+            "id": "coord",
+            "label": {
+              "en": "Coordinator",
+              "de": "Koordinator"
+            },
+            "kind": "service",
+            "note": {
+              "en": "any node, hashes the key",
+              "de": "jeder Knoten, hasht den Key"
+            }
+          },
+          {
+            "id": "a",
+            "label": {
+              "en": "Replica A",
+              "de": "Replik A"
+            },
+            "kind": "store",
+            "note": {
+              "en": "owns the key range",
+              "de": "besitzt den Key-Bereich"
+            }
+          },
+          {
+            "id": "b",
+            "label": {
+              "en": "Replica B",
+              "de": "Replik B"
+            },
+            "kind": "store",
+            "note": {
+              "en": "next on the ring",
+              "de": "nächster auf dem Ring"
+            }
+          },
+          {
+            "id": "c",
+            "label": {
+              "en": "Replica C",
+              "de": "Replik C"
+            },
+            "kind": "store",
+            "note": {
+              "en": "next on the ring",
+              "de": "nächster auf dem Ring"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "coord"
+          },
+          {
+            "from": "coord",
+            "to": "a",
+            "label": {
+              "en": "write",
+              "de": "schreiben"
+            }
+          },
+          {
+            "from": "coord",
+            "to": "b",
+            "label": {
+              "en": "write",
+              "de": "schreiben"
+            }
+          },
+          {
+            "from": "coord",
+            "to": "c",
+            "label": {
+              "en": "write",
+              "de": "schreiben"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
