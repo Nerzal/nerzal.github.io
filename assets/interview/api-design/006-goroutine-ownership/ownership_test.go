@@ -11,7 +11,7 @@ import (
 	"go/types"
 	"os"
 	"path/filepath"
-	"runtime"
+	"runtime/pprof"
 	"strings"
 	"sync"
 	"testing"
@@ -152,14 +152,28 @@ func TestValidFlagsMatchCompilerAndBehaviour(t *testing.T) {
 }
 
 func TestProblemLeaksOneGoroutinePerWriter(t *testing.T) {
-	before := runtime.NumGoroutine()
+	before := writerLoops(t)
 	for range 5 {
 		_ = problem.NewWriter(func([]string) {})
 	}
-	time.Sleep(20 * time.Millisecond)
-	if leaked := runtime.NumGoroutine() - before; leaked < 5 {
-		t.Fatalf("expected 5 leaked goroutines, got %d", leaked)
+	// Counted by stack, not runtime.NumGoroutine, so goroutines of other tests ending meanwhile cannot hide a leak.
+	// A new goroutine shows its loop frame only once it runs, so wait until all five did (or give up after 5s).
+	leaked := 0
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if leaked = writerLoops(t) - before; leaked >= 5 {
+			return
+		}
 	}
+	t.Fatalf("expected 5 leaked writer loops, got %d", leaked)
+}
+
+func writerLoops(t *testing.T) int {
+	t.Helper()
+	var stacks strings.Builder
+	if err := pprof.Lookup("goroutine").WriteTo(&stacks, 2); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count(stacks.String(), "problem.(*Writer).loop(")
 }
 
 // synctest.Test panics if a goroutine is still blocked when the test function returns: it is the leak detector.

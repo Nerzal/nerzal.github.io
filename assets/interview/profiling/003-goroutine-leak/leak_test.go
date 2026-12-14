@@ -18,25 +18,28 @@ const timedOutCalls = 20
 var profilesDirectory = flag.String("profiles", "", "write the goroutine profiles into this directory (used by go generate)")
 
 // goroutinesAfterTimeouts runs timedOutCalls lookups that all time out and returns how many goroutines stay behind.
-func goroutinesAfterTimeouts(fetch func(string, time.Duration) (string, error)) int {
+// slowLookup needs 50 ms; it polls until the count settles at want, so a slow CI runner only waits longer (up to 5 s).
+func goroutinesAfterTimeouts(fetch func(string, time.Duration) (string, error), want int) int {
 	before := runtime.NumGoroutine()
 	for range timedOutCalls {
 		fetch("key", time.Millisecond)
 	}
-	// slowLookup needs 50 ms; afterwards the leaked goroutines are parked on the send.
-	time.Sleep(200 * time.Millisecond)
-	return runtime.NumGoroutine() - before
+	left := runtime.NumGoroutine() - before
+	for deadline := time.Now().Add(5 * time.Second); left != want && time.Now().Before(deadline); left = runtime.NumGoroutine() - before {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return left
 }
 
 func TestFetchBufferedDoesNotLeak(t *testing.T) {
-	if left := goroutinesAfterTimeouts(problem.FetchBuffered); left != 0 {
+	if left := goroutinesAfterTimeouts(problem.FetchBuffered, 0); left != 0 {
 		t.Fatalf("%d goroutines left behind", left)
 	}
 }
 
 // TestFetchLeaks must run last: it leaves goroutines behind on purpose.
 func TestFetchLeaks(t *testing.T) {
-	if left := goroutinesAfterTimeouts(problem.Fetch); left != timedOutCalls {
+	if left := goroutinesAfterTimeouts(problem.Fetch, timedOutCalls); left != timedOutCalls {
 		t.Fatalf("expected %d leaked goroutines, got %d", timedOutCalls, left)
 	}
 	if *profilesDirectory == "" {
