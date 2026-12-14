@@ -1,3 +1,4 @@
+import { linkifyText } from './ui/linkify';
 import { element } from './dom';
 import { localProgressStore, restarted, withBestScore, withResult, type Progress, type StepResult } from './domain/progress';
 import { format, type Labels } from './labels';
@@ -50,6 +51,8 @@ export function startApp(dependencies: AppDependencies): void {
   const heading = element('h2', { class: 'iv-step-heading', tabindex: '-1' });
   const prompt = element('p', { class: 'iv-prompt' });
   const body = element('div', { class: 'iv-body' });
+  // Feedback and explanations appear after a check, so links are added whenever prose enters the step.
+  new MutationObserver(() => { linkifyText(body); }).observe(body, { childList: true, subtree: true, characterData: true });
   const nextButton = button(labels.next, 'primary', () => { goTo(progress.stepIndex + 1, true); });
   const navigation = element('div', { class: 'iv-actions iv-actions--nav' }, [nextButton]);
   const notice = element('p', { class: 'iv-notice', hidden: true });

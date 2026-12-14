@@ -949,6 +949,11 @@
     margin: 0 0 0.25rem;
 }
 
+.iv-body a:not([class]) {
+    color: var(--highlight-color);
+    overflow-wrap: anywhere;
+}
+
 .iv-track-title a {
     color: var(--highlight-color);
     text-decoration: none;
