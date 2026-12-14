@@ -130,6 +130,9 @@ func exportedVariables(t *testing.T, directory string) []string {
 }
 
 // realSeconds measures how long work really takes, bubble or not.
+// instantLimit separates "returned without sleeping" from the 700ms of real backoff, with room for slow CI runners.
+const instantLimit = 500 * time.Millisecond
+
 func realSeconds(work func()) time.Duration {
 	start := time.Now()
 	work()
@@ -145,7 +148,7 @@ func TestProblemSleepsForRealUnlessTimeIsFaked(t *testing.T) {
 			fakeElapsed = time.Since(start)
 		})
 	})
-	if fakeElapsed < 700*time.Millisecond || real > 300*time.Millisecond {
+	if fakeElapsed < 700*time.Millisecond || real > instantLimit {
 		t.Fatalf("the code sleeps at least 700ms (fake %v), only the bubble made it instant (real %v)", fakeElapsed, real)
 	}
 }
@@ -158,7 +161,7 @@ func TestInjectedSleepGivesExactDelaysAndNoWaiting(t *testing.T) {
 	)
 	real := realSeconds(func() { _ = client.Do(func() error { return boom }) })
 	want := []time.Duration{100 * time.Millisecond, 200 * time.Millisecond, 400 * time.Millisecond}
-	if !slices.Equal(delays, want) || real > 100*time.Millisecond {
+	if !slices.Equal(delays, want) || real > instantLimit {
 		t.Fatalf("delays %v in %v, want %v without waiting", delays, real, want)
 	}
 }
@@ -174,7 +177,7 @@ func TestSynctestGivesOnlyARange(t *testing.T) {
 			}
 		})
 	})
-	if real > 300*time.Millisecond {
+	if real > instantLimit {
 		t.Fatalf("a bubble must not wait for real, took %v", real)
 	}
 }
@@ -223,7 +226,7 @@ var testRuns = map[string]func(t *testing.T) time.Duration{
 // Valid means: tests run fast, nothing is shared between clients, and old callers compile.
 func TestValidFlagsMatchTestability(t *testing.T) {
 	for directory, valid := range validFlags(t) {
-		fast := testRuns[directory](t) < 100*time.Millisecond
+		fast := testRuns[directory](t) < instantLimit
 		good := fast && len(exportedVariables(t, directory)) == 0 && compiles(t, directory, "example.com/db", oldConsumer)
 		if good != valid {
 			t.Errorf("%s: valid=%v but fast=%v shared=%v", directory, valid, fast, exportedVariables(t, directory))

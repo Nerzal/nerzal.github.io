@@ -37,16 +37,16 @@
   {{ range $files }}
   <template data-iv-file="{{ . }}">{{ transform.Highlight (resources.Get (printf "%s/%s" $folder .)).Content "go" "" }}</template>
   {{ end }}
-  <script type="application/json" id="iv-exercise">{{ $source.Content | safeJS }}</script>
+  <script type="application/json" id="iv-exercise">{{ replace $source.Content "</" "<\\/" | safeJS }}</script>
   {{ range $exercise.steps }}{{ with .profile }}
-  <script type="application/json" id="iv-profile" data-path="{{ . }}">{{ (resources.Get (printf "%s/%s" $folder .)).Content | safeJS }}</script>
+  <script type="application/json" id="iv-profile" data-path="{{ . }}">{{ replace (resources.Get (printf "%s/%s" $folder .)).Content "</" "<\\/" | safeJS }}</script>
   {{ end }}{{ end }}
   {{/* Original pprof outputs (Graphviz SVG, raw .pprof) are published as files, not inlined: the SVG carries pprof's own script. */}}
   {{ range $exercise.steps }}{{ range slice .pprofGraph .pprofFile }}{{ with . }}
   <template data-iv-asset="{{ . }}" data-url="{{ (resources.Get (printf "%s/%s" $folder .)).RelPermalink }}"></template>
   {{ end }}{{ end }}{{ end }}
   {{ with resources.Get (printf "%s/docs.json" $folder) }}
-  <script type="application/json" id="iv-docs">{{ .Content | safeJS }}</script>
+  <script type="application/json" id="iv-docs">{{ replace .Content "</" "<\\/" | safeJS }}</script>
   {{ end }}
 </article>
 {{ $script := resources.Get "ts/interview/main.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}

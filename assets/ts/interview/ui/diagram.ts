@@ -35,12 +35,20 @@ export interface DiagramLayout {
   readonly nodes: ReadonlyMap<string, PlacedNode>;
 }
 
-/** Greedy word wrap by estimated glyph width; long single words stay on their own line. */
+/** Splits a word that does not fit at its hyphens ("Metrik-Backend" becomes "Metrik-", "Backend"). */
+function hyphenParts(word: string, maxCharacters: number): readonly string[] {
+  if (word.length <= maxCharacters || !word.includes('-')) return [word];
+  return word.split(/(?<=-)/);
+}
+
+/** Greedy word wrap by estimated glyph width; a word that still does not fit is squeezed when drawn (see fittedLength). */
 export function wrapText(text: string, maxCharacters: number): readonly string[] {
   const lines: string[] = [];
   let current = '';
-  for (const word of text.split(/\s+/).filter((part) => part !== '')) {
-    const candidate = current === '' ? word : `${current} ${word}`;
+  const words = text.split(/\s+/).filter((part) => part !== '').flatMap((word) => hyphenParts(word, maxCharacters));
+  for (const word of words) {
+    const joiner = current === '' || current.endsWith('-') ? '' : ' ';
+    const candidate = `${current}${joiner}${word}`;
     if (candidate.length > maxCharacters && current !== '') {
       lines.push(current);
       current = word;
@@ -104,17 +112,24 @@ function nodeShape(placed: PlacedNode, width: number): SVGElement {
   return svg('rect', { x, y, width, height, rx: radius, class: 'iv-node-shape' });
 }
 
+/** textLength for a line wider than the box, so a long word is compressed instead of crossing the border. */
+function fittedLength(line: string, size: number, available: number): Readonly<Record<string, string | number>> {
+  return line.length * size * AVERAGE_GLYPH_WIDTH > available ? { textLength: available, lengthAdjust: 'spacingAndGlyphs' } : {};
+}
+
 function nodeText(placed: PlacedNode, metrics: Metrics): SVGElement {
   const centerX = placed.x + metrics.nodeWidth / 2;
   const totalHeight = (placed.labelLines.length * metrics.labelSize + placed.noteLines.length * metrics.noteSize) * LINE_HEIGHT;
   let baseline = placed.y + (placed.height - totalHeight) / 2 + metrics.labelSize;
   const lines: SVGElement[] = [];
   for (const line of placed.labelLines) {
-    lines.push(svg('tspan', { x: centerX, y: baseline, class: 'iv-node-label' }, [line]));
+    const available = metrics.nodeWidth - 2 * PADDING;
+    lines.push(svg('tspan', { x: centerX, y: baseline, class: 'iv-node-label', ...fittedLength(line, metrics.labelSize, available) }, [line]));
     baseline += metrics.labelSize * LINE_HEIGHT;
   }
   for (const line of placed.noteLines) {
-    lines.push(svg('tspan', { x: centerX, y: baseline, class: 'iv-node-note', 'font-size': metrics.noteSize }, [line]));
+    const available = metrics.nodeWidth - 2 * PADDING;
+    lines.push(svg('tspan', { x: centerX, y: baseline, class: 'iv-node-note', 'font-size': metrics.noteSize, ...fittedLength(line, metrics.noteSize, available) }, [line]));
     baseline += metrics.noteSize * LINE_HEIGHT;
   }
   return svg('text', { 'text-anchor': 'middle', 'font-size': metrics.labelSize }, lines);

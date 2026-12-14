@@ -264,6 +264,10 @@ func checkExercise(path string) []string {
 		checkStep(report, folder, current, seenSteps)
 		seenSteps[current.ID] = current
 	}
+	// The layout embeds one profile under a fixed id, so a second pick-frames step would show the first one's data.
+	if frameSteps := len(slices.DeleteFunc(slices.Clone(content.Steps), func(current step) bool { return current.Type != "pick-frames" })); frameSteps > 1 {
+		report("has %d pick-frames steps, the page can embed only one profile", frameSteps)
+	}
 	return problems
 }
 

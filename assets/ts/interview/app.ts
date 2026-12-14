@@ -91,7 +91,8 @@ export function startApp(dependencies: AppDependencies): void {
     heading.textContent = text(step.title);
     prompt.hidden = step.type === 'summary';
     prompt.textContent = step.type === 'summary' ? '' : text(step.prompt);
-    nextButton.hidden = true;
+    // A step answered before a reload renders fresh; its stored result still counts, so the learner can move on.
+    nextButton.hidden = !progress.results.some((result) => result.stepId === step.id) || index + 1 >= steps.length;
     nextButton.textContent = steps[index + 1]?.type === 'summary' ? labels.finish : labels.next;
     const context: StepContext = {
       labels,
