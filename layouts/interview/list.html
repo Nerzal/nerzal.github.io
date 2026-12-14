@@ -7,7 +7,7 @@
 {{ define "main" }}
 {{ $isOverview := .Parent.IsHome }}
 {{ $levels := slice "beginner" "intermediate" "expert" }}
-<div class="iv">
+<div class="iv" data-iv-done="{{ i18n "interviewProgressDone" }}" data-iv-started="{{ i18n "interviewProgressStarted" }}">
   <div class="iv-wrap">
     {{ if not $isOverview }}
     <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
@@ -25,6 +25,7 @@
       <li>
         <h2 class="iv-track-title"><a href="{{ .RelPermalink }}" class="link">{{ .Title }}</a></h2>
         {{ with .Description }}<p class="iv-track-text">{{ . }}</p>{{ end }}
+        {{ partial "interview-progress.html" .RegularPages }}
         <ul class="iv-level-counts">
           {{ range $levels }}
           {{ $count := len (where $track.RegularPages "Params.level" .) }}
@@ -43,10 +44,11 @@
     {{ if $inLevel }}
     <section class="iv-level-section" aria-labelledby="{{ . }}">
       <h2 class="iv-track-title" id="{{ . }}">{{ i18n (printf "interviewLevel_%s" .) }}</h2>
+      {{ partial "interview-progress.html" $inLevel }}
       <ul class="iv-exercises">
         {{ range $inLevel }}
         <li>
-          <a href="{{ .RelPermalink }}" class="iv-exercise-link">
+          <a href="{{ .RelPermalink }}" class="iv-exercise-link" data-iv-key="{{ partial "func/interview-progress-key.html" . }}">
             <span class="iv-exercise-title">{{ .Title }}</span>
             {{ with .Description }}<span class="iv-exercise-meta">{{ . }}</span>{{ end }}
           </a>
@@ -59,4 +61,6 @@
     {{ end }}
   </div>
 </div>
+{{ $script := resources.Get "ts/interview/overview.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
+<script src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" defer></script>
 {{ end }}

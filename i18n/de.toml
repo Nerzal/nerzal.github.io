@@ -171,3 +171,12 @@ other = "Experte"
 [interviewExerciseCount]
 one = "{{ .Count }} Übung"
 other = "{{ .Count }} Übungen"
+
+[interviewProgressSummary]
+other = "{done} von {total} erledigt · {started} angefangen"
+
+[interviewProgressDone]
+other = "Erledigt · bestes Ergebnis {score}/{possible}"
+
+[interviewProgressStarted]
+other = "Angefangen"

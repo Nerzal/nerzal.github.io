@@ -1,0 +1,3 @@
+{{- /* localStorage key an exercise page writes its progress to; must match assets/ts/interview/app.ts. */ -}}
+{{- $exercise := .Params.exercise -}}
+{{- return printf "interview:%s:%s:v1" (path.Dir $exercise) (replaceRE `^\d+-` "" (path.Base $exercise)) -}}
