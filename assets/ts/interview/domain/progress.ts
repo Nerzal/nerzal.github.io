@@ -1,0 +1,71 @@
+export interface StepResult {
+  readonly stepId: string;
+  readonly earned: number;
+  readonly possible: number;
+  /** Set by single-choice steps; choice-followup steps read it. */
+  readonly choiceId?: string;
+}
+
+export interface Progress {
+  readonly version: 1;
+  readonly stepIndex: number;
+  readonly results: readonly StepResult[];
+  readonly bestScore?: { readonly earned: number; readonly possible: number };
+}
+
+export const emptyProgress: Progress = { version: 1, stepIndex: 0, results: [] };
+
+export interface ProgressStore {
+  load(): Progress;
+  save(progress: Progress): void;
+}
+
+function isProgress(value: unknown): value is Progress {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Partial<Progress>;
+  return candidate.version === 1 && typeof candidate.stepIndex === 'number' && Array.isArray(candidate.results);
+}
+
+/** localStorage can be missing or throw (private mode, quota); progress is a convenience, so failures are ignored. */
+export function localProgressStore(key: string): ProgressStore {
+  return {
+    load(): Progress {
+      try {
+        const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? 'null');
+        return isProgress(parsed) ? parsed : emptyProgress;
+      } catch {
+        return emptyProgress;
+      }
+    },
+    save(progress: Progress): void {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(progress));
+      } catch {
+        // see function comment
+      }
+    },
+  };
+}
+
+/** Clears answers but keeps the best score, which is the only thing worth remembering across attempts. */
+export function restarted(progress: Progress): Progress {
+  return progress.bestScore === undefined ? emptyProgress : { ...emptyProgress, bestScore: progress.bestScore };
+}
+
+export function totalScore(results: readonly StepResult[]): { earned: number; possible: number } {
+  return results.reduce(
+    (sum, result) => ({ earned: sum.earned + result.earned, possible: sum.possible + result.possible }),
+    { earned: 0, possible: 0 },
+  );
+}
+
+export function withResult(progress: Progress, result: StepResult): Progress {
+  return { ...progress, results: [...progress.results.filter((item) => item.stepId !== result.stepId), result] };
+}
+
+export function withBestScore(progress: Progress): Progress {
+  const current = totalScore(progress.results);
+  const best = progress.bestScore;
+  const isBetter = best === undefined || current.earned / Math.max(1, current.possible) > best.earned / Math.max(1, best.possible);
+  return isBetter ? { ...progress, bestScore: current } : progress;
+}

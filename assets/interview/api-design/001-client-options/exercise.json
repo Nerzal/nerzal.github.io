@@ -1,0 +1,677 @@
+{
+  "id": "client-options",
+  "track": "api-design",
+  "order": 1,
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Can you evolve this database client without breaking its users?",
+    "de": "Kannst du diesen Datenbank-Client weiterentwickeln, ohne seine Nutzer zu brechen?"
+  },
+  "description": {
+    "en": "Go interview exercise: find three API design problems in a v1 client library and add options without a breaking change, with the compiler proving compatibility.",
+    "de": "Go-Interviewübung: drei API-Design-Probleme in einer v1-Client-Library finden und Optionen ohne Breaking Change ergänzen, mit dem Compiler als Kompatibilitätsbeweis."
+  },
+  "intro": {
+    "en": "You own a database client that many teams import. Review its v1 API, then add compression and a custom dialer without breaking anyone.",
+    "de": "Dir gehört ein Datenbank-Client, den viele Teams importieren. Prüfe die v1-API und ergänze dann Kompression und einen eigenen Dialer, ohne jemanden zu brechen."
+  },
+  "godoc": [
+    "net.Dialer.DialContext",
+    "errors.Is",
+    "errors.As"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "This v1 client is used by many teams. Select every line whose design will hurt users or make the API hard to evolve. Keyboard: Tab and Space.",
+        "de": "Dieser v1-Client wird von vielen Teams benutzt. Markiere jede Zeile, deren Design Nutzern schadet oder die API schwer weiterentwickelbar macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "iface",
+          "line": 27,
+          "acceptedLines": [
+            10,
+            27
+          ],
+          "note": {
+            "en": "Finding 1: the constructor returns an interface that the package itself defines.",
+            "de": "Fund 1: Der Konstruktor gibt ein Interface zurück, das das Package selbst definiert."
+          }
+        },
+        {
+          "id": "params",
+          "line": 25,
+          "acceptedLines": [
+            23,
+            24,
+            25,
+            26
+          ],
+          "note": {
+            "en": "Finding 2: seven positional parameters, including a bool flag. Every new setting breaks every caller.",
+            "de": "Fund 2: Sieben Positionsparameter, darunter ein Bool-Flag. Jede neue Einstellung bricht jeden Aufrufer."
+          }
+        },
+        {
+          "id": "errors",
+          "line": 36,
+          "acceptedLines": [
+            29,
+            36
+          ],
+          "note": {
+            "en": "Finding 3: errors are anonymous strings, so callers can only match on text.",
+            "de": "Fund 3: Fehler sind anonyme Strings, Aufrufer können nur den Text vergleichen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "iface",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 27
+          },
+          "options": [
+            {
+              "id": "frozen",
+              "correct": true,
+              "text": {
+                "en": "Once ClientInterface is exported, adding a method to it breaks every caller that implements it, for example with a test fake.",
+                "de": "Sobald ClientInterface exportiert ist, bricht jede neue Methode alle Aufrufer, die es implementieren, zum Beispiel mit einem Test-Fake."
+              },
+              "why": {
+                "en": "A type that used to satisfy the interface stops compiling when the method set grows. The Go blog post \"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility) lists adding a method to an interface as a breaking change.",
+                "de": "Ein Typ, der das Interface bisher erfüllte, kompiliert nicht mehr, sobald das Methodenset wächst. Der Go-Blogpost \"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility) nennt eine neue Interface-Methode eine inkompatible Änderung."
+              }
+            },
+            {
+              "id": "consumer",
+              "correct": true,
+              "text": {
+                "en": "The interface belongs to the code that consumes the values, not to the package that implements them.",
+                "de": "Das Interface gehört zum Code, der die Werte benutzt, nicht zum Package, das sie implementiert."
+              },
+              "why": {
+                "en": "Go Code Review Comments, section \"Interfaces\": the implementing package should return concrete types, and callers define the small interface they need.",
+                "de": "Go Code Review Comments, Abschnitt \"Interfaces\": Das implementierende Package soll konkrete Typen zurückgeben, Aufrufer definieren das kleine Interface, das sie brauchen."
+              }
+            },
+            {
+              "id": "docs",
+              "correct": true,
+              "text": {
+                "en": "Callers lose the concrete type: godoc, IDE completion and type assertions only see the interface's methods.",
+                "de": "Aufrufer verlieren den konkreten Typ: godoc, IDE-Vervollständigung und Type Assertions sehen nur die Methoden des Interfaces."
+              },
+              "why": {
+                "en": "Extra methods on the real type, such as a later Ping, stay invisible unless callers know to assert for them.",
+                "de": "Zusätzliche Methoden am echten Typ, etwa ein späteres Ping, bleiben unsichtbar, solange Aufrufer nicht gezielt danach asserten."
+              }
+            },
+            {
+              "id": "later",
+              "correct": false,
+              "text": {
+                "en": "Returning an interface makes it easier to add methods later.",
+                "de": "Ein Interface als Rückgabe macht es leichter, später Methoden hinzuzufügen."
+              },
+              "why": {
+                "en": "It is the other way round. A new method on a concrete struct is compatible, a new method on an exported interface is not.",
+                "de": "Es ist umgekehrt. Eine neue Methode an einer konkreten Struct ist kompatibel, eine neue Methode an einem exportierten Interface nicht."
+              }
+            },
+            {
+              "id": "mock",
+              "correct": false,
+              "text": {
+                "en": "Callers can only write tests if the library returns an interface they can mock.",
+                "de": "Aufrufer können nur testen, wenn die Library ein Interface zum Mocken zurückgibt."
+              },
+              "why": {
+                "en": "Callers can declare their own one-method interface and the concrete *Client satisfies it implicitly.",
+                "de": "Aufrufer können ihr eigenes Ein-Methoden-Interface deklarieren, und der konkrete *Client erfüllt es implizit."
+              }
+            }
+          ]
+        },
+        {
+          "id": "params",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 25
+          },
+          "options": [
+            {
+              "id": "adding",
+              "correct": true,
+              "text": {
+                "en": "Adding any parameter changes the function type, so every existing call site stops compiling.",
+                "de": "Jeder neue Parameter ändert den Funktionstyp, also kompiliert jede bestehende Aufrufstelle nicht mehr."
+              },
+              "why": {
+                "en": "Go has neither default parameter values nor overloading, so the old signature cannot live next to a longer one under the same name.",
+                "de": "Go hat weder Default-Parameterwerte noch Overloading, die alte Signatur kann also nicht unter demselben Namen neben einer längeren existieren."
+              }
+            },
+            {
+              "id": "readability",
+              "correct": true,
+              "text": {
+                "en": "NewClient(a, u, p, d, 3, true, nil) is unreadable at the call site: what does true mean?",
+                "de": "NewClient(a, u, p, d, 3, true, nil) ist an der Aufrufstelle unlesbar: Was bedeutet true?"
+              },
+              "why": {
+                "en": "Bool flags and bare numbers carry no name at the call site. Named options or struct fields make the intent visible.",
+                "de": "Bool-Flags und nackte Zahlen tragen an der Aufrufstelle keinen Namen. Benannte Optionen oder Struct-Felder machen die Absicht sichtbar."
+              }
+            },
+            {
+              "id": "swap",
+              "correct": true,
+              "text": {
+                "en": "addr, user and password are all strings, so a swapped argument compiles and fails only at runtime.",
+                "de": "addr, user und password sind alle Strings, ein vertauschtes Argument kompiliert also und scheitert erst zur Laufzeit."
+              },
+              "why": {
+                "en": "The compiler can only catch swaps between different types, such as the duration and the retry count.",
+                "de": "Der Compiler fängt nur Vertauschungen zwischen unterschiedlichen Typen ab, etwa Dauer und Retry-Anzahl."
+              }
+            },
+            {
+              "id": "explicit",
+              "correct": false,
+              "text": {
+                "en": "Seven explicit parameters are good UX because the IDE shows every setting.",
+                "de": "Sieben explizite Parameter sind gute UX, weil die IDE jede Einstellung anzeigt."
+              },
+              "why": {
+                "en": "Callers must supply every value even when the default would do, and the call site still shows positions instead of names.",
+                "de": "Aufrufer müssen jeden Wert angeben, auch wenn der Default reichen würde, und die Aufrufstelle zeigt trotzdem Positionen statt Namen."
+              }
+            },
+            {
+              "id": "default",
+              "correct": false,
+              "text": {
+                "en": "A new parameter can get a default value, so old callers keep working.",
+                "de": "Ein neuer Parameter kann einen Default-Wert bekommen, alte Aufrufer funktionieren weiter."
+              },
+              "why": {
+                "en": "Go has no default parameter values. The language spec only allows a final variadic parameter, which is why options use ...Option.",
+                "de": "Go kennt keine Default-Parameterwerte. Die Sprachspezifikation erlaubt nur einen variadischen letzten Parameter, deshalb benutzen Optionen ...Option."
+              }
+            }
+          ]
+        },
+        {
+          "id": "errors",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 36
+          },
+          "options": [
+            {
+              "id": "sentinel",
+              "correct": true,
+              "text": {
+                "en": "Callers can only distinguish \"closed\" from \"invalid address\" by comparing strings, and any wording change then breaks them silently.",
+                "de": "Aufrufer können \"closed\" und \"invalid address\" nur per Textvergleich unterscheiden, und jede Umformulierung bricht sie dann stillschweigend."
+              },
+              "why": {
+                "en": "The compiler does not check message text. The library should export sentinel values or types, and callers test them with errors.Is or errors.As (see https://go.dev/blog/go1.13-errors).",
+                "de": "Der Compiler prüft Fehlertexte nicht. Die Library sollte Sentinel-Werte oder Typen exportieren, die Aufrufer mit errors.Is oder errors.As prüfen (siehe https://go.dev/blog/go1.13-errors)."
+              }
+            },
+            {
+              "id": "hyrum",
+              "correct": true,
+              "text": {
+                "en": "Whatever callers can observe becomes part of the API, so even the message text turns into a compatibility promise.",
+                "de": "Alles, was Aufrufer beobachten können, wird Teil der API, selbst der Meldungstext wird zum Kompatibilitätsversprechen."
+              },
+              "why": {
+                "en": "This is Hyrum's law. Exported errors keep the promise small and explicit.",
+                "de": "Das ist Hyrums Gesetz. Exportierte Fehler machen das Versprechen explizit und klein."
+              }
+            },
+            {
+              "id": "identity",
+              "correct": false,
+              "text": {
+                "en": "Callers can compare with err == errors.New(\"client: closed\").",
+                "de": "Aufrufer können mit err == errors.New(\"client: closed\") vergleichen."
+              },
+              "why": {
+                "en": "Each call to errors.New returns a distinct value even for identical text, so this comparison is always false.",
+                "de": "Jeder Aufruf von errors.New liefert einen eigenen Wert, auch bei gleichem Text, der Vergleich ist also immer false."
+              }
+            },
+            {
+              "id": "strings",
+              "correct": false,
+              "text": {
+                "en": "Matching on err.Error() is fine because error strings are guaranteed stable across versions.",
+                "de": "Auf err.Error() zu matchen ist okay, weil Fehlertexte über Versionen hinweg garantiert stabil sind."
+              },
+              "why": {
+                "en": "Nothing in Go guarantees that. Message text is for humans, and the library author is free to reword it.",
+                "de": "Das garantiert Go nirgends. Der Meldungstext ist für Menschen, und der Library-Autor darf ihn umformulieren."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Evolve",
+        "de": "Weiterentwickeln"
+      },
+      "prompt": {
+        "en": "New requirement: optional compression and a custom dialer, without breaking a single existing user of v1. Which design fits?",
+        "de": "Neue Anforderung: optionale Kompression und ein eigener Dialer, ohne einen einzigen bestehenden v1-Nutzer zu brechen. Welches Design passt?"
+      },
+      "choices": [
+        {
+          "id": "options",
+          "valid": true,
+          "file": "solution_options/client.go",
+          "title": {
+            "en": "Functional options",
+            "de": "Functional Options"
+          },
+          "explanation": {
+            "en": "New(addr, ...Option) returns *Client. The old NewClient stays as a deprecated wrapper that keeps its signature and return type. Verified by the compiler in compat_test.go.",
+            "de": "New(addr, ...Option) gibt *Client zurück. Das alte NewClient bleibt als deprecated Wrapper mit unveränderter Signatur und Rückgabetyp. Der Compiler prüft das in compat_test.go."
+          }
+        },
+        {
+          "id": "config",
+          "valid": true,
+          "file": "solution_config/client.go",
+          "title": {
+            "en": "Config struct with zero-value defaults",
+            "de": "Config-Struct mit Zero-Value-Defaults"
+          },
+          "explanation": {
+            "en": "Open(Config) returns *Client. Zero values mean defaults, and the old NewClient stays as a deprecated wrapper. Verified by the compiler in compat_test.go.",
+            "de": "Open(Config) gibt *Client zurück. Zero Values bedeuten Defaults, und das alte NewClient bleibt als deprecated Wrapper. Der Compiler prüft das in compat_test.go."
+          }
+        },
+        {
+          "id": "breaking",
+          "valid": false,
+          "file": "solution_breaking/client.go",
+          "title": {
+            "en": "Two more parameters and a Ping method on the interface",
+            "de": "Zwei Parameter mehr und Ping im Interface"
+          },
+          "explanation": {
+            "en": "Both changes break existing code: call sites no longer compile, and fakes no longer satisfy the interface. compat_test.go shows both compile errors.",
+            "de": "Beide Änderungen brechen bestehenden Code: Aufrufstellen kompilieren nicht mehr, und Fakes erfüllen das Interface nicht mehr. compat_test.go zeigt beide Compilerfehler."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "choiceStep": "evolve",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "groupsByChoice": {
+        "options": [
+          {
+            "id": "options",
+            "options": [
+              {
+                "id": "compatible",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "New settings are new functions. The signature New(addr string, options ...Option) never changes.",
+                  "de": "Neue Einstellungen sind neue Funktionen. Die Signatur New(addr string, options ...Option) ändert sich nie."
+                },
+                "why": {
+                  "en": "That is why Dave Cheney recommends the pattern in \"Functional options for friendly APIs\" (2014) for APIs that will grow.",
+                  "de": "Deshalb empfiehlt Dave Cheney das Muster in \"Functional options for friendly APIs\" (2014) für APIs, die wachsen werden."
+                }
+              },
+              {
+                "id": "readable",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The call site names what it sets: New(addr, WithTLS(), WithCompression(CompressionLZ4)).",
+                  "de": "Die Aufrufstelle benennt, was sie setzt: New(addr, WithTLS(), WithCompression(CompressionLZ4))."
+                },
+                "why": {
+                  "en": "Callers pass only what differs from the defaults, and an AI coding agent can complete option names from godoc.",
+                  "de": "Aufrufer übergeben nur, was vom Default abweicht, und ein KI-Coding-Agent kann Optionsnamen aus godoc ergänzen."
+                }
+              },
+              {
+                "id": "concrete",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Returning *Client leaves room for new methods such as Ping without touching the old interface.",
+                  "de": "Mit *Client als Rückgabe ist Platz für neue Methoden wie Ping, ohne das alte Interface anzufassen."
+                },
+                "why": {
+                  "en": "Callers who need a test double declare their own interface.",
+                  "de": "Aufrufer, die ein Test-Double brauchen, deklarieren ihr eigenes Interface."
+                }
+              },
+              {
+                "id": "opaque",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Options are opaque functions: you cannot print, compare or load them from a YAML file.",
+                  "de": "Optionen sind undurchsichtige Funktionen: Man kann sie weder ausgeben noch vergleichen noch aus einer YAML-Datei laden."
+                },
+                "why": {
+                  "en": "A Config struct handles configuration files better. Options need extra code to bridge from a file.",
+                  "de": "Ein Config-Struct eignet sich besser für Konfigurationsdateien. Optionen brauchen Zusatzcode als Brücke."
+                }
+              },
+              {
+                "id": "order",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Two options that touch the same field are applied in call order, so the last one wins.",
+                  "de": "Zwei Optionen für dasselbe Feld werden in Aufrufreihenfolge angewendet, die letzte gewinnt."
+                },
+                "why": {
+                  "en": "That is easy to miss in review and worth documenting.",
+                  "de": "Das übersieht man leicht im Review und sollte dokumentiert sein."
+                }
+              },
+              {
+                "id": "variadic",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Changing NewClient itself to NewClient(addr, opts ...Option) would still compile for old callers.",
+                  "de": "NewClient selbst auf NewClient(addr, opts ...Option) zu ändern, würde für alte Aufrufer weiter kompilieren."
+                },
+                "why": {
+                  "en": "A call with seven positional arguments does not fit that signature. The old function has to stay.",
+                  "de": "Ein Aufruf mit sieben Positionsargumenten passt nicht zu dieser Signatur. Die alte Funktion muss bleiben."
+                }
+              }
+            ]
+          }
+        ],
+        "config": [
+          {
+            "id": "config",
+            "options": [
+              {
+                "id": "zero",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Zero values mean defaults, so Config{Addr: \"host:9000\"} is a complete configuration.",
+                  "de": "Zero Values bedeuten Defaults, Config{Addr: \"host:9000\"} ist also eine vollständige Konfiguration."
+                },
+                "why": {
+                  "en": "This is the same idea as http.Server and tls.Config in the standard library.",
+                  "de": "Das ist dieselbe Idee wie bei http.Server und tls.Config in der Standardbibliothek."
+                }
+              },
+              {
+                "id": "data",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A Config is plain data: you can load it from a file or environment, log it and copy it.",
+                  "de": "Ein Config ist reine Daten: Man kann es aus Datei oder Umgebung laden, loggen und kopieren."
+                },
+                "why": {
+                  "en": "That makes it easier to drive from deployment configuration than a list of option functions.",
+                  "de": "Das lässt sich einfacher aus Deployment-Konfiguration füllen als eine Liste von Option-Funktionen."
+                }
+              },
+              {
+                "id": "fields",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A new field such as Compression is compatible as long as callers use keyed literals.",
+                  "de": "Ein neues Feld wie Compression ist kompatibel, solange Aufrufer keyed Literale benutzen."
+                },
+                "why": {
+                  "en": "The Go blog post \"Keeping Your Modules Compatible\" notes that an unkeyed literal breaks when a field is added.",
+                  "de": "Der Go-Blogpost \"Keeping Your Modules Compatible\" weist darauf hin, dass ein unkeyed Literal bei einem neuen Feld bricht."
+                }
+              },
+              {
+                "id": "ambiguous",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "A zero value cannot tell \"not set\" from \"set to zero\": Retries: 0 is ambiguous, and a bool can never default to true.",
+                  "de": "Ein Zero Value unterscheidet nicht zwischen \"nicht gesetzt\" und \"auf null gesetzt\": Retries: 0 ist mehrdeutig, und ein Bool kann nie standardmäßig true sein."
+                },
+                "why": {
+                  "en": "Pointers or a different field meaning work around it, at the price of clumsier call sites.",
+                  "de": "Zeiger oder eine andere Feldbedeutung umgehen das, auf Kosten unhandlicherer Aufrufstellen."
+                }
+              },
+              {
+                "id": "copy",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Open copies the Config, so changing the struct afterwards does not affect the running client.",
+                  "de": "Open kopiert das Config, spätere Änderungen am Struct wirken sich nicht auf den laufenden Client aus."
+                },
+                "why": {
+                  "en": "That is safe, but callers may expect live reconfiguration.",
+                  "de": "Das ist sicher, aber Aufrufer erwarten vielleicht eine Live-Umkonfiguration."
+                }
+              },
+              {
+                "id": "always",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Adding a field to an exported struct is always backward compatible.",
+                  "de": "Ein Feld zu einem exportierten Struct hinzuzufügen ist immer abwärtskompatibel."
+                },
+                "why": {
+                  "en": "Unkeyed literals such as Config{\"a\", \"b\"} break. Comparing structs with == can also break when the new field type is not comparable.",
+                  "de": "Unkeyed Literale wie Config{\"a\", \"b\"} brechen. Auch Vergleiche mit == können brechen, wenn der neue Feldtyp nicht vergleichbar ist."
+                }
+              }
+            ]
+          }
+        ],
+        "breaking": [
+          {
+            "id": "breaking",
+            "options": [
+              {
+                "id": "callsites",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every call to NewClient with seven arguments stops compiling.",
+                  "de": "Jeder NewClient-Aufruf mit sieben Argumenten kompiliert nicht mehr."
+                },
+                "why": {
+                  "en": "compat_test.go shows the compiler error for exactly this case.",
+                  "de": "compat_test.go zeigt den Compilerfehler für genau diesen Fall."
+                }
+              },
+              {
+                "id": "fakes",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every test fake that implements ClientInterface stops compiling because Ping is missing.",
+                  "de": "Jeder Test-Fake, der ClientInterface implementiert, kompiliert nicht mehr, weil Ping fehlt."
+                },
+                "why": {
+                  "en": "Adding a method to an exported interface is a breaking change (https://go.dev/blog/module-compatibility).",
+                  "de": "Eine neue Methode an einem exportierten Interface ist eine inkompatible Änderung (https://go.dev/blog/module-compatibility)."
+                }
+              },
+              {
+                "id": "major",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Under semantic import versioning this needs a new major version and a /v2 import path.",
+                  "de": "Unter Semantic Import Versioning braucht das eine neue Major-Version und einen /v2-Importpfad."
+                },
+                "why": {
+                  "en": "See https://go.dev/ref/mod#major-version-suffixes. All users must migrate at once or run two versions side by side.",
+                  "de": "Siehe https://go.dev/ref/mod#major-version-suffixes. Alle Nutzer müssen gleichzeitig migrieren oder zwei Versionen parallel betreiben."
+                }
+              },
+              {
+                "id": "loud",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "At least the compiler flags every place that needs an update, so nothing breaks silently at runtime.",
+                  "de": "Immerhin zeigt der Compiler jede Stelle an, die angepasst werden muss, nichts bricht still zur Laufzeit."
+                },
+                "why": {
+                  "en": "A silent behavior change would be worse, but this is still a poor trade for two optional settings.",
+                  "de": "Eine stille Verhaltensänderung wäre schlimmer. Für zwei optionale Einstellungen ist es trotzdem kein guter Tausch."
+                }
+              },
+              {
+                "id": "zero",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "New parameters would default to their zero value for existing callers.",
+                  "de": "Neue Parameter bekämen für bestehende Aufrufer ihren Zero Value."
+                },
+                "why": {
+                  "en": "Go never fills in missing arguments. A call with the wrong argument count is a compile error.",
+                  "de": "Go füllt fehlende Argumente nie auf. Ein Aufruf mit falscher Argumentanzahl ist ein Compilerfehler."
+                }
+              },
+              {
+                "id": "minor",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "This is fine in a v1.x minor release, because Go only checks compatibility for v2 and above.",
+                  "de": "Das ist in einem v1.x-Minor-Release in Ordnung, weil Go Kompatibilität nur ab v2 prüft."
+                },
+                "why": {
+                  "en": "Go does not check it at all. The promise is the maintainer's: within v1, existing code must keep building (https://go.dev/blog/module-compatibility).",
+                  "de": "Go prüft das gar nicht. Das Versprechen gibt der Maintainer: Innerhalb von v1 muss bestehender Code weiter bauen (https://go.dev/blog/module-compatibility)."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I treat every exported identifier as a promise. The v1 client has three problems. First, NewClient returns an interface the package itself defines, so it can never grow a method without breaking implementers. Go Code Review Comments say to return concrete types and let callers define interfaces. Second, seven positional parameters with a bool flag are unreadable and every new setting breaks all callers, because Go has no default parameters. Third, errors are plain strings, so callers match on text. I would export sentinel errors and have callers use errors.Is. For the new requirement I would add New(addr, ...Option) returning *Client, or an Open(Config) with zero-value defaults, and keep NewClient as a deprecated wrapper with the same signature and return type. I would also add a context.Context to anything that does I/O. I would not rely on review for that: a compat test that compiles old consumer code against the new version proves it, which is how breaking changes get caught before a release. A real break goes into a /v2 module path.",
+        "de": "Ich behandle jeden exportierten Bezeichner als Versprechen. Der v1-Client hat drei Probleme. Erstens gibt NewClient ein Interface zurück, das das Package selbst definiert, es kann also nie eine Methode dazubekommen, ohne Implementierer zu brechen. Go Code Review Comments sagen: konkrete Typen zurückgeben, Interfaces definieren die Aufrufer. Zweitens sind sieben Positionsparameter mit Bool-Flag unlesbar, und jede neue Einstellung bricht alle Aufrufer, weil Go keine Default-Parameter hat. Drittens sind Fehler reine Strings, Aufrufer matchen also auf Text. Ich würde Sentinel-Fehler exportieren, die Aufrufer mit errors.Is prüfen. Für die neue Anforderung würde ich New(addr, ...Option) mit *Client als Rückgabe ergänzen, oder ein Open(Config) mit Zero-Value-Defaults, und NewClient als deprecated Wrapper mit gleicher Signatur und gleichem Rückgabetyp behalten. Alles mit I/O bekommt außerdem einen context.Context. Ich würde mich dafür nicht aufs Review verlassen: Ein Kompatibilitätstest, der alten Consumer-Code gegen die neue Version kompiliert, beweist es, so fallen inkompatible Änderungen vor dem Release auf. Ein echter Bruch kommt in einen /v2-Modulpfad."
+      }
+    }
+  ]
+}

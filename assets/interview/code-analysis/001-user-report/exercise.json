@@ -1,0 +1,641 @@
+{
+  "id": "user-report",
+  "track": "code-analysis",
+  "order": 1,
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Where does this report generator lose its time?",
+    "de": "Wo verliert dieser Report-Generator seine Zeit?"
+  },
+  "description": {
+    "en": "Go interview exercise: find two performance problems in a report function, explain them and pick a fix, with benchmark numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: zwei Performance-Probleme in einer Report-Funktion finden, begründen und beheben, mit Benchmark-Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "The function builds a text report from 1,000 users. Find the lines that waste time and memory.",
+    "de": "Die Funktion baut aus 1.000 Usern einen Text-Report. Finde die Zeilen, die unnötig Zeit und Speicher kosten."
+  },
+  "godoc": [
+    "regexp.MustCompile",
+    "regexp.Regexp.MatchString",
+    "fmt.Sprintf",
+    "strings.Builder.Grow",
+    "strings.Builder.WriteString",
+    "strings.Builder.String",
+    "strings.Join",
+    "sync.OnceValue",
+    "sync.WaitGroup.Go",
+    "sync.WaitGroup.Wait",
+    "sync.Mutex.Lock",
+    "sync.Mutex.Unlock",
+    "builtin.make",
+    "builtin.len",
+    "builtin.append"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/report.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "regex",
+          "line": 16,
+          "acceptedLines": [
+            16
+          ],
+          "note": {
+            "en": "Finding 1: the pattern is compiled again for every user.",
+            "de": "Fund 1: Das Pattern wird für jeden User neu kompiliert."
+          }
+        },
+        {
+          "id": "concat",
+          "line": 18,
+          "acceptedLines": [
+            18,
+            14
+          ],
+          "note": {
+            "en": "Finding 2: += copies the whole report for every line.",
+            "de": "Fund 2: += kopiert den bisherigen Report bei jeder Zeile."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "regex",
+          "codeLine": {
+            "file": "problem/report.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "compile",
+              "correct": true,
+              "text": {
+                "en": "The pattern is parsed and turned into an automaton on every loop iteration.",
+                "de": "Das Pattern wird in jedem Schleifendurchlauf neu geparst und in einen Automaten übersetzt."
+              },
+              "why": {
+                "en": "Compiling costs many times more than a MatchString call, and here it happens 1,000 times.",
+                "de": "Kompilieren kostet ein Vielfaches eines MatchString-Aufrufs und passiert hier 1.000 Mal."
+              }
+            },
+            {
+              "id": "garbage",
+              "correct": true,
+              "text": {
+                "en": "Every MustCompile call allocates new structures that the garbage collector has to clean up.",
+                "de": "Jeder MustCompile-Aufruf alloziert neue Strukturen, die der Garbage Collector wieder einsammeln muss."
+              },
+              "why": {
+                "en": "About 72,000 of the 76,000 allocations per call come from compiling.",
+                "de": "Rund 72.000 der 76.000 Allokationen pro Aufruf stammen aus dem Kompilieren."
+              }
+            },
+            {
+              "id": "threadsafe",
+              "correct": false,
+              "text": {
+                "en": "regexp.Regexp is not safe for concurrent use, so it has to be created per iteration.",
+                "de": "regexp.Regexp ist nicht goroutine-sicher, deshalb muss man es pro Iteration neu erzeugen."
+              },
+              "why": {
+                "en": "The documentation says a *regexp.Regexp is safe for concurrent use by multiple goroutines.",
+                "de": "Laut Doku darf ein *regexp.Regexp von mehreren Goroutinen parallel benutzt werden."
+              }
+            },
+            {
+              "id": "hoist",
+              "correct": false,
+              "text": {
+                "en": "Not a real problem: the Go compiler moves constant calls out of the loop.",
+                "de": "Kein echtes Problem: Der Go-Compiler zieht konstante Aufrufe automatisch aus der Schleife."
+              },
+              "why": {
+                "en": "The Go compiler does not hoist function calls out of loops. The benchmark shows the cost.",
+                "de": "Der Go-Compiler zieht keine Funktionsaufrufe aus Schleifen. Der Benchmark zeigt die Kosten."
+              }
+            }
+          ]
+        },
+        {
+          "id": "concat",
+          "codeLine": {
+            "file": "problem/report.go",
+            "line": 18
+          },
+          "options": [
+            {
+              "id": "quadratic",
+              "correct": true,
+              "text": {
+                "en": "Strings are immutable: += copies the whole report every time, so the work grows quadratically.",
+                "de": "Strings sind unveränderlich: += kopiert den bisherigen Report jedes Mal komplett, der Aufwand wächst quadratisch."
+              },
+              "why": {
+                "en": "For 1,000 lines about 16 MB get allocated, although the report is only about 30 KB.",
+                "de": "Bei 1.000 Zeilen werden rund 16 MB alloziert, obwohl der Report nur etwa 30 KB groß ist."
+              }
+            },
+            {
+              "id": "sprintf",
+              "correct": true,
+              "text": {
+                "en": "fmt.Sprintf creates a temporary string per line that is thrown away right after.",
+                "de": "fmt.Sprintf erzeugt pro Zeile einen Zwischen-String, der sofort wieder verworfen wird."
+              },
+              "why": {
+                "en": "This is the smaller part of the problem. A Builder with WriteString avoids it.",
+                "de": "Das ist der kleinere Teil des Problems. Ein Builder mit WriteString spart ihn."
+              }
+            },
+            {
+              "id": "builtin",
+              "correct": false,
+              "text": {
+                "en": "No problem: += on strings uses a strings.Builder internally.",
+                "de": "Kein Problem: += auf Strings nutzt intern automatisch einen strings.Builder."
+              },
+              "why": {
+                "en": "Every concatenation creates a new string and copies both parts.",
+                "de": "Jede Konkatenation erzeugt einen neuen String und kopiert beide Teile."
+              }
+            },
+            {
+              "id": "newline",
+              "correct": false,
+              "text": {
+                "en": "The problem is only the trailing \\n; without it there would be no allocation.",
+                "de": "Das Problem ist nur das \\n am Ende; ohne Zeilenumbruch gäbe es keine Allokation."
+              },
+              "why": {
+                "en": "The line break plays no role for the copies.",
+                "de": "Der Zeilenumbruch spielt für die Kopien keine Rolle."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "grow",
+          "valid": true,
+          "title": {
+            "en": "Package variable + strings.Builder with Grow",
+            "de": "Paket-Variable + strings.Builder mit Grow"
+          },
+          "file": "solution_grow/report.go",
+          "explanation": {
+            "en": "Fixes both problems and leaves one allocation per call.",
+            "de": "Behebt beide Probleme, pro Aufruf bleibt eine Allokation."
+          }
+        },
+        {
+          "id": "join",
+          "valid": true,
+          "title": {
+            "en": "sync.OnceValue + strings.Join",
+            "de": "sync.OnceValue + strings.Join"
+          },
+          "file": "solution_join/report.go",
+          "explanation": {
+            "en": "Fixes both problems with one string per line.",
+            "de": "Behebt beide Probleme, mit einem String pro Zeile."
+          }
+        },
+        {
+          "id": "parallel",
+          "valid": false,
+          "title": {
+            "en": "Parallelise: one goroutine per user",
+            "de": "Parallelisieren: eine Goroutine pro User"
+          },
+          "file": "solution_parallel/report.go",
+          "explanation": {
+            "en": "Keeps both problems and adds new ones.",
+            "de": "Behält beide Probleme und bringt neue dazu."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "grow": [
+          {
+            "id": "grow",
+            "options": [
+              {
+                "id": "one-alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A single allocation per call remains.",
+                  "de": "Pro Aufruf bleibt eine einzige Allokation übrig."
+                },
+                "why": {
+                  "en": "Measured: 1 allocation and 33 KB instead of 76,000 allocations and 23 MB.",
+                  "de": "Gemessen: 1 Allokation und 33 KB statt 76.000 Allokationen und 23 MB."
+                }
+              },
+              {
+                "id": "fail-fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A typo in the pattern shows up at program start.",
+                  "de": "Ein Tippfehler im Pattern fällt schon beim Programmstart auf."
+                },
+                "why": {
+                  "en": "MustCompile in a package variable panics while the package initialises.",
+                  "de": "MustCompile in einer Paket-Variable panict beim Initialisieren des Pakets."
+                }
+              },
+              {
+                "id": "overshoot",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Grow also reserves space for users the filter drops later.",
+                  "de": "Grow reserviert auch Platz für User, die der Filter später verwirft."
+                },
+                "why": {
+                  "en": "The size is estimated over all users. With many invalid addresses the buffer is too large.",
+                  "de": "Die Größe wird über alle User geschätzt. Bei vielen ungültigen Adressen ist der Puffer zu groß."
+                }
+              },
+              {
+                "id": "init-cost",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The pattern is compiled even if the function is never called.",
+                  "de": "Das Pattern wird auch kompiliert, wenn die Funktion nie aufgerufen wird."
+                },
+                "why": {
+                  "en": "Package initialisation always runs and costs start-up time.",
+                  "de": "Paket-Initialisierung läuft immer und kostet Startzeit."
+                }
+              },
+              {
+                "id": "race",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A global regex causes a data race when called in parallel.",
+                  "de": "Eine globale Regex führt bei parallelen Aufrufen zu einem Data Race."
+                },
+                "why": {
+                  "en": "*regexp.Regexp is built for concurrent use.",
+                  "de": "*regexp.Regexp ist für parallele Nutzung gebaut."
+                }
+              },
+              {
+                "id": "copy",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every WriteString copies the whole buffer so far.",
+                  "de": "Jedes WriteString kopiert den gesamten bisherigen Puffer."
+                },
+                "why": {
+                  "en": "WriteString only appends. Thanks to Grow the buffer never has to grow.",
+                  "de": "WriteString hängt nur an. Dank Grow muss der Puffer nie wachsen."
+                }
+              }
+            ]
+          }
+        ],
+        "join": [
+          {
+            "id": "join",
+            "options": [
+              {
+                "id": "lazy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The pattern is compiled on the first call and reused afterwards.",
+                  "de": "Das Pattern wird erst beim ersten Aufruf kompiliert und danach wiederverwendet."
+                },
+                "why": {
+                  "en": "sync.OnceValue (since Go 1.21) runs the function exactly once, even for concurrent calls.",
+                  "de": "sync.OnceValue (seit Go 1.21) führt die Funktion genau einmal aus, auch bei parallelen Aufrufen."
+                }
+              },
+              {
+                "id": "per-line",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every line becomes its own string.",
+                  "de": "Pro Zeile entsteht ein eigener String."
+                },
+                "why": {
+                  "en": "Measured: 1,002 allocations and 82 KB, compared to 1 allocation and 33 KB with Builder and Grow.",
+                  "de": "Gemessen: 1.002 Allokationen und 82 KB, gegenüber 1 Allokation und 33 KB mit Builder und Grow."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "All lines sit in memory at once before Join copies them.",
+                  "de": "Alle Zeilen liegen gleichzeitig im Speicher, bevor Join sie kopiert."
+                },
+                "why": {
+                  "en": "For very large reports this briefly doubles the memory needed.",
+                  "de": "Bei sehr großen Reports verdoppelt sich so kurzzeitig der Speicherbedarf."
+                }
+              },
+              {
+                "id": "late-panic",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A broken pattern shows up on the first call, not at start-up.",
+                  "de": "Ein Fehler im Pattern fällt erst beim ersten Aufruf auf, nicht beim Start."
+                },
+                "why": {
+                  "en": "The panic happens inside emailPattern().",
+                  "de": "Der panic passiert erst innerhalb von emailPattern()."
+                }
+              },
+              {
+                "id": "faster-match",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "sync.OnceValue makes MatchString itself faster.",
+                  "de": "sync.OnceValue macht MatchString selbst schneller."
+                },
+                "why": {
+                  "en": "It only controls when the pattern is compiled. Matching is identical.",
+                  "de": "Es steuert nur, wann kompiliert wird. Das Matching ist identisch."
+                }
+              },
+              {
+                "id": "join-quadratic",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "strings.Join copies just as quadratically as +=.",
+                  "de": "strings.Join kopiert genauso quadratisch wie +=."
+                },
+                "why": {
+                  "en": "Join computes the total length first and copies every line exactly once.",
+                  "de": "Join berechnet die Gesamtlänge vorab und kopiert jede Zeile genau einmal."
+                }
+              }
+            ]
+          }
+        ],
+        "parallel": [
+          {
+            "id": "parallel",
+            "options": [
+              {
+                "id": "still-compiles",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The regex is still compiled for every user.",
+                  "de": "Die Regex wird weiterhin für jeden User neu kompiliert."
+                },
+                "why": {
+                  "en": "The first problem is spread over 1,000 goroutines, not solved.",
+                  "de": "Das erste Problem ist nur auf 1.000 Goroutinen verteilt, nicht gelöst."
+                }
+              },
+              {
+                "id": "still-quadratic",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "+= stays quadratic and now also runs one at a time behind a mutex.",
+                  "de": "+= bleibt quadratisch und läuft jetzt zusätzlich hinter einem Mutex nacheinander."
+                },
+                "why": {
+                  "en": "Measured on 24 cores: not noticeably faster than the original, in some runs slower.",
+                  "de": "Gemessen auf 24 Kernen: nicht nennenswert schneller als das Original, je nach Lauf sogar langsamer."
+                }
+              },
+              {
+                "id": "order",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The order of the lines is no longer fixed.",
+                  "de": "Die Reihenfolge der Zeilen ist nicht mehr festgelegt."
+                },
+                "why": {
+                  "en": "Goroutines run in any order, so the report changes from call to call.",
+                  "de": "Goroutinen laufen in beliebiger Reihenfolge. Der Report ändert sich von Aufruf zu Aufruf."
+                }
+              },
+              {
+                "id": "unbounded",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every call starts as many goroutines as there are users, with no limit.",
+                  "de": "Pro Aufruf starten so viele Goroutinen, wie es User gibt, ohne Obergrenze."
+                },
+                "why": {
+                  "en": "A million users means a million goroutines. If parallelism is needed, use a bounded pool.",
+                  "de": "Bei einer Million Usern wären es eine Million Goroutinen. Falls Parallelität nötig ist, gehört ein begrenzter Pool her."
+                }
+              },
+              {
+                "id": "linear",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It uses all cores and therefore gets linearly faster.",
+                  "de": "Nutzt alle Kerne und wird dadurch linear schneller."
+                },
+                "why": {
+                  "en": "The mutex serialises the expensive concatenation. Measured, parallelising gains practically nothing.",
+                  "de": "Der Mutex serialisiert die teure Konkatenation. Gemessen bringt die Parallelisierung praktisch nichts."
+                }
+              },
+              {
+                "id": "data-race",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "There is a data race on report.",
+                  "de": "Auf report gibt es einen Data Race."
+                },
+                "why": {
+                  "en": "The mutex guards every access. go test -race reports nothing.",
+                  "de": "Der Mutex schützt jeden Zugriff. go test -race meldet nichts."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"The regex is compiled on every iteration, it belongs at package level. And += on a string copies the whole report each time, which grows quadratically. I'd use a strings.Builder and call Grow first if I can estimate the size. Then I'd measure with -benchmem to check that the allocations are really gone.\"",
+        "de": "„Die Regex wird in jeder Iteration neu kompiliert, die gehört einmal auf Paketebene. Und += auf einem String kopiert jedes Mal den ganzen Report, das wächst quadratisch. Ich nehme einen strings.Builder, und wenn ich die Größe schätzen kann, rufe ich vorher Grow auf. Danach messe ich mit -benchmem, ob die Allokationen wirklich verschwinden.“"
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 1,000 users)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 1.000 User)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Parallel (invalid)",
+              "de": "Parallel (nicht tragfähig)"
+            },
+            "value": 18.4,
+            "display": "18.4 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 14.6,
+            "display": "14.6 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: Join",
+              "de": "Lösung: Join"
+            },
+            "value": 0.33,
+            "display": "0.33 ms (44×)",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: Builder + Grow",
+              "de": "Lösung: Builder + Grow"
+            },
+            "value": 0.31,
+            "display": "0.31 ms (47×)",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -bench . -benchmem -count 3 in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads. Absolute times change with machine load; in earlier runs the original took up to 22 ms, and the factors stayed in the same range.",
+          "de": "go test -bench . -benchmem -count 3 im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads. Absolute Zeiten schwanken mit der Last der Maschine; in früheren Läufen brauchte das Original bis zu 22 ms, die Faktoren blieben in derselben Größenordnung."
+        }
+      }
+    }
+  ]
+}

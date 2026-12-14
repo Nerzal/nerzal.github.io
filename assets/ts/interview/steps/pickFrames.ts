@@ -1,0 +1,171 @@
+import { element } from '../dom';
+import { attemptScore, evaluateLevers } from '../domain/evaluate';
+import { format } from '../labels';
+import type { FlameFrame, FlameProfile, PickFramesStep } from '../types';
+import type { StepContext, StepRenderer } from './context';
+import { actions, button, createFeedback } from './shared';
+
+interface PlacedFrame {
+  readonly frame: FlameFrame;
+  readonly offset: number;
+  readonly depth: number;
+}
+
+/** Lays frames out like `go tool pprof -http` (icicle): callers on top, children left to right by cost. */
+export function layoutFrames(profile: FlameProfile): readonly PlacedFrame[] {
+  const childrenOf = new Map<string | null, FlameFrame[]>();
+  for (const frame of profile.frames) {
+    const siblings = childrenOf.get(frame.parent) ?? [];
+    siblings.push(frame);
+    childrenOf.set(frame.parent, siblings);
+  }
+  const placed: PlacedFrame[] = [];
+  const place = (parent: string | null, offset: number, depth: number): void => {
+    let cursor = offset;
+    const children = [...(childrenOf.get(parent) ?? [])].sort((left, right) => right.seconds - left.seconds);
+    for (const child of children) {
+      placed.push({ frame: child, offset: cursor, depth });
+      place(child.id, cursor, depth + 1);
+      cursor += child.seconds;
+    }
+  };
+  place(null, 0, 0);
+  return placed;
+}
+
+function shortName(name: string): string {
+  const lastSlash = name.lastIndexOf('/');
+  return lastSlash === -1 ? name : name.slice(lastSlash + 1);
+}
+
+function percent(part: number, whole: number): string {
+  return (part / whole * 100).toFixed(2);
+}
+
+export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) => {
+  const profile = context.profile;
+  if (profile === undefined) throw new Error(`step ${step.id}: profile ${step.profile} is not embedded`);
+  const { labels } = context;
+  const selected = new Set<string>();
+  const triggers: HTMLButtonElement[] = [];
+  const feedback = createFeedback(context);
+  const hintList = element('ul', { class: 'iv-hints', hidden: true });
+  let attempts = 0;
+
+  const toggle = (id: string): void => {
+    if (selected.has(id)) selected.delete(id); else selected.add(id);
+    for (const trigger of triggers) {
+      if (trigger.dataset['frame'] === id) trigger.setAttribute('aria-pressed', String(selected.has(id)));
+    }
+    feedback.markStale();
+  };
+  const frameButton = (frame: FlameFrame, className: string, children: readonly (Node | string)[]): HTMLButtonElement => {
+    const share = `${percent(frame.seconds, profile.totalSeconds)} %`;
+    const created = element('button', {
+      type: 'button',
+      class: `${className} ${frame.own ? 'iv-frame--own' : 'iv-frame--runtime'}`,
+      'aria-pressed': 'false',
+      'aria-label': `${frame.name}, ${frame.seconds.toFixed(2)} ${labels.seconds} (${share})`,
+      title: `${frame.name}\n${frame.seconds.toFixed(2)} ${labels.seconds} (${share})`,
+      'data-frame': frame.id,
+    }, children);
+    created.addEventListener('click', () => { toggle(frame.id); });
+    triggers.push(created);
+    return created;
+  };
+
+  const placed = layoutFrames(profile);
+  const depth = Math.max(0, ...placed.map((item) => item.depth)) + 1;
+  const icicle = element('div', { class: 'iv-flame', role: 'group', 'aria-label': labels.flameLabel }, placed.map((item) => {
+    const width = Number(percent(item.frame.seconds, profile.totalSeconds));
+    const frameElement = frameButton(item.frame, 'iv-frame', [width >= 2.5 ? shortName(item.frame.name) : '']);
+    frameElement.style.setProperty('--x', percent(item.offset, profile.totalSeconds));
+    frameElement.style.setProperty('--w', String(width));
+    frameElement.style.setProperty('--d', String(item.depth));
+    return frameElement;
+  }));
+  icicle.style.setProperty('--rows', String(depth));
+
+  const list = element('ul', { class: 'iv-flame-list', role: 'group', 'aria-label': labels.flameLabel }, placed.map((item) => {
+    const bar = element('span', { class: 'iv-flame-bar' });
+    bar.style.setProperty('--w', percent(item.frame.seconds, profile.totalSeconds));
+    const row = element('li', { class: 'iv-flame-item' }, [frameButton(item.frame, 'iv-frame-row', [
+      element('span', { class: 'iv-frame-name' }, [shortName(item.frame.name)]),
+      element('span', { class: 'iv-frame-seconds' }, [`${item.frame.seconds.toFixed(2)} ${labels.seconds}`]),
+      bar,
+    ])]);
+    row.style.setProperty('--d', String(item.depth));
+    return row;
+  }));
+
+  const checkButton = button(labels.check, 'primary', () => { check(); });
+  const revealButton = button(labels.reveal, 'secondary', () => { finish(true); });
+  revealButton.hidden = true;
+
+  function check(): void {
+    if (selected.size === 0) {
+      feedback.show(labels.nothingSelected, 'neutral');
+      return;
+    }
+    attempts += 1;
+    const evaluation = evaluateLevers(step.levers, selected);
+    if (evaluation.solved) {
+      finish(false);
+      return;
+    }
+    const parts = [format(labels.foundCount, { found: evaluation.foundLeverIds.length, total: step.levers.length })];
+    if (evaluation.extraFrames.length > 0) parts.push(format(labels.extraFrames, { count: evaluation.extraFrames.length }));
+    feedback.show(parts.join(' '), 'bad');
+    const hints = step.hints.filter((hint) => hint.frames.some((frame) => selected.has(frame)));
+    hintList.replaceChildren(...hints.map((hint) => element('li', {}, [context.text(hint.text)])));
+    hintList.hidden = hints.length === 0;
+    revealButton.hidden = attempts < step.revealAfterAttempts;
+  }
+
+  function finish(revealed: boolean): void {
+    const leverFrames = new Set(step.levers.flatMap((lever) => lever.frames));
+    for (const trigger of triggers) {
+      const id = trigger.dataset['frame'] ?? '';
+      trigger.disabled = true;
+      trigger.setAttribute('aria-pressed', String(leverFrames.has(id)));
+      if (leverFrames.has(id)) trigger.classList.add('iv-frame--lever');
+    }
+    hintList.replaceChildren(...step.levers.map((lever) => element('li', {}, [context.text(lever.note)])));
+    hintList.hidden = false;
+    checkButton.hidden = true;
+    revealButton.hidden = true;
+    feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
+    context.complete({ stepId: step.id, earned: attemptScore(step.levers.length, attempts, revealed), possible: step.levers.length });
+  }
+
+  return element('div', { class: 'iv-step iv-step--frames' }, [
+    element('p', { class: 'iv-source' }, [`$ ${profile.command}`]),
+    topTable(profile, context),
+    element('div', { class: 'iv-flame-legend' }, [
+      element('span', { class: 'iv-swatch iv-frame--own' }), labels.ownCode,
+      element('span', { class: 'iv-swatch iv-frame--runtime' }), labels.runtimeCode,
+    ]),
+    icicle,
+    list,
+    feedback.element,
+    hintList,
+    actions(checkButton, revealButton),
+  ]);
+};
+
+function topTable(profile: FlameProfile, context: StepContext): HTMLElement {
+  const columns = ['flat', 'flat%', 'cum', 'cum%', ''];
+  return element('figure', { class: 'iv-table' }, [
+    element('figcaption', {}, [context.labels.topTable]),
+    element('div', { class: 'iv-table-scroll', tabindex: '0', role: 'region', 'aria-label': context.labels.topTable }, [
+      element('table', {}, [
+        element('thead', {}, [element('tr', {}, columns.map((column) => element('th', { scope: 'col' }, [column])))]),
+        element('tbody', {}, profile.top.map((row) => element('tr', {}, [
+          element('td', {}, [row.flat]), element('td', {}, [row.flatPercent]),
+          element('td', {}, [row.cum]), element('td', {}, [row.cumPercent]),
+          element('td', { class: 'iv-fn' }, [row.name]),
+        ]))),
+      ]),
+    ]),
+  ]);
+}

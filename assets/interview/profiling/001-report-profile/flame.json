@@ -1,0 +1,177 @@
+{
+  "totalSeconds": 5.34,
+  "durationSeconds": 4.11,
+  "command": "go test -run=^$ -bench=^BenchmarkProblem$ -benchtime=3s -cpuprofile=cpu.pprof -memprofile=mem.pprof",
+  "frames": [
+    {
+      "id": "problem-formatuserreport",
+      "name": "problem.FormatUserReport",
+      "parent": null,
+      "seconds": 2.11,
+      "own": true
+    },
+    {
+      "id": "regexp-mustcompile",
+      "name": "regexp.MustCompile",
+      "parent": "problem-formatuserreport",
+      "seconds": 1.66,
+      "own": true
+    },
+    {
+      "id": "regexp-compile",
+      "name": "regexp.Compile",
+      "parent": "regexp-mustcompile",
+      "seconds": 1.66,
+      "own": true
+    },
+    {
+      "id": "regexp-compile-regexp-compile",
+      "name": "regexp.compile",
+      "parent": "regexp-compile",
+      "seconds": 1.66,
+      "own": true
+    },
+    {
+      "id": "regexp-syntax-parse",
+      "name": "regexp/syntax.Parse",
+      "parent": "regexp-compile-regexp-compile",
+      "seconds": 0.97,
+      "own": true
+    },
+    {
+      "id": "regexp-syntax-parse-regexp-syntax-parse",
+      "name": "regexp/syntax.parse",
+      "parent": "regexp-syntax-parse",
+      "seconds": 0.97,
+      "own": true
+    },
+    {
+      "id": "regexp-syntax-parser-parseclass",
+      "name": "regexp/syntax.(*parser).parseClass",
+      "parent": "regexp-syntax-parse-regexp-syntax-parse",
+      "seconds": 0.74,
+      "own": true
+    },
+    {
+      "id": "regexp-syntax-appendfoldedrange",
+      "name": "regexp/syntax.appendFoldedRange",
+      "parent": "regexp-syntax-parser-parseclass",
+      "seconds": 0.49,
+      "own": true
+    },
+    {
+      "id": "runtime-concatstring2",
+      "name": "runtime.concatstring2",
+      "parent": "problem-formatuserreport",
+      "seconds": 0.31,
+      "own": false
+    },
+    {
+      "id": "runtime-bgsweep",
+      "name": "runtime.bgsweep",
+      "parent": null,
+      "seconds": 1.78,
+      "own": false
+    },
+    {
+      "id": "runtime-freedeadspanspmcs",
+      "name": "runtime.freeDeadSpanSPMCs",
+      "parent": "runtime-bgsweep",
+      "seconds": 0.58,
+      "own": false
+    },
+    {
+      "id": "runtime-freesomewbufs",
+      "name": "runtime.freeSomeWbufs",
+      "parent": "runtime-bgsweep",
+      "seconds": 0.46,
+      "own": false
+    },
+    {
+      "id": "runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": null,
+      "seconds": 0.54,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker",
+      "name": "runtime.gcBgMarkWorker",
+      "parent": null,
+      "seconds": 0.39,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": "runtime-gcbgmarkworker",
+      "seconds": 0.34,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-func2",
+      "name": "runtime.gcBgMarkWorker.func2",
+      "parent": "runtime-gcbgmarkworker-runtime-systemstack",
+      "seconds": 0.34,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "runtime.unlock2",
+      "flat": "0.71s",
+      "flatPercent": "13.3%",
+      "cum": "0.86s",
+      "cumPercent": "16.1%"
+    },
+    {
+      "name": "runtime.lock2",
+      "flat": "0.58s",
+      "flatPercent": "10.9%",
+      "cum": "0.94s",
+      "cumPercent": "17.6%"
+    },
+    {
+      "name": "runtime.semasleep",
+      "flat": "0.29s",
+      "flatPercent": "5.4%",
+      "cum": "0.29s",
+      "cumPercent": "5.4%"
+    },
+    {
+      "name": "runtime.sysUnusedOS",
+      "flat": "0.21s",
+      "flatPercent": "3.9%",
+      "cum": "0.21s",
+      "cumPercent": "3.9%"
+    },
+    {
+      "name": "runtime.memmove",
+      "flat": "0.19s",
+      "flatPercent": "3.6%",
+      "cum": "0.19s",
+      "cumPercent": "3.6%"
+    },
+    {
+      "name": "runtime.preemptM",
+      "flat": "0.16s",
+      "flatPercent": "3.0%",
+      "cum": "0.20s",
+      "cumPercent": "3.7%"
+    },
+    {
+      "name": "regexp.MustCompile",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "1.66s",
+      "cumPercent": "31.1%"
+    },
+    {
+      "name": "runtime.concatstring2",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.31s",
+      "cumPercent": "5.8%"
+    }
+  ]
+}

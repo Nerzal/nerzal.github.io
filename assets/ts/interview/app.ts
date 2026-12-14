@@ -1,0 +1,137 @@
+import { element } from './dom';
+import { localProgressStore, restarted, withBestScore, withResult, type Progress, type StepResult } from './domain/progress';
+import { format, type Labels } from './labels';
+import { renderChoiceFollowUp } from './steps/choiceFollowUp';
+import type { StepContext } from './steps/context';
+import { renderMarkLines } from './steps/markLines';
+import { renderMultiSelect } from './steps/multiSelect';
+import { renderPickFrames } from './steps/pickFrames';
+import { renderSingleChoice } from './steps/singleChoice';
+import { formatScore, renderSummary } from './steps/summary';
+import { button } from './steps/shared';
+import type { Exercise, FlameProfile, Language, Localized, Step } from './types';
+import type { SourceFiles } from './ui/code';
+import type { DocPanel } from './ui/docs';
+
+export interface AppDependencies {
+  readonly root: HTMLElement;
+  readonly exercise: Exercise;
+  readonly language: Language;
+  readonly labels: Labels;
+  readonly files: SourceFiles;
+  readonly docs: DocPanel;
+  readonly profile: FlameProfile | undefined;
+}
+
+function renderStep(step: Step, context: StepContext): HTMLElement {
+  switch (step.type) {
+    case 'mark-lines': return renderMarkLines(step, context);
+    case 'multi-select': return renderMultiSelect(step, context);
+    case 'single-choice': return renderSingleChoice(step, context);
+    case 'choice-followup': return renderChoiceFollowUp(step, context);
+    case 'pick-frames': return renderPickFrames(step, context);
+    case 'summary': return renderSummary(step, context);
+  }
+}
+
+/** Owns progress and step navigation; step renderers only report results through StepContext.complete. */
+export function startApp(dependencies: AppDependencies): void {
+  const { root, exercise, labels } = dependencies;
+  const store = localProgressStore(`interview:${exercise.track}:${exercise.id}:v1`);
+  const steps = exercise.steps;
+  const text = (value: Localized): string => value[dependencies.language];
+  const liveRegion = element('p', { class: 'iv-sr', role: 'status', 'aria-live': 'polite' });
+  const stepper = element('ol', { class: 'iv-stepper' });
+  const compactStepper = element('p', { class: 'iv-stepper-compact' });
+  const heading = element('h2', { class: 'iv-step-heading', tabindex: '-1' });
+  const prompt = element('p', { class: 'iv-prompt' });
+  const body = element('div', { class: 'iv-body' });
+  const nextButton = button(labels.next, 'primary', () => { goTo(progress.stepIndex + 1, true); });
+  const navigation = element('div', { class: 'iv-actions iv-actions--nav' }, [nextButton]);
+  const notice = element('p', { class: 'iv-notice', hidden: true });
+
+  let progress: Progress = store.load();
+  if (progress.stepIndex >= steps.length || !canResume(progress)) progress = restarted(progress);
+
+  function canResume(candidate: Progress): boolean {
+    const done = new Set(candidate.results.map((result) => result.stepId));
+    return steps.slice(0, candidate.stepIndex).every((step) => done.has(step.id));
+  }
+
+  function save(next: Progress): void {
+    progress = next;
+    store.save(progress);
+  }
+
+  function announce(message: string): void {
+    liveRegion.textContent = '';
+    window.setTimeout(() => { liveRegion.textContent = message; }, 50);
+  }
+
+  function renderStepper(): void {
+    const done = new Set(progress.results.map((result) => result.stepId));
+    stepper.replaceChildren(...steps.map((step, index) => element('li', {
+      class: index === progress.stepIndex ? 'iv-stepper-item iv-stepper-item--current' : done.has(step.id) ? 'iv-stepper-item iv-stepper-item--done' : 'iv-stepper-item',
+      'aria-current': index === progress.stepIndex ? 'step' : undefined,
+    }, [element('span', { class: 'iv-stepper-number' }, [String(index + 1)]), text(step.title)])));
+    const current = steps[progress.stepIndex];
+    compactStepper.textContent = `${format(labels.stepOf, { current: progress.stepIndex + 1, total: steps.length })}${current === undefined ? '' : `: ${text(current.title)}`}`;
+  }
+
+  function goTo(index: number, moveFocus: boolean): void {
+    const step = steps[index];
+    if (step === undefined) return;
+    save(step.type === 'summary' ? withBestScore({ ...progress, stepIndex: index }) : { ...progress, stepIndex: index });
+    notice.hidden = true;
+    renderStepper();
+    heading.textContent = text(step.title);
+    prompt.hidden = step.type === 'summary';
+    prompt.textContent = step.type === 'summary' ? '' : text(step.prompt);
+    nextButton.hidden = true;
+    nextButton.textContent = steps[index + 1]?.type === 'summary' ? labels.finish : labels.next;
+    const context: StepContext = {
+      labels,
+      exercise,
+      files: dependencies.files,
+      docs: dependencies.docs,
+      profile: dependencies.profile,
+      results: new Map(progress.results.map((result) => [result.stepId, result])),
+      text,
+      announce,
+      complete(result: StepResult): void {
+        save(withResult(progress, result));
+        renderStepper();
+        nextButton.hidden = index + 1 >= steps.length;
+      },
+      restart(): void {
+        save(restarted(progress));
+        goTo(0, true);
+      },
+    };
+    dependencies.docs.close();
+    body.replaceChildren(renderStep(step, context));
+    if (step.type === 'summary' && progress.bestScore !== undefined) {
+      body.prepend(element('p', { class: 'iv-notice' }, [format(labels.bestScore, { score: formatScore(progress.bestScore.earned, progress.bestScore.possible) })]));
+    }
+    if (moveFocus) heading.focus();
+  }
+
+  root.replaceChildren(
+    element('nav', { class: 'iv-progress', 'aria-label': format(labels.stepOf, { current: '', total: steps.length }).trim() }, [stepper, compactStepper]),
+    notice,
+    element('section', { class: 'iv-panel', 'aria-labelledby': 'iv-step-heading' }, [heading, prompt, body, navigation]),
+    liveRegion,
+  );
+  heading.id = 'iv-step-heading';
+
+  const resumed = progress.stepIndex > 0;
+  goTo(progress.stepIndex, false);
+  if (resumed) {
+    notice.textContent = labels.resumeNotice;
+    notice.hidden = false;
+    notice.append(' ', button(labels.restart, 'secondary', () => {
+      save(restarted(progress));
+      goTo(0, true);
+    }));
+  }
+}

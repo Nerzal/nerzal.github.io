@@ -1,0 +1,49 @@
+{{- /* Interactive interview exercise. Content and answers live in assets/interview/<exercise>/; assets/ts/interview/main.ts drives the steps. */ -}}
+{{ define "head" }}
+{{ partial "head-additions.html" . }}
+{{ partial "interview-style.html" . }}
+{{ end }}
+
+{{ define "main" }}
+{{ $folder := printf "interview/%s" .Params.exercise }}
+{{ $source := resources.Get (printf "%s/exercise.json" $folder) }}
+{{ if not $source }}{{ errorf "interview exercise %q not found (page %s)" .Params.exercise .File.Path }}{{ end }}
+{{ $exercise := $source | transform.Unmarshal }}
+{{ $lang := .Language.Lang }}
+{{ $files := slice }}
+{{ range $exercise.steps }}
+  {{ with .file }}{{ $files = $files | append . }}{{ end }}
+  {{ range .groups }}{{ with .codeLine }}{{ $files = $files | append .file }}{{ end }}{{ end }}
+  {{ range .choices }}{{ with .file }}{{ $files = $files | append . }}{{ end }}{{ end }}
+{{ end }}
+{{ $files = $files | uniq }}
+<article class="iv" data-lang="{{ $lang }}" data-exercise="{{ .Params.exercise }}">
+  <div class="iv-wrap">
+    <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
+      {{ with .Parent }}<a href="{{ .RelPermalink }}" class="post-breadcrumb-link">← {{ .Title }}</a>{{ end }}
+    </nav>
+    <header class="iv-header">
+      <h1 class="iv-title">{{ index $exercise.title $lang }}</h1>
+      <p class="iv-intro">{{ index $exercise.intro $lang }}</p>
+    </header>
+    <div class="iv-app" id="iv-app">
+      <noscript><p class="iv-noscript">{{ i18n "interviewNoScript" }}</p></noscript>
+      {{ with index $files 0 }}
+      <div class="iv-static-code">{{ transform.Highlight (resources.Get (printf "%s/%s" $folder .)).Content "go" "" }}</div>
+      {{ end }}
+    </div>
+  </div>
+  {{ range $files }}
+  <template data-iv-file="{{ . }}">{{ transform.Highlight (resources.Get (printf "%s/%s" $folder .)).Content "go" "" }}</template>
+  {{ end }}
+  <script type="application/json" id="iv-exercise">{{ $source.Content | safeJS }}</script>
+  {{ range $exercise.steps }}{{ with .profile }}
+  <script type="application/json" id="iv-profile" data-path="{{ . }}">{{ (resources.Get (printf "%s/%s" $folder .)).Content | safeJS }}</script>
+  {{ end }}{{ end }}
+  {{ with resources.Get (printf "%s/docs.json" $folder) }}
+  <script type="application/json" id="iv-docs">{{ .Content | safeJS }}</script>
+  {{ end }}
+</article>
+{{ $script := resources.Get "ts/interview/main.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
+<script src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" defer></script>
+{{ end }}

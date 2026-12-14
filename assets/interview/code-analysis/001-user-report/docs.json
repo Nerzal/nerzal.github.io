@@ -1,0 +1,92 @@
+{
+  "Go": {
+    "title": "sync.(*WaitGroup).Go",
+    "signature": "func (wg *WaitGroup) Go(f func())",
+    "text": "Go calls f in a new goroutine and adds that task to the WaitGroup. When f returns, the task is removed from the WaitGroup.\n\nThe function f must not panic.",
+    "url": "https://pkg.go.dev/sync#WaitGroup.Go"
+  },
+  "Grow": {
+    "title": "strings.(*Builder).Grow",
+    "signature": "func (b *Builder) Grow(n int)",
+    "text": "Grow grows b's capacity, if necessary, to guarantee space for another n bytes. After Grow(n), at least n bytes can be written to b without another allocation. If n is negative, Grow panics.",
+    "url": "https://pkg.go.dev/strings#Builder.Grow"
+  },
+  "Join": {
+    "title": "strings.Join",
+    "signature": "func Join(elems []string, sep string) string",
+    "text": "Join concatenates the elements of its first argument to create a single string. The separator string sep is placed between elements in the resulting string.",
+    "url": "https://pkg.go.dev/strings#Join"
+  },
+  "Lock": {
+    "title": "sync.(*Mutex).Lock",
+    "signature": "func (m *Mutex) Lock()",
+    "text": "Lock locks m. If the lock is already in use, the calling goroutine blocks until the mutex is available.",
+    "url": "https://pkg.go.dev/sync#Mutex.Lock"
+  },
+  "MatchString": {
+    "title": "regexp.(*Regexp).MatchString",
+    "signature": "func (re *Regexp) MatchString(s string) bool",
+    "text": "MatchString reports whether the string s contains any match of the regular expression re.",
+    "url": "https://pkg.go.dev/regexp#Regexp.MatchString"
+  },
+  "MustCompile": {
+    "title": "regexp.MustCompile",
+    "signature": "func MustCompile(str string) *Regexp",
+    "text": "MustCompile is like Compile but panics if the expression cannot be parsed. It simplifies safe initialization of global variables holding compiled regular expressions.",
+    "url": "https://pkg.go.dev/regexp#MustCompile"
+  },
+  "OnceValue": {
+    "title": "sync.OnceValue",
+    "signature": "func OnceValue[T any](f func() T) func() T",
+    "text": "OnceValue returns a function that invokes f only once and returns the value returned by f. The returned function may be called concurrently.\n\nIf f panics, the returned function will panic with the same value on every call.",
+    "url": "https://pkg.go.dev/sync#OnceValue"
+  },
+  "Sprintf": {
+    "title": "fmt.Sprintf",
+    "signature": "func Sprintf(format string, a ...any) string",
+    "text": "Sprintf formats according to a format specifier and returns the resulting string.",
+    "url": "https://pkg.go.dev/fmt#Sprintf"
+  },
+  "String": {
+    "title": "strings.(*Builder).String",
+    "signature": "func (b *Builder) String() string",
+    "text": "String returns the accumulated string.",
+    "url": "https://pkg.go.dev/strings#Builder.String"
+  },
+  "Unlock": {
+    "title": "sync.(*Mutex).Unlock",
+    "signature": "func (m *Mutex) Unlock()",
+    "text": "Unlock unlocks m. It is a run-time error if m is not locked on entry to Unlock.\n\nA locked Mutex is not associated with a particular goroutine. It is allowed for one goroutine to lock a Mutex and then arrange for another goroutine to unlock it.",
+    "url": "https://pkg.go.dev/sync#Mutex.Unlock"
+  },
+  "Wait": {
+    "title": "sync.(*WaitGroup).Wait",
+    "signature": "func (wg *WaitGroup) Wait()",
+    "text": "Wait blocks until the WaitGroup task counter is zero.",
+    "url": "https://pkg.go.dev/sync#WaitGroup.Wait"
+  },
+  "WriteString": {
+    "title": "strings.(*Builder).WriteString",
+    "signature": "func (b *Builder) WriteString(s string) (int, error)",
+    "text": "WriteString appends the contents of s to b's buffer. It returns the length of s and a nil error.",
+    "url": "https://pkg.go.dev/strings#Builder.WriteString"
+  },
+  "append": {
+    "title": "append (builtin)",
+    "signature": "func append(slice []Type, elems ...Type) []Type",
+    "text": "The append built-in function appends elements to the end of a slice. If it has sufficient capacity, the destination is resliced to accommodate the new elements. If it does not, a new underlying array will be allocated. Append returns the updated slice. It is therefore necessary to store the result of append, often in the variable holding the slice itself:\n\n    slice = append(slice, elem1, elem2)\n    slice = append(slice, anotherSlice...)",
+    "url": "https://pkg.go.dev/builtin#append"
+  },
+  "len": {
+    "title": "len (builtin)",
+    "signature": "func len(v Type) int",
+    "text": "The len built-in function returns the length of v, according to its type:\n\n  - Array: the number of elements in v.\n  - Pointer to array: the number of elements in *v (even if v is nil).\n  - Slice, or map: the number of elements in v; if v is nil, len(v) is zero.\n  - String: the number of bytes in v.\n  - Channel: the number of elements queued (unread) in the channel buffer;\n    if v is nil, len(v) is zero.",
+    "url": "https://pkg.go.dev/builtin#len"
+  },
+  "make": {
+    "title": "make (builtin)",
+    "signature": "func make(t Type, size ...IntegerType) Type",
+    "text": "The make built-in function allocates and initializes an object of type slice, map, or chan (only). Like new, the first argument is a type, not a value. Unlike new, make's return type is the same as the type of its argument, not a pointer to it. The specification of the result depends on the type:",
+    "url": "https://pkg.go.dev/builtin#make"
+  }
+}

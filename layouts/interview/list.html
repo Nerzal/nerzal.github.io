@@ -1,0 +1,43 @@
+{{- /* Interview overview (all tracks) and track pages (one track). */ -}}
+{{ define "head" }}
+{{ partial "head-additions.html" . }}
+{{ partial "interview-style.html" . }}
+{{ end }}
+
+{{ define "main" }}
+{{ $isOverview := .Parent.IsHome }}
+{{ $tracks := cond $isOverview .Sections (slice .) }}
+<div class="iv">
+  <div class="iv-wrap">
+    {{ if not $isOverview }}
+    <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
+      <a href="{{ .Parent.RelPermalink }}" class="post-breadcrumb-link">← {{ .Parent.Title }}</a>
+    </nav>
+    {{ end }}
+    <header class="iv-header">
+      <h1 class="iv-title">{{ .Title }}</h1>
+      {{ with .Content }}<div class="iv-intro">{{ . }}</div>{{ end }}
+    </header>
+    <ul class="iv-tracks">
+      {{ range $tracks.ByWeight }}
+      <li>
+        {{ if $isOverview }}
+        <h2 class="iv-track-title"><a href="{{ .RelPermalink }}" class="link">{{ .Title }}</a></h2>
+        {{ with .Description }}<p class="iv-track-text">{{ . }}</p>{{ end }}
+        {{ end }}
+        <ul class="iv-exercises">
+          {{ range .RegularPages.ByWeight }}
+          <li>
+            <a href="{{ .RelPermalink }}" class="iv-exercise-link">
+              <span class="iv-exercise-title">{{ .Title }}</span>
+              {{ with .Description }}<span class="iv-exercise-meta">{{ . }}</span>{{ end }}
+            </a>
+          </li>
+          {{ end }}
+        </ul>
+      </li>
+      {{ end }}
+    </ul>
+  </div>
+</div>
+{{ end }}

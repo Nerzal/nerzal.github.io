@@ -53,6 +53,21 @@ jobs:
         run: npm run lint:js
       - name: Lint Markdown
         run: npm run lint:md
+      - name: Lint TypeScript
+        run: npm run lint:ts
+      - name: Type-check TypeScript
+        run: npm run typecheck
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: assets/interview/go.mod
+          cache-dependency-path: assets/interview/go.sum
+      - name: Interview exercises (gofmt, vet, content gate, tests)
+        working-directory: assets/interview
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
 
   # Build job
   build:

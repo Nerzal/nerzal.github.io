@@ -1,0 +1,121 @@
+import type { Language } from './types';
+
+export interface Labels {
+  readonly stepOf: string;
+  readonly check: string;
+  readonly next: string;
+  readonly finish: string;
+  readonly reveal: string;
+  readonly restart: string;
+  readonly choose: string;
+  readonly allFound: string;
+  readonly foundCount: string;
+  readonly extraLines: string;
+  readonly extraFrames: string;
+  readonly nothingSelected: string;
+  readonly revealed: string;
+  readonly correctChoice: string;
+  readonly wrongChoice: string;
+  readonly correctlyJudged: string;
+  readonly optionCorrect: string;
+  readonly optionWrong: string;
+  readonly shouldSelect: string;
+  readonly shouldNotSelect: string;
+  readonly yourChoice: string;
+  readonly lineLabel: string;
+  readonly docsInCode: string;
+  readonly docClose: string;
+  readonly docOpen: string;
+  readonly score: string;
+  readonly modelAnswer: string;
+  readonly topTable: string;
+  readonly flameLabel: string;
+  readonly seconds: string;
+  readonly ownCode: string;
+  readonly runtimeCode: string;
+  readonly resumeNotice: string;
+  readonly bestScore: string;
+}
+
+const english: Labels = {
+  stepOf: 'Step {current} of {total}',
+  check: 'Check',
+  next: 'Continue',
+  finish: 'Show results',
+  reveal: 'Show solution',
+  restart: 'Start over',
+  choose: 'Choose this',
+  allFound: 'All problems found.',
+  foundCount: '{found} of {total} problems found.',
+  extraLines: '{count} marked lines are not part of a problem.',
+  extraFrames: '{count} selected frames are not a lever.',
+  nothingSelected: 'Select at least one entry first.',
+  revealed: 'Solution shown. This step counts as not solved.',
+  correctChoice: 'This one holds up.',
+  wrongChoice: 'This one does not hold up.',
+  correctlyJudged: '{correct} of {total} statements judged correctly.',
+  optionCorrect: 'Correct',
+  optionWrong: 'Wrong',
+  shouldSelect: 'true, should be selected',
+  shouldNotSelect: 'false, should not be selected',
+  yourChoice: 'Your choice',
+  lineLabel: 'Line {line}',
+  docsInCode: 'Documentation for calls in this code',
+  docClose: 'Close documentation',
+  docOpen: 'Show documentation for {name}',
+  score: 'Score',
+  modelAnswer: 'How you could say it in the interview',
+  topTable: 'pprof -top',
+  flameLabel: 'CPU flame graph, select frames',
+  seconds: 's',
+  ownCode: 'your code and the libraries it calls',
+  runtimeCode: 'Go runtime',
+  resumeNotice: 'Continued where you left off.',
+  bestScore: 'Best score so far: {score}',
+};
+
+const german: Labels = {
+  stepOf: 'Schritt {current} von {total}',
+  check: 'Prüfen',
+  next: 'Weiter',
+  finish: 'Auswertung zeigen',
+  reveal: 'Lösung zeigen',
+  restart: 'Von vorn beginnen',
+  choose: 'Diese wählen',
+  allFound: 'Alle Probleme gefunden.',
+  foundCount: '{found} von {total} Problemen gefunden.',
+  extraLines: '{count} markierte Zeilen gehören zu keinem Problem.',
+  extraFrames: '{count} gewählte Frames sind kein Hebel.',
+  nothingSelected: 'Wähle zuerst mindestens einen Eintrag aus.',
+  revealed: 'Lösung angezeigt. Dieser Schritt zählt als nicht gelöst.',
+  correctChoice: 'Diese Lösung trägt.',
+  wrongChoice: 'Diese Lösung trägt nicht.',
+  correctlyJudged: '{correct} von {total} Aussagen richtig bewertet.',
+  optionCorrect: 'Richtig',
+  optionWrong: 'Falsch',
+  shouldSelect: 'stimmt, gehört ausgewählt',
+  shouldNotSelect: 'stimmt nicht, gehört nicht ausgewählt',
+  yourChoice: 'Deine Wahl',
+  lineLabel: 'Zeile {line}',
+  docsInCode: 'Dokumentation zu den Aufrufen im Code',
+  docClose: 'Dokumentation schließen',
+  docOpen: 'Dokumentation zu {name} zeigen',
+  score: 'Punkte',
+  modelAnswer: 'So könntest du es im Interview sagen',
+  topTable: 'pprof -top',
+  flameLabel: 'CPU-Flame-Graph, Frames auswählen',
+  seconds: 's',
+  ownCode: 'dein Code und die Bibliotheken, die er aufruft',
+  runtimeCode: 'Go-Runtime',
+  resumeNotice: 'Du machst dort weiter, wo du aufgehört hast.',
+  bestScore: 'Bisher bestes Ergebnis: {score}',
+};
+
+export const labelsByLanguage: Readonly<Record<Language, Labels>> = { en: english, de: german };
+
+export function format(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) => {
+    const value = values[key];
+    return value === undefined ? placeholder : String(value);
+  });
+}

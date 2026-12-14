@@ -1,0 +1,701 @@
+{
+  "id": "ingestion-pipeline",
+  "track": "system-design",
+  "order": 1,
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a Go ingestion path for 1,000,000 rows per second",
+    "de": "Entwirf einen Go-Ingestion-Pfad für 1.000.000 Zeilen pro Sekunde"
+  },
+  "description": {
+    "en": "Go system design exercise: size and design a client that writes 1,000,000 rows per second to an analytical database with batching, backpressure and a clean shutdown.",
+    "de": "Go-System-Design-Übung: Dimensioniere und entwirf einen Client, der 1.000.000 Zeilen pro Sekunde mit Batching, Backpressure und sauberem Shutdown in eine analytische Datenbank schreibt."
+  },
+  "intro": {
+    "en": "Collectors and agents send up to 1,000,000 rows per second at peak, about 200 bytes each, to your Go client. Delivery must be at-least-once, and the analytical database prefers large batched inserts over many small ones. Your client must never be the bottleneck.",
+    "de": "Collectoren und Agents schicken in der Spitze bis zu 1.000.000 Zeilen pro Sekunde zu je etwa 200 Byte an deinen Go-Client. Die Zustellung muss at-least-once sein, und die analytische Datenbank mag große gebündelte Inserts lieber als viele kleine. Dein Client darf nie der Engpass sein."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": { "en": "Clarify", "de": "Klären" },
+      "prompt": {
+        "en": "You get ten minutes with the product owner. Select the questions you ask first.",
+        "de": "Du hast zehn Minuten mit dem Product Owner. Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "questions",
+          "options": [
+            {
+              "id": "delivery",
+              "correct": true,
+              "text": {
+                "en": "What delivery guarantee is required: at-most-once, at-least-once or exactly-once?",
+                "de": "Welche Zustellgarantie wird verlangt: at-most-once, at-least-once oder exactly-once?"
+              },
+              "why": {
+                "en": "It decides whether you need retries, deduplication or a durable buffer. The brief says at-least-once, so duplicates are possible and must be harmless.",
+                "de": "Sie entscheidet, ob du Retries, Deduplizierung oder einen dauerhaften Puffer brauchst. Die Vorgabe sagt at-least-once, also sind Duplikate möglich und müssen harmlos sein."
+              }
+            },
+            {
+              "id": "latency",
+              "correct": true,
+              "text": {
+                "en": "How long may a row wait before it is visible in the database?",
+                "de": "Wie lange darf eine Zeile warten, bis sie in der Datenbank sichtbar ist?"
+              },
+              "why": {
+                "en": "The latency budget is the upper bound for the flush timer. Without it you cannot trade latency against batch size.",
+                "de": "Das Latenzbudget ist die Obergrenze für den Flush-Timer. Ohne es kannst du Latenz nicht gegen Batch-Größe abwägen."
+              }
+            },
+            {
+              "id": "peak",
+              "correct": true,
+              "text": {
+                "en": "How long does the peak last, and what is the average rate?",
+                "de": "Wie lange dauert die Spitze, und wie hoch ist die Durchschnittsrate?"
+              },
+              "why": {
+                "en": "A ten-second burst can be absorbed by a buffer. A peak that lasts for hours has to be matched by database capacity.",
+                "de": "Einen Burst von zehn Sekunden fängt ein Puffer ab. Eine Spitze über Stunden muss die Datenbank-Kapazität tragen."
+              }
+            },
+            {
+              "id": "slow-db",
+              "correct": true,
+              "text": {
+                "en": "What should happen when the database is slow or down: block, drop, spill to disk?",
+                "de": "Was soll passieren, wenn die Datenbank langsam ist oder ausfällt: blockieren, verwerfen, auf Platte auslagern?"
+              },
+              "why": {
+                "en": "This failure mode decides the architecture. Every answer costs something: latency, data or disk.",
+                "de": "Dieser Fehlerfall bestimmt die Architektur. Jede Antwort kostet etwas: Latenz, Daten oder Platte."
+              }
+            },
+            {
+              "id": "ordering",
+              "correct": true,
+              "text": {
+                "en": "Does the order of rows matter, per source or globally?",
+                "de": "Spielt die Reihenfolge der Zeilen eine Rolle, pro Quelle oder global?"
+              },
+              "why": {
+                "en": "Parallel workers give up global order. If order matters per source, you have to shard by source.",
+                "de": "Parallele Worker geben die globale Reihenfolge auf. Zählt die Reihenfolge pro Quelle, musst du nach Quelle sharden."
+              }
+            },
+            {
+              "id": "framework",
+              "correct": false,
+              "text": {
+                "en": "Which framework or library should the pipeline be built on?",
+                "de": "Auf welchem Framework oder welcher Bibliothek soll die Pipeline aufbauen?"
+              },
+              "why": {
+                "en": "That picks a tool before the requirements are known. It comes after the guarantees.",
+                "de": "Das wählt ein Werkzeug, bevor die Anforderungen feststehen. Es kommt nach den Garantien."
+              }
+            },
+            {
+              "id": "colors",
+              "correct": false,
+              "text": {
+                "en": "Which logging format and dashboard colours does the team prefer?",
+                "de": "Welches Log-Format und welche Dashboard-Farben bevorzugt das Team?"
+              },
+              "why": {
+                "en": "Observability matters, but it does not shape the design in the first ten minutes.",
+                "de": "Observability ist wichtig, formt das Design aber nicht in den ersten zehn Minuten."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "capacity",
+      "title": { "en": "Capacity", "de": "Kapazität" },
+      "prompt": {
+        "en": "1,000,000 rows per second at about 200 bytes each. Which statement about the load is correct?",
+        "de": "1.000.000 Zeilen pro Sekunde zu je etwa 200 Byte. Welche Aussage zur Last stimmt?"
+      },
+      "choices": [
+        {
+          "id": "correct",
+          "valid": true,
+          "title": {
+            "en": "200 MB/s (1.6 Gbit/s). With 100,000-row batches that is 10 inserts per second of 20 MB each.",
+            "de": "200 MB/s (1,6 Gbit/s). Mit Batches zu 100.000 Zeilen sind das 10 Inserts pro Sekunde mit je 20 MB."
+          },
+          "body": {
+            "en": "1,000,000 rows/s x 200 B = 200,000,000 B/s = 200 MB/s = 1.6 Gbit/s\n100,000 rows x 200 B = 20 MB per batch\n1,000,000 / 100,000 = 10 inserts/s, one batch fills in 100 ms",
+            "de": "1.000.000 Zeilen/s x 200 B = 200.000.000 B/s = 200 MB/s = 1,6 Gbit/s\n100.000 Zeilen x 200 B = 20 MB pro Batch\n1.000.000 / 100.000 = 10 Inserts/s, ein Batch füllt sich in 100 ms"
+          },
+          "explanation": {
+            "en": "Correct. The network and serialisation have to carry 200 MB/s, but the database sees only 10 inserts per second.",
+            "de": "Stimmt. Netzwerk und Serialisierung müssen 200 MB/s tragen, die Datenbank sieht aber nur 10 Inserts pro Sekunde."
+          }
+        },
+        {
+          "id": "ten-times-less",
+          "valid": false,
+          "title": {
+            "en": "About 20 MB/s, so a single connection is enough.",
+            "de": "Etwa 20 MB/s, eine einzelne Verbindung reicht also."
+          },
+          "body": {
+            "en": "20 MB/s would be 100,000 rows/s, ten times less than the peak.",
+            "de": "20 MB/s wären 100.000 Zeilen/s, zehnmal weniger als die Spitze."
+          },
+          "explanation": {
+            "en": "Off by a factor of ten. 20 MB is the size of one batch, not the rate per second.",
+            "de": "Um den Faktor zehn daneben. 20 MB ist die Größe eines Batches, nicht die Rate pro Sekunde."
+          }
+        },
+        {
+          "id": "bits",
+          "valid": false,
+          "title": {
+            "en": "About 200 Mbit/s, so a single 1 Gbit/s link has plenty of headroom.",
+            "de": "Etwa 200 Mbit/s, eine einzelne 1-Gbit/s-Leitung hat also reichlich Reserve."
+          },
+          "body": {
+            "en": "200 MB/s read as 200 Mbit/s: bytes and bits mixed up.",
+            "de": "200 MB/s als 200 Mbit/s gelesen: Byte und Bit verwechselt."
+          },
+          "explanation": {
+            "en": "One byte is eight bits. 200 MB/s is 1.6 Gbit/s, which does not fit through a 1 Gbit/s link, even before compression or protocol overhead.",
+            "de": "Ein Byte sind acht Bit. 200 MB/s sind 1,6 Gbit/s und passen schon ohne Protokoll-Overhead nicht durch eine 1-Gbit/s-Leitung, auch nicht mit Kompression im Kopf."
+          }
+        },
+        {
+          "id": "per-row",
+          "valid": false,
+          "title": {
+            "en": "200 MB/s, and since the database is fast, 1,000,000 inserts per second is fine.",
+            "de": "200 MB/s, und weil die Datenbank schnell ist, sind 1.000.000 Inserts pro Sekunde in Ordnung."
+          },
+          "body": {
+            "en": "The bandwidth is right, but one insert per row means 1,000,000 inserts/s. Even a batch of 1,000 rows would mean 1,000 inserts/s of only 200 KB.",
+            "de": "Die Bandbreite stimmt, aber ein Insert pro Zeile bedeutet 1.000.000 Inserts/s. Selbst ein Batch aus 1.000 Zeilen wären 1.000 Inserts/s mit nur 200 KB."
+          },
+          "explanation": {
+            "en": "Bandwidth is not the limit. The cost per insert is: round trip, parsing, one data part per insert. The brief says the database prefers large batches.",
+            "de": "Die Bandbreite ist nicht die Grenze, die Kosten pro Insert sind es: Round Trip, Parsing, ein Datenblock pro Insert. Die Vorgabe sagt, dass die Datenbank große Batches bevorzugt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "architecture",
+      "title": { "en": "Architecture", "de": "Architektur" },
+      "prompt": {
+        "en": "Pick the design you would defend. Two of them work, with different trade-offs. Two do not survive a slow database.",
+        "de": "Wähle das Design, das du vertreten würdest. Zwei funktionieren, mit unterschiedlichen Trade-offs. Zwei überleben keine langsame Datenbank."
+      },
+      "choices": [
+        {
+          "id": "batcher",
+          "valid": true,
+          "title": {
+            "en": "Bounded queue and a fixed number of batching workers",
+            "de": "Begrenzte Queue und feste Anzahl Batching-Worker"
+          },
+          "file": "pipeline/batcher.go",
+          "explanation": {
+            "en": "Memory is bounded by construction, a full queue pushes back on producers, and Close drains.",
+            "de": "Der Speicher ist per Konstruktion begrenzt, eine volle Queue drückt auf die Produzenten zurück, und Close leert aus."
+          }
+        },
+        {
+          "id": "per-row",
+          "valid": false,
+          "title": {
+            "en": "One insert per row, one goroutine per row",
+            "de": "Ein Insert pro Zeile, eine Goroutine pro Zeile"
+          },
+          "body": {
+            "en": "producer --row--> go insert(row) --> database\n(1,000,000 goroutines and inserts per second)",
+            "de": "Produzent --Zeile--> go insert(row) --> Datenbank\n(1.000.000 Goroutinen und Inserts pro Sekunde)"
+          },
+          "explanation": {
+            "en": "Simple, but it ignores the one thing the brief says about the database.",
+            "de": "Einfach, ignoriert aber das Einzige, was die Vorgabe über die Datenbank sagt."
+          }
+        },
+        {
+          "id": "unbounded",
+          "valid": false,
+          "title": {
+            "en": "Unbounded in-memory queue and a single writer",
+            "de": "Unbegrenzte In-Memory-Queue und ein einzelner Writer"
+          },
+          "body": {
+            "en": "producers --> [ slice that only grows ] --> one writer --> database",
+            "de": "Produzenten --> [ Slice, der nur wächst ] --> ein Writer --> Datenbank"
+          },
+          "explanation": {
+            "en": "It is fast while the database keeps up and fails badly the moment it does not.",
+            "de": "Schnell, solange die Datenbank mithält, und schlimm kaputt, sobald sie es nicht tut."
+          }
+        },
+        {
+          "id": "disk",
+          "valid": true,
+          "title": {
+            "en": "Write-ahead buffer on local disk, then batch from disk",
+            "de": "Write-Ahead-Puffer auf lokaler Platte, dann Batches von der Platte"
+          },
+          "body": {
+            "en": "producers --> append to local log (fsync) --> reader --> batch --> database\n                                      ^ offset moves only after the insert succeeded",
+            "de": "Produzenten --> an lokales Log anhängen (fsync) --> Reader --> Batch --> Datenbank\n                                      ^ Offset rückt erst nach erfolgreichem Insert vor"
+          },
+          "explanation": {
+            "en": "Valid when the data must survive a crash or a long database outage. It costs latency, disk space and a recovery path.",
+            "de": "Gültig, wenn die Daten einen Absturz oder einen langen Datenbank-Ausfall überleben müssen. Es kostet Latenz, Plattenplatz und einen Recovery-Pfad."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": { "en": "Weigh", "de": "Abwägen" },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "architecture",
+      "groupsByChoice": {
+        "batcher": [
+          {
+            "id": "batcher",
+            "options": [
+              {
+                "id": "bounded-memory",
+                "correct": true,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "Memory is bounded: queue rows plus workers times batch rows, times row size.",
+                  "de": "Der Speicher ist begrenzt: Queue-Zeilen plus Worker mal Batch-Zeilen, mal Zeilengröße."
+                },
+                "why": {
+                  "en": "With a queue of 200,000 rows and 4 workers holding 100,000 rows each, that is 600,000 rows x 200 B = 120 MB.",
+                  "de": "Bei einer Queue von 200.000 Zeilen und 4 Workern mit je 100.000 Zeilen sind das 600.000 Zeilen x 200 B = 120 MB."
+                }
+              },
+              {
+                "id": "backpressure",
+                "correct": true,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "A slow database slows the producers down instead of growing memory.",
+                  "de": "Eine langsame Datenbank bremst die Produzenten, statt den Speicher wachsen zu lassen."
+                },
+                "why": {
+                  "en": "Add blocks on the full channel. The producer decides whether to wait, drop or fail, and its context can cancel the wait.",
+                  "de": "Add blockiert auf dem vollen Channel. Der Produzent entscheidet, ob er wartet, verwirft oder abbricht, und sein Context kann das Warten beenden."
+                }
+              },
+              {
+                "id": "size-or-time",
+                "correct": true,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "Flushing on size or on time keeps batches large at peak and latency bounded when traffic is quiet.",
+                  "de": "Flushen nach Größe oder Zeit hält Batches in der Spitze groß und die Latenz bei wenig Verkehr begrenzt."
+                },
+                "why": {
+                  "en": "A size-only trigger would leave the last rows waiting forever when the producers go quiet.",
+                  "de": "Ein reiner Größen-Trigger ließe die letzten Zeilen ewig warten, wenn die Produzenten still werden."
+                }
+              },
+              {
+                "id": "crash-loss",
+                "correct": true,
+                "tag": { "en": "Con", "de": "Nachteil" },
+                "text": {
+                  "en": "A crash loses everything that is queued or in a half-filled batch.",
+                  "de": "Ein Absturz verliert alles, was in der Queue oder in einem halb gefüllten Batch liegt."
+                },
+                "why": {
+                  "en": "At 200 MB/s the 120 MB in memory is 0.6 s of traffic. If that is not acceptable, you need a durable buffer or an acknowledgement protocol upstream.",
+                  "de": "Bei 200 MB/s sind die 120 MB im Speicher 0,6 s Verkehr. Ist das nicht akzeptabel, brauchst du einen dauerhaften Puffer oder ein Acknowledgement-Protokoll upstream."
+                }
+              },
+              {
+                "id": "no-order",
+                "correct": true,
+                "tag": { "en": "Con", "de": "Nachteil" },
+                "text": {
+                  "en": "Rows from one source can end up in different workers, so global order is lost.",
+                  "de": "Zeilen einer Quelle können bei verschiedenen Workern landen, die globale Reihenfolge geht verloren."
+                },
+                "why": {
+                  "en": "Shard by source key into one queue per worker if per-source order matters.",
+                  "de": "Sharde nach Quell-Schlüssel auf eine Queue pro Worker, wenn die Reihenfolge pro Quelle zählt."
+                }
+              },
+              {
+                "id": "unbounded-growth",
+                "correct": false,
+                "tag": { "en": "Con", "de": "Nachteil" },
+                "text": {
+                  "en": "Memory still grows without limit when the database stalls.",
+                  "de": "Der Speicher wächst weiter ohne Grenze, wenn die Datenbank stockt."
+                },
+                "why": {
+                  "en": "The channel has a fixed capacity and every worker holds at most one batch.",
+                  "de": "Der Channel hat eine feste Kapazität, und jeder Worker hält höchstens einen Batch."
+                }
+              }
+            ]
+          }
+        ],
+        "per-row": [
+          {
+            "id": "per-row",
+            "options": [
+              {
+                "id": "insert-rate",
+                "correct": true,
+                "tag": { "en": "Problem", "de": "Problem" },
+                "text": {
+                  "en": "The database receives 1,000,000 tiny inserts per second instead of 10 large ones.",
+                  "de": "Die Datenbank bekommt 1.000.000 winzige Inserts pro Sekunde statt 10 großer."
+                },
+                "why": {
+                  "en": "Every insert pays for a round trip, parsing and its own storage write. The brief says the database prefers batches.",
+                  "de": "Jeder Insert zahlt einen Round Trip, Parsing und einen eigenen Schreibvorgang. Die Vorgabe sagt, dass die Datenbank Batches bevorzugt."
+                }
+              },
+              {
+                "id": "unbounded-goroutines",
+                "correct": true,
+                "tag": { "en": "Problem", "de": "Problem" },
+                "text": {
+                  "en": "The number of goroutines follows the database latency, not a limit you chose.",
+                  "de": "Die Zahl der Goroutinen folgt der Datenbank-Latenz statt einer Grenze, die du gewählt hast."
+                },
+                "why": {
+                  "en": "If inserts take 100 ms, 100,000 goroutines are in flight at 1,000,000 rows/s. Each holds a stack and a row, and each wants a connection.",
+                  "de": "Dauern Inserts 100 ms, sind bei 1.000.000 Zeilen/s 100.000 Goroutinen unterwegs. Jede hält Stack und Zeile und will eine Verbindung."
+                }
+              },
+              {
+                "id": "no-backpressure",
+                "correct": true,
+                "tag": { "en": "Problem", "de": "Problem" },
+                "text": {
+                  "en": "There is no backpressure: the slower the database, the more goroutines pile up.",
+                  "de": "Es gibt kein Backpressure: Je langsamer die Datenbank, desto mehr Goroutinen stauen sich."
+                },
+                "why": {
+                  "en": "The producer never learns that the database is struggling, so it keeps going until the process runs out of memory.",
+                  "de": "Der Produzent erfährt nie, dass die Datenbank kämpft, und macht weiter, bis dem Prozess der Speicher ausgeht."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "It is the simplest code, and a row is visible as soon as its insert returns.",
+                  "de": "Es ist der einfachste Code, und eine Zeile ist sichtbar, sobald ihr Insert zurückkehrt."
+                },
+                "why": {
+                  "en": "Fine for a few rows per second, which is a different problem.",
+                  "de": "Völlig in Ordnung für ein paar Zeilen pro Sekunde, das ist aber ein anderes Problem."
+                }
+              },
+              {
+                "id": "goroutines-cheap",
+                "correct": false,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "Goroutines are cheap, so the number of goroutines is no concern.",
+                  "de": "Goroutinen sind billig, die Anzahl ist also kein Thema."
+                },
+                "why": {
+                  "en": "Cheap is not free. The real limits are the database connections and the memory the goroutines hold.",
+                  "de": "Billig heißt nicht kostenlos. Die echten Grenzen sind die Datenbank-Verbindungen und der Speicher, den die Goroutinen halten."
+                }
+              }
+            ]
+          }
+        ],
+        "unbounded": [
+          {
+            "id": "unbounded",
+            "options": [
+              {
+                "id": "oom",
+                "correct": true,
+                "tag": { "en": "Problem", "de": "Problem" },
+                "text": {
+                  "en": "A database stall of 30 s adds 6 GB to the queue.",
+                  "de": "Ein Datenbank-Stillstand von 30 s legt 6 GB in der Queue ab."
+                },
+                "why": {
+                  "en": "200 MB/s x 30 s = 6 GB. The OOM killer ends the process, and everything in the queue is lost.",
+                  "de": "200 MB/s x 30 s = 6 GB. Der OOM-Killer beendet den Prozess, und alles in der Queue ist weg."
+                }
+              },
+              {
+                "id": "single-writer",
+                "correct": true,
+                "tag": { "en": "Problem", "de": "Problem" },
+                "text": {
+                  "en": "One writer is a serial bottleneck: the whole path is limited by one connection.",
+                  "de": "Ein Writer ist ein serieller Engpass: Der ganze Pfad ist durch eine Verbindung begrenzt."
+                },
+                "why": {
+                  "en": "Sending 200 MB/s over one connection leaves no headroom for a slow insert.",
+                  "de": "200 MB/s über eine Verbindung lassen keine Reserve für einen langsamen Insert."
+                }
+              },
+              {
+                "id": "hidden-latency",
+                "correct": true,
+                "tag": { "en": "Problem", "de": "Problem" },
+                "text": {
+                  "en": "Latency grows silently: rows are accepted fast and written late.",
+                  "de": "Die Latenz wächst unbemerkt: Zeilen werden schnell angenommen und spät geschrieben."
+                },
+                "why": {
+                  "en": "Producers see success, so nothing alerts anyone until memory is gone.",
+                  "de": "Produzenten sehen Erfolg, also warnt niemand, bis der Speicher weg ist."
+                }
+              },
+              {
+                "id": "batching",
+                "correct": true,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "Batching is easy because the writer can take as many rows as it likes.",
+                  "de": "Batching ist einfach, weil der Writer so viele Zeilen nehmen kann, wie er will."
+                },
+                "why": {
+                  "en": "True, and it is the only advantage. It does not make up for the missing bound.",
+                  "de": "Stimmt, und es ist der einzige Vorteil. Die fehlende Grenze gleicht er nicht aus."
+                }
+              },
+              {
+                "id": "gc-fixes",
+                "correct": false,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "The garbage collector reclaims the queue memory, so it cannot run out.",
+                  "de": "Der Garbage Collector gibt den Queue-Speicher frei, er kann also nicht ausgehen."
+                },
+                "why": {
+                  "en": "The garbage collector only frees what is unreachable. Queued rows are reachable, so they stay.",
+                  "de": "Der Garbage Collector gibt nur Unerreichbares frei. Zeilen in der Queue sind erreichbar und bleiben."
+                }
+              }
+            ]
+          }
+        ],
+        "disk": [
+          {
+            "id": "disk",
+            "options": [
+              {
+                "id": "durable",
+                "correct": true,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "Rows survive a process crash and a long database outage.",
+                  "de": "Zeilen überleben einen Prozess-Absturz und einen langen Datenbank-Ausfall."
+                },
+                "why": {
+                  "en": "A 5-minute outage at full rate is 60 GB on disk. Size the disk for the outage you promise to survive.",
+                  "de": "Ein Ausfall von 5 Minuten bei voller Rate sind 60 GB auf der Platte. Dimensioniere die Platte für den Ausfall, den du zu überstehen versprichst."
+                }
+              },
+              {
+                "id": "replay",
+                "correct": true,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "After a crash the reader resumes from the last committed offset, which gives at-least-once.",
+                  "de": "Nach einem Absturz setzt der Reader am letzten bestätigten Offset fort, das ergibt at-least-once."
+                },
+                "why": {
+                  "en": "The batch that was in flight is sent again, so the database side has to tolerate that duplicate.",
+                  "de": "Der Batch, der gerade lief, wird erneut gesendet, also muss die Datenbank-Seite dieses Duplikat vertragen."
+                }
+              },
+              {
+                "id": "disk-cost",
+                "correct": true,
+                "tag": { "en": "Con", "de": "Nachteil" },
+                "text": {
+                  "en": "The disk must sustain 200 MB/s of sequential writes, and every fsync adds latency.",
+                  "de": "Die Platte muss 200 MB/s sequentiell schreiben, und jedes fsync kostet Latenz."
+                },
+                "why": {
+                  "en": "Group commit (one fsync per group of rows) is the usual answer, and it brings back a small window of loss.",
+                  "de": "Group Commit (ein fsync pro Zeilengruppe) ist die übliche Antwort, und sie bringt ein kleines Verlustfenster zurück."
+                }
+              },
+              {
+                "id": "complexity",
+                "correct": true,
+                "tag": { "en": "Con", "de": "Nachteil" },
+                "text": {
+                  "en": "You now own segment rotation, offset tracking, compaction and corruption recovery.",
+                  "de": "Du besitzt jetzt Segment-Rotation, Offset-Verwaltung, Compaction und Recovery nach Beschädigung."
+                },
+                "why": {
+                  "en": "That is a small storage engine. Many teams use an existing log or queue instead of writing one.",
+                  "de": "Das ist eine kleine Storage-Engine. Viele Teams nutzen ein vorhandenes Log oder eine Queue, statt eines zu bauen."
+                }
+              },
+              {
+                "id": "exactly-once",
+                "correct": false,
+                "tag": { "en": "Pro", "de": "Vorteil" },
+                "text": {
+                  "en": "The disk buffer gives you exactly-once delivery.",
+                  "de": "Der Plattenpuffer liefert exactly-once-Zustellung."
+                },
+                "why": {
+                  "en": "It gives at-least-once. If the process crashes after the insert but before the offset moves, the batch is sent twice.",
+                  "de": "Er liefert at-least-once. Stürzt der Prozess nach dem Insert, aber vor dem Offset ab, wird der Batch doppelt gesendet."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": { "en": "Failure modes", "de": "Fehlerfälle" },
+      "prompt": {
+        "en": "Select every measure that belongs in the production version of the in-memory design.",
+        "de": "Markiere jede Maßnahme, die in die Produktionsversion des In-Memory-Designs gehört."
+      },
+      "groups": [
+        {
+          "id": "measures",
+          "options": [
+            {
+              "id": "bounded-pool",
+              "correct": true,
+              "text": {
+                "en": "Cap the workers at the size of the connection pool and derive the number from the insert time: 10 batches per second at 400 ms per insert need 4 workers.",
+                "de": "Begrenze die Worker auf die Größe des Connection-Pools und leite die Zahl aus der Insert-Zeit ab: 10 Batches pro Sekunde bei 400 ms pro Insert brauchen 4 Worker."
+              },
+              "why": {
+                "en": "Every worker has one insert in flight. 10 inserts/s x 0.4 s = 4 concurrent inserts, so 4 workers just keep up. Add headroom for jitter.",
+                "de": "Jeder Worker hat einen Insert in Arbeit. 10 Inserts/s x 0,4 s = 4 gleichzeitige Inserts, also kommen 4 Worker gerade so mit. Plane Reserve für Schwankungen ein."
+              }
+            },
+            {
+              "id": "retry",
+              "correct": true,
+              "text": {
+                "en": "Retry failed inserts with exponential backoff and jitter, with a cap on attempts and total time.",
+                "de": "Wiederhole fehlgeschlagene Inserts mit exponentiellem Backoff und Jitter, mit Obergrenze für Versuche und Gesamtzeit."
+              },
+              "why": {
+                "en": "Retries without a cap hold the worker and its batch forever. Without jitter all workers retry at the same moment and hammer the database.",
+                "de": "Retries ohne Obergrenze halten Worker und Batch ewig fest. Ohne Jitter versuchen alle Worker es im selben Moment und überrennen die Datenbank."
+              }
+            },
+            {
+              "id": "idempotent",
+              "correct": true,
+              "text": {
+                "en": "Make a retried batch harmless: a stable batch ID or a deduplication key per row.",
+                "de": "Mache einen wiederholten Batch harmlos: eine stabile Batch-ID oder ein Deduplizierungs-Schlüssel pro Zeile."
+              },
+              "why": {
+                "en": "If the insert succeeded but the acknowledgement was lost, the retry writes the batch twice. At-least-once is only safe when duplicates can be removed or ignored.",
+                "de": "Hat der Insert geklappt, aber die Bestätigung ging verloren, schreibt der Retry den Batch doppelt. At-least-once ist nur sicher, wenn Duplikate entfernt oder ignoriert werden können."
+              }
+            },
+            {
+              "id": "shutdown",
+              "correct": true,
+              "text": {
+                "en": "On shutdown stop intake first, then flush what is queued under a deadline, and report what could not be written.",
+                "de": "Stoppe beim Shutdown zuerst die Annahme, leere dann die Queue unter einer Deadline und melde, was nicht geschrieben werden konnte."
+              },
+              "why": {
+                "en": "Closing the channel lets the workers drain it. Give the flush a fresh context with a deadline: the cancelled caller context would abort the very writes you want to finish.",
+                "de": "Das Schließen des Channels lässt die Worker ihn leeren. Gib dem Flush einen frischen Context mit Deadline: Der abgebrochene Context des Aufrufers würde genau die Schreibvorgänge abbrechen, die du beenden willst."
+              }
+            },
+            {
+              "id": "context",
+              "correct": true,
+              "text": {
+                "en": "Let Add honour the caller's context, so a blocked producer can give up.",
+                "de": "Lass Add den Context des Aufrufers beachten, damit ein blockierter Produzent aufgeben kann."
+              },
+              "why": {
+                "en": "Without it a producer stuck on a full queue cannot be cancelled and delays its own shutdown.",
+                "de": "Ohne das lässt sich ein Produzent an einer vollen Queue nicht abbrechen und verzögert seinen eigenen Shutdown."
+              }
+            },
+            {
+              "id": "metrics",
+              "correct": true,
+              "text": {
+                "en": "Export queue depth, batch size, flush latency and error counts.",
+                "de": "Exportiere Queue-Tiefe, Batch-Größe, Flush-Latenz und Fehlerzahlen."
+              },
+              "why": {
+                "en": "A queue that is always full says the database is the bottleneck. A queue that is always empty says the producers are.",
+                "de": "Eine dauerhaft volle Queue zeigt, dass die Datenbank der Engpass ist. Eine dauerhaft leere zeigt, dass es die Produzenten sind."
+              }
+            },
+            {
+              "id": "bigger-queue",
+              "correct": false,
+              "text": {
+                "en": "Make the queue larger whenever the database is slow.",
+                "de": "Vergrößere die Queue, sobald die Datenbank langsam ist."
+              },
+              "why": {
+                "en": "A bigger queue only delays the stall. At 200 MB/s the 120 MB buffer covers 0.6 s, and even 6 GB covers only 30 s. Both still end in backpressure or loss.",
+                "de": "Eine größere Queue verschiebt den Stillstand nur. Bei 200 MB/s decken die 120 MB Puffer 0,6 s ab, und selbst 6 GB reichen nur für 30 s. Beide enden trotzdem in Backpressure oder Verlust."
+              }
+            },
+            {
+              "id": "ignore-error",
+              "correct": false,
+              "text": {
+                "en": "Log a failed batch and carry on, since the next batch will make up for it.",
+                "de": "Logge einen fehlgeschlagenen Batch und mach weiter, der nächste gleicht es aus."
+              },
+              "why": {
+                "en": "The rows of the failed batch are gone. That is at-most-once, not the at-least-once the brief asks for.",
+                "de": "Die Zeilen des fehlgeschlagenen Batches sind weg. Das ist at-most-once, nicht das at-least-once aus der Vorgabe."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": { "en": "Summary", "de": "Auswertung" },
+      "modelAnswer": {
+        "en": "\"First I'd pin down the guarantees: at-least-once, the latency budget, what happens when the database is slow. The load is 200 MB/s, but with batches of 100,000 rows the database sees only 10 inserts per second of 20 MB. So I'd build a bounded queue in front of a fixed number of batching workers, each flushing on size or on a timer. A full queue blocks Add, which is the backpressure, and the queue plus the workers' batches cap memory at 120 MB. Retries use backoff with a cap and need an idempotent batch, because at-least-once means duplicates. On shutdown I stop intake, drain with a fresh deadline and report what failed. If the data must survive a crash or a long outage, I'd put a write-ahead log in front and size the disk for it: 60 GB for five minutes at full rate.\"",
+        "de": "„Zuerst kläre ich die Garantien: at-least-once, das Latenzbudget, was bei langsamer Datenbank passiert. Die Last sind 200 MB/s, aber mit Batches zu 100.000 Zeilen sieht die Datenbank nur 10 Inserts pro Sekunde mit je 20 MB. Ich baue also eine begrenzte Queue vor einer festen Zahl Batching-Worker, die je nach Größe oder Timer flushen. Eine volle Queue blockiert Add, das ist das Backpressure, und Queue plus Worker-Batches deckeln den Speicher bei 120 MB. Retries laufen mit Backoff und Obergrenze und brauchen einen idempotenten Batch, weil at-least-once Duplikate bedeutet. Beim Shutdown stoppe ich die Annahme, leere mit frischer Deadline und melde, was fehlgeschlagen ist. Müssen die Daten einen Absturz oder einen langen Ausfall überleben, setze ich ein Write-Ahead-Log davor und dimensioniere die Platte dafür: 60 GB für fünf Minuten bei voller Rate.“"
+      }
+    }
+  ]
+}

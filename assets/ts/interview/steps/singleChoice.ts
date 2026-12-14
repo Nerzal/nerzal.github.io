@@ -1,0 +1,37 @@
+import { element } from '../dom';
+import type { Choice, SingleChoiceStep } from '../types';
+import { renderCode } from '../ui/code';
+import type { StepContext, StepRenderer } from './context';
+import { button, createFeedback, prose } from './shared';
+
+export function choiceContent(choice: Choice, context: StepContext): HTMLElement {
+  if (choice.file !== undefined) {
+    return renderCode(context.files.lines(choice.file), { label: context.text(choice.title), docs: context.docs }, context.labels);
+  }
+  return prose(choice.body === undefined ? '' : context.text(choice.body));
+}
+
+export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context) => {
+  const feedback = createFeedback(context);
+  const buttons: HTMLButtonElement[] = [];
+  const explanations: HTMLElement[] = [];
+  const cards = step.choices.map((choice, index) => {
+    const explanation = element('p', { class: 'iv-explanation', hidden: true }, [context.text(choice.explanation)]);
+    explanations.push(explanation);
+    const heading = element('h3', { class: 'iv-choice-title' }, [`${String.fromCharCode(65 + index)}. ${context.text(choice.title)}`]);
+    const card = element('section', { class: 'iv-choice' }, [heading, choiceContent(choice, context), explanation]);
+    const chooseButton = button(context.labels.choose, 'secondary', () => {
+      for (const other of buttons) other.disabled = true;
+      card.classList.add('iv-choice--chosen', choice.valid ? 'iv-choice--valid' : 'iv-choice--invalid');
+      heading.append(element('span', { class: 'iv-badge' }, [context.labels.yourChoice]));
+      for (const hidden of explanations) hidden.hidden = false;
+      feedback.show(choice.valid ? context.labels.correctChoice : context.labels.wrongChoice, choice.valid ? 'good' : 'bad');
+      context.complete({ stepId: step.id, earned: choice.valid ? 1 : 0, possible: 1, choiceId: choice.id });
+    });
+    chooseButton.setAttribute('aria-label', `${context.labels.choose}: ${context.text(choice.title)}`);
+    buttons.push(chooseButton);
+    card.append(element('div', { class: 'iv-actions' }, [chooseButton]));
+    return card;
+  });
+  return element('div', { class: 'iv-step iv-step--choice' }, [element('div', { class: 'iv-choices' }, cards), feedback.element]);
+};

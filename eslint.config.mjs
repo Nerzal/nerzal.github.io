@@ -1,4 +1,7 @@
 import globals from "globals";
+import tseslint from "typescript-eslint";
+
+const typeScriptFiles = ["assets/ts/**/*.ts"];
 
 export default [
   {
@@ -19,6 +22,28 @@ export default [
       "no-dupe-keys": "error",
       "no-unreachable": "error",
       "use-isnan": "error",
+    },
+  },
+  ...[...tseslint.configs.strictTypeChecked, ...tseslint.configs.stylisticTypeChecked].map((config) => ({
+    ...config,
+    files: typeScriptFiles,
+  })),
+  {
+    files: typeScriptFiles,
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "eqeqeq": ["error", "always"],
+      "no-console": "error",
+      "@typescript-eslint/explicit-function-return-type": ["error", { allowExpressions: true }],
+      "@typescript-eslint/explicit-module-boundary-types": "error",
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/no-non-null-assertion": "error",
     },
   },
 ];
