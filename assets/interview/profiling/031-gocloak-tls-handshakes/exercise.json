@@ -1,0 +1,371 @@
+{
+  "id": "gocloak-tls-handshakes",
+  "track": "profiling",
+  "order": 31,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "27 % of the CPU in TLS handshakes: which frame do you change?",
+    "de": "27 % der CPU in TLS-Handshakes: Welchen Frame änderst du?"
+  },
+  "description": {
+    "en": "Real gocloak CPU profile: 27 % of the CPU of the old connection pool is spent in TLS handshakes, and the fix is raising MaxIdleConnsPerHost from GOMAXPROCS+1 to 100.",
+    "de": "Echtes gocloak-CPU-Profil: 27 % der CPU des alten Verbindungspools gehen in TLS-Handshakes, und der Fix hebt MaxIdleConnsPerHost von GOMAXPROCS+1 auf 100."
+  },
+  "intro": {
+    "en": "This is a profile from my own open-source library gocloak, a Go client for Keycloak. 16 callers fetch one user each over TLS. The benchmark is tiny, yet a quarter of the CPU is crypto. You read the profile, find the frame that causes it and choose the fix. Background: /blog/gocloak-pprof-profiling/",
+    "de": "Das ist ein Profil aus meiner eigenen Open-Source-Bibliothek gocloak, einem Go-Client für Keycloak. 16 Aufrufer holen je einen User über TLS. Der Benchmark ist winzig, trotzdem ist ein Viertel der CPU Kryptografie. Du liest das Profil, findest den verursachenden Frame und wählst den Fix. Hintergrund: /de/blog/gocloak-pprof-profiling/"
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "read",
+      "title": {
+        "en": "Read the numbers",
+        "de": "Die Zahlen lesen"
+      },
+      "prompt": {
+        "en": "16 goroutines call GetUserByID over TLS/HTTP 1.1 against an in-process server. The CPU profile of the old pool is below. Which statements are correct?",
+        "de": "16 Goroutinen rufen GetUserByID über TLS/HTTP 1.1 gegen einen In-Process-Server auf. Unten steht das CPU-Profil des alten Pools. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Numbers from the profile",
+            "de": "Zahlen aus dem Profil"
+          },
+          "columns": [
+            "Frame",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "crypto/tls.(*Conn).HandshakeContext",
+              "11.18 s",
+              "27.4 %"
+            ],
+            [
+              "crypto/tls.(*Conn).serverHandshake",
+              "8.48 s",
+              "20.8 %"
+            ],
+            [
+              "crypto/tls.(*Conn).clientHandshake",
+              "2.66 s",
+              "6.5 %"
+            ],
+            [
+              "crypto/rsa.SignPSS",
+              "6.81 s",
+              "16.7 %"
+            ],
+            [
+              "net/http.(*Transport).dialConn",
+              "1.56 s",
+              "3.8 %"
+            ],
+            [
+              "total samples (12.76 s wall clock, 4 CPUs)",
+              "40.79 s",
+              "100 %"
+            ]
+          ],
+          "source": {
+            "en": "go tool pprof -top -cum on cpu.pprof, recorded with Go 1.26.2 (env.txt of the gocloak profile run).",
+            "de": "go tool pprof -top -cum auf cpu.pprof, aufgenommen mit Go 1.26.2 (env.txt des gocloak-Profillaufs)."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "claims",
+          "options": [
+            {
+              "id": "handshake-share",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "About 27 % of all CPU samples sit below crypto/tls.(*Conn).HandshakeContext. For a benchmark that only fetches one small user, that is far too much.",
+                "de": "Rund 27 % aller CPU-Samples liegen unter crypto/tls.(*Conn).HandshakeContext. Für einen Benchmark, der nur einen kleinen User holt, ist das viel zu viel."
+              },
+              "why": {
+                "en": "HandshakeContext has 11.18 s of 40.79 s cumulative. A warm keep-alive connection would pay no handshake at all, so this share says that connections are being opened over and over.",
+                "de": "HandshakeContext hat 11.18 s von 40.79 s kumulativ. Eine warme Keep-Alive-Verbindung zahlt gar keinen Handshake, dieser Anteil zeigt also, dass ständig neue Verbindungen entstehen."
+              }
+            },
+            {
+              "id": "server-side",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Most of the handshake CPU is the server side (20.8 %), mainly RSA signatures in sendServerCertificate. In production Keycloak pays for it.",
+                "de": "Der größte Teil der Handshake-CPU liegt auf der Serverseite (20,8 %), vor allem RSA-Signaturen in sendServerCertificate. In Produktion zahlt Keycloak dafür."
+              },
+              "why": {
+                "en": "The benchmark server runs in the same process, so its CPU lands in the same profile. crypto/rsa.SignPSS alone is 16.7 %. The client handshake is 6.5 %.",
+                "de": "Der Benchmark-Server läuft im selben Prozess, seine CPU landet also im selben Profil. Allein crypto/rsa.SignPSS sind 16,7 %. Der Client-Handshake sind 6,5 %."
+              }
+            },
+            {
+              "id": "dial-path",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "net/http.(*Transport).dialConn is the client frame that opens a connection. If it shows up in a steady-state benchmark, the idle pool is too small.",
+                "de": "net/http.(*Transport).dialConn ist der Client-Frame, der eine Verbindung öffnet. Taucht er in einem eingeschwungenen Benchmark auf, ist der Idle-Pool zu klein."
+              },
+              "why": {
+                "en": "Idle connections are reused through getConn without dialing. Every dialConn is a connection that could not be taken from the pool.",
+                "de": "Idle-Verbindungen werden über getConn ohne Dial wiederverwendet. Jedes dialConn ist eine Verbindung, die nicht aus dem Pool kam."
+              }
+            },
+            {
+              "id": "rsa-key",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "The RSA signature cost shows that the test certificate key is too large; switching to a smaller key fixes the problem.",
+                "de": "Die RSA-Signaturkosten zeigen, dass der Schlüssel des Testzertifikats zu groß ist; ein kleinerer Schlüssel behebt das Problem."
+              },
+              "why": {
+                "en": "That treats the symptom. The handshake count is the problem: a cheaper handshake is still a handshake per request. Fewer handshakes help every key size.",
+                "de": "Das behandelt das Symptom. Das Problem ist die Zahl der Handshakes: Ein billigerer Handshake bleibt ein Handshake pro Request. Weniger Handshakes helfen bei jeder Schlüsselgröße."
+              }
+            },
+            {
+              "id": "cgocall",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "runtime.cgocall has the highest flat time (27.6 %), so cgo calls are the bottleneck.",
+                "de": "runtime.cgocall hat die höchste Flat-Zeit (27,6 %), also sind cgo-Aufrufe der Engpass."
+              },
+              "why": {
+                "en": "A high flat value on a runtime frame is a reason to look at who calls it, not a lever. The profile was recorded on Windows, and the cum of the TLS handshake (27.4 %) is the number that explains the extra CPU.",
+                "de": "Ein hoher Flat-Wert auf einem Runtime-Frame ist ein Grund, die Aufrufer anzusehen, kein Hebel. Das Profil entstand unter Windows, und das Cum des TLS-Handshakes (27,4 %) erklärt die zusätzliche CPU."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "pick-frames",
+      "id": "pick",
+      "title": {
+        "en": "Pick the lever",
+        "de": "Den Hebel wählen"
+      },
+      "prompt": {
+        "en": "Pick the frames where a connection is requested or opened. Those are the calls whose count you can reduce from your own code. The RSA frames and the server handshake are symptoms.",
+        "de": "Wähle die Frames, in denen eine Verbindung angefordert oder geöffnet wird. Deren Anzahl kannst du aus deinem Code senken. Die RSA-Frames und der Server-Handshake sind Symptome."
+      },
+      "profile": "flame.json",
+      "levers": [
+        {
+          "id": "dial",
+          "frames": [
+            "net-http-transport-dialconn",
+            "net-http-transport-dialconnfor"
+          ],
+          "note": {
+            "en": "net/http.(*Transport).dialConn opens the connection and runs the TLS client handshake. How often it runs depends on the idle pool: with 16 callers and 2 idle slots, most requests have to dial.",
+            "de": "net/http.(*Transport).dialConn öffnet die Verbindung und führt den TLS-Client-Handshake aus. Wie oft das läuft, hängt vom Idle-Pool ab: Bei 16 Aufrufern und 2 Idle-Plätzen müssen die meisten Requests neu verbinden."
+          }
+        },
+        {
+          "id": "getconn",
+          "frames": [
+            "net-http-transport-getconn"
+          ],
+          "note": {
+            "en": "getConn is the decision point: reuse an idle connection or queue a dial. MaxIdleConnsPerHost decides which branch it takes.",
+            "de": "getConn ist die Entscheidungsstelle: Idle-Verbindung wiederverwenden oder einen Dial anstoßen. MaxIdleConnsPerHost entscheidet, welchen Zweig es nimmt."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "frames": [
+            "crypto-rsa-signpss",
+            "crypto-internal-fips140-rsa-signpss",
+            "crypto-internal-fips140-rsa-decrypt",
+            "crypto-internal-fips140-bigmod-nat-exp",
+            "crypto-internal-fips140-bigmod-nat-montgomerymul",
+            "crypto-internal-fips140-bigmod-addmulvvw1024",
+            "crypto-signmessage",
+            "crypto-rsa-privatekey-sign"
+          ],
+          "text": {
+            "en": "RSA arithmetic is the cost of one handshake. You get it down by doing fewer handshakes, not by editing crypto code.",
+            "de": "RSA-Arithmetik ist der Preis eines Handshakes. Du senkst sie mit weniger Handshakes, nicht durch Änderungen am Krypto-Code."
+          }
+        },
+        {
+          "frames": [
+            "crypto-tls-conn-handshakecontext",
+            "crypto-tls-conn-handshakecontext-crypto-tls-conn-handshakecontext",
+            "crypto-tls-conn-serverhandshake",
+            "crypto-tls-serverhandshakestatetls13-handshake",
+            "crypto-tls-serverhandshakestatetls13-sendservercertificate",
+            "net-http-conn-serve"
+          ],
+          "text": {
+            "en": "This is the server side. It is the biggest block, but it is the effect. The cause is on the client path that dials.",
+            "de": "Das ist die Serverseite. Sie ist der größte Block, aber sie ist die Wirkung. Die Ursache liegt im Client-Pfad, der verbindet."
+          }
+        },
+        {
+          "frames": [
+            "v2-client-execute",
+            "v2-request-execute",
+            "v15-gocloak-getuserbyid"
+          ],
+          "text": {
+            "en": "Too broad: the whole request. Look for the call inside it that creates the connection.",
+            "de": "Zu breit: der ganze Request. Suche den Aufruf darin, der die Verbindung erzeugt."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2,
+      "pprofGraph": "cpu.svg",
+      "pprofFile": "cpu.pprof"
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the fix",
+        "de": "Den Fix wählen"
+      },
+      "prompt": {
+        "en": "resty gives the client a transport with MaxIdleConnsPerHost = GOMAXPROCS+1. Since Go 1.25 GOMAXPROCS follows the container CPU limit, so a pod limited to 1 CPU keeps only 2 idle connections to Keycloak. What does gocloak do?",
+        "de": "resty gibt dem Client einen Transport mit MaxIdleConnsPerHost = GOMAXPROCS+1. Seit Go 1.25 folgt GOMAXPROCS dem CPU-Limit des Containers, ein Pod mit 1 CPU hält also nur 2 Idle-Verbindungen zu Keycloak. Was macht gocloak?"
+      },
+      "choices": [
+        {
+          "id": "pool",
+          "valid": true,
+          "title": {
+            "en": "NewClient sets MaxIdleConns and MaxIdleConnsPerHost to 100",
+            "de": "NewClient setzt MaxIdleConns und MaxIdleConnsPerHost auf 100"
+          },
+          "body": {
+            "en": "Keycloak is one host, so the per-host limit is the one that matters. 100 idle connections cost a few file descriptors and keep every concurrent caller on a warm connection. RestyClient().Transport() can still change the values.",
+            "de": "Keycloak ist ein einzelner Host, also zählt das Limit pro Host. 100 Idle-Verbindungen kosten ein paar Dateideskriptoren und halten jeden gleichzeitigen Aufrufer auf einer warmen Verbindung. RestyClient().Transport() kann die Werte weiterhin ändern."
+          },
+          "explanation": {
+            "en": "Raise both idle limits to 100 in NewClient.",
+            "de": "Beide Idle-Limits in NewClient auf 100 anheben."
+          }
+        },
+        {
+          "id": "gomaxprocs",
+          "valid": false,
+          "title": {
+            "en": "Set GOMAXPROCS higher than the container limit",
+            "de": "GOMAXPROCS über das Container-Limit setzen"
+          },
+          "body": {
+            "en": "This also raises the idle count, but it changes scheduling for the whole process to tune one HTTP setting. A 1-CPU pod would run more Ps than it has CPU quota, which produces throttling.",
+            "de": "Das hebt zwar auch die Idle-Zahl, ändert aber das Scheduling des ganzen Prozesses, um eine HTTP-Einstellung zu justieren. Ein Pod mit 1 CPU liefe mit mehr Ps, als sein CPU-Kontingent hergibt, und würde gedrosselt."
+          },
+          "explanation": {
+            "en": "Raise GOMAXPROCS.",
+            "de": "GOMAXPROCS erhöhen."
+          }
+        },
+        {
+          "id": "nokeepalive",
+          "valid": false,
+          "title": {
+            "en": "Disable keep-alives so no stale connection can fail",
+            "de": "Keep-Alives abschalten, damit keine veraltete Verbindung scheitern kann"
+          },
+          "body": {
+            "en": "That makes every request dial and handshake, which is the behaviour the profile shows at its worst.",
+            "de": "Dann würfelt jeder Request neu und macht einen Handshake. Das ist genau das Verhalten, das das Profil in Reinform zeigt."
+          },
+          "explanation": {
+            "en": "Set DisableKeepAlives.",
+            "de": "DisableKeepAlives setzen."
+          }
+        },
+        {
+          "id": "smallkey",
+          "valid": false,
+          "title": {
+            "en": "Document that users should use ECDSA certificates",
+            "de": "In der Doku ECDSA-Zertifikate empfehlen"
+          },
+          "body": {
+            "en": "Keycloak's certificate is not gocloak's decision. A cheaper signature makes a handshake cheaper, but the pool still opens a new connection for most concurrent requests.",
+            "de": "Das Zertifikat von Keycloak entscheidet nicht gocloak. Eine billigere Signatur macht einen Handshake billiger, der Pool öffnet aber weiter für die meisten gleichzeitigen Requests eine neue Verbindung."
+          },
+          "explanation": {
+            "en": "Recommend ECDSA keys.",
+            "de": "ECDSA-Schlüssel empfehlen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "The profile of the old pool puts 27 % of the CPU under crypto/tls.(*Conn).HandshakeContext, and 17 % in RSA signatures on the server side. Handshakes in a steady-state benchmark mean connections are not reused: resty's MaxIdleConnsPerHost is GOMAXPROCS+1, and since Go 1.25 a 1-CPU pod makes that 2. gocloak v15.1.0 sets both idle limits to 100. With 16 concurrent GetUserByID calls over TLS/HTTP 1.1 that cut the time per call by 57 % and new connections per 1000 calls by 98 %, measured with interleaved A/B runs. In production the handshake CPU is spent by Keycloak, so the effect shows up on the server. The full story with the pprof commands is in /blog/gocloak-pprof-profiling/.",
+        "de": "Das Profil des alten Pools legt 27 % der CPU unter crypto/tls.(*Conn).HandshakeContext, 17 % davon in RSA-Signaturen auf der Serverseite. Handshakes in einem eingeschwungenen Benchmark heißen: Verbindungen werden nicht wiederverwendet. Bei resty ist MaxIdleConnsPerHost gleich GOMAXPROCS+1, und seit Go 1.25 macht das bei einem Pod mit 1 CPU nur 2. gocloak v15.1.0 setzt beide Idle-Limits auf 100. Bei 16 gleichzeitigen GetUserByID-Aufrufen über TLS/HTTP 1.1 sank damit die Zeit pro Aufruf um 57 % und die neuen Verbindungen pro 1000 Aufrufe um 98 %, gemessen mit abwechselnden A/B-Läufen. In Produktion zahlt Keycloak die Handshake-CPU, der Effekt zeigt sich also auf dem Server. Die ganze Geschichte mit den pprof-Befehlen steht in /de/blog/gocloak-pprof-profiling/."
+      },
+      "chart": {
+        "title": {
+          "en": "New connections per 1000 calls",
+          "de": "Neue Verbindungen pro 1000 Aufrufe"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "v15.0 (resty default pool)",
+              "de": "v15.0 (resty-Standardpool)"
+            },
+            "value": 33.3,
+            "display": "33.3",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "v15.1 (100 idle per host)",
+              "de": "v15.1 (100 Idle pro Host)"
+            },
+            "value": 0.64,
+            "display": "0.64",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "gocloak benchmarks/PERFORMANCE.md, 16 concurrent GetUserByID, TLS/HTTP 1.1, interleaved A/B, n=10; time per call 37.2 µs to 15.8 µs.",
+          "de": "gocloak benchmarks/PERFORMANCE.md, 16 gleichzeitige GetUserByID, TLS/HTTP 1.1, abwechselnd A/B, n=10; Zeit pro Aufruf 37,2 µs auf 15,8 µs."
+        }
+      }
+    }
+  ]
+}

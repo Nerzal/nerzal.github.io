@@ -1,0 +1,223 @@
+{
+  "id": "gocloak-opt-in-option",
+  "track": "api-design",
+  "order": 31,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Opt-in or default: how do you ship a faster body read?",
+    "de": "Opt-in oder Standard: Wie lieferst du einen schnelleren Body-Read aus?"
+  },
+  "description": {
+    "en": "gocloak ships SetDirectBodyRead() as an opt-in because the 39 % byte saving skips resty's OnAfterResponse hooks and SetDebug body logging, and wrapping the transport would break Transport().",
+    "de": "gocloak liefert SetDirectBodyRead() als Opt-in aus, weil die Ersparnis von 39 % Bytes die OnAfterResponse-Hooks von resty und das Body-Logging von SetDebug überspringt und ein Wrapper um den Transport Transport() bräche."
+  },
+  "intro": {
+    "en": "My Keycloak client gocloak found a way to read large responses with 39 % fewer allocated bytes. It also changes what hooks and debug logging see. You choose how the change reaches existing users, using a stdlib model of the response path and tests that count hook calls.",
+    "de": "Mein Keycloak-Client gocloak hat einen Weg gefunden, große Antworten mit 39 % weniger allokierten Bytes zu lesen. Er ändert auch, was Hooks und Debug-Logging sehen. Du wählst, wie die Änderung die bestehenden Nutzer erreicht, anhand eines Modells des Response-Pfads mit der Standardbibliothek und Tests, die Hook-Aufrufe zählen."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Choose the API",
+        "de": "Die API wählen"
+      },
+      "prompt": {
+        "en": "Reading the body directly saves 39 % of the bytes for large lists. resty skips its response middleware when it does not read the body itself. problem/client.go models the response path with a transport, hooks and a debug log. How do you ship the direct read?",
+        "de": "Der direkte Body-Read spart 39 % der Bytes bei großen Listen. resty überspringt seine Response-Middleware, wenn es den Body nicht selbst liest. problem/client.go modelliert den Response-Pfad mit Transport, Hooks und Debug-Log. Wie lieferst du den direkten Read aus?"
+      },
+      "choices": [
+        {
+          "id": "optin",
+          "valid": true,
+          "title": {
+            "en": "A functional option, off by default",
+            "de": "Eine Functional Option, standardmäßig aus"
+          },
+          "file": "solution_optin/client.go",
+          "explanation": {
+            "en": "New(options ...Option) still compiles for every existing New() call. Users who want the saving call WithDirectBodyRead() and accept that hooks and body logging are skipped. In gocloak the option is SetDirectBodyRead(). The test shows that the hook runs once by default and zero times with the option, and that the direct path allocates a fraction of the bytes.",
+            "de": "New(options ...Option) kompiliert weiter für jeden bestehenden New()-Aufruf. Wer die Ersparnis will, ruft WithDirectBodyRead() auf und akzeptiert, dass Hooks und Body-Logging übersprungen werden. In gocloak heißt die Option SetDirectBodyRead(). Der Test zeigt, dass der Hook standardmäßig einmal läuft und mit der Option null Mal, und dass der direkte Pfad nur einen Bruchteil der Bytes allokiert."
+          }
+        },
+        {
+          "id": "default",
+          "valid": false,
+          "title": {
+            "en": "Make the direct read the default",
+            "de": "Den direkten Read zum Standard machen"
+          },
+          "file": "solution_default/client.go",
+          "explanation": {
+            "en": "It compiles and it is faster, but a user with a tracing hook upgrades and stops getting spans, with no error. resty's hooks are unexported in v2, so gocloak cannot run them on its own read path either.",
+            "de": "Es kompiliert und ist schneller, aber ein Nutzer mit Tracing-Hook aktualisiert und bekommt keine Spans mehr, ohne Fehler. Die Hooks von resty sind in v2 unexportiert, gocloak kann sie auf seinem eigenen Read-Pfad also auch nicht ausführen."
+          }
+        },
+        {
+          "id": "wrap",
+          "valid": false,
+          "title": {
+            "en": "Wrap the transport and read the body there",
+            "de": "Den Transport wrappen und den Body dort lesen"
+          },
+          "file": "solution_wrap/client.go",
+          "explanation": {
+            "en": "A wrapping RoundTripper does keep the hooks, but Transport() can no longer return the concrete *http.Transport. Code that sets TLSClientConfig or Proxy through RestyClient().Transport() stops compiling. In the test the consumer that tunes the transport fails to type-check.",
+            "de": "Ein wrappender RoundTripper erhält zwar die Hooks, aber Transport() kann nicht mehr den konkreten *http.Transport zurückgeben. Code, der TLSClientConfig oder Proxy über RestyClient().Transport() setzt, kompiliert nicht mehr. Im Test scheitert der Typcheck des Aufrufers, der den Transport einstellt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "rules",
+      "title": {
+        "en": "Check the rules",
+        "de": "Die Regeln prüfen"
+      },
+      "prompt": {
+        "en": "Which statements about opt-in options and compatibility are correct for this change?",
+        "de": "Welche Aussagen zu Opt-in-Optionen und Kompatibilität stimmen für diese Änderung?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "What SetDirectBodyRead gains and what it skips",
+            "de": "Was SetDirectBodyRead bringt und was es überspringt"
+          },
+          "columns": [
+            "Item",
+            "Result"
+          ],
+          "rows": [
+            [
+              "GetUsers(1000) allocated bytes",
+              "3.65 MiB to 2.22 MiB (-39 %)"
+            ],
+            [
+              "GetUsers(1000) time",
+              "6.56 ms to 5.14 ms (-22 %)"
+            ],
+            [
+              "token and user calls",
+              "unchanged"
+            ],
+            [
+              "OnAfterResponse hooks on RestyClient()",
+              "do not run on the direct path"
+            ],
+            [
+              "SetDebug response body logging",
+              "not logged on the direct path"
+            ]
+          ],
+          "source": {
+            "en": "gocloak benchmarks/PERFORMANCE.md, v15.1 offline, interleaved A/B.",
+            "de": "gocloak benchmarks/PERFORMANCE.md, v15.1 offline, abwechselnde A/B-Läufe."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "rules",
+          "options": [
+            {
+              "id": "silent",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "A change that stops a hook from running is a behaviour break even though every signature stays the same.",
+                "de": "Eine Änderung, nach der ein Hook nicht mehr läuft, ist ein Verhaltensbruch, auch wenn jede Signatur gleich bleibt."
+              },
+              "why": {
+                "en": "go vet and the compiler cannot see it. Only a test that registers a hook and counts its calls does, as TestDefaultsOfEachSolution does here.",
+                "de": "go vet und der Compiler sehen es nicht. Nur ein Test, der einen Hook registriert und seine Aufrufe zählt, sieht es, wie TestDefaultsOfEachSolution hier."
+              }
+            },
+            {
+              "id": "variadic",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "A variadic options parameter keeps old calls compiling: New() and New(WithDirectBodyRead()) use the same function.",
+                "de": "Ein variadischer Options-Parameter hält alte Aufrufe kompilierbar: New() und New(WithDirectBodyRead()) nutzen dieselbe Funktion."
+              },
+              "why": {
+                "en": "The test type-checks the old call site against the solution.",
+                "de": "Der Test prüft die alte Aufrufstelle per Typcheck gegen die Lösung."
+              }
+            },
+            {
+              "id": "document",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The option's doc comment must say what it skips: hooks and body logging.",
+                "de": "Der Doc-Kommentar der Option muss sagen, was sie überspringt: Hooks und Body-Logging."
+              },
+              "why": {
+                "en": "The skipped middleware is the price. Someone who opts in should find that sentence next to the option name.",
+                "de": "Die übersprungene Middleware ist der Preis. Wer sich entscheidet, sollte diesen Satz direkt neben dem Optionsnamen finden."
+              }
+            },
+            {
+              "id": "fast",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "39 % fewer bytes is large enough to justify making it the default.",
+                "de": "39 % weniger Bytes sind groß genug, um es zum Standard zu machen."
+              },
+              "why": {
+                "en": "Small responses gain nothing, and the large-list gain is bought with a silent behaviour change for every user with hooks.",
+                "de": "Kleine Antworten gewinnen nichts, und der Gewinn bei großen Listen wird mit einer stillen Verhaltensänderung für jeden Nutzer mit Hooks erkauft."
+              }
+            },
+            {
+              "id": "accessor",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "gocloak can call resty's response hooks itself on the direct path.",
+                "de": "gocloak kann die Response-Hooks von resty auf dem direkten Pfad selbst aufrufen."
+              },
+              "why": {
+                "en": "They are unexported in resty v2. That is why the direct path skips them in the first place.",
+                "de": "Sie sind in resty v2 unexportiert. Deshalb überspringt der direkte Pfad sie überhaupt."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "SetDirectBodyRead() reads the response body into one buffer sized from Content-Length, trusted only up to the 100 MiB limit. In gocloak's offline benchmark GetUsers(1000) allocates 2.22 MiB instead of 3.65 MiB (-39 %) and takes 5.14 ms instead of 6.56 ms (-22 %), while token and user calls are unchanged. It is opt-in because resty skips its response middleware when it does not read the body: OnAfterResponse hooks on RestyClient() do not run and SetDebug does not log bodies. The hooks are unexported in resty v2, so gocloak cannot call them. Wrapping the transport instead would break Transport(), SetTLSClientConfig and SetProxy, which need the concrete *http.Transport. The stdlib model in this folder shows the same trade-off: a 470,000-byte body allocated about 2.6 MB per call with chunked reading and about 0.5 MB with the direct read (my model, including its in-process test server). More in /blog/gocloak-performance-final-benchmarks/ and /blog/gocloak-pprof-profiling/.",
+        "de": "SetDirectBodyRead() liest den Response-Body in einen Puffer, dessen Größe aus Content-Length kommt und dem nur bis zum 100-MiB-Limit vertraut wird. In gocloaks Offline-Benchmark allokiert GetUsers(1000) 2,22 MiB statt 3,65 MiB (-39 %) und braucht 5,14 ms statt 6,56 ms (-22 %), Token- und User-Aufrufe bleiben gleich. Es ist Opt-in, weil resty seine Response-Middleware überspringt, wenn es den Body nicht liest: OnAfterResponse-Hooks auf RestyClient() laufen nicht und SetDebug loggt keine Bodies. Die Hooks sind in resty v2 unexportiert, gocloak kann sie nicht aufrufen. Den Transport stattdessen zu wrappen bräche Transport(), SetTLSClientConfig und SetProxy, die den konkreten *http.Transport brauchen. Das Standardbibliotheks-Modell in diesem Ordner zeigt denselben Kompromiss: Ein Body mit 470.000 Bytes allokierte beim Chunk-Lesen rund 2,6 MB pro Aufruf und beim direkten Lesen rund 0,5 MB (mein Modell, samt dem In-Process-Testserver). Mehr in /de/blog/gocloak-performance-final-benchmarks/ und /de/blog/gocloak-pprof-profiling/."
+      }
+    }
+  ]
+}

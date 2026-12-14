@@ -1,0 +1,213 @@
+{
+  "totalSeconds": 4395.014,
+  "durationSeconds": 0,
+  "command": "go test -bench=OfflineHTTP/endpoint=users1000/client=gocloak -memprofile=mem.pprof",
+  "unit": "MB",
+  "frames": [
+    {
+      "id": "testing-b-run1-func1",
+      "name": "testing.(*B).run1.func1",
+      "parent": null,
+      "seconds": 4379.868,
+      "own": true
+    },
+    {
+      "id": "testing-b-runn",
+      "name": "testing.(*B).runN",
+      "parent": "testing-b-run1-func1",
+      "seconds": 4379.868,
+      "own": true
+    },
+    {
+      "id": "benchmarks-runendpointbenchmarks-func1",
+      "name": "benchmarks.runEndpointBenchmarks.func1",
+      "parent": "testing-b-runn",
+      "seconds": 4371.757,
+      "own": true
+    },
+    {
+      "id": "benchmarks-gocloakcaller-func1",
+      "name": "benchmarks.gocloakCaller.func1",
+      "parent": "benchmarks-runendpointbenchmarks-func1",
+      "seconds": 4371.757,
+      "own": true
+    },
+    {
+      "id": "benchmarks-usersendpoint-func3",
+      "name": "benchmarks.usersEndpoint.func3",
+      "parent": "benchmarks-gocloakcaller-func1",
+      "seconds": 4371.757,
+      "own": true
+    },
+    {
+      "id": "v15-gocloak-getusers",
+      "name": "v15.(*GoCloak).GetUsers",
+      "parent": "benchmarks-usersendpoint-func3",
+      "seconds": 4371.757,
+      "own": true
+    },
+    {
+      "id": "v15-user",
+      "name": "v15.User]",
+      "parent": "v15-gocloak-getusers",
+      "seconds": 4370.184,
+      "own": true
+    },
+    {
+      "id": "v2-request-execute",
+      "name": "v2.(*Request).Execute",
+      "parent": "v15-user",
+      "seconds": 4370.184,
+      "own": true
+    },
+    {
+      "id": "v2-client-execute",
+      "name": "v2.(*Client).execute",
+      "parent": "v2-request-execute",
+      "seconds": 4370.184,
+      "own": true
+    },
+    {
+      "id": "v2-readallwithlimit",
+      "name": "v2.readAllWithLimit",
+      "parent": "v2-client-execute",
+      "seconds": 2704.924,
+      "own": true
+    },
+    {
+      "id": "v2-parseresponsebody",
+      "name": "v2.parseResponseBody",
+      "parent": "v2-client-execute",
+      "seconds": 1641.14,
+      "own": true
+    },
+    {
+      "id": "v2-unmarshalc",
+      "name": "v2.Unmarshalc",
+      "parent": "v2-parseresponsebody",
+      "seconds": 1612.04,
+      "own": true
+    },
+    {
+      "id": "encoding-json-unmarshal",
+      "name": "encoding/json.Unmarshal",
+      "parent": "v2-unmarshalc",
+      "seconds": 1612.04,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-unmarshal",
+      "name": "encoding/json.(*decodeState).unmarshal",
+      "parent": "encoding-json-unmarshal",
+      "seconds": 1610.991,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-unmarshal",
+      "seconds": 1610.991,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-array",
+      "name": "encoding/json.(*decodeState).array",
+      "parent": "encoding-json-decodestate-value",
+      "seconds": 1610.991,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-array-encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-array",
+      "seconds": 1588.836,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object",
+      "name": "encoding/json.(*decodeState).object",
+      "parent": "encoding-json-decodestate-array-encoding-json-decodestate-value",
+      "seconds": 1588.836,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-object",
+      "seconds": 1340.266,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object",
+      "name": "encoding/json.(*decodeState).object",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "seconds": 1074.446,
+      "own": true
+    },
+    {
+      "id": "reflect-value-setmapindex",
+      "name": "reflect.Value.SetMapIndex",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object",
+      "seconds": 596.284,
+      "own": true
+    },
+    {
+      "id": "reflect-mapassign-faststr",
+      "name": "reflect.mapassign_faststr",
+      "parent": "reflect-value-setmapindex",
+      "seconds": 596.284,
+      "own": true
+    },
+    {
+      "id": "reflect-mapassign-faststr0",
+      "name": "reflect.mapassign_faststr0",
+      "parent": "reflect-mapassign-faststr",
+      "seconds": 596.284,
+      "own": true
+    }
+  ],
+  "top": [
+    {
+      "name": "v2.readAllWithLimit",
+      "flat": "2704.40 MB",
+      "flatPercent": "61.5%",
+      "cum": "2704.92 MB",
+      "cumPercent": "61.5%"
+    },
+    {
+      "name": "reflect.mapassign_faststr0",
+      "flat": "596.81 MB",
+      "flatPercent": "13.6%",
+      "cum": "596.81 MB",
+      "cumPercent": "13.6%"
+    },
+    {
+      "name": "reflect.unsafe_New",
+      "flat": "498.66 MB",
+      "flatPercent": "11.3%",
+      "cum": "498.66 MB",
+      "cumPercent": "11.3%"
+    },
+    {
+      "name": "encoding/json.(*decodeState).literalStore",
+      "flat": "152.57 MB",
+      "flatPercent": "3.5%",
+      "cum": "249.04 MB",
+      "cumPercent": "5.7%"
+    },
+    {
+      "name": "reflect.makemap",
+      "flat": "122.69 MB",
+      "flatPercent": "2.8%",
+      "cum": "122.69 MB",
+      "cumPercent": "2.8%"
+    },
+    {
+      "name": "encoding/json.(*decodeState).object",
+      "flat": "114.30 MB",
+      "flatPercent": "2.6%",
+      "cum": "1589.36 MB",
+      "cumPercent": "36.2%"
+    }
+  ]
+}

@@ -1,0 +1,416 @@
+{
+  "id": "gocloak-benchmark-method",
+  "track": "profiling",
+  "order": 34,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why did the same code look 35 % slower and 39 % faster?",
+    "de": "Warum sah derselbe Code 35 % langsamer und 39 % schneller aus?"
+  },
+  "description": {
+    "en": "The gocloak benchmarks showed fake effects of up to ±40 % (DecodeAccessToken 35 % slower offline, 39 % faster live) until runs were interleaved A/B and read with benchstat.",
+    "de": "Die gocloak-Benchmarks zeigten Scheineffekte von bis zu ±40 % (DecodeAccessToken offline 35 % langsamer, live 39 % schneller), bis die Läufe abwechselnd A/B liefen und mit benchstat gelesen wurden."
+  },
+  "intro": {
+    "en": "While measuring my open-source library gocloak, one function looked 35 % slower in one suite and 39 % faster in another, with identical code. You work out why both numbers are wrong, choose a setup that can answer the question and read benchstat correctly.",
+    "de": "Beim Messen meiner Open-Source-Bibliothek gocloak sah eine Funktion in einer Suite 35 % langsamer und in einer anderen 39 % schneller aus, bei identischem Code. Du erarbeitest, warum beide Zahlen falsch sind, wählst einen Aufbau, der die Frage beantworten kann, und liest benchstat richtig."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "fake",
+      "title": {
+        "en": "Explain the fake effects",
+        "de": "Die Scheineffekte erklären"
+      },
+      "prompt": {
+        "en": "The same benchmark, DecodeAccessToken, looked 35 % slower offline and 39 % faster live after the same code change. Which explanations hold?",
+        "de": "Derselbe Benchmark, DecodeAccessToken, sah nach derselben Codeänderung offline 35 % langsamer und live 39 % schneller aus. Welche Erklärungen tragen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "DecodeAccessToken between the v1 and the v2 engine",
+            "de": "DecodeAccessToken zwischen v1- und v2-Engine"
+          },
+          "columns": [
+            "How it was measured",
+            "Result"
+          ],
+          "rows": [
+            [
+              "offline suite, then the other suite minutes later",
+              "35 % slower"
+            ],
+            [
+              "live suite, then the other suite minutes later",
+              "39 % faster"
+            ],
+            [
+              "interleaved A/B, offline, n=10 (31.7 µs against 32.2 µs)",
+              "not significant"
+            ]
+          ],
+          "source": {
+            "en": "gocloak benchmarks/PERFORMANCE.md and the final-benchmarks post.",
+            "de": "gocloak benchmarks/PERFORMANCE.md und der Final-Benchmarks-Post."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "causes",
+          "options": [
+            {
+              "id": "load",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The machine ran other workloads, so its load changed between the old suite and the new suite, minutes apart.",
+                "de": "Auf der Maschine liefen andere Lasten, ihre Last änderte sich also zwischen der alten und der neuen Suite, Minuten auseinander."
+              },
+              "why": {
+                "en": "The two readings point in opposite directions for the same code, which is what an outside influence looks like. A real effect would not flip its sign.",
+                "de": "Die zwei Messungen zeigen für denselben Code in entgegengesetzte Richtungen, so sieht ein äußerer Einfluss aus. Ein echter Effekt würde sein Vorzeichen nicht wechseln."
+              }
+            },
+            {
+              "id": "count",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "go test -count=8 runs the same benchmark eight times in a row, so one load spike hits all eight samples of one variant.",
+                "de": "go test -count=8 läuft denselben Benchmark achtmal hintereinander, ein Lastspitzen trifft also alle acht Samples einer Variante."
+              },
+              "why": {
+                "en": "The samples of one variant are not independent. benchstat sees eight values that agree with each other, and reports a confident but wrong difference.",
+                "de": "Die Samples einer Variante sind nicht unabhängig. benchstat sieht acht Werte, die zueinander passen, und meldet einen sicheren, aber falschen Unterschied."
+              }
+            },
+            {
+              "id": "order",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The variant that runs second inherits a different thermal and cache state than the one that runs first.",
+                "de": "Die Variante, die als zweite läuft, erbt einen anderen thermischen und Cache-Zustand als die erste."
+              },
+              "why": {
+                "en": "Thermal throttling, a warming JVM on the live side and background processes all drift over time. Order and time are mixed up with the change.",
+                "de": "Thermisches Drosseln, eine warmlaufende JVM auf der Live-Seite und Hintergrundprozesse driften mit der Zeit. Reihenfolge und Zeit vermischen sich mit der Änderung."
+              }
+            },
+            {
+              "id": "code",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "The change makes token decoding slower for offline tokens and faster for live tokens.",
+                "de": "Die Änderung macht das Token-Dekodieren für Offline-Tokens langsamer und für Live-Tokens schneller."
+              },
+              "why": {
+                "en": "The interleaved run shows no difference (31.7 µs against 32.2 µs). The decode path is the same code for both token sources.",
+                "de": "Der abwechselnde Lauf zeigt keinen Unterschied (31,7 µs gegen 32,2 µs). Der Dekodier-Pfad ist für beide Token-Quellen derselbe Code."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "The allocation counts are wrong too, because allocations scatter by 30 to 40 %.",
+                "de": "Die Allokationszahlen sind ebenfalls falsch, weil Allokationen um 30 bis 40 % streuen."
+              },
+              "why": {
+                "en": "Allocations are deterministic (±0 %). Only timings scatter by 30 to 40 % on that machine.",
+                "de": "Allokationen sind deterministisch (±0 %). Nur die Zeiten streuen auf dieser Maschine um 30 bis 40 %."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "harness",
+      "title": {
+        "en": "Choose the harness",
+        "de": "Den Aufbau wählen"
+      },
+      "prompt": {
+        "en": "You need an old-against-new claim on a machine whose load you do not control. Which setup do you use?",
+        "de": "Du brauchst eine Alt-gegen-Neu-Aussage auf einer Maschine, deren Last du nicht kontrollierst. Welchen Aufbau nutzt du?"
+      },
+      "choices": [
+        {
+          "id": "interleave",
+          "valid": true,
+          "title": {
+            "en": "Build both once, run them alternately, flip the order each round",
+            "de": "Beide einmal bauen, abwechselnd laufen lassen, die Reihenfolge in jeder Runde drehen"
+          },
+          "body": {
+            "en": "go test -c -o old.test builds each variant once. A loop runs one sample of old and one of new per round, with the first one swapped every second round, ten rounds in total. benchstat old=old.txt new=new.txt then compares medians with a significance test. Load that changes over time hits both variants alike. This is what gocloak's benchmarks/ab.sh does (n=10).",
+            "de": "go test -c -o old.test baut jede Variante einmal. Eine Schleife lässt pro Runde ein Sample von alt und eines von neu laufen, wobei die erste Variante jede zweite Runde wechselt, insgesamt zehn Runden. benchstat old=old.txt new=new.txt vergleicht dann Mediane mit einem Signifikanztest. Last, die sich über die Zeit ändert, trifft beide Varianten gleich. Das macht gocloaks benchmarks/ab.sh (n=10)."
+          },
+          "explanation": {
+            "en": "Alternate old and new per round.",
+            "de": "Pro Runde zwischen alt und neu wechseln."
+          }
+        },
+        {
+          "id": "count",
+          "valid": false,
+          "title": {
+            "en": "go test -count=10 on old, then -count=10 on new",
+            "de": "go test -count=10 auf alt, dann -count=10 auf neu"
+          },
+          "body": {
+            "en": "Ten samples per variant look rigorous, yet all ten of one variant sit in the same time window. A load change between the two runs is a systematic error that no sample size removes.",
+            "de": "Zehn Samples pro Variante wirken gründlich, aber alle zehn einer Variante liegen im selben Zeitfenster. Eine Laständerung zwischen den zwei Läufen ist ein systematischer Fehler, den keine Stichprobengröße entfernt."
+          },
+          "explanation": {
+            "en": "Sequential runs with many samples.",
+            "de": "Hintereinander laufen mit vielen Samples."
+          }
+        },
+        {
+          "id": "min",
+          "valid": false,
+          "title": {
+            "en": "Run each once and keep the minimum",
+            "de": "Je einmal laufen lassen und das Minimum nehmen"
+          },
+          "body": {
+            "en": "The minimum is the best case of one run. It throws away exactly the scatter you need to see to say whether a difference is real.",
+            "de": "Das Minimum ist der beste Fall eines Laufs. Es wirft genau die Streuung weg, die du brauchst, um zu sagen, ob ein Unterschied echt ist."
+          },
+          "explanation": {
+            "en": "Compare best runs.",
+            "de": "Beste Läufe vergleichen."
+          }
+        },
+        {
+          "id": "quiet",
+          "valid": false,
+          "title": {
+            "en": "Close everything else and trust one run of each",
+            "de": "Alles andere schließen und je einem Lauf vertrauen"
+          },
+          "body": {
+            "en": "It helps, but background load never reaches zero, and one sample has no variance estimate. Interleaving also protects you from drift you cannot see.",
+            "de": "Das hilft, aber Hintergrundlast wird nie null, und ein Sample hat keine Varianzschätzung. Abwechseln schützt dich außerdem vor Drift, die du nicht siehst."
+          },
+          "explanation": {
+            "en": "One run on a quiet machine.",
+            "de": "Ein Lauf auf ruhiger Maschine."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "read",
+      "title": {
+        "en": "Read the benchstat output",
+        "de": "Die benchstat-Ausgabe lesen"
+      },
+      "prompt": {
+        "en": "Here are the readings from interleaved gocloak runs. Which conclusions are correct?",
+        "de": "Hier stehen Messwerte aus abwechselnden gocloak-Läufen. Welche Schlüsse sind richtig?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "benchstat results from the gocloak runs",
+            "de": "benchstat-Ergebnisse aus den gocloak-Läufen"
+          },
+          "columns": [
+            "Benchmark",
+            "old",
+            "new",
+            "benchstat"
+          ],
+          "rows": [
+            [
+              "GetUsers(1000) live, time",
+              "41 ms",
+              "39 ms",
+              "n.s. (p=0.13)"
+            ],
+            [
+              "GetUsers(1000) live, allocations",
+              "",
+              "",
+              "-27 %"
+            ],
+            [
+              "unmarshal 1000 users, v1 against v2 engine",
+              "3.87 ms",
+              "2.53 ms",
+              "-35 %"
+            ]
+          ],
+          "source": {
+            "en": "gocloak benchmarks/PERFORMANCE.md, interleaved A/B, benchstat medians; the live rows use n=6.",
+            "de": "gocloak benchmarks/PERFORMANCE.md, abwechselnde A/B-Läufe, benchstat-Mediane; die Live-Zeilen nutzen n=6."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "reading",
+          "options": [
+            {
+              "id": "ns",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "GetUsers(1000) live went from 41 ms to 39 ms with p=0.13. benchstat marks that as not significant, so the run does not show an improvement.",
+                "de": "GetUsers(1000) live ging von 41 ms auf 39 ms mit p=0,13. benchstat markiert das als nicht signifikant, der Lauf zeigt also keine Verbesserung."
+              },
+              "why": {
+                "en": "The p-value is above 0.05. Two milliseconds of 40 ms are inside the scatter, and a single Keycloak call is dominated by the server.",
+                "de": "Der p-Wert liegt über 0,05. Zwei Millisekunden von 40 ms liegen in der Streuung, und ein einzelner Keycloak-Aufruf wird vom Server bestimmt."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The allocation reduction of 27 % is solid even with few rounds.",
+                "de": "Die Allokationssenkung von 27 % ist selbst mit wenigen Runden belastbar."
+              },
+              "why": {
+                "en": "Allocation counts do not depend on machine load, so they scatter by ±0 %. One run already proves them; time needs the repeated samples.",
+                "de": "Allokationszahlen hängen nicht von der Maschinenlast ab, sie streuen mit ±0 %. Ein Lauf beweist sie schon; Zeit braucht die wiederholten Samples."
+              }
+            },
+            {
+              "id": "median",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "benchstat compares medians of the samples, so one outlier round does not move the result.",
+                "de": "benchstat vergleicht Mediane der Samples, eine Ausreißerrunde verschiebt das Ergebnis also nicht."
+              },
+              "why": {
+                "en": "That is the reason gocloak's numbers are medians. A mean would follow a single load spike.",
+                "de": "Deshalb sind gocloaks Zahlen Mediane. Ein Mittelwert folgte einer einzelnen Lastspitze."
+              }
+            },
+            {
+              "id": "proven",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "Not significant means the old and the new code are equally fast.",
+                "de": "Nicht signifikant heißt, alter und neuer Code sind gleich schnell."
+              },
+              "why": {
+                "en": "It means this run could not tell them apart. With n=6 against a live server, a small real difference can hide in the scatter.",
+                "de": "Es heißt, dieser Lauf konnte sie nicht unterscheiden. Mit n=6 gegen einen Live-Server kann sich ein kleiner echter Unterschied in der Streuung verstecken."
+              }
+            },
+            {
+              "id": "pick",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "Report the 35 % offline result; the live result is just noise.",
+                "de": "Das Offline-Ergebnis von 35 % melden; das Live-Ergebnis ist nur Rauschen."
+              },
+              "why": {
+                "en": "Both were produced by the same flawed setup. Picking the one you like is the mistake; neither survives the interleaved run.",
+                "de": "Beide stammen aus demselben fehlerhaften Aufbau. Das auszuwählen, was einem passt, ist der Fehler; keines übersteht den abwechselnden Lauf."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Sequential benchmark runs minutes apart produced fake effects of up to ±40 % on a machine with other workloads: DecodeAccessToken looked 35 % slower offline and 39 % faster live, while the interleaved A/B run shows no difference (31.7 µs against 32.2 µs). go test -count makes it worse because it runs one variant's samples back to back. gocloak's benchmarks/ab.sh builds both variants once with go test -c, alternates them for 10 rounds with the first variant swapped every round, and compares medians with benchstat. Allocation counts are deterministic and need no repetition, time claims do. A result marked n.s., for example 41 ms to 39 ms at p=0.13, means no difference was shown, not that none exists. More in /blog/gocloak-performance-final-benchmarks/.",
+        "de": "Hintereinander laufende Benchmarks im Abstand von Minuten erzeugten auf einer Maschine mit anderen Lasten Scheineffekte von bis zu ±40 %: DecodeAccessToken sah offline 35 % langsamer und live 39 % schneller aus, der abwechselnde A/B-Lauf zeigt keinen Unterschied (31,7 µs gegen 32,2 µs). go test -count verschlimmert es, weil es die Samples einer Variante direkt nacheinander laufen lässt. gocloaks benchmarks/ab.sh baut beide Varianten einmal mit go test -c, lässt sie 10 Runden abwechselnd laufen, wechselt in jeder Runde die erste Variante und vergleicht Mediane mit benchstat. Allokationszahlen sind deterministisch und brauchen keine Wiederholung, Zeitaussagen schon. Ein Ergebnis mit n.s., etwa 41 ms auf 39 ms bei p=0,13, heißt: Es wurde kein Unterschied gezeigt, nicht dass keiner existiert. Mehr in /de/blog/gocloak-performance-final-benchmarks/."
+      },
+      "chart": {
+        "title": {
+          "en": "DecodeAccessToken: apparent change by method (%)",
+          "de": "DecodeAccessToken: scheinbare Änderung je nach Methode (%)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Offline, sequential",
+              "de": "Offline, hintereinander"
+            },
+            "value": 35,
+            "display": "+35 %",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Live, sequential",
+              "de": "Live, hintereinander"
+            },
+            "value": 39,
+            "display": "-39 %",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Interleaved A/B",
+              "de": "Abwechselnd A/B"
+            },
+            "value": 0,
+            "display": "n.s.",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "gocloak benchmarks/PERFORMANCE.md; bars show the size of the apparent change, not its direction.",
+          "de": "gocloak benchmarks/PERFORMANCE.md; die Balken zeigen die Größe der scheinbaren Änderung, nicht die Richtung."
+        }
+      }
+    }
+  ]
+}

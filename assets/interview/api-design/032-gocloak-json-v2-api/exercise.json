@@ -1,0 +1,371 @@
+{
+  "id": "gocloak-json-v2-api",
+  "track": "api-design",
+  "order": 32,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why not call encoding/json/v2 directly?",
+    "de": "Warum nicht direkt encoding/json/v2 aufrufen?"
+  },
+  "description": {
+    "en": "gocloak does not call encoding/json/v2 directly because the v2 API encodes nil slices as [], omits other values with omitempty and matches names case-sensitively, which changes what a Keycloak PUT does.",
+    "de": "gocloak ruft encoding/json/v2 nicht direkt auf, weil die v2-API nil-Slices als [] kodiert, mit omitempty andere Werte weglässt und Namen case-sensitiv abgleicht, was ändert, was ein Keycloak-PUT tut."
+  },
+  "intro": {
+    "en": "The v2 API is faster for small objects and ships in Go 1.27. My Keycloak client gocloak still calls the old API. You compare the two on the update path, find where the bytes differ and design the client so that both kinds of users are served.",
+    "de": "Die v2-API ist bei kleinen Objekten schneller und gehört zu Go 1.27. Mein Keycloak-Client gocloak ruft weiter die alte API auf. Du vergleichst beide auf dem Update-Pfad, findest, wo die Bytes sich unterscheiden, und gestaltest den Client so, dass beide Nutzergruppen bedient werden."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "differences",
+      "title": {
+        "en": "What differs",
+        "de": "Was sich unterscheidet"
+      },
+      "prompt": {
+        "en": "gocloak builds request bodies with encoding/json. Go 1.27 also ships encoding/json/v2, which encodes faster. A model of the update call sits in problem/client.go. Which differences between the two APIs change what the model sends?",
+        "de": "gocloak baut Request-Bodies mit encoding/json. Go 1.27 liefert auch encoding/json/v2, das schneller kodiert. Ein Modell des Update-Aufrufs liegt in problem/client.go. Welche Unterschiede zwischen den APIs ändern, was das Modell sendet?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "encoding/json/v2 API against the encoding/json API on the v2 engine, Go 1.27",
+            "de": "encoding/json/v2-API gegen die encoding/json-API auf der v2-Engine, Go 1.27"
+          },
+          "columns": [
+            "Operation",
+            "v2 API"
+          ],
+          "rows": [
+            [
+              "decode one user or the JWKS",
+              "28 to 43 % faster"
+            ],
+            [
+              "decode lists of users, groups, clients, realm export",
+              "no significant difference"
+            ],
+            [
+              "encode",
+              "13 % faster, 45 to 57 % fewer allocations"
+            ],
+            [
+              "decoded result, every payload",
+              "identical to v1"
+            ],
+            [
+              "encoded result",
+              "differs (nil slices, omitempty, name matching)"
+            ]
+          ],
+          "source": {
+            "en": "gocloak benchmarks/PERFORMANCE.md, single run, not interleaved, n=8.",
+            "de": "gocloak benchmarks/PERFORMANCE.md, einzelner Lauf, nicht abwechselnd, n=8."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "differences",
+          "options": [
+            {
+              "id": "nil",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "A nil slice or map is encoded as null by v1 and as [] or {} by v2.",
+                "de": "Ein nil-Slice oder eine nil-Map wird von v1 als null und von v2 als [] oder {} kodiert."
+              },
+              "why": {
+                "en": "The test prints realmRoles null against realmRoles [] for the same struct. Keycloak reads an empty list as a value, a missing one as keep.",
+                "de": "Der Test zeigt realmRoles null gegen realmRoles [] für dieselbe Struct. Keycloak liest eine leere Liste als Wert, eine fehlende als beibehalten."
+              }
+            },
+            {
+              "id": "omitempty",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "omitempty means something else: v1 omits false, 0, nil pointers and empty collections, v2 omits only values that encode as null, \"\", {} or [].",
+                "de": "omitempty bedeutet etwas anderes: v1 lässt false, 0, nil-Pointer und leere Collections weg, v2 nur Werte, die als null, \"\", {} oder [] kodieren."
+              },
+              "why": {
+                "en": "Enabled bool with omitempty is dropped by v1 and sent as false by v2, so an update that only changes the e-mail would disable the user.",
+                "de": "Enabled bool mit omitempty lässt v1 weg und sendet v2 als false, ein Update, das nur die E-Mail ändert, würde also den User deaktivieren."
+              }
+            },
+            {
+              "id": "case",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Field names match case-sensitively in v2; v1 also accepts \"EMAIL\" for the tag email.",
+                "de": "Feldnamen werden in v2 case-sensitiv abgeglichen; v1 akzeptiert für das Tag email auch \"EMAIL\"."
+              },
+              "why": {
+                "en": "The test decodes {\"EMAIL\":...} into the same struct: v1 fills Email, v2 leaves it empty. Payloads with Keycloak's exact casing decode the same.",
+                "de": "Der Test dekodiert {\"EMAIL\":...} in dieselbe Struct: v1 füllt Email, v2 lässt es leer. Payloads mit Keycloaks exakter Schreibweise dekodieren gleich."
+              }
+            },
+            {
+              "id": "decode",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "Decoding a Keycloak response with the exact field names gives a different result in v2.",
+                "de": "Das Dekodieren einer Keycloak-Antwort mit den exakten Feldnamen liefert in v2 ein anderes Ergebnis."
+              },
+              "why": {
+                "en": "gocloak's TestJSONv2Equivalence shows the v2 API decodes every payload exactly like v1. The differences are on the encoding side.",
+                "de": "gocloaks TestJSONv2Equivalence zeigt: Die v2-API dekodiert jede Payload genau wie v1. Die Unterschiede liegen beim Kodieren."
+              }
+            },
+            {
+              "id": "slow",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "The v2 API is slower for encoding.",
+                "de": "Die v2-API ist beim Kodieren langsamer."
+              },
+              "why": {
+                "en": "On the v2 engine the v2 API encoded 13 % faster with 45 to 57 % fewer allocations. The cost sits in the semantics.",
+                "de": "Auf der v2-Engine kodierte die v2-API 13 % schneller mit 45 bis 57 % weniger Allokationen. Der Preis liegt in der Semantik."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the API design",
+        "de": "Das API-Design wählen"
+      },
+      "prompt": {
+        "en": "The v2 API decodes a user 28 to 43 % faster. How should gocloak deal with it?",
+        "de": "Die v2-API dekodiert einen User 28 bis 43 % schneller. Wie soll gocloak damit umgehen?"
+      },
+      "choices": [
+        {
+          "id": "hook",
+          "valid": true,
+          "title": {
+            "en": "Keep encoding/json, add SetJSONMarshaler as a hook",
+            "de": "encoding/json behalten, SetJSONMarshaler als Hook ergänzen"
+          },
+          "file": "solution_hook/client.go",
+          "explanation": {
+            "en": "The default body stays byte-identical to what v15.0 sent, so no update changes meaning. Callers who want the v2 API for request bodies can set it through RestyClient().SetJSONMarshaler and take the semantic change knowingly. The test sets jsonv2.Marshal through the hook and shows the new body.",
+            "de": "Der Standard-Body bleibt byte-identisch zu dem, was v15.0 sendete, kein Update ändert also seine Bedeutung. Aufrufer, die die v2-API für Request-Bodies wollen, setzen sie über RestyClient().SetJSONMarshaler und nehmen die semantische Änderung bewusst in Kauf. Der Test setzt jsonv2.Marshal über den Hook und zeigt den neuen Body."
+          }
+        },
+        {
+          "id": "direct",
+          "valid": false,
+          "title": {
+            "en": "Call encoding/json/v2 directly",
+            "de": "encoding/json/v2 direkt aufrufen"
+          },
+          "file": "solution_direct/client.go",
+          "explanation": {
+            "en": "Faster on small objects, but the body for an e-mail change becomes {\"email\":...,\"enabled\":false,\"realmRoles\":[],\"attributes\":{}}. Keycloak treats missing fields as keep and these as values, so the update can disable the user and empty the roles.",
+            "de": "Schneller bei kleinen Objekten, aber der Body für eine E-Mail-Änderung wird {\"email\":...,\"enabled\":false,\"realmRoles\":[],\"attributes\":{}}. Keycloak behandelt fehlende Felder als beibehalten und diese als Werte, das Update kann also den User deaktivieren und die Rollen leeren."
+          }
+        },
+        {
+          "id": "v1options",
+          "valid": false,
+          "title": {
+            "en": "Call v2 with json.DefaultOptionsV1()",
+            "de": "v2 mit json.DefaultOptionsV1() aufrufen"
+          },
+          "file": "solution_v1options/client.go",
+          "explanation": {
+            "en": "The bodies are identical to v1, but v2 with the v1 options keeps no advantage, according to gocloak's benchmarks, and the library now depends on the v2 API directly. Callers cannot choose their own encoder.",
+            "de": "Die Bodies sind identisch zu v1, aber v2 mit den v1-Optionen behält laut gocloaks Benchmarks keinen Vorteil, und die Bibliothek hängt jetzt direkt an der v2-API. Aufrufer können ihren Encoder nicht selbst wählen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Check the trade-offs",
+        "de": "Die Kompromisse prüfen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice hold?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "hook": [
+          {
+            "id": "hook",
+            "options": [
+              {
+                "id": "hook-ok",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A hook costs one function field and is a compatible addition: existing callers compile and get the same bodies.",
+                  "de": "Ein Hook kostet ein Funktionsfeld und ist eine kompatible Ergänzung: Bestehende Aufrufer kompilieren und bekommen dieselben Bodies."
+                },
+                "why": {
+                  "en": "The test compiles a consumer that calls SetJSONMarshaler and compares the default body with v1.",
+                  "de": "Der Test kompiliert einen Aufrufer, der SetJSONMarshaler nutzt, und vergleicht den Standard-Body mit v1."
+                }
+              },
+              {
+                "id": "hook-risk",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The caller who sets the v2 marshaler owns the PUT semantics and has to use omitzero or pointer fields.",
+                  "de": "Wer den v2-Marshaler setzt, trägt die PUT-Semantik selbst und muss omitzero oder Pointer-Felder verwenden."
+                },
+                "why": {
+                  "en": "gocloak's own structs use omitzero and pointers where needed, but the library cannot check a custom marshaler's output.",
+                  "de": "gocloaks eigene Structs nutzen omitzero und Pointer, wo nötig, die Bibliothek kann die Ausgabe eines eigenen Marshalers aber nicht prüfen."
+                }
+              },
+              {
+                "id": "hook-wrong",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The hook is unnecessary because callers can fork the library.",
+                  "de": "Der Hook ist unnötig, weil Aufrufer die Bibliothek forken können."
+                },
+                "why": {
+                  "en": "A fork means maintaining a copy for one function field.",
+                  "de": "Ein Fork heißt, eine Kopie für ein Funktionsfeld zu pflegen."
+                }
+              }
+            ]
+          }
+        ],
+        "direct": [
+          {
+            "id": "direct",
+            "options": [
+              {
+                "id": "direct-ok",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The encoder gets 13 % faster, and in return every nil slice and map in request structs becomes an explicit empty value.",
+                  "de": "Der Encoder wird 13 % schneller, und dafür wird jeder nil-Slice und jede nil-Map in Request-Structs zu einem expliziten leeren Wert."
+                },
+                "why": {
+                  "en": "The test shows the changed body for an update that touches one field.",
+                  "de": "Der Test zeigt den geänderten Body für ein Update, das ein Feld anfasst."
+                }
+              },
+              {
+                "id": "direct-wrong",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The speed-up justifies the change, because Keycloak takes milliseconds anyway.",
+                  "de": "Der Speed-up rechtfertigt die Änderung, weil Keycloak ohnehin Millisekunden braucht."
+                },
+                "why": {
+                  "en": "Request bodies are small, so the gain is invisible end to end. The changed body is not.",
+                  "de": "Request-Bodies sind klein, der Gewinn ist Ende zu Ende unsichtbar. Der geänderte Body ist es nicht."
+                }
+              }
+            ]
+          }
+        ],
+        "v1options": [
+          {
+            "id": "v1options",
+            "options": [
+              {
+                "id": "v1o-ok",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The bodies match v1, but v2 with DefaultOptionsV1 behaves like v1 and keeps no advantage.",
+                  "de": "Die Bodies entsprechen v1, aber v2 mit DefaultOptionsV1 verhält sich wie v1 und behält keinen Vorteil."
+                },
+                "why": {
+                  "en": "So the library takes on the v2 API for no measured gain.",
+                  "de": "Die Bibliothek nimmt die v2-API also ohne gemessenen Gewinn auf sich."
+                }
+              },
+              {
+                "id": "v1o-wrong",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Callers can swap the encoder later, because the options are public.",
+                  "de": "Aufrufer können den Encoder später tauschen, weil die Optionen öffentlich sind."
+                },
+                "why": {
+                  "en": "The options are fixed inside the library. Without a hook, nobody outside can change them.",
+                  "de": "Die Optionen sind in der Bibliothek festgelegt. Ohne Hook kann sie niemand von außen ändern."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "gocloak keeps the encoding/json API and does not call encoding/json/v2 directly. On Go 1.27 the old API already runs on the v2 engine. The v2 API decodes a user or the JWKS 28 to 43 % faster, but lists show no significant difference, and decoded results are identical to v1. Encoding differs: nil slices become [] instead of null, omitempty omits other values (a false flag is sent), and field names match case-sensitively. Keycloak treats a missing field in a PUT as keep, so those differences can change what an update does, for example by disabling a user. With json.DefaultOptionsV1() v2 behaves like v1 and keeps no advantage. Callers who want the v2 API for request bodies set it through RestyClient().SetJSONMarshaler. The model code in this folder builds on Go 1.27.4 without GOEXPERIMENT and reproduces each difference in a test. More in /blog/gocloak-performance-final-benchmarks/ and /blog/gocloak-performance-json-v2-http-clients/.",
+        "de": "gocloak behält die encoding/json-API und ruft encoding/json/v2 nicht direkt auf. Auf Go 1.27 läuft die alte API ohnehin schon auf der v2-Engine. Die v2-API dekodiert einen User oder das JWKS 28 bis 43 % schneller, bei Listen gibt es aber keinen signifikanten Unterschied, und dekodierte Ergebnisse sind identisch zu v1. Beim Kodieren unterscheidet es sich: nil-Slices werden zu [] statt null, omitempty lässt andere Werte weg (ein false-Flag wird gesendet), und Feldnamen werden case-sensitiv abgeglichen. Keycloak behandelt ein fehlendes Feld in einem PUT als beibehalten, diese Unterschiede können also ändern, was ein Update tut, etwa einen User deaktivieren. Mit json.DefaultOptionsV1() verhält sich v2 wie v1 und behält keinen Vorteil. Aufrufer, die die v2-API für Request-Bodies wollen, setzen sie über RestyClient().SetJSONMarshaler. Der Modellcode in diesem Ordner baut mit Go 1.27.4 ohne GOEXPERIMENT und reproduziert jeden Unterschied in einem Test. Mehr in /de/blog/gocloak-performance-final-benchmarks/ und /de/blog/gocloak-performance-json-v2-http-clients/."
+      }
+    }
+  ]
+}

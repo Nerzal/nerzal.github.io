@@ -1,0 +1,324 @@
+{
+  "totalSeconds": 5.98,
+  "durationSeconds": 5.528,
+  "command": "go test -bench=JSONUnmarshal/payload=users1000/api=v1 -cpuprofile=cpu-old.pprof",
+  "frames": [
+    {
+      "id": "testing-b-run1-func1",
+      "name": "testing.(*B).run1.func1",
+      "parent": null,
+      "seconds": 5.19,
+      "own": true
+    },
+    {
+      "id": "testing-b-runn",
+      "name": "testing.(*B).runN",
+      "parent": "testing-b-run1-func1",
+      "seconds": 5.19,
+      "own": true
+    },
+    {
+      "id": "benchmarks-benchmarkjsonunmarshal-func1",
+      "name": "benchmarks.BenchmarkJSONUnmarshal.func1",
+      "parent": "testing-b-runn",
+      "seconds": 5.15,
+      "own": true
+    },
+    {
+      "id": "encoding-json-unmarshal",
+      "name": "encoding/json.Unmarshal",
+      "parent": "benchmarks-benchmarkjsonunmarshal-func1",
+      "seconds": 5.15,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-unmarshal",
+      "name": "encoding/json.(*decodeState).unmarshal",
+      "parent": "encoding-json-unmarshal",
+      "seconds": 3.9,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-unmarshal",
+      "seconds": 3.9,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-array",
+      "name": "encoding/json.(*decodeState).array",
+      "parent": "encoding-json-decodestate-value",
+      "seconds": 3.9,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-array-encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-array",
+      "seconds": 3.89,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object",
+      "name": "encoding/json.(*decodeState).object",
+      "parent": "encoding-json-decodestate-array-encoding-json-decodestate-value",
+      "seconds": 3.89,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-object",
+      "seconds": 3.01,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object",
+      "name": "encoding/json.(*decodeState).object",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "seconds": 2.06,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object",
+      "seconds": 0.64,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-array",
+      "name": "encoding/json.(*decodeState).array",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "seconds": 0.37,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-array-encoding-json-decodestate-value",
+      "name": "encoding/json.(*decodeState).value",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-array",
+      "seconds": 0.2,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-literalstore",
+      "name": "encoding/json.(*decodeState).literalStore",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-array-encoding-json-decodestate-value",
+      "seconds": 0.18,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore",
+      "name": "encoding/json.(*decodeState).literalStore",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "seconds": 0.19,
+      "own": true
+    },
+    {
+      "id": "encoding-json-indirect",
+      "name": "encoding/json.indirect",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore",
+      "seconds": 0.16,
+      "own": true
+    },
+    {
+      "id": "reflect-value-setmapindex",
+      "name": "reflect.Value.SetMapIndex",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object",
+      "seconds": 0.34,
+      "own": true
+    },
+    {
+      "id": "reflect-mapassign-faststr",
+      "name": "reflect.mapassign_faststr",
+      "parent": "reflect-value-setmapindex",
+      "seconds": 0.3,
+      "own": true
+    },
+    {
+      "id": "reflect-mapassign-faststr0",
+      "name": "reflect.mapassign_faststr0",
+      "parent": "reflect-mapassign-faststr",
+      "seconds": 0.29,
+      "own": true
+    },
+    {
+      "id": "runtime-mapassign-faststr",
+      "name": "runtime.mapassign_faststr",
+      "parent": "reflect-mapassign-faststr0",
+      "seconds": 0.28,
+      "own": false
+    },
+    {
+      "id": "reflect-new",
+      "name": "reflect.New",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-object",
+      "seconds": 0.28,
+      "own": true
+    },
+    {
+      "id": "reflect-unsafe-new",
+      "name": "reflect.unsafe_New",
+      "parent": "reflect-new",
+      "seconds": 0.23,
+      "own": true
+    },
+    {
+      "id": "runtime-mallocgc",
+      "name": "runtime.mallocgc",
+      "parent": "reflect-unsafe-new",
+      "seconds": 0.22,
+      "own": false
+    },
+    {
+      "id": "runtime-mallocgcsmallscannoheader",
+      "name": "runtime.mallocgcSmallScanNoHeader",
+      "parent": "runtime-mallocgc",
+      "seconds": 0.16,
+      "own": false
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore",
+      "name": "encoding/json.(*decodeState).literalStore",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value",
+      "seconds": 0.72,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore-encoding-json-indirect",
+      "name": "encoding/json.indirect",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore",
+      "seconds": 0.38,
+      "own": true
+    },
+    {
+      "id": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore-encoding-json-indirect-reflect-new",
+      "name": "reflect.New",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore-encoding-json-indirect",
+      "seconds": 0.18,
+      "own": true
+    },
+    {
+      "id": "runtime-slicebytetostring",
+      "name": "runtime.slicebytetostring",
+      "parent": "encoding-json-decodestate-object-encoding-json-decodestate-value-encoding-json-decodestate-literalstore",
+      "seconds": 0.16,
+      "own": false
+    },
+    {
+      "id": "encoding-json-unquotebytes",
+      "name": "encoding/json.unquoteBytes",
+      "parent": "encoding-json-decodestate-object",
+      "seconds": 0.23,
+      "own": true
+    },
+    {
+      "id": "runtime-mapaccess1-faststr",
+      "name": "runtime.mapaccess1_faststr",
+      "parent": "encoding-json-decodestate-object",
+      "seconds": 0.17,
+      "own": false
+    },
+    {
+      "id": "encoding-json-checkvalid",
+      "name": "encoding/json.checkValid",
+      "parent": "encoding-json-unmarshal",
+      "seconds": 1.25,
+      "own": true
+    },
+    {
+      "id": "encoding-json-stateinstring",
+      "name": "encoding/json.stateInString",
+      "parent": "encoding-json-checkvalid",
+      "seconds": 0.21,
+      "own": true
+    },
+    {
+      "id": "runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": null,
+      "seconds": 0.23,
+      "own": false
+    },
+    {
+      "id": "runtime-bgsweep",
+      "name": "runtime.bgsweep",
+      "parent": null,
+      "seconds": 0.2,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker",
+      "name": "runtime.gcBgMarkWorker",
+      "parent": null,
+      "seconds": 0.18,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": "runtime-gcbgmarkworker",
+      "seconds": 0.18,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-func2",
+      "name": "runtime.gcBgMarkWorker.func2",
+      "parent": "runtime-gcbgmarkworker-runtime-systemstack",
+      "seconds": 0.18,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "encoding/json.checkValid",
+      "flat": "0.83s",
+      "flatPercent": "13.9%",
+      "cum": "1.25s",
+      "cumPercent": "20.9%"
+    },
+    {
+      "name": "encoding/json.unquoteBytes",
+      "flat": "0.42s",
+      "flatPercent": "7.0%",
+      "cum": "0.52s",
+      "cumPercent": "8.7%"
+    },
+    {
+      "name": "encoding/json.(*decodeState).object",
+      "flat": "0.22s",
+      "flatPercent": "3.7%",
+      "cum": "3.89s",
+      "cumPercent": "65.1%"
+    },
+    {
+      "name": "encoding/json.stateInString",
+      "flat": "0.21s",
+      "flatPercent": "3.5%",
+      "cum": "0.21s",
+      "cumPercent": "3.5%"
+    },
+    {
+      "name": "encoding/json.(*decodeState).rescanLiteral",
+      "flat": "0.18s",
+      "flatPercent": "3.0%",
+      "cum": "0.24s",
+      "cumPercent": "4.0%"
+    },
+    {
+      "name": "runtime.nextFreeFast",
+      "flat": "0.18s",
+      "flatPercent": "3.0%",
+      "cum": "0.18s",
+      "cumPercent": "3.0%"
+    },
+    {
+      "name": "encoding/json.(*decodeState).unmarshal",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "3.90s",
+      "cumPercent": "65.2%"
+    }
+  ]
+}

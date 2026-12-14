@@ -1,0 +1,345 @@
+{
+  "totalSeconds": 40.79,
+  "durationSeconds": 12.758,
+  "command": "go test -bench=OfflinePool/proto=tls-h1 -benchtime=5s -cpu=4 -cpuprofile=cpu.pprof",
+  "frames": [
+    {
+      "id": "net-http-conn-serve",
+      "name": "net/http.(*conn).serve",
+      "parent": null,
+      "seconds": 16.44,
+      "own": true
+    },
+    {
+      "id": "crypto-tls-conn-handshakecontext",
+      "name": "crypto/tls.(*Conn).HandshakeContext",
+      "parent": "net-http-conn-serve",
+      "seconds": 8.49,
+      "own": true
+    },
+    {
+      "id": "crypto-tls-conn-handshakecontext-crypto-tls-conn-handshakecontext",
+      "name": "crypto/tls.(*Conn).handshakeContext",
+      "parent": "crypto-tls-conn-handshakecontext",
+      "seconds": 8.49,
+      "own": true
+    },
+    {
+      "id": "crypto-tls-conn-serverhandshake",
+      "name": "crypto/tls.(*Conn).serverHandshake",
+      "parent": "crypto-tls-conn-handshakecontext-crypto-tls-conn-handshakecontext",
+      "seconds": 8.48,
+      "own": true
+    },
+    {
+      "id": "crypto-tls-serverhandshakestatetls13-handshake",
+      "name": "crypto/tls.(*serverHandshakeStateTLS13).handshake",
+      "parent": "crypto-tls-conn-serverhandshake",
+      "seconds": 8.33,
+      "own": true
+    },
+    {
+      "id": "crypto-tls-serverhandshakestatetls13-sendservercertificate",
+      "name": "crypto/tls.(*serverHandshakeStateTLS13).sendServerCertificate",
+      "parent": "crypto-tls-serverhandshakestatetls13-handshake",
+      "seconds": 6.82,
+      "own": true
+    },
+    {
+      "id": "crypto-signmessage",
+      "name": "crypto.SignMessage",
+      "parent": "crypto-tls-serverhandshakestatetls13-sendservercertificate",
+      "seconds": 6.81,
+      "own": true
+    },
+    {
+      "id": "crypto-rsa-privatekey-sign",
+      "name": "crypto/rsa.(*PrivateKey).Sign",
+      "parent": "crypto-signmessage",
+      "seconds": 6.81,
+      "own": true
+    },
+    {
+      "id": "crypto-rsa-signpss",
+      "name": "crypto/rsa.SignPSS",
+      "parent": "crypto-rsa-privatekey-sign",
+      "seconds": 6.81,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-rsa-signpss",
+      "name": "crypto/internal/fips140/rsa.SignPSS",
+      "parent": "crypto-rsa-signpss",
+      "seconds": 6.81,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-rsa-decrypt",
+      "name": "crypto/internal/fips140/rsa.decrypt",
+      "parent": "crypto-internal-fips140-rsa-signpss",
+      "seconds": 6.79,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-bigmod-nat-exp",
+      "name": "crypto/internal/fips140/bigmod.(*Nat).Exp",
+      "parent": "crypto-internal-fips140-rsa-decrypt",
+      "seconds": 6.28,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-bigmod-nat-montgomerymul",
+      "name": "crypto/internal/fips140/bigmod.(*Nat).montgomeryMul",
+      "parent": "crypto-internal-fips140-bigmod-nat-exp",
+      "seconds": 5.65,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-bigmod-addmulvvw1024",
+      "name": "crypto/internal/fips140/bigmod.addMulVVW1024",
+      "parent": "crypto-internal-fips140-bigmod-nat-montgomerymul",
+      "seconds": 4.18,
+      "own": true
+    },
+    {
+      "id": "net-http-response-finishrequest",
+      "name": "net/http.(*response).finishRequest",
+      "parent": "net-http-conn-serve",
+      "seconds": 4.45,
+      "own": true
+    },
+    {
+      "id": "bufio-writer-flush",
+      "name": "bufio.(*Writer).Flush",
+      "parent": "net-http-response-finishrequest",
+      "seconds": 4.25,
+      "own": true
+    },
+    {
+      "id": "net-http-checkconnerrorwriter-write",
+      "name": "net/http.checkConnErrorWriter.Write",
+      "parent": "bufio-writer-flush",
+      "seconds": 3.84,
+      "own": true
+    },
+    {
+      "id": "crypto-tls-conn-write",
+      "name": "crypto/tls.(*Conn).Write",
+      "parent": "net-http-checkconnerrorwriter-write",
+      "seconds": 3.84,
+      "own": true
+    },
+    {
+      "id": "crypto-tls-conn-writerecordlocked",
+      "name": "crypto/tls.(*Conn).writeRecordLocked",
+      "parent": "crypto-tls-conn-write",
+      "seconds": 3.83,
+      "own": true
+    },
+    {
+      "id": "testing-b-runparallel-func1",
+      "name": "testing.(*B).RunParallel.func1",
+      "parent": null,
+      "seconds": 6.83,
+      "own": true
+    },
+    {
+      "id": "benchmarks-runpoolbenchmark-func1-1",
+      "name": "benchmarks.runPoolBenchmark.func1.1",
+      "parent": "testing-b-runparallel-func1",
+      "seconds": 6.83,
+      "own": true
+    },
+    {
+      "id": "benchmarks-gocloakcaller-func1",
+      "name": "benchmarks.gocloakCaller.func1",
+      "parent": "benchmarks-runpoolbenchmark-func1-1",
+      "seconds": 6.81,
+      "own": true
+    },
+    {
+      "id": "benchmarks-init-func7",
+      "name": "benchmarks.init.func7",
+      "parent": "benchmarks-gocloakcaller-func1",
+      "seconds": 6.81,
+      "own": true
+    },
+    {
+      "id": "v15-gocloak-getuserbyid",
+      "name": "v15.(*GoCloak).GetUserByID",
+      "parent": "benchmarks-init-func7",
+      "seconds": 6.8,
+      "own": true
+    },
+    {
+      "id": "v15-dorequestptr-go-shape-94b54d309f3e67437e06b63c5d9dbaa94d93ccaea90e17d4f9644a856026ec7f",
+      "name": "v15.doRequestPtr[go.shape.94b54d309f3e67437e06b63c5d9dbaa94d93ccaea90e17d4f9644a856026ec7f]",
+      "parent": "v15-gocloak-getuserbyid",
+      "seconds": 6.47,
+      "own": true
+    },
+    {
+      "id": "v15-dorequest-go-shape-94b54d309f3e67437e06b63c5d9dbaa94d93ccaea90e17d4f9644a856026ec7f",
+      "name": "v15.doRequest[go.shape.94b54d309f3e67437e06b63c5d9dbaa94d93ccaea90e17d4f9644a856026ec7f]",
+      "parent": "v15-dorequestptr-go-shape-94b54d309f3e67437e06b63c5d9dbaa94d93ccaea90e17d4f9644a856026ec7f",
+      "seconds": 6.37,
+      "own": true
+    },
+    {
+      "id": "v2-request-execute",
+      "name": "v2.(*Request).Execute",
+      "parent": "v15-dorequest-go-shape-94b54d309f3e67437e06b63c5d9dbaa94d93ccaea90e17d4f9644a856026ec7f",
+      "seconds": 6.29,
+      "own": true
+    },
+    {
+      "id": "v2-client-execute",
+      "name": "v2.(*Client).execute",
+      "parent": "v2-request-execute",
+      "seconds": 6.26,
+      "own": true
+    },
+    {
+      "id": "net-http-client-do",
+      "name": "net/http.(*Client).Do",
+      "parent": "v2-client-execute",
+      "seconds": 2.37,
+      "own": true
+    },
+    {
+      "id": "net-http-client-do-net-http-client-do",
+      "name": "net/http.(*Client).do",
+      "parent": "net-http-client-do",
+      "seconds": 2.37,
+      "own": true
+    },
+    {
+      "id": "net-http-client-send",
+      "name": "net/http.(*Client).send",
+      "parent": "net-http-client-do-net-http-client-do",
+      "seconds": 2.2,
+      "own": true
+    },
+    {
+      "id": "net-http-send",
+      "name": "net/http.send",
+      "parent": "net-http-client-send",
+      "seconds": 2.07,
+      "own": true
+    },
+    {
+      "id": "net-http-transport-roundtrip",
+      "name": "net/http.(*Transport).RoundTrip",
+      "parent": "net-http-send",
+      "seconds": 1.54,
+      "own": true
+    },
+    {
+      "id": "net-http-transport-roundtrip-net-http-transport-roundtrip",
+      "name": "net/http.(*Transport).roundTrip",
+      "parent": "net-http-transport-roundtrip",
+      "seconds": 1.54,
+      "own": true
+    },
+    {
+      "id": "net-http-transport-getconn",
+      "name": "net/http.(*Transport).getConn",
+      "parent": "net-http-transport-roundtrip-net-http-transport-roundtrip",
+      "seconds": 0.39,
+      "own": true
+    },
+    {
+      "id": "net-http-persistconn-writeloop",
+      "name": "net/http.(*persistConn).writeLoop",
+      "parent": null,
+      "seconds": 4.55,
+      "own": true
+    },
+    {
+      "id": "net-http-transport-startdialconnforlocked-func1",
+      "name": "net/http.(*Transport).startDialConnForLocked.func1",
+      "parent": null,
+      "seconds": 1.63,
+      "own": true
+    },
+    {
+      "id": "net-http-transport-dialconnfor",
+      "name": "net/http.(*Transport).dialConnFor",
+      "parent": "net-http-transport-startdialconnforlocked-func1",
+      "seconds": 1.63,
+      "own": true
+    },
+    {
+      "id": "net-http-transport-dialconn",
+      "name": "net/http.(*Transport).dialConn",
+      "parent": "net-http-transport-dialconnfor",
+      "seconds": 1.56,
+      "own": true
+    }
+  ],
+  "top": [
+    {
+      "name": "runtime.cgocall",
+      "flat": "11.25s",
+      "flatPercent": "27.6%",
+      "cum": "11.33s",
+      "cumPercent": "27.8%"
+    },
+    {
+      "name": "crypto/internal/fips140/bigmod.addMulVVW1024",
+      "flat": "4.21s",
+      "flatPercent": "10.3%",
+      "cum": "4.21s",
+      "cumPercent": "10.3%"
+    },
+    {
+      "name": "runtime.semasleep",
+      "flat": "1.49s",
+      "flatPercent": "3.7%",
+      "cum": "1.49s",
+      "cumPercent": "3.7%"
+    },
+    {
+      "name": "crypto/internal/fips140/bigmod.(*Nat).montgomeryMul",
+      "flat": "0.73s",
+      "flatPercent": "1.8%",
+      "cum": "6.06s",
+      "cumPercent": "14.9%"
+    },
+    {
+      "name": "crypto/internal/fips140/bigmod.(*Nat).assign",
+      "flat": "0.63s",
+      "flatPercent": "1.5%",
+      "cum": "0.65s",
+      "cumPercent": "1.6%"
+    },
+    {
+      "name": "crypto/internal/fips140/edwards25519/field.feMul",
+      "flat": "0.52s",
+      "flatPercent": "1.3%",
+      "cum": "0.52s",
+      "cumPercent": "1.3%"
+    },
+    {
+      "name": "net/http.(*Transport).dialConn",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "1.56s",
+      "cumPercent": "3.8%"
+    },
+    {
+      "name": "net/http.(*Transport).getConn",
+      "flat": "0.04s",
+      "flatPercent": "0.1%",
+      "cum": "0.39s",
+      "cumPercent": "1.0%"
+    },
+    {
+      "name": "net/http.(*Transport).dialConnFor",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "1.63s",
+      "cumPercent": "4.0%"
+    }
+  ]
+}

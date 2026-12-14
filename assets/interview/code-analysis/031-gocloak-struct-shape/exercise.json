@@ -1,0 +1,448 @@
+{
+  "id": "gocloak-struct-shape",
+  "track": "code-analysis",
+  "order": 31,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Pointer fields, value fields or your own struct: what saves allocations?",
+    "de": "Pointer-Felder, Wert-Felder oder eigene Struct: Was spart Allokationen?"
+  },
+  "description": {
+    "en": "Decoding 1000 Keycloak users costs about 25,000 allocations with pointer fields; value fields allocate 49 % more bytes and break PUT semantics, and an own 8-field struct cuts bytes by 72 %.",
+    "de": "Das Dekodieren von 1000 Keycloak-Usern kostet mit Pointer-Feldern rund 25.000 Allokationen; Wert-Felder allokieren 49 % mehr Bytes und brechen die PUT-Semantik, und eine eigene Struct mit 8 Feldern senkt die Bytes um 72 %."
+  },
+  "intro": {
+    "en": "gocloak.User uses pointers for its scalar fields, and a 1000-user list allocates a lot. You find the costs, weigh the obvious fixes against Keycloak's update semantics and choose the one that works. The code in this folder is a stdlib-only model of gocloak.User, written to reproduce the numbers.",
+    "de": "gocloak.User nutzt Pointer für seine Skalarfelder, und eine Liste mit 1000 Usern allokiert viel. Du findest die Kosten, wägst die naheliegenden Fixes gegen Keycloaks Update-Semantik ab und wählst den, der funktioniert. Der Code in diesem Ordner ist ein Modell von gocloak.User nur mit der Standardbibliothek, geschrieben um die Zahlen zu reproduzieren."
+  },
+  "godoc": [
+    "encoding/json.Unmarshal",
+    "encoding/json.NewDecoder"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Find the costs",
+        "de": "Die Kosten finden"
+      },
+      "prompt": {
+        "en": "This models gocloak.User and the list decode. A GetUsers(1000) call allocates about 25,000 objects. Mark the lines that cause the most allocations.",
+        "de": "Das modelliert gocloak.User und das Dekodieren der Liste. Ein GetUsers(1000)-Aufruf allokiert rund 25.000 Objekte. Markiere die Zeilen, die die meisten Allokationen verursachen."
+      },
+      "file": "problem/user.go",
+      "findings": [
+        {
+          "id": "pointers",
+          "line": 14,
+          "acceptedLines": [
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            31
+          ],
+          "note": {
+            "en": "Every scalar field is a pointer. Decoding a present field allocates the value on the heap, about 10 allocations per user, 25 allocations per user in total in this benchmark.",
+            "de": "Jedes Skalarfeld ist ein Pointer. Ein vorhandenes Feld zu dekodieren allokiert den Wert auf dem Heap, rund 10 Allokationen pro User, in diesem Benchmark insgesamt rund 25 pro User."
+          }
+        },
+        {
+          "id": "slice",
+          "line": 36,
+          "acceptedLines": [
+            36
+          ],
+          "note": {
+            "en": "A slice of pointers: one more allocation per element, and the elements are not contiguous in memory.",
+            "de": "Ein Slice aus Pointern: eine Allokation mehr pro Element, und die Elemente liegen nicht zusammenhängend im Speicher."
+          }
+        },
+        {
+          "id": "full",
+          "line": 37,
+          "acceptedLines": [
+            37
+          ],
+          "note": {
+            "en": "The whole response is decoded into the 19-field type, although a list screen shows a handful of fields. The decoder allocates maps and slices for fields nobody reads.",
+            "de": "Die ganze Antwort wird in den Typ mit 19 Feldern dekodiert, obwohl eine Listenansicht eine Handvoll Felder zeigt. Der Decoder allokiert Maps und Slices für Felder, die niemand liest."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Why the pointers are there",
+        "de": "Warum die Pointer da sind"
+      },
+      "prompt": {
+        "en": "The pointer fields cost about 10 allocations per user. Which statements about changing them are correct?",
+        "de": "Die Pointer-Felder kosten rund 10 Allokationen pro User. Welche Aussagen zu einer Änderung sind richtig?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Decoding 1000 users, Go 1.27",
+            "de": "1000 User dekodieren, Go 1.27"
+          },
+          "columns": [
+            "target",
+            "time",
+            "bytes",
+            "allocations"
+          ],
+          "rows": [
+            [
+              "[]*gocloak.User (pointer scalars)",
+              "2.49 ms",
+              "1.19 MiB",
+              "25.1k"
+            ],
+            [
+              "same fields as values",
+              "not significant",
+              "+49 %",
+              "-40 %"
+            ],
+            [
+              "8-field struct of your own",
+              "-54 %",
+              "-72 %",
+              "-84 %"
+            ],
+            [
+              "json.NewDecoder streaming instead of Unmarshal",
+              "+10 %",
+              "+82 %",
+              "same"
+            ]
+          ],
+          "source": {
+            "en": "gocloak benchmarks/PERFORMANCE.md, n=6.",
+            "de": "gocloak benchmarks/PERFORMANCE.md, n=6."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "reasons",
+          "options": [
+            {
+              "id": "put",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Keycloak treats a field that is missing from a PUT body as keep. A pointer lets the caller send false, 0 or an empty string and still leave other fields out.",
+                "de": "Keycloak behandelt ein Feld, das im PUT-Body fehlt, als beibehalten. Ein Pointer lässt den Aufrufer false, 0 oder einen leeren String senden und andere Felder trotzdem weglassen."
+              },
+              "why": {
+                "en": "With omitempty on a pointer, nil is omitted and a pointer to false is sent. The test in this folder shows the body {\"enabled\":false}.",
+                "de": "Mit omitempty auf einem Pointer wird nil weggelassen und ein Pointer auf false gesendet. Der Test in diesem Ordner zeigt den Body {\"enabled\":false}."
+              }
+            },
+            {
+              "id": "slower",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Values are not faster: the table shows no significant time change, 49 % more bytes and 40 % fewer allocations.",
+                "de": "Werte sind nicht schneller: Die Tabelle zeigt keine signifikante Zeitänderung, 49 % mehr Bytes und 40 % weniger Allokationen."
+              },
+              "why": {
+                "en": "The slice elements get larger because they now hold the values inline, so more bytes are copied and allocated per slice growth, and fewer, bigger objects replace many small ones.",
+                "de": "Die Slice-Elemente werden größer, weil sie die Werte jetzt inline halten, es werden also pro Slice-Wachstum mehr Bytes kopiert und allokiert, und wenige große Objekte ersetzen viele kleine."
+              }
+            },
+            {
+              "id": "break",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Changing the field types of gocloak.User breaks every caller that reads or assigns the pointers.",
+                "de": "Die Feldtypen von gocloak.User zu ändern, bricht jeden Aufrufer, der die Pointer liest oder zuweist."
+              },
+              "why": {
+                "en": "It is a major-version change of a public struct for a gain the benchmark does not show in time.",
+                "de": "Es ist eine Major-Änderung einer öffentlichen Struct für einen Gewinn, den der Benchmark in der Zeit nicht zeigt."
+              }
+            },
+            {
+              "id": "fewer",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "Fewer allocations always mean faster decoding.",
+                "de": "Weniger Allokationen heißen immer schnelleres Dekodieren."
+              },
+              "why": {
+                "en": "Values cut allocations by 40 % and the time did not change significantly. Bytes went up by 49 %, and the allocator and the GC pay for bytes as well.",
+                "de": "Werte senken die Allokationen um 40 % und die Zeit änderte sich nicht signifikant. Die Bytes stiegen um 49 %, und Allokator und GC zahlen auch für Bytes."
+              }
+            },
+            {
+              "id": "omit",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "With value fields, omitempty can still send false, so updates keep working.",
+                "de": "Mit Wert-Feldern kann omitempty trotzdem false senden, Updates funktionieren also weiter."
+              },
+              "why": {
+                "en": "omitempty drops false, 0 and \"\". The body for disabling a user becomes {}, and Keycloak keeps enabled as it is. Without omitempty every zero value is sent and overwrites the stored one.",
+                "de": "omitempty lässt false, 0 und \"\" weg. Der Body zum Deaktivieren eines Users wird {}, und Keycloak behält enabled bei. Ohne omitempty wird jeder Nullwert gesendet und überschreibt den gespeicherten."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the change",
+        "de": "Die Änderung wählen"
+      },
+      "prompt": {
+        "en": "A service lists 1000 users per request and shows id, username, name, email and two flags. Which change cuts the decoding cost without breaking anyone?",
+        "de": "Ein Service listet pro Request 1000 User und zeigt ID, Username, Namen, E-Mail und zwei Flags. Welche Änderung senkt die Dekodierkosten, ohne jemanden zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "own",
+          "valid": true,
+          "title": {
+            "en": "Decode into an own 8-field struct, keep User for updates",
+            "de": "In eine eigene Struct mit 8 Feldern dekodieren, User für Updates behalten"
+          },
+          "file": "solution_own/user.go",
+          "explanation": {
+            "en": "The decoder skips every field the struct does not declare. In this reproduction that is 72 % fewer bytes and 84 % fewer allocations than the pointer type. The public User type stays as it is, so updates keep working. gocloak's README shows the same idea with GetRequestWithBearerAuth.",
+            "de": "Der Decoder überspringt jedes Feld, das die Struct nicht deklariert. In dieser Reproduktion sind das 72 % weniger Bytes und 84 % weniger Allokationen als beim Pointer-Typ. Der öffentliche Typ User bleibt wie er ist, Updates funktionieren also weiter. gocloaks README zeigt dieselbe Idee mit GetRequestWithBearerAuth."
+          }
+        },
+        {
+          "id": "values",
+          "valid": false,
+          "title": {
+            "en": "Change the scalar fields to values",
+            "de": "Die Skalarfelder auf Werte ändern"
+          },
+          "file": "solution_values/user.go",
+          "explanation": {
+            "en": "It cuts allocations by 40 % but allocates 49 % more bytes, is not significantly faster, breaks every caller and cannot express enabled=false in a PUT body. The test shows the body {}.",
+            "de": "Es senkt die Allokationen um 40 %, allokiert aber 49 % mehr Bytes, ist nicht signifikant schneller, bricht jeden Aufrufer und kann enabled=false in einem PUT-Body nicht ausdrücken. Der Test zeigt den Body {}."
+          }
+        },
+        {
+          "id": "stream",
+          "valid": false,
+          "title": {
+            "en": "Stream with json.NewDecoder instead of Unmarshal",
+            "de": "Mit json.NewDecoder streamen statt Unmarshal"
+          },
+          "file": "solution_stream/user.go",
+          "explanation": {
+            "en": "Streaming sounds cheaper for a big response. Here the body is already a byte slice, so the decoder copies it into its own buffer: 82 % more bytes in gocloak's run, 86 % in this one, with the same number of allocations.",
+            "de": "Streaming klingt für eine große Antwort billiger. Hier ist der Body schon ein Byte-Slice, der Decoder kopiert ihn also in einen eigenen Puffer: 82 % mehr Bytes in gocloaks Lauf, 86 % in diesem, bei gleicher Allokationszahl."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Check the trade-offs",
+        "de": "Die Kompromisse prüfen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice hold?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "own": [
+          {
+            "id": "own",
+            "options": [
+              {
+                "id": "own-ok",
+                "correct": true,
+                "text": {
+                  "en": "The own struct is for reading only. A PUT needs the full pointer type, so keep both.",
+                  "de": "Die eigene Struct ist nur zum Lesen. Ein PUT braucht den vollen Pointer-Typ, behalte also beide."
+                },
+                "why": {
+                  "en": "The bodies of both types decode the same fields; the test compares user 0 and user 999.",
+                  "de": "Die Bodies beider Typen dekodieren dieselben Felder; der Test vergleicht User 0 und User 999."
+                }
+              },
+              {
+                "id": "own-bad",
+                "correct": false,
+                "text": {
+                  "en": "Add fields to the own struct that the service never reads, to be safe.",
+                  "de": "Felder in die eigene Struct aufnehmen, die der Service nie liest, sicherheitshalber."
+                },
+                "why": {
+                  "en": "Every extra field costs allocations again. Declare only what you map.",
+                  "de": "Jedes zusätzliche Feld kostet wieder Allokationen. Deklariere nur, was du abbildest."
+                }
+              }
+            ]
+          }
+        ],
+        "values": [
+          {
+            "id": "values",
+            "options": [
+              {
+                "id": "values-ok",
+                "correct": true,
+                "text": {
+                  "en": "The change is breaking: every *string field becomes a string.",
+                  "de": "Die Änderung ist breaking: Jedes *string-Feld wird zu einem string."
+                },
+                "why": {
+                  "en": "It compiles in new code and fails in every caller that dereferences or assigns a pointer.",
+                  "de": "Sie kompiliert in neuem Code und scheitert bei jedem Aufrufer, der einen Pointer dereferenziert oder zuweist."
+                }
+              },
+              {
+                "id": "values-bad",
+                "correct": false,
+                "text": {
+                  "en": "It is a safe speed-up because there are 40 % fewer allocations.",
+                  "de": "Es ist ein sicherer Speed-up, weil es 40 % weniger Allokationen gibt."
+                },
+                "why": {
+                  "en": "The time is not significantly better, the bytes grow by 49 %, and updates lose the ability to send false.",
+                  "de": "Die Zeit ist nicht signifikant besser, die Bytes wachsen um 49 %, und Updates verlieren die Möglichkeit, false zu senden."
+                }
+              }
+            ]
+          }
+        ],
+        "stream": [
+          {
+            "id": "stream",
+            "options": [
+              {
+                "id": "stream-ok",
+                "correct": true,
+                "text": {
+                  "en": "json.Unmarshal on a byte slice is cheaper than NewDecoder on the same bytes.",
+                  "de": "json.Unmarshal auf einem Byte-Slice ist billiger als NewDecoder auf denselben Bytes."
+                },
+                "why": {
+                  "en": "The decoder buffers the reader before it parses, so a body that is already in memory is copied once more.",
+                  "de": "Der Decoder puffert den Reader vor dem Parsen, ein Body, der schon im Speicher liegt, wird also noch einmal kopiert."
+                }
+              },
+              {
+                "id": "stream-bad",
+                "correct": false,
+                "text": {
+                  "en": "Streaming helps when the response is read from the network while decoding.",
+                  "de": "Streaming hilft immer, auch wenn der Body schon im Speicher liegt."
+                },
+                "why": {
+                  "en": "It only pays when you decode while reading and never need the whole body. gocloak reads the body first, so there is nothing to save.",
+                  "de": "Es lohnt sich nur, wenn du beim Lesen dekodierst und den ganzen Body nie brauchst. gocloak liest den Body zuerst, es gibt also nichts zu sparen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "The pointer fields of gocloak.User cost about 10 allocations per user, and they exist so that a PUT can send false, 0 and an empty string while Keycloak keeps every missing field. Replacing them with values is not significantly faster in gocloak's benchmark (49 % more bytes, 40 % fewer allocations), breaks callers and loses that ability. Streaming with json.NewDecoder is slower and allocates more than Unmarshal on a byte slice. The saving is a small struct of your own for read-only callers. My stdlib-only reproduction in this folder (Go 1.27.4, 1000 users, bytes and allocations per decode, deterministic) gives: values 1.81 MB and 15.1k allocations, own struct 0.34 MB and 4.0k, streaming 2.27 MB and 25.2k, against 1.22 MB and 25.1k for the pointer type. Those are my numbers; gocloak's own table is in PERFORMANCE.md. More in /blog/gocloak-performance-final-benchmarks/.",
+        "de": "Die Pointer-Felder von gocloak.User kosten rund 10 Allokationen pro User, und sie existieren, damit ein PUT false, 0 und einen leeren String senden kann, während Keycloak jedes fehlende Feld beibehält. Sie durch Werte zu ersetzen ist in gocloaks Benchmark nicht signifikant schneller (49 % mehr Bytes, 40 % weniger Allokationen), bricht Aufrufer und verliert diese Fähigkeit. Streamen mit json.NewDecoder ist langsamer und allokiert mehr als Unmarshal auf einem Byte-Slice. Die Ersparnis liegt in einer kleinen eigenen Struct für lesende Aufrufer. Meine Reproduktion nur mit der Standardbibliothek in diesem Ordner (Go 1.27.4, 1000 User, Bytes und Allokationen pro Dekodierung, deterministisch) ergibt: Werte 1,81 MB und 15,1k Allokationen, eigene Struct 0,34 MB und 4,0k, Streaming 2,27 MB und 25,2k, gegen 1,22 MB und 25,1k beim Pointer-Typ. Das sind meine Zahlen; gocloaks eigene Tabelle steht in PERFORMANCE.md. Mehr in /de/blog/gocloak-performance-final-benchmarks/."
+      },
+      "chart": {
+        "title": {
+          "en": "Bytes allocated per decode of 1000 users, own reproduction (MB)",
+          "de": "Bytes pro Dekodierung von 1000 Usern, eigene Reproduktion (MB)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Pointer fields (problem)",
+              "de": "Pointer-Felder (problem)"
+            },
+            "value": 1.22,
+            "display": "1.22 MB",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Value fields",
+              "de": "Wert-Felder"
+            },
+            "value": 1.81,
+            "display": "1.81 MB",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Streaming decoder",
+              "de": "Streaming-Decoder"
+            },
+            "value": 2.27,
+            "display": "2.27 MB",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Own 8-field struct",
+              "de": "Eigene Struct mit 8 Feldern"
+            },
+            "value": 0.34,
+            "display": "0.34 MB",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "Own stdlib-only reproduction in this folder, Go 1.27.4, go test -run TestCostOfEachShape -v; not gocloak's benchmark.",
+          "de": "Eigene Reproduktion nur mit Standardbibliothek in diesem Ordner, Go 1.27.4, go test -run TestCostOfEachShape -v; nicht gocloaks Benchmark."
+        }
+      }
+    }
+  ]
+}

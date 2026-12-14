@@ -1,0 +1,14 @@
+{
+  "NewDecoder": {
+    "title": "json.NewDecoder",
+    "signature": "func NewDecoder(r io.Reader) *Decoder",
+    "text": "NewDecoder returns a new decoder that reads from r.\n\nThe decoder introduces its own buffering and may read data from r beyond the JSON values requested.",
+    "url": "https://pkg.go.dev/encoding/json#NewDecoder"
+  },
+  "Unmarshal": {
+    "title": "json.Unmarshal",
+    "signature": "func Unmarshal(data []byte, v any) error",
+    "text": "Unmarshal parses the JSON-encoded data and stores the result in the value pointed to by v. If v is nil or not a pointer, Unmarshal returns an InvalidUnmarshalError.\n\nUnmarshal uses the inverse of the encodings that Marshal uses, allocating maps, slices, and pointers as necessary, with the following additional rules:",
+    "url": "https://pkg.go.dev/encoding/json#Unmarshal"
+  }
+}

@@ -1,0 +1,333 @@
+{
+  "id": "gocloak-http-client-swap",
+  "track": "api-design",
+  "order": 33,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "fasthttp or plain net/http instead of resty: what do you ship?",
+    "de": "fasthttp oder reines net/http statt resty: Was lieferst du aus?"
+  },
+  "description": {
+    "en": "gocloak stays on resty v2 because fasthttp and plain net/http are within noise end to end, and replacing resty would break RestyClient(), SetRestyClient and users' proxy, TLS and tracing configuration.",
+    "de": "gocloak bleibt bei resty v2, weil fasthttp und reines net/http Ende zu Ende im Rauschen liegen und ein Ersatz von resty RestyClient(), SetRestyClient sowie Proxy-, TLS- und Tracing-Konfiguration der Nutzer bräche."
+  },
+  "intro": {
+    "en": "I benchmarked my Keycloak client gocloak against fasthttp and plain net/http. The faster-looking client would still have cost every user their transport configuration. You read the numbers, check what the public accessors promise and decide.",
+    "de": "Ich habe meinen Keycloak-Client gocloak gegen fasthttp und reines net/http gemessen. Der scheinbar schnellere Client hätte jeden Nutzer seine Transport-Konfiguration gekostet. Du liest die Zahlen, prüfst, was die öffentlichen Accessoren versprechen, und entscheidest."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "read",
+      "title": {
+        "en": "Read the table",
+        "de": "Die Tabelle lesen"
+      },
+      "prompt": {
+        "en": "gocloak sits on resty v2. Alternatives are plain net/http and fasthttp. Which conclusions does the table support?",
+        "de": "gocloak setzt auf resty v2. Alternativen sind reines net/http und fasthttp. Welche Schlüsse trägt die Tabelle?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Sequential calls against Keycloak, plain HTTP, median per call",
+            "de": "Sequentielle Aufrufe gegen Keycloak, einfaches HTTP, Median pro Aufruf"
+          },
+          "columns": [
+            "endpoint",
+            "gocloak",
+            "resty",
+            "net/http",
+            "fasthttp"
+          ],
+          "rows": [
+            [
+              "token",
+              "1.81 ms",
+              "1.74 ms",
+              "1.75 ms",
+              "1.63 ms (-10 %)"
+            ],
+            [
+              "user",
+              "906 µs",
+              "952 µs",
+              "959 µs",
+              "820 µs (-9 %)"
+            ],
+            [
+              "100 users",
+              "4.66 ms",
+              "4.68 ms",
+              "4.67 ms",
+              "4.59 ms (n.s.)"
+            ],
+            [
+              "1000 users",
+              "39.8 ms",
+              "39.4 ms",
+              "39.0 ms",
+              "38.6 ms (n.s.)"
+            ]
+          ],
+          "source": {
+            "en": "gocloak benchmarks/PERFORMANCE.md, run.sh, clients compared within one run (not interleaved).",
+            "de": "gocloak benchmarks/PERFORMANCE.md, run.sh, Clients innerhalb eines Laufs verglichen (nicht abwechselnd)."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "conclusions",
+          "options": [
+            {
+              "id": "noise",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "End to end, the clients are within noise of each other: Keycloak needs about 0.9 ms for one user and 40 ms for 1000 users, and the client side is a small slice of it.",
+                "de": "Ende zu Ende liegen die Clients im Rauschen: Keycloak braucht rund 0,9 ms für einen User und 40 ms für 1000 User, die Client-Seite ist ein kleiner Teil davon."
+              },
+              "why": {
+                "en": "gocloak and net/http differ by 0.8 ms at most on 1000 users out of 39 ms. The runs were not interleaved, so even those differences are not firm.",
+                "de": "gocloak und net/http unterscheiden sich bei 1000 Usern um höchstens 0,8 ms von 39 ms. Die Läufe waren nicht abwechselnd, selbst diese Unterschiede sind also nicht belastbar."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "fasthttp allocates 55 to 85 % fewer bytes, so it can matter for garbage under concurrent load even when single calls are not faster.",
+                "de": "fasthttp allokiert 55 bis 85 % weniger Bytes, kann bei gleichzeitiger Last also für Garbage zählen, auch wenn einzelne Aufrufe nicht schneller sind."
+              },
+              "why": {
+                "en": "That is the strongest argument for fasthttp; the next step weighs it against the cost.",
+                "de": "Das ist das stärkste Argument für fasthttp; der nächste Schritt wägt es gegen die Kosten ab."
+              }
+            },
+            {
+              "id": "small",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "fasthttp's lead of 9 to 10 % on token and user calls is below what the machine's load scatter allows one to claim.",
+                "de": "Der Vorsprung von fasthttp mit 9 bis 10 % bei Token- und User-Aufrufen liegt unter dem, was die Lastschwankung der Maschine zu behaupten erlaubt."
+              },
+              "why": {
+                "en": "The same document reports fake effects of up to ±40 % from non-interleaved runs. A 10 % difference needs an interleaved A/B run.",
+                "de": "Dasselbe Dokument berichtet Scheineffekte von bis zu ±40 % aus nicht abwechselnden Läufen. Ein Unterschied von 10 % braucht einen abwechselnden A/B-Lauf."
+              }
+            },
+            {
+              "id": "faster",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "fasthttp is 10 % faster, so gocloak should switch.",
+                "de": "fasthttp ist 10 % schneller, also soll gocloak wechseln."
+              },
+              "why": {
+                "en": "The 10 % applies to calls of 1 to 2 ms against a server, and the table has no significant difference on lists. The switch has a cost the table does not show.",
+                "de": "Die 10 % gelten für Aufrufe von 1 bis 2 ms gegen einen Server, und bei Listen zeigt die Tabelle keinen signifikanten Unterschied. Der Wechsel hat Kosten, die die Tabelle nicht zeigt."
+              }
+            },
+            {
+              "id": "resty",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "resty is slower than plain net/http, so removing it is free speed.",
+                "de": "resty ist langsamer als reines net/http, es zu entfernen ist also gratis Tempo."
+              },
+              "why": {
+                "en": "Per call, resty is level with net/http (1.74 against 1.75 ms on the token call). Removing it would only change the public API.",
+                "de": "Pro Aufruf liegt resty gleichauf mit net/http (1,74 gegen 1,75 ms beim Token-Aufruf). Es zu entfernen änderte nur die öffentliche API."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "decision",
+      "title": {
+        "en": "Decide",
+        "de": "Entscheiden"
+      },
+      "prompt": {
+        "en": "Users reach the HTTP layer through RestyClient() and SetRestyClient(): they set proxies and TLS options, wrap the transport for tracing and swap in their own client. problem/client.go models that. What does gocloak do?",
+        "de": "Nutzer erreichen die HTTP-Schicht über RestyClient() und SetRestyClient(): Sie setzen Proxys und TLS-Optionen, wrappen den Transport fürs Tracing und tauschen ihren eigenen Client ein. problem/client.go modelliert das. Was macht gocloak?"
+      },
+      "choices": [
+        {
+          "id": "keep",
+          "valid": true,
+          "title": {
+            "en": "Stay on resty v2",
+            "de": "Bei resty v2 bleiben"
+          },
+          "file": "solution_keep/client.go",
+          "explanation": {
+            "en": "The gain is within noise end to end, and every user who configures a proxy, TLS or tracing through RestyClient() keeps working. The tests type-check three typical consumers against the solution and run a tracing wrapper against a local server. resty v3 is still a release candidate, so there is nothing to move to either.",
+            "de": "Der Gewinn liegt Ende zu Ende im Rauschen, und jeder Nutzer, der Proxy, TLS oder Tracing über RestyClient() konfiguriert, funktioniert weiter. Die Tests prüfen drei typische Aufrufer per Typcheck gegen die Lösung und lassen einen Tracing-Wrapper gegen einen lokalen Server laufen. resty v3 ist noch ein Release Candidate, es gibt also auch nichts, wohin man wechseln könnte."
+          }
+        },
+        {
+          "id": "nethttp",
+          "valid": false,
+          "title": {
+            "en": "Replace resty with a plain *http.Client",
+            "de": "resty durch einen reinen *http.Client ersetzen"
+          },
+          "file": "solution_nethttp/client.go",
+          "explanation": {
+            "en": "It is as fast as resty (1.75 against 1.74 ms) and removes a dependency, but RestyClient() and SetRestyClient() are gone. Every caller that tunes the transport or injects a client stops compiling, which is a major-version break for a gain within noise.",
+            "de": "Es ist so schnell wie resty (1,75 gegen 1,74 ms) und entfernt eine Abhängigkeit, aber RestyClient() und SetRestyClient() sind weg. Jeder Aufrufer, der den Transport einstellt oder einen Client einsetzt, kompiliert nicht mehr, ein Major-Bruch für einen Gewinn im Rauschen."
+          }
+        },
+        {
+          "id": "fasthttp",
+          "valid": false,
+          "title": {
+            "en": "Replace resty with fasthttp",
+            "de": "resty durch fasthttp ersetzen"
+          },
+          "file": "solution_fasthttp/client.go",
+          "explanation": {
+            "en": "fasthttp allocates 55 to 85 % fewer bytes, but its client is not an http.RoundTripper, has no HTTP/2 and uses its own request and response types. Proxy, TLS and tracing configuration written for net/http no longer fits. The test shows the model type does not satisfy http.RoundTripper.",
+            "de": "fasthttp allokiert 55 bis 85 % weniger Bytes, aber sein Client ist kein http.RoundTripper, hat kein HTTP/2 und nutzt eigene Request- und Response-Typen. Proxy-, TLS- und Tracing-Konfiguration für net/http passt nicht mehr. Der Test zeigt, dass der Modelltyp http.RoundTripper nicht erfüllt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "checks",
+      "title": {
+        "en": "Check the claims",
+        "de": "Die Aussagen prüfen"
+      },
+      "prompt": {
+        "en": "Which statements about the decision hold?",
+        "de": "Welche Aussagen zur Entscheidung stimmen?"
+      },
+      "groups": [
+        {
+          "id": "claims",
+          "options": [
+            {
+              "id": "http2",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Keycloak over TLS speaks HTTP/2, where all requests share one connection, which also removes the pool problem from the pool exercise. fasthttp has no HTTP/2.",
+                "de": "Keycloak über TLS spricht HTTP/2, wo alle Requests eine Verbindung teilen, was auch das Pool-Problem aus der Pool-Übung beseitigt. fasthttp hat kein HTTP/2."
+              },
+              "why": {
+                "en": "net/http negotiates HTTP/2 on its own transport; with fasthttp you would give that up.",
+                "de": "net/http handelt HTTP/2 auf dem eigenen Transport aus; mit fasthttp gäbst du das auf."
+              }
+            },
+            {
+              "id": "accessor",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "An exported accessor such as RestyClient() makes the dependency part of the public API, so replacing it is a breaking change.",
+                "de": "Ein exportierter Accessor wie RestyClient() macht die Abhängigkeit zum Teil der öffentlichen API, sie zu ersetzen ist also ein Breaking Change."
+              },
+              "why": {
+                "en": "The compiler errors in the test are exactly what users would see after upgrading.",
+                "de": "Die Compilerfehler im Test sind genau das, was Nutzer nach dem Upgrade sähen."
+              }
+            },
+            {
+              "id": "measure",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The right move for a real alternative is an interleaved A/B benchmark against the real server before the migration, not after.",
+                "de": "Der richtige Zug für eine echte Alternative ist ein abwechselnder A/B-Benchmark gegen den echten Server vor der Migration, nicht danach."
+              },
+              "why": {
+                "en": "gocloak ran the clients against Keycloak first and found no significant difference on lists.",
+                "de": "gocloak ließ die Clients zuerst gegen Keycloak laufen und fand bei Listen keinen signifikanten Unterschied."
+              }
+            },
+            {
+              "id": "never",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "The decision is final: gocloak will never move off resty.",
+                "de": "Die Entscheidung gilt für immer: gocloak verlässt resty nie."
+              },
+              "why": {
+                "en": "It is a decision on today's numbers. resty v3 is still a release candidate, and a new major version of gocloak could change the layer with a migration path.",
+                "de": "Es ist eine Entscheidung auf Basis der heutigen Zahlen. resty v3 ist noch ein Release Candidate, und eine neue Major-Version von gocloak könnte die Schicht mit einem Migrationspfad ändern."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "55 to 85 % fewer bytes per call make fasthttp the right choice for every user.",
+                "de": "55 bis 85 % weniger Bytes pro Aufruf machen fasthttp für jeden Nutzer zur richtigen Wahl."
+              },
+              "why": {
+                "en": "Users who set proxy, TLS and tracing through net/http would lose them. The bytes are saved on the client, while Keycloak takes the milliseconds.",
+                "de": "Nutzer, die Proxy, TLS und Tracing über net/http setzen, verlören sie. Die Bytes werden beim Client gespart, während Keycloak die Millisekunden braucht."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Against a real Keycloak, gocloak (resty v2), plain resty and plain net/http are level, and fasthttp is within noise (0 to -10 % on small calls, not significant on lists), while a single call takes about 0.9 ms for a user and 40 ms for 1000 users. fasthttp allocates 55 to 85 % fewer bytes, but it has no HTTP/2, is not an http.RoundTripper and would break RestyClient() and SetRestyClient and users' proxy, TLS and tracing configuration. resty v3 is still a release candidate. gocloak stays on resty v2. The model in this folder checks that with go/types: consumers written against RestyClient() compile against the kept layer and fail against the net/http and fasthttp variants. More in /blog/gocloak-performance-json-v2-http-clients/ and /blog/gocloak-performance-final-benchmarks/.",
+        "de": "Gegen ein echtes Keycloak liegen gocloak (resty v2), reines resty und reines net/http gleichauf, und fasthttp liegt im Rauschen (0 bis -10 % bei kleinen Aufrufen, bei Listen nicht signifikant), während ein einzelner Aufruf rund 0,9 ms für einen User und 40 ms für 1000 User braucht. fasthttp allokiert 55 bis 85 % weniger Bytes, hat aber kein HTTP/2, ist kein http.RoundTripper und bräche RestyClient() und SetRestyClient sowie Proxy-, TLS- und Tracing-Konfiguration der Nutzer. resty v3 ist noch ein Release Candidate. gocloak bleibt bei resty v2. Das Modell in diesem Ordner prüft das mit go/types: Aufrufer, die gegen RestyClient() geschrieben sind, kompilieren gegen die beibehaltene Schicht und scheitern an den Varianten mit net/http und fasthttp. Mehr in /de/blog/gocloak-performance-json-v2-http-clients/ und /de/blog/gocloak-performance-final-benchmarks/."
+      }
+    }
+  ]
+}

@@ -1,0 +1,484 @@
+{
+  "id": "gocloak-alloc-readall",
+  "track": "profiling",
+  "order": 33,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Two thirds of all allocated bytes in one frame: what reads the body?",
+    "de": "Zwei Drittel aller allokierten Bytes in einem Frame: Was liest den Body?"
+  },
+  "description": {
+    "en": "Real gocloak heap profile of GetUsers(1000): resty's readAllWithLimit allocates 61.6 % of all bytes, and reading the body directly with SetDirectBodyRead cuts allocated bytes by 39 %.",
+    "de": "Echtes gocloak-Heap-Profil von GetUsers(1000): readAllWithLimit von resty allokiert 61,6 % aller Bytes, und direktes Lesen des Bodys mit SetDirectBodyRead senkt die allokierten Bytes um 39 %."
+  },
+  "intro": {
+    "en": "GetUsers(1000) in my open-source Keycloak client gocloak downloads 470 KB of JSON and allocates around 4 MB. You find out where the bytes go in a real heap profile, pick the frame and decide how to fix it and whether to make the fix the default.",
+    "de": "GetUsers(1000) in meinem Open-Source-Keycloak-Client gocloak lädt 470 KB JSON und allokiert rund 4 MB. In einem echten Heap-Profil findest du heraus, wohin die Bytes gehen, wählst den Frame und entscheidest, wie du es behebst und ob der Fix der Standard werden soll."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "measure",
+      "title": {
+        "en": "Choose the view",
+        "de": "Die Ansicht wählen"
+      },
+      "prompt": {
+        "en": "A GetUsers(1000) call returns about 470 KB of JSON, yet the benchmark allocates 4 MB per call and the GC shows up in the CPU profile. Which statements about reading this heap profile are correct?",
+        "de": "Ein GetUsers(1000)-Aufruf liefert rund 470 KB JSON, der Benchmark allokiert aber 4 MB pro Aufruf und der GC taucht im CPU-Profil auf. Welche Aussagen zum Lesen dieses Heap-Profils stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Heap profile of GetUsers(max=1000), alloc_space",
+            "de": "Heap-Profil von GetUsers(max=1000), alloc_space"
+          },
+          "columns": [
+            "Frame",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "resty.readAllWithLimit",
+              "2579.6 MB",
+              "61.6 %"
+            ],
+            [
+              "resty.parseResponseBody",
+              "1565.1 MB",
+              "37.3 %"
+            ],
+            [
+              "encoding/json.Unmarshal",
+              "1537.9 MB",
+              "36.7 %"
+            ],
+            [
+              "reflect.mapassign_faststr0",
+              "569.2 MB",
+              "13.6 %"
+            ],
+            [
+              "reflect.unsafe_New",
+              "475.6 MB",
+              "11.3 %"
+            ],
+            [
+              "total allocated",
+              "4191.4 MB",
+              "100 %"
+            ]
+          ],
+          "source": {
+            "en": "go tool pprof -sample_index=alloc_space -top -cum mem.pprof, recorded with Go 1.26.2 (env.txt of the gocloak profile run). The profile unit is MiB-based, so the totals differ from the MB values of the flame graph.",
+            "de": "go tool pprof -sample_index=alloc_space -top -cum mem.pprof, aufgenommen mit Go 1.26.2 (env.txt des gocloak-Profillaufs). Die Profil-Einheit basiert auf MiB, die Summen weichen deshalb von den MB-Werten des Flame Graphs ab."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "views",
+          "options": [
+            {
+              "id": "alloc-space",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Use alloc_space: it counts all bytes allocated, and GC work follows allocated bytes.",
+                "de": "alloc_space nutzen: Es zählt alle allokierten Bytes, und die GC-Arbeit folgt den allokierten Bytes."
+              },
+              "why": {
+                "en": "A benchmark frees almost everything by the next iteration, so inuse_space would show a few KB. The 470 KB response is garbage after every call.",
+                "de": "Ein Benchmark gibt fast alles bis zur nächsten Iteration frei, inuse_space zeigte also ein paar KB. Die 470 KB der Antwort sind nach jedem Aufruf Müll."
+              }
+            },
+            {
+              "id": "cum",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Sort by cum: the frame that owns a subtree matters, not only the leaf that calls the allocator.",
+                "de": "Nach cum sortieren: Der Frame, dem ein Teilbaum gehört, zählt, nicht nur das Blatt, das den Allokator aufruft."
+              },
+              "why": {
+                "en": "readAllWithLimit is a leaf with flat equal to cum here (2579 MB), but json.Unmarshal only appears as a subtree. cum shows both side by side.",
+                "de": "readAllWithLimit ist hier ein Blatt mit flat gleich cum (2579 MB), json.Unmarshal erscheint aber nur als Teilbaum. cum zeigt beide nebeneinander."
+              }
+            },
+            {
+              "id": "read",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "One frame, resty.readAllWithLimit, owns 61.6 % of all allocated bytes, more than the JSON decoder (36.7 %) does.",
+                "de": "Ein Frame, resty.readAllWithLimit, besitzt 61,6 % aller allokierten Bytes, mehr als der JSON-Decoder (36,7 %)."
+              },
+              "why": {
+                "en": "Reading the body costs more memory than parsing it. A 470 KB body producing 2.5 GB over the profile run means the buffer is rebuilt and regrown every call.",
+                "de": "Das Lesen des Bodys kostet mehr Speicher als das Parsen. Ein 470-KB-Body, der über den Profillauf 2,5 GB erzeugt, heißt: Der Puffer wird bei jedem Aufruf neu gebaut und vergrößert."
+              }
+            },
+            {
+              "id": "decoder",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "The JSON decoder is the biggest allocator, so the struct shape is the first thing to fix.",
+                "de": "Der JSON-Decoder ist der größte Allokator, also ist die Struct-Form das Erste, was zu beheben ist."
+              },
+              "why": {
+                "en": "The decoder is the second block, 36.7 %. The struct shape is worth a look (another exercise measures it), but it is not the biggest share here.",
+                "de": "Der Decoder ist der zweite Block mit 36,7 %. Die Struct-Form ist einen Blick wert (eine andere Übung misst sie), sie ist hier aber nicht der größte Anteil."
+              }
+            },
+            {
+              "id": "inuse",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "Use inuse_space: it shows what the program keeps, and that is what costs memory.",
+                "de": "inuse_space nutzen: Es zeigt, was das Programm behält, und das kostet Speicher."
+              },
+              "why": {
+                "en": "inuse_space samples live memory at the last GC. The body buffers are dead before then, so the view misses the biggest allocator.",
+                "de": "inuse_space zeigt den lebenden Speicher beim letzten GC. Die Body-Puffer sind davor schon tot, die Ansicht übersieht also den größten Allokator."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "pick-frames",
+      "id": "pick",
+      "title": {
+        "en": "Pick the frame",
+        "de": "Den Frame wählen"
+      },
+      "prompt": {
+        "en": "This is the alloc_space flame graph in MB. Pick the frame whose behaviour you can change by configuring the client. The decoder frames belong to encoding/json.",
+        "de": "Das ist der alloc_space-Flame-Graph in MB. Wähle den Frame, dessen Verhalten du über die Client-Konfiguration änderst. Die Decoder-Frames gehören zu encoding/json."
+      },
+      "profile": "flame.json",
+      "levers": [
+        {
+          "id": "readall",
+          "frames": [
+            "v2-readallwithlimit"
+          ],
+          "note": {
+            "en": "With a body limit set, resty reads in 512-byte chunks and appends to a slice, without looking at Content-Length. The slice regrows again and again, and every regrowth allocates and copies.",
+            "de": "Mit gesetztem Body-Limit liest resty in 512-Byte-Stücken und hängt an einen Slice an, ohne Content-Length zu beachten. Der Slice wächst immer wieder, und jedes Wachsen allokiert und kopiert."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "frames": [
+            "encoding-json-unmarshal",
+            "v2-unmarshalc",
+            "v2-parseresponsebody",
+            "encoding-json-decodestate-unmarshal",
+            "encoding-json-decodestate-value",
+            "encoding-json-decodestate-array",
+            "encoding-json-decodestate-object"
+          ],
+          "text": {
+            "en": "This is decoding. It is 37 % of the bytes and it comes from the field layout, not from the HTTP client setting.",
+            "de": "Das ist Dekodieren. Es sind 37 % der Bytes, und sie hängen am Feld-Layout, nicht an der Einstellung des HTTP-Clients."
+          }
+        },
+        {
+          "frames": [
+            "reflect-value-setmapindex",
+            "reflect-mapassign-faststr",
+            "reflect-mapassign-faststr0"
+          ],
+          "text": {
+            "en": "Map allocations for the attributes of each user. Part of the decoder cost.",
+            "de": "Map-Allokationen für die Attributes jedes Users. Teil der Decoder-Kosten."
+          }
+        },
+        {
+          "frames": [
+            "v2-client-execute",
+            "v2-request-execute",
+            "v15-user",
+            "v15-gocloak-getusers"
+          ],
+          "text": {
+            "en": "Too broad: the whole request. Look for the single frame that allocates most below it.",
+            "de": "Zu breit: der ganze Request. Suche den einen Frame darunter, der am meisten allokiert."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2,
+      "pprofGraph": "mem.svg",
+      "pprofFile": "mem.pprof"
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the fix",
+        "de": "Den Fix wählen"
+      },
+      "prompt": {
+        "en": "gocloak limits response bodies to 100 MiB, and resty reads a limited body in small chunks. How should gocloak read the body instead?",
+        "de": "gocloak begrenzt Response-Bodies auf 100 MiB, und resty liest einen begrenzten Body in kleinen Stücken. Wie soll gocloak den Body stattdessen lesen?"
+      },
+      "choices": [
+        {
+          "id": "direct",
+          "valid": true,
+          "title": {
+            "en": "Read the body into a buffer sized from Content-Length, capped at the limit",
+            "de": "Den Body in einen Puffer lesen, dessen Größe aus Content-Length kommt und am Limit gedeckelt ist"
+          },
+          "body": {
+            "en": "The buffer is allocated once at the right size. Content-Length is trusted only up to the limit, so a server cannot make the client allocate more than the 100 MiB. gocloak keeps the same limit, gzip handling and error decoding as resty and has a unit test comparing both paths.",
+            "de": "Der Puffer wird einmal in der richtigen Größe allokiert. Content-Length wird nur bis zum Limit vertraut, ein Server kann den Client also nicht mehr als die 100 MiB allokieren lassen. gocloak behält dasselbe Limit, Gzip-Handling und Error-Decoding wie resty und prüft beide Wege in einem Unit-Test."
+          },
+          "explanation": {
+            "en": "Read the body directly with a capped, pre-sized buffer.",
+            "de": "Den Body direkt mit gedeckeltem, vorab dimensioniertem Puffer lesen."
+          }
+        },
+        {
+          "id": "unlimited",
+          "valid": false,
+          "title": {
+            "en": "Remove the body limit so resty reads with io.ReadAll",
+            "de": "Das Body-Limit entfernen, damit resty mit io.ReadAll liest"
+          },
+          "body": {
+            "en": "It removes the 512-byte path but also the protection against a response that never ends. A client library for a network service needs a limit.",
+            "de": "Das entfernt den 512-Byte-Pfad, aber auch den Schutz vor einer Antwort, die nie endet. Eine Client-Bibliothek für einen Netzwerkdienst braucht ein Limit."
+          },
+          "explanation": {
+            "en": "Drop the limit.",
+            "de": "Das Limit streichen."
+          }
+        },
+        {
+          "id": "trust",
+          "valid": false,
+          "title": {
+            "en": "Allocate make([]byte, ContentLength) without a cap",
+            "de": "make([]byte, ContentLength) ohne Deckel allokieren"
+          },
+          "body": {
+            "en": "Content-Length comes from the server. A wrong or hostile value would let the client allocate that much before reading a byte.",
+            "de": "Content-Length kommt vom Server. Ein falscher oder feindlicher Wert ließe den Client so viel allokieren, bevor er ein Byte liest."
+          },
+          "explanation": {
+            "en": "Trust Content-Length fully.",
+            "de": "Content-Length voll vertrauen."
+          }
+        },
+        {
+          "id": "pool",
+          "valid": false,
+          "title": {
+            "en": "Wrap resty's reader in a sync.Pool of buffers",
+            "de": "Den Reader von resty in einen sync.Pool aus Puffern wrappen"
+          },
+          "body": {
+            "en": "gocloak cannot reach resty's internal read loop, it is unexported. A pool also keeps large buffers alive after rare big responses.",
+            "de": "gocloak kommt an die Leseschleife von resty nicht heran, sie ist unexportiert. Ein Pool hält außerdem große Puffer nach seltenen großen Antworten am Leben."
+          },
+          "explanation": {
+            "en": "Pool the buffers.",
+            "de": "Die Puffer poolen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "optin",
+      "title": {
+        "en": "Ship it as a default?",
+        "de": "Als Standard ausliefern?"
+      },
+      "prompt": {
+        "en": "The change saves bytes and time on lists. gocloak v15.1.0 ships it as the opt-in option SetDirectBodyRead(). Which reasons for opt-in are correct?",
+        "de": "Die Änderung spart Bytes und Zeit bei Listen. gocloak v15.1.0 liefert sie als Opt-in-Option SetDirectBodyRead() aus. Welche Gründe für Opt-in stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Offline benchmark, v15.1",
+            "de": "Offline-Benchmark, v15.1"
+          },
+          "columns": [
+            "call",
+            "resty reads",
+            "SetDirectBodyRead"
+          ],
+          "rows": [
+            [
+              "GetUsers(1000) bytes",
+              "3.65 MiB",
+              "2.22 MiB (-39 %)"
+            ],
+            [
+              "GetUsers(1000) time",
+              "6.56 ms",
+              "5.14 ms (-22 %)"
+            ],
+            [
+              "GetUsers(100) bytes",
+              "357 KiB",
+              "270 KiB (-24 %)"
+            ],
+            [
+              "clients bytes",
+              "91 KiB",
+              "60 KiB (-34 %)"
+            ],
+            [
+              "token, user",
+              "",
+              "unchanged"
+            ]
+          ],
+          "source": {
+            "en": "gocloak benchmarks/PERFORMANCE.md, interleaved A/B.",
+            "de": "gocloak benchmarks/PERFORMANCE.md, abwechselnde A/B-Läufe."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "reasons",
+          "options": [
+            {
+              "id": "hooks",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "When resty does not read the body, its response middleware is skipped: OnAfterResponse hooks registered on RestyClient() do not run for these calls.",
+                "de": "Liest resty den Body nicht, wird seine Response-Middleware übersprungen: OnAfterResponse-Hooks auf RestyClient() laufen für diese Aufrufe nicht."
+              },
+              "why": {
+                "en": "Users of tracing or metrics hooks would lose data silently after an upgrade. The hooks are unexported in resty v2, so gocloak cannot call them itself.",
+                "de": "Nutzer von Tracing- oder Metrik-Hooks verlören nach einem Upgrade still Daten. Die Hooks sind in resty v2 unexportiert, gocloak kann sie also nicht selbst aufrufen."
+              }
+            },
+            {
+              "id": "debug",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "SetDebug no longer logs response bodies on the direct path.",
+                "de": "SetDebug loggt auf dem direkten Pfad keine Response-Bodies mehr."
+              },
+              "why": {
+                "en": "A behaviour change in a debugging aid is the kind of change you want to opt into.",
+                "de": "Eine Verhaltensänderung bei einer Debug-Hilfe will man bewusst einschalten."
+              }
+            },
+            {
+              "id": "small",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Small responses gain nothing: token and user calls are unchanged.",
+                "de": "Kleine Antworten gewinnen nichts: Token- und User-Aufrufe bleiben gleich."
+              },
+              "why": {
+                "en": "Only large lists pay for the 512-byte regrowth. A default would change behaviour for everybody to speed up few calls.",
+                "de": "Nur große Listen zahlen für das 512-Byte-Wachsen. Ein Default änderte das Verhalten für alle, um wenige Aufrufe zu beschleunigen."
+              }
+            },
+            {
+              "id": "slow",
+              "correct": false,
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
+              "text": {
+                "en": "The direct path is slower on small responses, so it must not be the default.",
+                "de": "Der direkte Pfad ist bei kleinen Antworten langsamer, deshalb darf er kein Default sein."
+              },
+              "why": {
+                "en": "The table says unchanged for token and user. The reason is the skipped middleware.",
+                "de": "Die Tabelle sagt für Token und User unverändert. Der Grund ist die übersprungene Middleware."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "A heap profile viewed as alloc_space shows resty.readAllWithLimit with 61.6 % of all bytes allocated by GetUsers(max=1000), more than the JSON decoder with 36.7 %. With a body limit set, resty reads in 512-byte chunks and appends, without using Content-Length. gocloak v15.1.0 offers SetDirectBodyRead(): the body is read into a buffer sized from Content-Length, trusted only up to the 100 MiB limit. That cut GetUsers(1000) from 3.65 MiB to 2.22 MiB (-39 %) and from 6.56 ms to 5.14 ms (-22 %) in an interleaved A/B benchmark. It is opt-in because resty skips OnAfterResponse hooks and SetDebug body logging when it does not read the body. The profile in this exercise was recorded with Go 1.26.2. Details in /blog/gocloak-pprof-profiling/ and /blog/gocloak-performance-final-benchmarks/.",
+        "de": "Ein Heap-Profil als alloc_space zeigt resty.readAllWithLimit mit 61,6 % aller von GetUsers(max=1000) allokierten Bytes, mehr als der JSON-Decoder mit 36,7 %. Bei gesetztem Body-Limit liest resty in 512-Byte-Stücken und hängt an, ohne Content-Length zu nutzen. gocloak v15.1.0 bietet SetDirectBodyRead(): Der Body wird in einen Puffer gelesen, dessen Größe aus Content-Length kommt und dem nur bis zum 100-MiB-Limit vertraut wird. Das senkte GetUsers(1000) von 3,65 MiB auf 2,22 MiB (-39 %) und von 6,56 ms auf 5,14 ms (-22 %) in einem abwechselnden A/B-Benchmark. Es ist Opt-in, weil resty OnAfterResponse-Hooks und das Body-Logging von SetDebug überspringt, wenn es den Body nicht liest. Das Profil in dieser Übung entstand mit Go 1.26.2. Details in /de/blog/gocloak-pprof-profiling/ und /de/blog/gocloak-performance-final-benchmarks/."
+      },
+      "chart": {
+        "title": {
+          "en": "GetUsers(1000) allocated per call (MiB)",
+          "de": "GetUsers(1000) allokiert pro Aufruf (MiB)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "resty reads the body",
+              "de": "resty liest den Body"
+            },
+            "value": 3.65,
+            "display": "3.65 MiB",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "SetDirectBodyRead",
+              "de": "SetDirectBodyRead"
+            },
+            "value": 2.22,
+            "display": "2.22 MiB",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "gocloak benchmarks/PERFORMANCE.md, v15.1 offline, interleaved A/B.",
+          "de": "gocloak benchmarks/PERFORMANCE.md, v15.1 offline, abwechselnde A/B-Läufe."
+        }
+      }
+    }
+  ]
+}
