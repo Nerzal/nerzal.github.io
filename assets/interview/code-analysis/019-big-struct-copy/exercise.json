@@ -49,8 +49,7 @@
           "id": "call",
           "line": 9,
           "acceptedLines": [
-            9,
-            20
+            9
           ],
           "note": {
             "en": "Finding 2: Score takes the record by value, so the call passes another 256-byte copy unless the compiler inlines it away.",

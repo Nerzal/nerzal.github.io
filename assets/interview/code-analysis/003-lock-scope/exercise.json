@@ -43,9 +43,7 @@
           "id": "marshal",
           "line": 29,
           "acceptedLines": [
-            29,
-            30,
-            27
+            29
           ],
           "note": {
             "en": "Finding 1: json.Marshal runs while the mutex is held. defer releases it only when the function returns.",
@@ -56,8 +54,7 @@
           "id": "single-lock",
           "line": 26,
           "acceptedLines": [
-            26,
-            17
+            26
           ],
           "note": {
             "en": "Finding 2: one mutex guards the counters of all metrics, so unrelated keys wait for each other.",

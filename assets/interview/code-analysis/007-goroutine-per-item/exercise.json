@@ -43,9 +43,7 @@
           "id": "goroutine",
           "line": 13,
           "acceptedLines": [
-            13,
-            14,
-            15
+            13
           ],
           "note": {
             "en": "Finding 1: one goroutine per item, although a CRC of 64 bytes takes far less time than starting a goroutine.",
@@ -56,8 +54,7 @@
           "id": "channel",
           "line": 11,
           "acceptedLines": [
-            11,
-            19
+            11
           ],
           "note": {
             "en": "Finding 2: every result travels through an unbuffered channel, which synchronises sender and receiver per item.",

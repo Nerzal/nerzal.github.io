@@ -362,9 +362,7 @@
           "id": "consumer",
           "line": 23,
           "acceptedLines": [
-            19,
-            23,
-            24
+            23
           ],
           "note": {
             "en": "Each consumer handles one job at a time, and process sleeps while it waits for the downstream service. With one consumer the whole pipeline moves at the speed of that wait.",

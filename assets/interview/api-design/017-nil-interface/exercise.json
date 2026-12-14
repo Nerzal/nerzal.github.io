@@ -39,8 +39,7 @@
           "id": "typed",
           "line": 13,
           "acceptedLines": [
-            13,
-            17
+            13
           ],
           "note": {
             "en": "Finding 1: err has the concrete type *QueryError. Returning it as error wraps a nil pointer in a non-nil interface.",

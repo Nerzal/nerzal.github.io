@@ -201,7 +201,6 @@
           "id": "address",
           "line": 15,
           "acceptedLines": [
-            11,
             15
           ],
           "note": {
@@ -213,7 +212,6 @@
           "id": "boxing",
           "line": 22,
           "acceptedLines": [
-            20,
             22
           ],
           "note": {
@@ -225,9 +223,8 @@
           "id": "closure",
           "line": 31,
           "acceptedLines": [
-            29,
-            30,
-            31
+            31,
+            30
           ],
           "note": {
             "en": "count is captured by the returned closure and changed in it. It has to outlive NewCounter, so it moves to the heap, and so does the closure itself: 2 allocations per call.",

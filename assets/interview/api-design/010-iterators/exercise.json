@@ -39,11 +39,7 @@
           "id": "noclose",
           "line": 24,
           "acceptedLines": [
-            24,
-            25,
-            26,
-            27,
-            28
+            24
           ],
           "note": {
             "en": "Finding 1: Next returns false at the end or on an error but never closes the cursor, so every caller must remember Close.",
