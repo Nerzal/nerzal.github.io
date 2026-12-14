@@ -1,0 +1,621 @@
+{
+  "id": "time-format",
+  "track": "code-analysis",
+  "order": 10,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What does formatting a timestamp per row cost?",
+    "de": "Was kostet es, pro Zeile einen Zeitstempel zu formatieren?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace time.Format and string concatenation in a line encoder with time.AppendFormat into a reused buffer, and see why a timestamp cache fails, with Go 1.27.4 benchmarks.",
+    "de": "Go-Interviewübung: time.Format und String-Konkatenation in einem Zeilen-Encoder durch time.AppendFormat in einen wiederverwendeten Puffer ersetzen und sehen, warum ein Zeitstempel-Cache scheitert, mit Go-1.27.4-Benchmarks."
+  },
+  "intro": {
+    "en": "The encoder writes 10,000 samples as text lines with an RFC 3339 timestamp. Find the allocations hiding in the two lines of the loop.",
+    "de": "Der Encoder schreibt 10.000 Samples als Textzeilen mit RFC-3339-Zeitstempel. Finde die Allokationen, die sich in den zwei Zeilen der Schleife verstecken."
+  },
+  "godoc": [
+    "time.Time.Format",
+    "time.Time.AppendFormat",
+    "time.Time.UTC",
+    "strconv.FormatFloat",
+    "strconv.AppendFloat",
+    "builtin.append",
+    "builtin.make"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/lines.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "format",
+          "line": 15,
+          "acceptedLines": [
+            15
+          ],
+          "note": {
+            "en": "Finding 1: Format and FormatFloat each return a new string, and the + chain builds another one.",
+            "de": "Fund 1: Format und FormatFloat liefern je einen neuen String, und die +-Kette baut noch einen weiteren."
+          }
+        },
+        {
+          "id": "convert",
+          "line": 16,
+          "acceptedLines": [
+            16
+          ],
+          "note": {
+            "en": "Finding 2: []byte(line) copies the finished line once more, only to hand it to the sink.",
+            "de": "Fund 2: []byte(line) kopiert die fertige Zeile noch einmal, nur um sie an die Senke zu übergeben."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "format",
+          "codeLine": {
+            "file": "problem/lines.go",
+            "line": 15
+          },
+          "options": [
+            {
+              "id": "four",
+              "correct": true,
+              "text": {
+                "en": "Format, FormatFloat and the + chain each allocate a string, and line 16 adds a fourth allocation.",
+                "de": "Format, FormatFloat und die +-Kette allozieren je einen String, und Zeile 16 bringt eine vierte Allokation dazu."
+              },
+              "why": {
+                "en": "Measured: 39,999 allocations for 10,000 samples, 4 per row.",
+                "de": "Gemessen: 39.999 Allokationen bei 10.000 Samples, 4 pro Zeile."
+              }
+            },
+            {
+              "id": "append",
+              "correct": true,
+              "text": {
+                "en": "AppendFormat and AppendFloat write straight into an existing byte slice.",
+                "de": "AppendFormat und AppendFloat schreiben direkt in einen vorhandenen Byte-Slice."
+              },
+              "why": {
+                "en": "Strings are then not needed at all, because the sink wants bytes anyway.",
+                "de": "Strings braucht man dann gar nicht, weil die Senke ohnehin Bytes will."
+              }
+            },
+            {
+              "id": "different",
+              "correct": false,
+              "text": {
+                "en": "AppendFormat produces different text than Format, so they cannot be swapped.",
+                "de": "AppendFormat erzeugt anderen Text als Format, man kann sie also nicht tauschen."
+              },
+              "why": {
+                "en": "Same layout, same text. The tests compare every line of the solutions with the original.",
+                "de": "Gleiches Layout, gleicher Text. Die Tests vergleichen jede Zeile der Lösungen mit dem Original."
+              }
+            },
+            {
+              "id": "concat-free",
+              "correct": false,
+              "text": {
+                "en": "The + chain is a single allocation, so only Format matters.",
+                "de": "Die +-Kette ist eine einzige Allokation, es kommt also nur auf Format an."
+              },
+              "why": {
+                "en": "Format and FormatFloat allocate before it, and line 16 after it. Together that is four allocations per row.",
+                "de": "Format und FormatFloat allozieren davor, Zeile 16 danach. Zusammen sind das vier Allokationen pro Zeile."
+              }
+            }
+          ]
+        },
+        {
+          "id": "convert",
+          "codeLine": {
+            "file": "problem/lines.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "copy",
+              "correct": true,
+              "text": {
+                "en": "Converting the string to []byte copies the whole line again.",
+                "de": "Den String in []byte zu konvertieren kopiert die ganze Zeile nochmal."
+              },
+              "why": {
+                "en": "Strings are immutable, so the conversion cannot share their memory.",
+                "de": "Strings sind unveränderlich, die Konvertierung kann ihren Speicher also nicht teilen."
+              }
+            },
+            {
+              "id": "direct",
+              "correct": true,
+              "text": {
+                "en": "If the line is built as bytes in the first place, the copy and the + chain disappear together.",
+                "de": "Wird die Zeile gleich als Bytes gebaut, verschwinden die Kopie und die +-Kette zusammen."
+              },
+              "why": {
+                "en": "That is what the Append calls do.",
+                "de": "Genau das machen die Append-Aufrufe."
+              }
+            },
+            {
+              "id": "nocopy",
+              "correct": false,
+              "text": {
+                "en": "The conversion is free, because the compiler reuses the string's memory.",
+                "de": "Die Konvertierung ist gratis, weil der Compiler den Speicher des Strings wiederverwendet."
+              },
+              "why": {
+                "en": "The language semantics require a copy of the bytes.",
+                "de": "Die Sprachsemantik verlangt eine Kopie der Bytes."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "append",
+          "valid": true,
+          "title": {
+            "en": "One reused buffer with AppendFormat and AppendFloat",
+            "de": "Ein wiederverwendeter Puffer mit AppendFormat und AppendFloat"
+          },
+          "file": "solution_append/lines.go",
+          "explanation": {
+            "en": "One allocation per call. The sink must not keep the slice.",
+            "de": "Eine Allokation pro Aufruf. Die Senke darf den Slice nicht behalten."
+          }
+        },
+        {
+          "id": "perrow",
+          "valid": true,
+          "title": {
+            "en": "A fresh []byte per row with AppendFormat",
+            "de": "Ein frisches []byte pro Zeile mit AppendFormat"
+          },
+          "file": "solution_perrow/lines.go",
+          "explanation": {
+            "en": "One allocation per row. Every line is its own slice.",
+            "de": "Eine Allokation pro Zeile. Jede Zeile ist ein eigener Slice."
+          }
+        },
+        {
+          "id": "cache",
+          "valid": false,
+          "title": {
+            "en": "Cache the formatted timestamps in a map",
+            "de": "Formatierte Zeitstempel in einer Map cachen"
+          },
+          "file": "solution_cache/lines.go",
+          "explanation": {
+            "en": "Sounds like saving work, but timestamps rarely repeat.",
+            "de": "Klingt nach gespartem Aufwand, aber Zeitstempel wiederholen sich selten."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "append": [
+          {
+            "id": "append",
+            "options": [
+              {
+                "id": "one-alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One allocation per call, 96 bytes.",
+                  "de": "Eine Allokation pro Aufruf, 96 Byte."
+                },
+                "why": {
+                  "en": "Measured: against 39,999 allocations and 1.4 MB for the original.",
+                  "de": "Gemessen: gegen 39.999 Allokationen und 1,4 MB beim Original."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about 2.4 times faster than the original.",
+                  "de": "Es ist etwa 2,4 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 0.88 ms against 2.10 ms.",
+                  "de": "Gemessen: 0,88 ms gegen 2,10 ms."
+                }
+              },
+              {
+                "id": "retain",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The sink must not keep the slice, because the next row overwrites it.",
+                  "de": "Die Senke darf den Slice nicht behalten, weil ihn die nächste Zeile überschreibt."
+                },
+                "why": {
+                  "en": "If lines must outlive the call, copy them or use the per-row variant.",
+                  "de": "Müssen Zeilen den Aufruf überleben, kopieren oder die Variante pro Zeile nehmen."
+                }
+              },
+              {
+                "id": "readable",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The code is longer and harder to read than one string expression.",
+                  "de": "Der Code ist länger und schwerer zu lesen als ein String-Ausdruck."
+                },
+                "why": {
+                  "en": "That is the price for a hot path. Comment the why and keep a test on the output.",
+                  "de": "Das ist der Preis für einen heißen Pfad. Das Warum kommentieren und einen Test auf die Ausgabe behalten."
+                }
+              },
+              {
+                "id": "layout",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "AppendFormat does not support the RFC 3339 layout.",
+                  "de": "AppendFormat unterstützt das RFC-3339-Layout nicht."
+                },
+                "why": {
+                  "en": "It takes the same layouts as Format, including time.RFC3339Nano.",
+                  "de": "Es nimmt dieselben Layouts wie Format, auch time.RFC3339Nano."
+                }
+              },
+              {
+                "id": "tz",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The output differs because AppendFormat ignores the time zone.",
+                  "de": "Die Ausgabe weicht ab, weil AppendFormat die Zeitzone ignoriert."
+                },
+                "why": {
+                  "en": "The code calls UTC() first. The tests compare all lines, they are identical.",
+                  "de": "Der Code ruft zuerst UTC() auf. Die Tests vergleichen alle Zeilen, sie sind identisch."
+                }
+              }
+            ]
+          }
+        ],
+        "perrow": [
+          {
+            "id": "perrow",
+            "options": [
+              {
+                "id": "safe",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Every line is its own slice, so the sink may keep it.",
+                  "de": "Jede Zeile ist ein eigener Slice, die Senke darf ihn also behalten."
+                },
+                "why": {
+                  "en": "That removes the retention rule of the shared buffer.",
+                  "de": "Das beseitigt die Aufbewahrungs-Regel des geteilten Puffers."
+                }
+              },
+              {
+                "id": "fewer",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Allocations drop from four per row to one.",
+                  "de": "Die Allokationen sinken von vier pro Zeile auf eine."
+                },
+                "why": {
+                  "en": "Measured: 10,000 instead of 39,999, and 0.96 MB instead of 1.4 MB.",
+                  "de": "Gemessen: 10.000 statt 39.999 und 0,96 MB statt 1,4 MB."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is about 1.6 times slower than the reused buffer.",
+                  "de": "Es ist etwa 1,6 mal langsamer als der wiederverwendete Puffer."
+                },
+                "why": {
+                  "en": "Measured: 1.39 ms against 0.88 ms. The remaining allocation per row costs that much.",
+                  "de": "Gemessen: 1,39 ms gegen 0,88 ms. Die verbleibende Allokation pro Zeile kostet genau das."
+                }
+              },
+              {
+                "id": "guess",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The capacity of 96 is a guess. A longer line triggers a regrow and one more allocation.",
+                  "de": "Die Kapazität 96 ist geraten. Eine längere Zeile löst ein Nachwachsen und eine Allokation mehr aus."
+                },
+                "why": {
+                  "en": "Size the capacity from the real maximum line length.",
+                  "de": "Die Kapazität aus der echten maximalen Zeilenlänge bestimmen."
+                }
+              },
+              {
+                "id": "nothing",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It makes no difference to the original.",
+                  "de": "Es macht keinen Unterschied zum Original."
+                },
+                "why": {
+                  "en": "Measured: 1.39 ms against 2.10 ms, and a quarter of the allocations.",
+                  "de": "Gemessen: 1,39 ms gegen 2,10 ms und ein Viertel der Allokationen."
+                }
+              },
+              {
+                "id": "no-format",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It avoids the formatting work entirely.",
+                  "de": "Es spart die Formatierungsarbeit komplett."
+                },
+                "why": {
+                  "en": "The timestamp is still formatted for every row, only into a byte slice.",
+                  "de": "Der Zeitstempel wird weiterhin für jede Zeile formatiert, nur in einen Byte-Slice."
+                }
+              }
+            ]
+          }
+        ],
+        "cache": [
+          {
+            "id": "cache",
+            "options": [
+              {
+                "id": "leak",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The map grows without limit, one entry per distinct timestamp.",
+                  "de": "Die Map wächst unbegrenzt, ein Eintrag pro verschiedenem Zeitstempel."
+                },
+                "why": {
+                  "en": "In a long-running client this is a memory leak.",
+                  "de": "In einem langlaufenden Client ist das ein Speicherleck."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "With unique timestamps it is slower than the original.",
+                  "de": "Mit eindeutigen Zeitstempeln ist es langsamer als das Original."
+                },
+                "why": {
+                  "en": "Measured: 5.13 ms against 2.10 ms, because every row pays for the format and the map insert.",
+                  "de": "Gemessen: 5,13 ms gegen 2,10 ms, weil jede Zeile Format und Map-Einfügen bezahlt."
+                }
+              },
+              {
+                "id": "race",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The package-level map is not safe for concurrent calls.",
+                  "de": "Die Map auf Paketebene ist für parallele Aufrufe nicht sicher."
+                },
+                "why": {
+                  "en": "Two goroutines writing to it end in fatal error: concurrent map writes.",
+                  "de": "Zwei Goroutinen, die hineinschreiben, enden in fatal error: concurrent map writes."
+                }
+              },
+              {
+                "id": "replay",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A benchmark that replays the same timestamps makes it look good.",
+                  "de": "Ein Benchmark, der dieselben Zeitstempel wiederholt, lässt es gut aussehen."
+                },
+                "why": {
+                  "en": "In a first run with replayed input it was faster than the original. A real stream never repeats.",
+                  "de": "In einem ersten Lauf mit wiederholter Eingabe war es schneller als das Original. Ein echter Strom wiederholt sich nie."
+                }
+              },
+              {
+                "id": "key",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "time.Time cannot be a map key.",
+                  "de": "time.Time kann kein Map-Schlüssel sein."
+                },
+                "why": {
+                  "en": "It compiles, but == also compares location and monotonic reading. The same instant in two zones is two keys.",
+                  "de": "Es kompiliert, aber == vergleicht auch Location und Monotonic-Wert. Derselbe Zeitpunkt in zwei Zonen sind zwei Schlüssel."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Reads from a map are safe, so the cache can be shared freely.",
+                  "de": "Lesen aus einer Map ist sicher, der Cache kann also frei geteilt werden."
+                },
+                "why": {
+                  "en": "The cache writes on every miss, and concurrent writes are not allowed.",
+                  "de": "Der Cache schreibt bei jedem Miss, und parallele Schreibzugriffe sind nicht erlaubt."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Two allocations come from formatting (Format, FormatFloat), one from the + chain and one from []byte(line). Writing into a byte slice with AppendFormat and AppendFloat removes all four: 2.4 times faster and one allocation per call. A fresh slice per row is a safe middle path (1.5x). A timestamp cache fails because timestamps do not repeat, it leaks and it is not concurrency-safe. Measure with realistic input, not a replay.",
+        "de": "Zwei Allokationen kommen vom Formatieren (Format, FormatFloat), eine von der +-Kette und eine von []byte(line). In einen Byte-Slice mit AppendFormat und AppendFloat zu schreiben beseitigt alle vier: 2,4 mal schneller und eine Allokation pro Aufruf. Ein frischer Slice pro Zeile ist der sichere Mittelweg (1,5x). Ein Zeitstempel-Cache scheitert, weil sich Zeitstempel nicht wiederholen, er leckt und ist nicht nebenläufigkeitssicher. Mit realistischer Eingabe messen, nicht mit einer Wiederholung."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 samples)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Samples)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Invalid: timestamp cache",
+              "de": "Nicht tragfähig: Zeitstempel-Cache"
+            },
+            "value": 5.13,
+            "display": "5.13 ms, 30,063 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 2.1,
+            "display": "2.10 ms, 1.4 MB, 39,999 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: fresh []byte per row",
+              "de": "Lösung: frisches []byte pro Zeile"
+            },
+            "value": 1.39,
+            "display": "1.39 ms (1.5x), 10,000 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: one reused buffer",
+              "de": "Lösung: ein wiederverwendeter Puffer"
+            },
+            "value": 0.88,
+            "display": "0.88 ms (2.4x), 1 alloc",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, 10,000 samples with RFC 3339 nanosecond timestamps; the cache variant gets unseen timestamps in every iteration, like a real stream. Go 1.27.4, windows/amd64, 24 threads. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 10.000 Samples mit RFC-3339-Zeitstempeln im Nanosekundenformat; die Cache-Variante bekommt in jedem Durchlauf ungesehene Zeitstempel, wie ein echter Datenstrom. Go 1.27.4, windows/amd64, 24 Threads. Absolute Zeiten schwanken mit der Last."
+        }
+      }
+    }
+  ]
+}

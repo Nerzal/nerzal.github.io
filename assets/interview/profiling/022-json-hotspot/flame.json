@@ -1,0 +1,219 @@
+{
+  "totalSeconds": 7.72,
+  "durationSeconds": 6.054,
+  "command": "pprof.StartCPUProfile around 2,000 x problem.EncodeMaps(1000 events)",
+  "frames": [
+    {
+      "id": "problem-encodemaps",
+      "name": "problem.EncodeMaps",
+      "parent": null,
+      "seconds": 5.06,
+      "own": true
+    },
+    {
+      "id": "encoding-json-marshal",
+      "name": "encoding/json.Marshal",
+      "parent": "problem-encodemaps",
+      "seconds": 4.26,
+      "own": true
+    },
+    {
+      "id": "encoding-json-v2-marshal",
+      "name": "encoding/json/v2.Marshal",
+      "parent": "encoding-json-marshal",
+      "seconds": 4.26,
+      "own": true
+    },
+    {
+      "id": "encoding-json-v2-marshalencode",
+      "name": "encoding/json/v2.marshalEncode",
+      "parent": "encoding-json-v2-marshal",
+      "seconds": 3.93,
+      "own": true
+    },
+    {
+      "id": "encoding-json-v2-makemaparshaler-func2",
+      "name": "encoding/json/v2.makeMapArshaler.func2",
+      "parent": "encoding-json-v2-marshalencode",
+      "seconds": 3.78,
+      "own": true
+    },
+    {
+      "id": "encoding-json-v2-makeinterfacearshaler-func1",
+      "name": "encoding/json/v2.makeInterfaceArshaler.func1",
+      "parent": "encoding-json-v2-makemaparshaler-func2",
+      "seconds": 2.01,
+      "own": true
+    },
+    {
+      "id": "encoding-json-v2-marshalvalueany",
+      "name": "encoding/json/v2.marshalValueAny",
+      "parent": "encoding-json-v2-makeinterfacearshaler-func1",
+      "seconds": 1.1,
+      "own": true
+    },
+    {
+      "id": "encoding-json-v2-newaddressablevalue",
+      "name": "encoding/json/v2.newAddressableValue",
+      "parent": "encoding-json-v2-makeinterfacearshaler-func1",
+      "seconds": 0.33,
+      "own": true
+    },
+    {
+      "id": "reflect-new",
+      "name": "reflect.New",
+      "parent": "encoding-json-v2-newaddressablevalue",
+      "seconds": 0.3,
+      "own": true
+    },
+    {
+      "id": "reflect-value-mapindex",
+      "name": "reflect.Value.MapIndex",
+      "parent": "encoding-json-v2-makemaparshaler-func2",
+      "seconds": 0.55,
+      "own": true
+    },
+    {
+      "id": "encoding-json-jsontext-encoder-writetoken",
+      "name": "encoding/json/jsontext.(*Encoder).WriteToken",
+      "parent": "encoding-json-v2-makemaparshaler-func2",
+      "seconds": 0.32,
+      "own": true
+    },
+    {
+      "id": "encoding-json-jsontext-encoderstate-writetoken",
+      "name": "encoding/json/jsontext.(*encoderState).WriteToken",
+      "parent": "encoding-json-jsontext-encoder-writetoken",
+      "seconds": 0.31,
+      "own": true
+    },
+    {
+      "id": "runtime-mapassign-faststr",
+      "name": "runtime.mapassign_faststr",
+      "parent": "problem-encodemaps",
+      "seconds": 0.42,
+      "own": false
+    },
+    {
+      "id": "runtime-bgsweep",
+      "name": "runtime.bgsweep",
+      "parent": null,
+      "seconds": 1.21,
+      "own": false
+    },
+    {
+      "id": "runtime-freesomewbufs",
+      "name": "runtime.freeSomeWbufs",
+      "parent": "runtime-bgsweep",
+      "seconds": 0.39,
+      "own": false
+    },
+    {
+      "id": "runtime-freedeadspanspmcs",
+      "name": "runtime.freeDeadSpanSPMCs",
+      "parent": "runtime-bgsweep",
+      "seconds": 0.36,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker",
+      "name": "runtime.gcBgMarkWorker",
+      "parent": null,
+      "seconds": 0.59,
+      "own": false
+    },
+    {
+      "id": "runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": "runtime-gcbgmarkworker",
+      "seconds": 0.54,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-func2",
+      "name": "runtime.gcBgMarkWorker.func2",
+      "parent": "runtime-systemstack",
+      "seconds": 0.54,
+      "own": false
+    },
+    {
+      "id": "runtime-gcdrainmarkworkerdedicated",
+      "name": "runtime.gcDrainMarkWorkerDedicated",
+      "parent": "runtime-gcbgmarkworker-func2",
+      "seconds": 0.47,
+      "own": false
+    },
+    {
+      "id": "runtime-gcdrain",
+      "name": "runtime.gcDrain",
+      "parent": "runtime-gcdrainmarkworkerdedicated",
+      "seconds": 0.47,
+      "own": false
+    },
+    {
+      "id": "runtime-scanobject",
+      "name": "runtime.scanObject",
+      "parent": "runtime-gcdrain",
+      "seconds": 0.32,
+      "own": false
+    },
+    {
+      "id": "runtime-systemstack-2",
+      "name": "runtime.systemstack",
+      "parent": null,
+      "seconds": 0.51,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "runtime.unlock2",
+      "flat": "0.50s",
+      "flatPercent": "6.5%",
+      "cum": "0.58s",
+      "cumPercent": "7.5%"
+    },
+    {
+      "name": "runtime.lock2",
+      "flat": "0.47s",
+      "flatPercent": "6.1%",
+      "cum": "0.68s",
+      "cumPercent": "8.8%"
+    },
+    {
+      "name": "runtime.preemptM",
+      "flat": "0.26s",
+      "flatPercent": "3.4%",
+      "cum": "0.26s",
+      "cumPercent": "3.4%"
+    },
+    {
+      "name": "encoding/json/internal/jsonwire.AppendQuote",
+      "flat": "0.20s",
+      "flatPercent": "2.6%",
+      "cum": "0.22s",
+      "cumPercent": "2.8%"
+    },
+    {
+      "name": "runtime.memmove",
+      "flat": "0.20s",
+      "flatPercent": "2.6%",
+      "cum": "0.20s",
+      "cumPercent": "2.6%"
+    },
+    {
+      "name": "internal/runtime/maps.memHashAES",
+      "flat": "0.17s",
+      "flatPercent": "2.2%",
+      "cum": "0.17s",
+      "cumPercent": "2.2%"
+    },
+    {
+      "name": "encoding/json.Marshal",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "4.26s",
+      "cumPercent": "55.2%"
+    }
+  ]
+}

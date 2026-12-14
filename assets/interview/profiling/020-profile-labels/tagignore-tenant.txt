@@ -1,0 +1,11 @@
+File: 020-profile-labels.test.exe
+Type: cpu
+Duration: 3.36s, Total samples = 3.31s (98.38%)
+Active filters:
+   tagignore=tenant=.*
+Showing nodes accounting for 0.35s, 10.57% of 3.31s total
+Showing top 3 nodes out of 30
+      flat  flat%   sum%        cum   cum%
+     0.31s  9.37%  9.37%      0.31s  9.37%  nerzal.github.io/interview/profiling/020-profile-labels/problem.spin
+     0.04s  1.21% 10.57%      0.04s  1.21%  runtime.cgocall
+         0     0% 10.57%      0.01s   0.3%  internal/syscall/windows.Module32Next

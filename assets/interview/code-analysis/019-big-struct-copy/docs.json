@@ -1,0 +1,8 @@
+{
+  "len": {
+    "title": "len (builtin)",
+    "signature": "func len(v Type) int",
+    "text": "The len built-in function returns the length of v, according to its type:\n\n  - Array: the number of elements in v.\n  - Pointer to array: the number of elements in *v (even if v is nil).\n  - Slice, or map: the number of elements in v; if v is nil, len(v) is zero.\n  - String: the number of bytes in v.\n  - Channel: the number of elements queued (unread) in the channel buffer;\n    if v is nil, len(v) is zero.",
+    "url": "https://pkg.go.dev/builtin#len"
+  }
+}

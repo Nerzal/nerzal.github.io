@@ -1,0 +1,564 @@
+{
+  "id": "slice-ownership",
+  "track": "api-design",
+  "order": 16,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Who owns the slice your method returns?",
+    "de": "Wem gehört der Slice, den deine Methode zurückgibt?"
+  },
+  "description": {
+    "en": "Go interview exercise: stop a registry from sharing its internal slice and map with callers, and compare cloning, an iterator and a documented read-only contract with tests that prove the corruption.",
+    "de": "Go-Interviewübung: verhindern, dass eine Registry ihren internen Slice und ihre Map mit Aufrufern teilt, und Clonen, Iterator und dokumentierten Nur-Lese-Vertrag mit Tests vergleichen, die die Beschädigung belegen."
+  },
+  "intro": {
+    "en": "A registry hands out the list of database hosts and their labels. Review who can change what, then fix it for callers that already exist.",
+    "de": "Eine Registry gibt die Liste der Datenbank-Hosts und ihre Labels heraus. Prüfe, wer was ändern kann, und korrigiere es für Aufrufer, die schon existieren."
+  },
+  "godoc": [
+    "slices.Clone",
+    "sort.Strings"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line where the registry shares its internal state with a caller. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, in der die Registry ihren internen Zustand mit einem Aufrufer teilt. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/registry.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "hosts",
+          "line": 20,
+          "acceptedLines": [
+            20
+          ],
+          "note": {
+            "en": "Finding 1: Hosts returns the internal slice. Writing to an element, or sorting it, changes the registry.",
+            "de": "Fund 1: Hosts gibt den internen Slice zurück. Ein Schreiben in ein Element oder Sortieren ändert die Registry."
+          }
+        },
+        {
+          "id": "labels",
+          "line": 26,
+          "acceptedLines": [
+            26
+          ],
+          "note": {
+            "en": "Finding 2: Labels returns the internal map. Any caller can add or delete entries.",
+            "de": "Fund 2: Labels gibt die interne Map zurück. Jeder Aufrufer kann Einträge hinzufügen oder löschen."
+          }
+        },
+        {
+          "id": "input",
+          "line": 14,
+          "acceptedLines": [
+            14
+          ],
+          "note": {
+            "en": "Finding 3: The constructor stores the caller's slice and map, so the caller keeps a handle to the registry's storage.",
+            "de": "Fund 3: Der Konstruktor speichert Slice und Map des Aufrufers, der Aufrufer behält also ein Handle auf den Speicher der Registry."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "hosts",
+          "codeLine": {
+            "file": "problem/registry.go",
+            "line": 20
+          },
+          "options": [
+            {
+              "id": "alias",
+              "correct": true,
+              "text": {
+                "en": "A slice is a header with a pointer. Returning it hands out the backing array.",
+                "de": "Ein Slice ist ein Header mit einem Zeiger. Ihn zurückzugeben gibt das Backing-Array heraus."
+              },
+              "why": {
+                "en": "TestProblemCallerCorruptsInternalState writes registry.Hosts()[0] = \"evil\" and reads it back.",
+                "de": "TestProblemCallerCorruptsInternalState schreibt registry.Hosts()[0] = \"evil\" und liest es zurück."
+              }
+            },
+            {
+              "id": "lock",
+              "correct": true,
+              "text": {
+                "en": "The mutex protects only the moment of the return. After that, callers read and write the slice with no lock at all.",
+                "de": "Der Mutex schützt nur den Moment des Returns. Danach lesen und schreiben Aufrufer den Slice ganz ohne Lock."
+              },
+              "why": {
+                "en": "A reader ranging over the result while another goroutine calls a mutating method is a data race.",
+                "de": "Ein Leser, der über das Ergebnis iteriert, während eine andere Goroutine eine ändernde Methode aufruft, ist ein Data Race."
+              }
+            },
+            {
+              "id": "immutable",
+              "correct": false,
+              "text": {
+                "en": "Strings are immutable, so a []string cannot be corrupted.",
+                "de": "Strings sind unveränderlich, also kann ein []string nicht beschädigt werden."
+              },
+              "why": {
+                "en": "The strings cannot change, but the slice elements can be replaced, reordered and truncated.",
+                "de": "Die Strings ändern sich nicht, aber die Slice-Elemente lassen sich ersetzen, umsortieren und kürzen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "labels",
+          "codeLine": {
+            "file": "problem/registry.go",
+            "line": 26
+          },
+          "options": [
+            {
+              "id": "map",
+              "correct": true,
+              "text": {
+                "en": "A map is a reference too, so every caller shares the same table.",
+                "de": "Auch eine Map ist eine Referenz, alle Aufrufer teilen sich dieselbe Tabelle."
+              },
+              "why": {
+                "en": "Concurrent writes to a map from two goroutines can even crash the program with \"fatal error: concurrent map writes\".",
+                "de": "Gleichzeitige Schreibzugriffe zweier Goroutinen auf eine Map können das Programm sogar mit \"fatal error: concurrent map writes\" beenden."
+              }
+            },
+            {
+              "id": "delete",
+              "correct": true,
+              "text": {
+                "en": "A caller that deletes a key removes it for everyone.",
+                "de": "Ein Aufrufer, der einen Schlüssel löscht, entfernt ihn für alle."
+              },
+              "why": {
+                "en": "The invariant the registry keeps is gone, and no method of the registry ran.",
+                "de": "Die Invariante der Registry ist weg, und keine ihrer Methoden ist gelaufen."
+              }
+            },
+            {
+              "id": "copy",
+              "correct": false,
+              "text": {
+                "en": "Returning a map is free, copying would be too slow to consider.",
+                "de": "Eine Map zurückzugeben ist kostenlos, Kopieren wäre zu langsam, um es zu erwägen."
+              },
+              "why": {
+                "en": "A copy of a short host list costs microseconds. Measure before assuming, and note that the call usually sits next to a network round trip.",
+                "de": "Eine Kopie einer kurzen Hostliste kostet Mikrosekunden. Miss, bevor du es annimmst, und beachte, dass der Aufruf meist neben einem Netzwerkaufruf steht."
+              }
+            }
+          ]
+        },
+        {
+          "id": "input",
+          "codeLine": {
+            "file": "problem/registry.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "ctor",
+              "correct": true,
+              "text": {
+                "en": "The input slice and map must be copied on the way in, otherwise the caller can still change the registry through its own variable.",
+                "de": "Eingabe-Slice und -Map müssen beim Hineinreichen kopiert werden, sonst kann der Aufrufer die Registry weiter über seine eigene Variable ändern."
+              },
+              "why": {
+                "en": "The test changes hosts[1] after construction and sees the registry change.",
+                "de": "Der Test ändert hosts[1] nach dem Bau und sieht, dass sich die Registry ändert."
+              }
+            },
+            {
+              "id": "both",
+              "correct": true,
+              "text": {
+                "en": "Defensive copies are needed in both directions: on the way in and on the way out.",
+                "de": "Defensive Kopien braucht man in beide Richtungen: beim Hineinreichen und beim Herausgeben."
+              },
+              "why": {
+                "en": "Fixing only the getters leaves the constructor as the second hole.",
+                "de": "Wer nur die Getter repariert, lässt den Konstruktor als zweites Loch."
+              }
+            },
+            {
+              "id": "trust",
+              "correct": false,
+              "text": {
+                "en": "The caller created the slice, so the registry may assume nobody else holds it.",
+                "de": "Der Aufrufer hat den Slice erzeugt, die Registry darf also annehmen, dass ihn sonst niemand hält."
+              },
+              "why": {
+                "en": "The caller usually keeps using its slice, for example to reuse the buffer for the next call.",
+                "de": "Der Aufrufer nutzt seinen Slice meist weiter, etwa um den Puffer für den nächsten Aufruf wiederzuverwenden."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Existing callers sort the slice they get and write into the map they get. Which fix stops them from damaging the registry without breaking their code?",
+        "de": "Bestehende Aufrufer sortieren den erhaltenen Slice und schreiben in die erhaltene Map. Welche Korrektur schützt die Registry, ohne ihren Code zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "clone",
+          "valid": true,
+          "title": {
+            "en": "Copy at the boundary with slices.Clone and maps.Clone",
+            "de": "An der Grenze mit slices.Clone und maps.Clone kopieren"
+          },
+          "file": "solution_clone/registry.go",
+          "explanation": {
+            "en": "NewRegistry, Hosts and Labels clone. The signatures do not change, so sort.Strings(r.Hosts()) and writing into the map keep compiling. Tests: writes through every returned value and through the original arguments leave the registry intact.",
+            "de": "NewRegistry, Hosts und Labels klonen. Die Signaturen ändern sich nicht, sort.Strings(r.Hosts()) und Schreiben in die Map kompilieren weiter. Tests: Schreibzugriffe über jeden zurückgegebenen Wert und über die Originalargumente lassen die Registry intakt."
+          }
+        },
+        {
+          "id": "iter",
+          "valid": false,
+          "title": {
+            "en": "Return iter.Seq and iter.Seq2 over a snapshot",
+            "de": "iter.Seq und iter.Seq2 über einen Snapshot zurückgeben"
+          },
+          "file": "solution_iter/registry.go",
+          "explanation": {
+            "en": "Callers can no longer write into the registry, but Hosts() []string became iter.Seq[string]. The old consumer sorts the result and no longer compiles, so this is a breaking change for v1 users.",
+            "de": "Aufrufer können nicht mehr in die Registry schreiben, aber aus Hosts() []string wurde iter.Seq[string]. Der alte Aufrufer sortiert das Ergebnis und kompiliert nicht mehr, das ist für v1-Nutzer ein Breaking Change."
+          }
+        },
+        {
+          "id": "docs",
+          "valid": false,
+          "title": {
+            "en": "Document that the result is read-only",
+            "de": "Dokumentieren, dass das Ergebnis nur gelesen werden darf"
+          },
+          "file": "solution_docs/registry.go",
+          "explanation": {
+            "en": "Nothing changes in the code. The doc comments say not to modify the slice and map, but the compiler cannot check it and the existing callers already do exactly that.",
+            "de": "Am Code ändert sich nichts. Die Doc-Kommentare sagen, dass man Slice und Map nicht verändern soll, aber der Compiler prüft das nicht, und die bestehenden Aufrufer tun genau das."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "clone": [
+          {
+            "id": "clone",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Types and signatures stay the same, so no caller breaks.",
+                  "de": "Typen und Signaturen bleiben gleich, kein Aufrufer bricht."
+                },
+                "why": {
+                  "en": "compat test: the sorting, map-writing consumer still compiles against the cloning solution.",
+                  "de": "Compat-Test: Der sortierende, Map-schreibende Aufrufer kompiliert weiter gegen die Clone-Lösung."
+                }
+              },
+              {
+                "id": "builtin",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "slices.Clone and maps.Clone are in the standard library since Go 1.21.",
+                  "de": "slices.Clone und maps.Clone gehören seit Go 1.21 zur Standardbibliothek."
+                },
+                "why": {
+                  "en": "Before that, append([]string(nil), s...) was the usual idiom.",
+                  "de": "Davor war append([]string(nil), s...) das übliche Idiom."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Every call allocates and copies. A hot loop that calls Hosts() per request pays for it.",
+                  "de": "Jeder Aufruf alloziert und kopiert. Eine Hot-Loop, die pro Request Hosts() ruft, zahlt dafür."
+                },
+                "why": {
+                  "en": "Callers who only read can cache the result, or you add an iterator next to the clone for them.",
+                  "de": "Aufrufer, die nur lesen, können das Ergebnis cachen, oder du ergänzt neben dem Clone einen Iterator."
+                }
+              },
+              {
+                "id": "shallow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The clone is shallow. For []*Host or []Host with slice fields, callers still reach shared inner data.",
+                  "de": "Der Clone ist flach. Bei []*Host oder []Host mit Slice-Feldern erreichen Aufrufer weiter geteilte innere Daten."
+                },
+                "why": {
+                  "en": "slices.Clone documents that the elements are copied by assignment, not deep-copied.",
+                  "de": "slices.Clone dokumentiert, dass die Elemente per Zuweisung kopiert werden, nicht tief."
+                }
+              },
+              {
+                "id": "nilsafe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "slices.Clone turns a nil slice into an empty non-nil one.",
+                  "de": "slices.Clone macht aus einem nil-Slice einen leeren Slice ungleich nil."
+                },
+                "why": {
+                  "en": "Clone preserves nilness: a nil input gives a nil result. Check the docs before relying on the opposite.",
+                  "de": "Clone erhält nil: Eine nil-Eingabe ergibt ein nil-Ergebnis. Lies die Doku, bevor du dich auf das Gegenteil verlässt."
+                }
+              }
+            ]
+          }
+        ],
+        "iter": [
+          {
+            "id": "iter",
+            "options": [
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "sort.Strings(r.Hosts()) stops compiling, because the result is no longer a slice.",
+                  "de": "sort.Strings(r.Hosts()) kompiliert nicht mehr, weil das Ergebnis kein Slice mehr ist."
+                },
+                "why": {
+                  "en": "TestIteratorVersionBreaksOldCallers type-checks the old consumer against it.",
+                  "de": "TestIteratorVersionBreaksOldCallers prüft den alten Aufrufer per Typcheck dagegen."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers cannot write into the registry, because they never see its storage.",
+                  "de": "Aufrufer können nicht in die Registry schreiben, weil sie ihren Speicher nie sehen."
+                },
+                "why": {
+                  "en": "The snapshot is taken under the lock, so iteration is race-free.",
+                  "de": "Der Snapshot entsteht unter dem Lock, die Iteration ist also frei von Races."
+                }
+              },
+              {
+                "id": "v2",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is a good design for a new major version or a new method such as All.",
+                  "de": "Es ist ein gutes Design für eine neue Major-Version oder eine neue Methode wie All."
+                },
+                "why": {
+                  "en": "Adding All() iter.Seq[string] next to a cloning Hosts() gives both without breaking anyone.",
+                  "de": "All() iter.Seq[string] neben einem klonenden Hosts() ergänzt beides, ohne jemanden zu brechen."
+                }
+              },
+              {
+                "id": "snapshot",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The snapshot still copies, so the allocation cost is not avoided.",
+                  "de": "Der Snapshot kopiert trotzdem, die Allokationskosten entfallen also nicht."
+                },
+                "why": {
+                  "en": "Without the copy the iterator would have to hold the lock while the caller's loop body runs.",
+                  "de": "Ohne Kopie müsste der Iterator den Lock halten, während der Schleifenrumpf des Aufrufers läuft."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "An iterator over the internal slice without a copy is the safe and free option.",
+                  "de": "Ein Iterator über den internen Slice ohne Kopie ist die sichere und kostenlose Option."
+                },
+                "why": {
+                  "en": "Unlocked iteration races with writers, and holding the lock during the loop invites deadlocks.",
+                  "de": "Iteration ohne Lock hat Races mit Schreibern, und den Lock während der Schleife zu halten lädt zu Deadlocks ein."
+                }
+              }
+            ]
+          }
+        ],
+        "docs": [
+          {
+            "id": "docs",
+            "options": [
+              {
+                "id": "unchecked",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The compiler cannot check \"do not modify\", so the first caller who sorts the slice corrupts it.",
+                  "de": "Der Compiler kann \"do not modify\" nicht prüfen, der erste Aufrufer, der den Slice sortiert, beschädigt ihn."
+                },
+                "why": {
+                  "en": "The existing v1 callers do exactly that, so they are broken the moment you ship the new comment.",
+                  "de": "Die bestehenden v1-Aufrufer tun genau das, sie sind also mit dem neuen Kommentar sofort kaputt."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It costs nothing at run time and is common for hot paths, as in bytes.Buffer.Bytes.",
+                  "de": "Es kostet zur Laufzeit nichts und ist für Hot Paths üblich, wie bei bytes.Buffer.Bytes."
+                },
+                "why": {
+                  "en": "bytes.Buffer.Bytes documents that the slice is valid only until the next buffer modification.",
+                  "de": "bytes.Buffer.Bytes dokumentiert, dass der Slice nur bis zur nächsten Änderung des Buffers gültig ist."
+                }
+              },
+              {
+                "id": "race",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Readers and a concurrent writer of the registry still race.",
+                  "de": "Leser und ein gleichzeitiger Schreiber der Registry haben weiter ein Race."
+                },
+                "why": {
+                  "en": "The lock is released before the caller uses the slice.",
+                  "de": "Der Lock ist freigegeben, bevor der Aufrufer den Slice benutzt."
+                }
+              },
+              {
+                "id": "doc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The contract is at least written down where go doc shows it.",
+                  "de": "Der Vertrag steht wenigstens dort, wo go doc ihn zeigt."
+                },
+                "why": {
+                  "en": "That is the minimum for a performance-critical getter, not a fix for this exercise.",
+                  "de": "Das ist das Minimum für einen performancekritischen Getter, keine Lösung für diese Übung."
+                }
+              },
+              {
+                "id": "enough",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Documented behaviour makes the old callers' code correct.",
+                  "de": "Dokumentiertes Verhalten macht den Code der alten Aufrufer korrekt."
+                },
+                "why": {
+                  "en": "Callers wrote their code against the old behaviour. Changing the contract afterwards does not change what they do.",
+                  "de": "Aufrufer haben ihren Code gegen das alte Verhalten geschrieben. Den Vertrag nachträglich zu ändern, ändert nicht, was sie tun."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "A returned slice or map is a reference to the owner's storage. I would clone at both boundaries with slices.Clone and maps.Clone: in the constructor so the caller's later writes do not leak in, and in the getters so callers cannot write into the registry. That keeps the signatures and old callers compile. An iterator over a snapshot is the better API for a new major version, and a documented read-only result is only acceptable for measured hot paths. My test writes through every returned value and every original argument and checks that the registry is unchanged. Cloning is shallow, so I check the element type for inner references.",
+        "de": "Ein zurückgegebener Slice oder eine Map ist eine Referenz auf den Speicher des Besitzers. Ich würde an beiden Grenzen mit slices.Clone und maps.Clone klonen: im Konstruktor, damit spätere Schreibzugriffe des Aufrufers nicht hineinwirken, und in den Gettern, damit Aufrufer nicht in die Registry schreiben können. So bleiben die Signaturen erhalten und alte Aufrufer kompilieren. Ein Iterator über einen Snapshot ist die bessere API für eine neue Major-Version, und ein dokumentiertes Nur-Lese-Ergebnis ist nur für gemessene Hot Paths akzeptabel. Mein Test schreibt über jeden zurückgegebenen Wert und jedes Originalargument und prüft, dass die Registry unverändert bleibt. Clonen ist flach, deshalb prüfe ich den Elementtyp auf innere Referenzen."
+      }
+    }
+  ]
+}

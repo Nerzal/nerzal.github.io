@@ -1,0 +1,8 @@
+{
+  "Copy": {
+    "title": "io.Copy",
+    "signature": "func Copy(dst Writer, src Reader) (written int64, err error)",
+    "text": "Copy copies from src to dst until either EOF is reached on src or an error occurs. It returns the number of bytes copied and the first error encountered while copying, if any.\n\nA successful Copy returns err == nil, not err == EOF. Because Copy is defined to read from src until EOF, it does not treat an EOF from Read as an error to be reported.",
+    "url": "https://pkg.go.dev/io#Copy"
+  }
+}

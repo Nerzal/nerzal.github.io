@@ -1,0 +1,14 @@
+{
+  "Loop": {
+    "title": "testing.(*B).Loop",
+    "signature": "func (b *B) Loop() bool",
+    "text": "Loop returns true as long as the benchmark should continue running.\n\nA typical benchmark is structured like:",
+    "url": "https://pkg.go.dev/testing#B.Loop"
+  },
+  "ReportAllocs": {
+    "title": "testing.(*B).ReportAllocs",
+    "signature": "func (b *B) ReportAllocs()",
+    "text": "ReportAllocs enables malloc statistics for this benchmark. It is equivalent to setting -test.benchmem, but it only affects the benchmark function that calls ReportAllocs.",
+    "url": "https://pkg.go.dev/testing#B.ReportAllocs"
+  }
+}

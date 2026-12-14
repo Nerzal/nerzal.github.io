@@ -1,0 +1,619 @@
+{
+  "id": "lock-scope",
+  "track": "code-analysis",
+  "order": 3,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does this counter not scale with more cores?",
+    "de": "Warum skaliert dieser Zähler nicht mit mehr Kernen?"
+  },
+  "description": {
+    "en": "Go interview exercise: find the mutex that is held during JSON encoding in a concurrent counter, and compare narrower locks, sharding and sync.RWMutex with b.RunParallel numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: den Mutex finden, der in einem nebenläufigen Zähler während der JSON-Kodierung gehalten wird, und engere Locks, Sharding und sync.RWMutex mit b.RunParallel-Zahlen aus Go 1.27.4 vergleichen."
+  },
+  "intro": {
+    "en": "Record is called from many goroutines at once. Find what keeps them waiting for each other.",
+    "de": "Record wird von vielen Goroutinen gleichzeitig aufgerufen. Finde, was sie aufeinander warten lässt."
+  },
+  "godoc": [
+    "encoding/json.Marshal",
+    "sync.Mutex.Lock",
+    "sync.Mutex.Unlock",
+    "sync.RWMutex",
+    "hash/maphash.MakeSeed",
+    "hash/maphash.String"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/counter.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "marshal",
+          "line": 29,
+          "acceptedLines": [
+            29,
+            30,
+            27
+          ],
+          "note": {
+            "en": "Finding 1: json.Marshal runs while the mutex is held. defer releases it only when the function returns.",
+            "de": "Fund 1: json.Marshal läuft, während der Mutex gehalten wird. defer gibt ihn erst beim Rücksprung frei."
+          }
+        },
+        {
+          "id": "single-lock",
+          "line": 26,
+          "acceptedLines": [
+            26,
+            17
+          ],
+          "note": {
+            "en": "Finding 2: one mutex guards the counters of all metrics, so unrelated keys wait for each other.",
+            "de": "Fund 2: Ein Mutex schützt die Zähler aller Metriken, unabhängige Schlüssel warten also aufeinander."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "marshal",
+          "codeLine": {
+            "file": "problem/counter.go",
+            "line": 29
+          },
+          "options": [
+            {
+              "id": "serial",
+              "correct": true,
+              "text": {
+                "en": "Serialisation happens inside the critical section, so callers wait for each other's JSON encoding, even for different keys.",
+                "de": "Die Serialisierung läuft im kritischen Abschnitt, Aufrufer warten also auf die JSON-Kodierung der anderen, auch bei verschiedenen Schlüsseln."
+              },
+              "why": {
+                "en": "Only the increment needs the lock. The entry struct is a copy and can be encoded without it.",
+                "de": "Nur das Inkrementieren braucht den Lock. Das entry-Struct ist eine Kopie und lässt sich ohne ihn kodieren."
+              }
+            },
+            {
+              "id": "defer-late",
+              "correct": true,
+              "text": {
+                "en": "defer keeps the lock until the function returns, which is after the encoding.",
+                "de": "defer hält den Lock bis zum Rücksprung der Funktion, also bis nach der Kodierung."
+              },
+              "why": {
+                "en": "That is convenient, but it makes the critical section as long as the whole function.",
+                "de": "Das ist bequem, macht den kritischen Abschnitt aber so lang wie die ganze Funktion."
+              }
+            },
+            {
+              "id": "reads-map",
+              "correct": false,
+              "text": {
+                "en": "json.Marshal needs the lock because it reads the map.",
+                "de": "json.Marshal braucht den Lock, weil es die Map liest."
+              },
+              "why": {
+                "en": "The count is read while the argument is built. Marshal only sees the entry struct, never the map.",
+                "de": "Der Zähler wird beim Bau des Arguments gelesen. Marshal sieht nur das entry-Struct, nie die Map."
+              }
+            },
+            {
+              "id": "defer-slow",
+              "correct": false,
+              "text": {
+                "en": "The real cost is that defer itself is slow.",
+                "de": "Die eigentlichen Kosten sind, dass defer selbst langsam ist."
+              },
+              "why": {
+                "en": "Since Go 1.14 most defers are open-coded and cheap. What hurts is how late the unlock happens.",
+                "de": "Seit Go 1.14 sind die meisten defers open-coded und billig. Weh tut, wie spät entsperrt wird."
+              }
+            }
+          ]
+        },
+        {
+          "id": "single-lock",
+          "codeLine": {
+            "file": "problem/counter.go",
+            "line": 26
+          },
+          "options": [
+            {
+              "id": "one-queue",
+              "correct": true,
+              "text": {
+                "en": "Every call, for any key, takes the same mutex, so 24 cores take turns.",
+                "de": "Jeder Aufruf nimmt für jeden Schlüssel denselben Mutex, 24 Kerne kommen also nacheinander dran."
+              },
+              "why": {
+                "en": "The 64 metric names do not conflict with each other. Only the shared map forces one lock.",
+                "de": "Die 64 Metriknamen kollidieren nicht miteinander. Nur die gemeinsame Map erzwingt einen Lock."
+              }
+            },
+            {
+              "id": "parking",
+              "correct": true,
+              "text": {
+                "en": "Under contention waiting goroutines spin briefly and then park, and waking them adds latency on top.",
+                "de": "Unter Contention drehen wartende Goroutinen kurz und werden dann geparkt, das Aufwecken kostet zusätzlich Latenz."
+              },
+              "why": {
+                "en": "That is why a contended mutex can cost more than the work it protects.",
+                "de": "Deshalb kann ein umkämpfter Mutex mehr kosten als die Arbeit, die er schützt."
+              }
+            },
+            {
+              "id": "no-lock",
+              "correct": false,
+              "text": {
+                "en": "Different keys never conflict, so the map needs no lock for them.",
+                "de": "Verschiedene Schlüssel kollidieren nie, also braucht die Map für sie keinen Lock."
+              },
+              "why": {
+                "en": "A map is not safe for concurrent writes, whatever the keys are. The runtime aborts with fatal error: concurrent map writes.",
+                "de": "Eine Map ist unabhängig von den Schlüsseln nicht für parallele Schreibzugriffe sicher. Die Runtime bricht mit fatal error: concurrent map writes ab."
+              }
+            },
+            {
+              "id": "spinlock",
+              "correct": false,
+              "text": {
+                "en": "sync.Mutex is a spinlock, so waiting goroutines burn CPU until they get in.",
+                "de": "sync.Mutex ist ein Spinlock, wartende Goroutinen verbrennen also CPU, bis sie dran sind."
+              },
+              "why": {
+                "en": "It spins only a few rounds, then the goroutine parks. That is exactly where the wake-up latency comes from.",
+                "de": "Er dreht nur wenige Runden, dann wird die Goroutine geparkt. Genau daher kommt die Aufweck-Latenz."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "narrow",
+          "valid": true,
+          "title": {
+            "en": "Lock only around the increment, encode afterwards",
+            "de": "Lock nur um das Inkrementieren, danach kodieren"
+          },
+          "file": "solution_narrow/counter.go",
+          "explanation": {
+            "en": "Moves json.Marshal out of the lock. Still one mutex for all keys.",
+            "de": "Holt json.Marshal aus dem Lock. Weiterhin ein Mutex für alle Schlüssel."
+          }
+        },
+        {
+          "id": "shards",
+          "valid": true,
+          "title": {
+            "en": "16 shards with their own mutex and map",
+            "de": "16 Shards mit eigenem Mutex und eigener Map"
+          },
+          "file": "solution_shards/counter.go",
+          "explanation": {
+            "en": "Encodes outside the lock and splits the contention over 16 independent locks.",
+            "de": "Kodiert außerhalb des Locks und verteilt die Contention auf 16 unabhängige Locks."
+          }
+        },
+        {
+          "id": "rwmutex",
+          "valid": false,
+          "title": {
+            "en": "Switch to sync.RWMutex",
+            "de": "Auf sync.RWMutex umstellen"
+          },
+          "file": "solution_rwmutex/counter.go",
+          "explanation": {
+            "en": "Reads as a fix for contention, but every call is a write.",
+            "de": "Wirkt wie ein Fix für Contention, aber jeder Aufruf schreibt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "narrow": [
+          {
+            "id": "narrow",
+            "options": [
+              {
+                "id": "short",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The critical section shrinks to a map update, and the encoding runs in parallel on all cores.",
+                  "de": "Der kritische Abschnitt schrumpft auf ein Map-Update, die Kodierung läuft parallel auf allen Kernen."
+                },
+                "why": {
+                  "en": "Measured: 525 ns/op instead of 613 ns/op.",
+                  "de": "Gemessen: 525 ns/op statt 613 ns/op."
+                }
+              },
+              {
+                "id": "unique",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Each caller still gets its own count.",
+                  "de": "Jeder Aufrufer bekommt weiterhin seinen eigenen Zählerstand."
+                },
+                "why": {
+                  "en": "The count is copied under the lock. The test with 8 goroutines x 1,000 calls sees 8,000 distinct lines.",
+                  "de": "Der Zählerstand wird unter dem Lock kopiert. Der Test mit 8 Goroutinen x 1.000 Aufrufen sieht 8.000 verschiedene Zeilen."
+                }
+              },
+              {
+                "id": "small-gain",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The gain is small because all callers still queue on one mutex.",
+                  "de": "Der Gewinn ist klein, weil alle Aufrufer weiter an einem Mutex anstehen."
+                },
+                "why": {
+                  "en": "Only 14% in this benchmark. The contention now sits on the one remaining lock.",
+                  "de": "In diesem Benchmark nur 14 %. Die Contention sitzt jetzt am einen verbleibenden Lock."
+                }
+              },
+              {
+                "id": "panic",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Without defer, a panic between Lock and Unlock leaves the mutex locked.",
+                  "de": "Ohne defer bleibt der Mutex bei einem panic zwischen Lock und Unlock gesperrt."
+                },
+                "why": {
+                  "en": "Nothing here can panic, but the pattern needs care when the locked block grows.",
+                  "de": "Hier kann nichts panicken, aber das Muster braucht Sorgfalt, wenn der gesperrte Block wächst."
+                }
+              },
+              {
+                "id": "race",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Using count after Unlock is a data race.",
+                  "de": "count nach Unlock zu benutzen ist ein Data Race."
+                },
+                "why": {
+                  "en": "count is a local copy. Only the map is shared.",
+                  "de": "count ist eine lokale Kopie. Geteilt wird nur die Map."
+                }
+              },
+              {
+                "id": "linear",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It now scales linearly with the number of cores.",
+                  "de": "Es skaliert jetzt linear mit der Zahl der Kerne."
+                },
+                "why": {
+                  "en": "Measured: sharding reaches 235 ns/op, this variant stays at 525 ns/op.",
+                  "de": "Gemessen: Sharding erreicht 235 ns/op, diese Variante bleibt bei 525 ns/op."
+                }
+              }
+            ]
+          }
+        ],
+        "shards": [
+          {
+            "id": "shards",
+            "options": [
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Different keys rarely compete for the same lock any more.",
+                  "de": "Verschiedene Schlüssel konkurrieren kaum noch um denselben Lock."
+                },
+                "why": {
+                  "en": "Measured: 235 ns/op instead of 613 ns/op, 2.6 times faster.",
+                  "de": "Gemessen: 235 ns/op statt 613 ns/op, 2,6 mal schneller."
+                }
+              },
+              {
+                "id": "exact",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Counts stay exact, because each key lives in exactly one shard.",
+                  "de": "Die Zähler bleiben exakt, weil jeder Schlüssel in genau einem Shard liegt."
+                },
+                "why": {
+                  "en": "The concurrent test sees 8,000 distinct counts for one key.",
+                  "de": "Der Parallel-Test sieht 8.000 verschiedene Zählerstände für einen Schlüssel."
+                }
+              },
+              {
+                "id": "hot-key",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "One very hot key still lands on a single shard and contends there.",
+                  "de": "Ein sehr heißer Schlüssel landet weiter in einem einzigen Shard und konkurriert dort."
+                },
+                "why": {
+                  "en": "Sharding spreads keys, not calls. A single hot key needs atomics or per-core counters.",
+                  "de": "Sharding verteilt Schlüssel, nicht Aufrufe. Ein einzelner heißer Schlüssel braucht Atomics oder Zähler pro Kern."
+                }
+              },
+              {
+                "id": "snapshot",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "There is no consistent snapshot of all keys without locking every shard.",
+                  "de": "Ohne alle Shards zu sperren gibt es keinen konsistenten Schnappschuss aller Schlüssel."
+                },
+                "why": {
+                  "en": "Reading shard by shard can show counts from slightly different moments.",
+                  "de": "Shard für Shard zu lesen kann Zählerstände aus leicht verschiedenen Momenten zeigen."
+                }
+              },
+              {
+                "id": "seed",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "maphash uses a random seed, so the shard of a key changes from process to process.",
+                  "de": "maphash nutzt einen zufälligen Seed, der Shard eines Schlüssels ändert sich also von Prozess zu Prozess."
+                },
+                "why": {
+                  "en": "Harmless for correctness, but do not rely on a key's shard in tests.",
+                  "de": "Für die Korrektheit harmlos, aber in Tests sollte man sich nicht auf den Shard eines Schlüssels verlassen."
+                }
+              },
+              {
+                "id": "hash-cost",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The hash costs more than the lock contention it removes.",
+                  "de": "Der Hash kostet mehr als die Contention, die er beseitigt."
+                },
+                "why": {
+                  "en": "The benchmark says otherwise: 235 ns/op against 525 ns/op for the single narrow lock.",
+                  "de": "Der Benchmark sagt etwas anderes: 235 ns/op gegen 525 ns/op beim einzelnen engen Lock."
+                }
+              }
+            ]
+          }
+        ],
+        "rwmutex": [
+          {
+            "id": "rwmutex",
+            "options": [
+              {
+                "id": "only-writes",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every Record call writes, so only Lock is used and RLock never.",
+                  "de": "Jeder Record-Aufruf schreibt, es wird also nur Lock benutzt und nie RLock."
+                },
+                "why": {
+                  "en": "sync.RWMutex pays off when reads clearly dominate. Here there are none.",
+                  "de": "sync.RWMutex lohnt sich, wenn Lesen klar überwiegt. Hier gibt es keine Leser."
+                }
+              },
+              {
+                "id": "no-gain",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is no faster than the plain mutex.",
+                  "de": "Er ist nicht schneller als der einfache Mutex."
+                },
+                "why": {
+                  "en": "Measured: 660 ns/op against 613 ns/op for the original.",
+                  "de": "Gemessen: 660 ns/op gegen 613 ns/op beim Original."
+                }
+              },
+              {
+                "id": "still-marshal",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "json.Marshal still runs inside the lock.",
+                  "de": "json.Marshal läuft weiterhin im Lock."
+                },
+                "why": {
+                  "en": "Changing the lock type does not change what happens while it is held.",
+                  "de": "Den Lock-Typ zu ändern ändert nichts daran, was passiert, solange er gehalten wird."
+                }
+              },
+              {
+                "id": "readers",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Readers can encode in parallel, so the JSON work is spread over all cores.",
+                  "de": "Leser können parallel kodieren, die JSON-Arbeit verteilt sich also auf alle Kerne."
+                },
+                "why": {
+                  "en": "Record is a writer, and writers get exclusive access. There is no reader here.",
+                  "de": "Record ist ein Schreiber, und Schreiber bekommen exklusiven Zugriff. Einen Leser gibt es hier nicht."
+                }
+              },
+              {
+                "id": "unsafe",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "RWMutex is not safe when several goroutines write.",
+                  "de": "RWMutex ist nicht sicher, wenn mehrere Goroutinen schreiben."
+                },
+                "why": {
+                  "en": "Lock gives writers exclusive access. The code is correct, it is just not faster.",
+                  "de": "Lock gibt Schreibern exklusiven Zugriff. Der Code ist korrekt, nur nicht schneller."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "The mutex is held across json.Marshal and one lock guards all keys. Shorten the critical section first, but measure: here it only gains 14%, because all callers still queue on one lock. Sharding by key removes most of the contention (2.6x). sync.RWMutex does not help when every call writes. Check such changes with b.RunParallel, because a sequential benchmark hides contention.",
+        "de": "Der Mutex wird über json.Marshal gehalten, und ein Lock schützt alle Schlüssel. Zuerst den kritischen Abschnitt verkürzen, aber messen: Hier bringt das nur 14 %, weil alle Aufrufer weiter an einem Lock anstehen. Sharding nach Schlüssel beseitigt den Großteil der Contention (2,6x). sync.RWMutex hilft nicht, wenn jeder Aufruf schreibt. Solche Änderungen mit b.RunParallel prüfen, denn ein sequenzieller Benchmark versteckt Contention."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per Record call under contention (median of 3 runs, 24 threads)",
+          "de": "Laufzeit pro Record-Aufruf unter Contention (Median aus 3 Läufen, 24 Threads)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Invalid: RWMutex",
+              "de": "Nicht tragfähig: RWMutex"
+            },
+            "value": 660,
+            "display": "660 ns",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 613,
+            "display": "613 ns, 384 B, 4 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: narrow lock",
+              "de": "Lösung: enger Lock"
+            },
+            "value": 525,
+            "display": "525 ns (1.2x)",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: 16 shards",
+              "de": "Lösung: 16 Shards"
+            },
+            "value": 235,
+            "display": "235 ns (2.6x)",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, b.RunParallel with 64 metric names, Go 1.27.4, windows/amd64, 24 threads. ns/op is wall time per Record call across all goroutines. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, b.RunParallel mit 64 Metriknamen, Go 1.27.4, windows/amd64, 24 Threads. ns/op ist die Wandzeit pro Record-Aufruf über alle Goroutinen. Absolute Zeiten schwanken mit der Last."
+        }
+      }
+    }
+  ]
+}

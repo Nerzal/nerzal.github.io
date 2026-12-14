@@ -1,0 +1,601 @@
+{
+  "id": "readall-lines",
+  "track": "code-analysis",
+  "order": 16,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does counting log lines need the whole file in memory?",
+    "de": "Warum braucht das Zählen von Log-Zeilen die ganze Datei im Speicher?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace io.ReadAll plus strings.Split with a streaming reader to count matching lines, and learn the bufio.Scanner line limit with numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: io.ReadAll plus strings.Split durch einen streamenden Reader zum Zählen passender Zeilen ersetzen und das Zeilenlimit von bufio.Scanner kennenlernen, mit Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "The function counts the lines that start with ERROR in a 6.6 MB log read from an io.Reader. Find the lines that hold the whole input in memory.",
+    "de": "Die Funktion zählt in einem 6,6 MB großen Log aus einem io.Reader die Zeilen, die mit ERROR beginnen. Finde die Zeilen, die die ganze Eingabe im Speicher halten."
+  },
+  "godoc": [
+    "io.ReadAll",
+    "strings.Split",
+    "bufio.NewScanner",
+    "bufio.Scanner.Buffer",
+    "bufio.Scanner.Err",
+    "bufio.Reader.ReadLine",
+    "bytes.HasPrefix"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/errors.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "readall",
+          "line": 9,
+          "acceptedLines": [
+            9
+          ],
+          "note": {
+            "en": "Finding 1: io.ReadAll buffers the entire input and grows its buffer while reading.",
+            "de": "Fund 1: io.ReadAll puffert die gesamte Eingabe und vergrößert dabei seinen Puffer."
+          }
+        },
+        {
+          "id": "split",
+          "line": 14,
+          "acceptedLines": [
+            14
+          ],
+          "note": {
+            "en": "Finding 2: string(data) copies the input once more and strings.Split builds a slice of all lines.",
+            "de": "Fund 2: string(data) kopiert die Eingabe noch einmal und strings.Split baut einen Slice aller Zeilen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "readall",
+          "codeLine": {
+            "file": "problem/errors.go",
+            "line": 9
+          },
+          "options": [
+            {
+              "id": "whole",
+              "correct": true,
+              "text": {
+                "en": "The whole 6.6 MB is held at once, and the buffer is regrown on the way.",
+                "de": "Die vollen 6,6 MB liegen gleichzeitig im Speicher, und der Puffer wird unterwegs vergrößert."
+              },
+              "why": {
+                "en": "Measured: 23.5 MB allocated per call for a 6.6 MB input.",
+                "de": "Gemessen: 23,5 MB pro Aufruf allokiert bei 6,6 MB Eingabe."
+              }
+            },
+            {
+              "id": "scale",
+              "correct": true,
+              "text": {
+                "en": "Memory use grows with the input size, so a 2 GB log needs well over 2 GB.",
+                "de": "Der Speicherbedarf wächst mit der Eingabegröße, ein 2-GB-Log braucht also deutlich mehr als 2 GB."
+              },
+              "why": {
+                "en": "A streaming reader needs memory for one line, not for the file.",
+                "de": "Ein streamender Reader braucht Speicher für eine Zeile, nicht für die Datei."
+              }
+            },
+            {
+              "id": "slow",
+              "correct": false,
+              "text": {
+                "en": "io.ReadAll is slow because it reads byte by byte.",
+                "de": "io.ReadAll ist langsam, weil es Byte für Byte liest."
+              },
+              "why": {
+                "en": "It reads in large chunks. The cost is the memory, not the read calls.",
+                "de": "Es liest in großen Blöcken. Die Kosten liegen im Speicher, nicht in den Lesezugriffen."
+              }
+            },
+            {
+              "id": "err",
+              "correct": false,
+              "text": {
+                "en": "The error of io.ReadAll can be ignored for a bytes.Reader.",
+                "de": "Den Fehler von io.ReadAll kann man bei einem bytes.Reader ignorieren."
+              },
+              "why": {
+                "en": "The function takes any io.Reader. Real sources such as files and sockets do fail.",
+                "de": "Die Funktion nimmt jeden io.Reader. Echte Quellen wie Dateien und Sockets schlagen durchaus fehl."
+              }
+            }
+          ]
+        },
+        {
+          "id": "split",
+          "codeLine": {
+            "file": "problem/errors.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "copy",
+              "correct": true,
+              "text": {
+                "en": "string(data) copies all bytes, and strings.Split allocates a slice with one string header per line.",
+                "de": "string(data) kopiert alle Bytes, und strings.Split alloziert einen Slice mit einem String-Header pro Zeile."
+              },
+              "why": {
+                "en": "100,000 lines mean a slice of 100,000 headers on top of the two copies.",
+                "de": "100.000 Zeilen bedeuten einen Slice mit 100.000 Headern zusätzlich zu den zwei Kopien."
+              }
+            },
+            {
+              "id": "lines",
+              "correct": true,
+              "text": {
+                "en": "Only the lines starting with ERROR matter, but all lines are materialized first.",
+                "de": "Nur die Zeilen mit ERROR sind wichtig, aber zuerst werden alle Zeilen angelegt."
+              },
+              "why": {
+                "en": "A scan that checks each line and moves on never needs the others.",
+                "de": "Ein Scan, der jede Zeile prüft und weitergeht, braucht die anderen nie."
+              }
+            },
+            {
+              "id": "empty",
+              "correct": false,
+              "text": {
+                "en": "strings.Split drops the empty last element after a final newline.",
+                "de": "strings.Split verwirft das leere letzte Element nach einem Zeilenumbruch am Ende."
+              },
+              "why": {
+                "en": "It keeps it, which is why the last line is empty. It is harmless for the prefix check, but not a saving.",
+                "de": "Es behält es, darum ist die letzte Zeile leer. Für die Präfix-Prüfung ist das harmlos, aber keine Ersparnis."
+              }
+            },
+            {
+              "id": "hasprefix",
+              "correct": false,
+              "text": {
+                "en": "strings.HasPrefix allocates a new string for every line.",
+                "de": "strings.HasPrefix alloziert für jede Zeile einen neuen String."
+              },
+              "why": {
+                "en": "It compares bytes and allocates nothing.",
+                "de": "Es vergleicht Bytes und alloziert nichts."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "scanner",
+          "valid": true,
+          "title": {
+            "en": "bufio.Scanner with a raised line limit and the Err check",
+            "de": "bufio.Scanner mit höherem Zeilenlimit und Err-Prüfung"
+          },
+          "file": "solution_scanner/errors.go",
+          "explanation": {
+            "en": "Streams line by line, reuses its buffer and reports ErrTooLong instead of hiding it.",
+            "de": "Streamt Zeile für Zeile, nutzt seinen Puffer wieder und meldet ErrTooLong, statt ihn zu verstecken."
+          }
+        },
+        {
+          "id": "reader",
+          "valid": true,
+          "title": {
+            "en": "bufio.Reader.ReadLine, no length limit to configure",
+            "de": "bufio.Reader.ReadLine, kein Längenlimit einzustellen"
+          },
+          "file": "solution_reader/errors.go",
+          "explanation": {
+            "en": "Handles lines of any length by returning fragments. Slightly more code, no hidden limit.",
+            "de": "Verarbeitet Zeilen beliebiger Länge, indem es Fragmente liefert. Etwas mehr Code, kein verstecktes Limit."
+          }
+        },
+        {
+          "id": "unchecked",
+          "valid": false,
+          "title": {
+            "en": "bufio.Scanner with defaults, Err not checked",
+            "de": "bufio.Scanner mit Standardwerten, Err nicht geprüft"
+          },
+          "file": "solution_unchecked/errors.go",
+          "explanation": {
+            "en": "Fast, but a line over 64 KiB stops the scan and the count silently ends too low.",
+            "de": "Schnell, aber eine Zeile über 64 KiB beendet den Scan, und die Zählung endet still zu niedrig."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "scanner": [
+          {
+            "id": "scanner",
+            "options": [
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Memory no longer depends on the input size.",
+                  "de": "Der Speicher hängt nicht mehr von der Eingabegröße ab."
+                },
+                "why": {
+                  "en": "Measured: 65.6 KB per call instead of 23.5 MB, 2 allocations. Most of it is the initial 64 KiB buffer.",
+                  "de": "Gemessen: 65,6 KB pro Aufruf statt 23,5 MB, 2 Allokationen. Den Großteil macht der anfängliche 64-KiB-Puffer aus."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about 2.7 times faster.",
+                  "de": "Es ist etwa 2,7 mal schneller."
+                },
+                "why": {
+                  "en": "Measured: 1.09 ms against 2.91 ms.",
+                  "de": "Gemessen: 1,09 ms gegen 2,91 ms."
+                }
+              },
+              {
+                "id": "limit",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A line longer than the maximum (1 MiB here) still fails.",
+                  "de": "Eine Zeile über dem Maximum (hier 1 MiB) schlägt trotzdem fehl."
+                },
+                "why": {
+                  "en": "The function then returns bufio.ErrTooLong. Pick the maximum by what your input allows and handle the error.",
+                  "de": "Die Funktion liefert dann bufio.ErrTooLong. Wähle das Maximum nach dem, was deine Eingabe erlaubt, und behandle den Fehler."
+                }
+              },
+              {
+                "id": "bytes",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "scanner.Bytes() avoids a string copy per line.",
+                  "de": "scanner.Bytes() spart die String-Kopie pro Zeile."
+                },
+                "why": {
+                  "en": "The slice is valid only until the next Scan. Copy it if you keep the line.",
+                  "de": "Der Slice gilt nur bis zum nächsten Scan. Kopiere ihn, wenn du die Zeile behältst."
+                }
+              },
+              {
+                "id": "ordering",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The count may differ from the original because Scan splits on \\r\\n differently.",
+                  "de": "Die Zählung kann vom Original abweichen, weil Scan \\r\\n anders trennt."
+                },
+                "why": {
+                  "en": "ScanLines strips a trailing \\r, which does not touch the ERROR prefix. The test shows equal counts.",
+                  "de": "ScanLines entfernt ein folgendes \\r, was das Präfix ERROR nicht berührt. Der Test zeigt gleiche Zahlen."
+                }
+              },
+              {
+                "id": "goroutine",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is safe to share one Scanner between goroutines.",
+                  "de": "Ein Scanner lässt sich sicher zwischen Goroutinen teilen."
+                },
+                "why": {
+                  "en": "A Scanner keeps internal state and is not safe for concurrent use.",
+                  "de": "Ein Scanner hat internen Zustand und ist nicht für nebenläufige Nutzung gedacht."
+                }
+              }
+            ]
+          }
+        ],
+        "reader": [
+          {
+            "id": "reader",
+            "options": [
+              {
+                "id": "nolimit",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No maximum line length to choose.",
+                  "de": "Keine maximale Zeilenlänge zu wählen."
+                },
+                "why": {
+                  "en": "ReadLine returns long lines in fragments. The code tracks that only the first fragment starts a line.",
+                  "de": "ReadLine liefert lange Zeilen in Fragmenten. Der Code merkt sich, dass nur das erste Fragment eine Zeile beginnt."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Memory stays at one 4 KiB buffer.",
+                  "de": "Der Speicher bleibt bei einem 4-KiB-Puffer."
+                },
+                "why": {
+                  "en": "Measured: 4,144 B and 2 allocations per call.",
+                  "de": "Gemessen: 4.144 B und 2 Allokationen pro Aufruf."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is as fast as the scanner, within noise.",
+                  "de": "Es ist so schnell wie der Scanner, im Rauschen."
+                },
+                "why": {
+                  "en": "Measured: 0.95 ms against 1.09 ms.",
+                  "de": "Gemessen: 0,95 ms gegen 1,09 ms."
+                }
+              },
+              {
+                "id": "complex",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The fragment handling is easy to get wrong.",
+                  "de": "Die Fragment-Behandlung ist leicht falsch zu machen."
+                },
+                "why": {
+                  "en": "Forgetting the atLineStart flag would count the continuation of a long ERROR line twice. The doc of ReadLine recommends Scanner or ReadBytes for most callers.",
+                  "de": "Wer das Flag atLineStart vergisst, zählt die Fortsetzung einer langen ERROR-Zeile doppelt. Die Doku von ReadLine empfiehlt für die meisten Fälle Scanner oder ReadBytes."
+                }
+              },
+              {
+                "id": "copy",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The fragment must be copied before the next call, so the code allocates per line.",
+                  "de": "Das Fragment muss vor dem nächsten Aufruf kopiert werden, der Code alloziert also pro Zeile."
+                },
+                "why": {
+                  "en": "Here the fragment is only compared, so nothing is copied. Measured: 2 allocations in total.",
+                  "de": "Hier wird das Fragment nur verglichen, es wird nichts kopiert. Gemessen: insgesamt 2 Allokationen."
+                }
+              }
+            ]
+          }
+        ],
+        "unchecked": [
+          {
+            "id": "unchecked",
+            "options": [
+              {
+                "id": "silent",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A line over 64 KiB stops the scan and the program reports a count that is too low.",
+                  "de": "Eine Zeile über 64 KiB beendet den Scan, und das Programm meldet eine zu niedrige Zahl."
+                },
+                "why": {
+                  "en": "The test feeds a 100,000 byte line between two ERROR lines and gets 1 instead of 2.",
+                  "de": "Der Test füttert eine Zeile mit 100.000 Byte zwischen zwei ERROR-Zeilen und bekommt 1 statt 2."
+                }
+              },
+              {
+                "id": "err",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "scanner.Err() holds the reason, and the code never asks.",
+                  "de": "scanner.Err() kennt den Grund, und der Code fragt nie."
+                },
+                "why": {
+                  "en": "Scan returns false on both end of input and error. Err tells them apart.",
+                  "de": "Scan liefert false bei Eingabeende und bei Fehler. Err unterscheidet beides."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It looks like a clean win in the benchmark.",
+                  "de": "Es sieht im Benchmark nach einem sauberen Gewinn aus."
+                },
+                "why": {
+                  "en": "Measured: 1.01 ms and 4,144 B. Normal logs never hit the limit, so only a test with a long line reveals the bug.",
+                  "de": "Gemessen: 1,01 ms und 4.144 B. Normale Logs erreichen das Limit nie, nur ein Test mit langer Zeile deckt den Fehler auf."
+                }
+              },
+              {
+                "id": "buffer",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Scanner.Buffer would raise the limit, but must be called before the first Scan.",
+                  "de": "Scanner.Buffer würde das Limit anheben, muss aber vor dem ersten Scan aufgerufen werden."
+                },
+                "why": {
+                  "en": "That is what solution_scanner does with a 1 MiB maximum.",
+                  "de": "Das macht solution_scanner mit 1 MiB als Maximum."
+                }
+              },
+              {
+                "id": "truncate",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A long line is cut to 64 KiB and the rest is scanned as a new line.",
+                  "de": "Eine lange Zeile wird bei 64 KiB abgeschnitten und der Rest als neue Zeile gescannt."
+                },
+                "why": {
+                  "en": "The Scanner stops completely with ErrTooLong. Later lines are never seen.",
+                  "de": "Der Scanner bricht mit ErrTooLong ganz ab. Spätere Zeilen werden nie gesehen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Stream the input instead of loading it: bufio.Scanner (or bufio.Reader) reads line by line with constant memory. Know the Scanner limit of 64 KiB per line by default, raise it with Scanner.Buffer if needed, and always check Scanner.Err, because Scan returns false for errors as well as for the end. Compare byte slices with bytes.HasPrefix to avoid a string per line.",
+        "de": "Streame die Eingabe, statt sie zu laden: bufio.Scanner (oder bufio.Reader) liest zeilenweise mit konstantem Speicher. Kenne das Standardlimit des Scanners von 64 KiB pro Zeile, hebe es bei Bedarf mit Scanner.Buffer an und prüfe immer Scanner.Err, denn Scan liefert false bei Fehlern genauso wie am Ende. Vergleiche Byte-Slices mit bytes.HasPrefix, um pro Zeile keinen String anzulegen."
+      },
+      "chart": {
+        "title": {
+          "en": "Memory per call (median of 3 runs, 100,000 lines, 6.6 MB)",
+          "de": "Speicher pro Aufruf (Median aus 3 Läufen, 100.000 Zeilen, 6,6 MB)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original: ReadAll + Split",
+              "de": "Original: ReadAll + Split"
+            },
+            "value": 23.47,
+            "display": "23.5 MB, 2.91 ms, 32 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: Scanner, Buffer 1 MiB, Err checked",
+              "de": "Lösung: Scanner, Buffer 1 MiB, Err geprüft"
+            },
+            "value": 0.0656,
+            "display": "65.6 KB (358x less), 1.09 ms, 2 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: bufio.Reader.ReadLine",
+              "de": "Lösung: bufio.Reader.ReadLine"
+            },
+            "value": 0.0041,
+            "display": "4.1 KB (5,700x less), 0.95 ms, 2 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Invalid: Scanner, Err ignored",
+              "de": "Nicht tragfähig: Scanner, Err ignoriert"
+            },
+            "value": 0.0041,
+            "display": "4.1 KB, 1.01 ms, count too low for long lines",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 100,000 log lines (6.6 MB) from a bytes.Reader. Values in MB. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 100.000 Log-Zeilen (6,6 MB) aus einem bytes.Reader. Werte in MB. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

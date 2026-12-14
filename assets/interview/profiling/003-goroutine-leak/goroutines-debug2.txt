@@ -1,0 +1,149 @@
+goroutine 15 [running]:
+runtime/pprof.writeGoroutineStacks({0x7ff672b7eeb8, 0x28fec3f82038})
+	runtime/pprof/pprof.go:816 +0x69
+runtime/pprof.writeGoroutine({0x7ff672b7eeb8?, 0x28fec3f82038?}, 0x7ff6727f9a75?)
+	runtime/pprof/pprof.go:779 +0x25
+runtime/pprof.(*Profile).WriteTo(0x7ff6729b01ee?, {0x7ff672b7eeb8?, 0x28fec3f82038?}, 0x1b6?)
+	runtime/pprof/pprof.go:405 +0x149
+nerzal.github.io/interview/profiling/003-goroutine-leak_test.writeProfile(0x28fec3e58600, {0x7ff6729b4720, 0x15}, 0x2)
+	nerzal.github.io/interview/profiling/003-goroutine-leak/leak_test.go:64 +0x12d
+nerzal.github.io/interview/profiling/003-goroutine-leak_test.TestFetchLeaks(0x28fec3e58600)
+	nerzal.github.io/interview/profiling/003-goroutine-leak/leak_test.go:47 +0x107
+testing.tRunner(0x28fec3e58600, 0x7ff672b80160)
+	testing/testing.go:2195 +0xc3
+created by testing.(*T).Run in goroutine 1
+	testing/testing.go:2260 +0x4b4
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0x28fec3e58200, {0x7ff6729b1b94?, 0x28fec3efbaa8?}, 0x7ff672b80160)
+	testing/testing.go:2268 +0x4d2
+testing.runTests.func1(0x28fec3e58200)
+	testing/testing.go:2744 +0x37
+testing.tRunner(0x28fec3e58200, 0x28fec3efbbc8)
+	testing/testing.go:2195 +0xc3
+testing.runTests({0x7ff6729b6951, 0x1a}, {0x7ff6729be75c, 0x37}, 0x28fec3e60138, {0x7ff672b9e980, 0x2, 0x2}, {0xc2c03232cbd8ad3c, 0x8bb2c97001, ...})
+	testing/testing.go:2742 +0x505
+testing.(*M).Run(0x28fec3f121e0)
+	testing/testing.go:2602 +0x6af
+main.main()
+	_testmain.go:50 +0x9b
+
+goroutine 57 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 56 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 33 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 55 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 32 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 54 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 31 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 53 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 30 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 52 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 29 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 51 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 50 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 28 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 16 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 27 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 38 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 39 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 40 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7
+
+goroutine 41 [chan send]:
+nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1()
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15 +0x69
+created by nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch in goroutine 15
+	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:14 +0xa7

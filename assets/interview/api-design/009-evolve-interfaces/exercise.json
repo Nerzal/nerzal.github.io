@@ -1,0 +1,580 @@
+{
+  "id": "evolve-interfaces",
+  "track": "api-design",
+  "order": 9,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you add a method to an interface your users implement?",
+    "de": "Wie ergänzt du eine Methode an einem Interface, das deine Nutzer implementieren?"
+  },
+  "description": {
+    "en": "Go interview exercise: add batch reads to an exported interface that users implement, using an optional interface and type assertion, and prove with compiled consumer code which alternatives break.",
+    "de": "Go-Interviewübung: Batch-Reads an einem exportierten Interface ergänzen, das Nutzer implementieren, per optionalem Interface und Type Assertion, und mit kompiliertem Consumer-Code belegen, welche Alternativen brechen."
+  },
+  "intro": {
+    "en": "Sync is slow because it reads one key per round trip. Backends could offer a batch read, but users have written their own Store implementations. Add it without breaking them.",
+    "de": "Sync ist langsam, weil es pro Key einen Roundtrip liest. Backends könnten einen Batch-Read anbieten, aber Nutzer haben eigene Store-Implementierungen geschrieben. Ergänze ihn, ohne sie zu brechen."
+  },
+  "godoc": [
+    "io.Copy"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes this API hard to evolve or slow. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die diese API schwer weiterentwickelbar oder langsam macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/store.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "iface",
+          "line": 4,
+          "acceptedLines": [
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "note": {
+            "en": "Finding 1: an exported interface that users implement. Its method set is frozen for the lifetime of v1.",
+            "de": "Fund 1: Ein exportiertes Interface, das Nutzer implementieren. Sein Methodenset ist für die Lebensdauer von v1 eingefroren."
+          }
+        },
+        {
+          "id": "loop",
+          "line": 12,
+          "acceptedLines": [
+            11,
+            12
+          ],
+          "note": {
+            "en": "Finding 2: one Get call, and for a remote backend one round trip, per key.",
+            "de": "Fund 2: Ein Get-Aufruf pro Key und bei einem entfernten Backend ein Roundtrip pro Key."
+          }
+        },
+        {
+          "id": "wide",
+          "line": 10,
+          "acceptedLines": [
+            10
+          ],
+          "note": {
+            "en": "Finding 3: src is only read and dst only written, yet both parameters demand the full Store.",
+            "de": "Fund 3: src wird nur gelesen und dst nur geschrieben, trotzdem verlangen beide Parameter das volle Store."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "iface",
+          "codeLine": {
+            "file": "problem/store.go",
+            "line": 4
+          },
+          "options": [
+            {
+              "id": "break",
+              "correct": true,
+              "text": {
+                "en": "Adding GetMany to Store breaks every type that implemented Store, including test fakes in downstream code.",
+                "de": "GetMany zu Store hinzuzufügen bricht jeden Typ, der Store implementiert hat, auch Test-Fakes in nachgelagertem Code."
+              },
+              "why": {
+                "en": "\"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility): \"Directly adding to an interface is a breaking change\".",
+                "de": "\"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility): \"Directly adding to an interface is a breaking change\"."
+              }
+            },
+            {
+              "id": "silent",
+              "correct": true,
+              "text": {
+                "en": "The break is invisible in your own repository: only the compile of someone else's code fails.",
+                "de": "Der Bruch ist in deinem eigenen Repository unsichtbar: Nur das Kompilieren fremden Codes scheitert."
+              },
+              "why": {
+                "en": "That is why a compat test with sample consumer code is worth having.",
+                "de": "Deshalb lohnt sich ein Compat-Test mit Beispiel-Consumer-Code."
+              }
+            },
+            {
+              "id": "sealed",
+              "correct": true,
+              "text": {
+                "en": "If users should not implement the interface at all, an unexported method seals it and you can add methods later.",
+                "de": "Wenn Nutzer das Interface gar nicht implementieren sollen, versiegelt eine unexportierte Methode es, und du kannst später Methoden ergänzen."
+              },
+              "why": {
+                "en": "The compatibility blog names this as a tip. It is too late for Store, which users already implement.",
+                "de": "Der Compatibility-Blog nennt es als Tipp. Für Store ist es zu spät, Nutzer implementieren es bereits."
+              }
+            },
+            {
+              "id": "ok",
+              "correct": false,
+              "text": {
+                "en": "Adding a method is fine in a minor release if the release notes mention it.",
+                "de": "Eine Methode in einem Minor-Release zu ergänzen ist in Ordnung, wenn die Release Notes es erwähnen."
+              },
+              "why": {
+                "en": "Release notes do not make downstream builds compile. Breaking changes need a new major version.",
+                "de": "Release Notes lassen fremde Builds nicht kompilieren. Breaking Changes brauchen eine neue Major-Version."
+              }
+            }
+          ]
+        },
+        {
+          "id": "loop",
+          "codeLine": {
+            "file": "problem/store.go",
+            "line": 12
+          },
+          "options": [
+            {
+              "id": "trips",
+              "correct": true,
+              "text": {
+                "en": "N keys cost N round trips, so latency grows linearly even when the backend could serve all keys at once.",
+                "de": "N Keys kosten N Roundtrips, die Latenz wächst also linear, auch wenn das Backend alle Keys auf einmal liefern könnte."
+              },
+              "why": {
+                "en": "A batch call is the usual fix, as with SQL IN lists or multi-get commands.",
+                "de": "Ein Batch-Aufruf ist die übliche Lösung, wie bei SQL-IN-Listen oder Multi-Get-Befehlen."
+              }
+            },
+            {
+              "id": "optional",
+              "correct": true,
+              "text": {
+                "en": "The batch call should be optional: backends that cannot batch must keep working.",
+                "de": "Der Batch-Aufruf soll optional sein: Backends, die nicht bündeln können, müssen weiter funktionieren."
+              },
+              "why": {
+                "en": "The standard library does this with io.WriterTo: io.Copy uses src.WriteTo when src implements it.",
+                "de": "Die Standardbibliothek macht das mit io.WriterTo: io.Copy nutzt src.WriteTo, wenn src es implementiert."
+              }
+            },
+            {
+              "id": "goroutines",
+              "correct": false,
+              "text": {
+                "en": "Reading the keys in parallel goroutines solves it without any API change.",
+                "de": "Die Keys in parallelen Goroutinen zu lesen löst es ohne API-Änderung."
+              },
+              "why": {
+                "en": "It hides the cost behind unbounded concurrency, may overload the backend and changes ordering and error semantics.",
+                "de": "Es versteckt die Kosten hinter unbegrenzter Nebenläufigkeit, kann das Backend überlasten und ändert Reihenfolge und Fehlersemantik."
+              }
+            }
+          ]
+        },
+        {
+          "id": "wide",
+          "codeLine": {
+            "file": "problem/store.go",
+            "line": 10
+          },
+          "options": [
+            {
+              "id": "narrow",
+              "correct": true,
+              "text": {
+                "en": "A function should ask only for the behaviour it uses: src needs reading, dst needs writing.",
+                "de": "Eine Funktion soll nur das Verhalten verlangen, das sie nutzt: src muss lesbar, dst muss schreibbar sein."
+              },
+              "why": {
+                "en": "Narrower parameter types accept more implementations and are easier to fake.",
+                "de": "Engere Parametertypen akzeptieren mehr Implementierungen und lassen sich leichter faken."
+              }
+            },
+            {
+              "id": "compat",
+              "correct": true,
+              "text": {
+                "en": "Narrowing a parameter type later is compatible, because every old argument still satisfies it.",
+                "de": "Einen Parametertyp später zu verengen ist kompatibel, weil jedes alte Argument ihn weiter erfüllt."
+              },
+              "why": {
+                "en": "Widening what a function demands is not: callers' existing arguments stop satisfying it. That is what a Store2 parameter would do.",
+                "de": "Zu erweitern, was eine Funktion verlangt, ist es nicht: Die vorhandenen Argumente der Aufrufer erfüllen es nicht mehr. Genau das würde ein Store2-Parameter tun."
+              }
+            },
+            {
+              "id": "irrelevant",
+              "correct": false,
+              "text": {
+                "en": "Parameter types do not matter for compatibility, only exported method sets do.",
+                "de": "Parametertypen spielen für die Kompatibilität keine Rolle, nur exportierte Methodensets."
+              },
+              "why": {
+                "en": "Function signatures are part of the API too: \"There is, in fact, no backward-compatible change you can make to a function's signature.\"",
+                "de": "Funktionssignaturen sind ebenfalls API: \"There is, in fact, no backward-compatible change you can make to a function's signature.\""
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Existing users implement Store and call Sync(dst, src, keys). Which way of adding batch reads keeps all of them compiling?",
+        "de": "Bestehende Nutzer implementieren Store und rufen Sync(dst, src, keys) auf. Welcher Weg, Batch-Reads zu ergänzen, hält alle kompilierbar?"
+      },
+      "choices": [
+        {
+          "id": "optional",
+          "valid": true,
+          "title": {
+            "en": "New optional interface BatchGetter, upgrade by type assertion",
+            "de": "Neues optionales Interface BatchGetter, Upgrade per Type Assertion"
+          },
+          "file": "solution_optional/store.go",
+          "explanation": {
+            "en": "Store stays frozen. BatchGetter is new, and Sync checks src.(BatchGetter) at run time. All three old consumers compile. The test counts one GetMany call and zero Get calls for a batching store.",
+            "de": "Store bleibt eingefroren. BatchGetter ist neu, und Sync prüft zur Laufzeit src.(BatchGetter). Alle drei alten Consumer kompilieren. Der Test zählt für einen bündelnden Store einen GetMany-Aufruf und null Get-Aufrufe."
+          }
+        },
+        {
+          "id": "extend",
+          "valid": false,
+          "title": {
+            "en": "Add GetMany to Store",
+            "de": "GetMany zu Store hinzufügen"
+          },
+          "file": "solution_extend/store.go",
+          "explanation": {
+            "en": "The simplest edit, and a breaking one: a user type with only Get and Put no longer satisfies Store, so both fake-based consumers fail to compile.",
+            "de": "Die einfachste Änderung, und eine brechende: Ein Nutzertyp mit nur Get und Put erfüllt Store nicht mehr, beide Fake-Consumer kompilieren nicht."
+          }
+        },
+        {
+          "id": "store2",
+          "valid": false,
+          "title": {
+            "en": "New Store2 interface; Sync demands Store2 for src",
+            "de": "Neues Interface Store2; Sync verlangt Store2 für src"
+          },
+          "file": "solution_store2/store.go",
+          "explanation": {
+            "en": "Store stays untouched, but Sync now demands more. Old Store implementations are rejected as src, and the function value no longer matches its old signature.",
+            "de": "Store bleibt unberührt, aber Sync verlangt jetzt mehr. Alte Store-Implementierungen werden als src abgelehnt, und der Funktionswert passt nicht mehr zur alten Signatur."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "optional": [
+          {
+            "id": "optional",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Old implementations and every call to Sync compile and behave as before.",
+                  "de": "Alte Implementierungen und jeder Sync-Aufruf kompilieren und verhalten sich wie zuvor."
+                },
+                "why": {
+                  "en": "TestValidFlagsMatchCompiler compiles three consumers: a fake, a Sync call and Sync as a function value.",
+                  "de": "TestValidFlagsMatchCompiler kompiliert drei Consumer: einen Fake, einen Sync-Aufruf und Sync als Funktionswert."
+                }
+              },
+              {
+                "id": "opt-in",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Backends opt in by adding GetMany, and callers get the speed-up without changing code.",
+                  "de": "Backends nehmen durch GetMany teil, und Aufrufer bekommen den Speedup ohne Codeänderung."
+                },
+                "why": {
+                  "en": "Same pattern as io.WriterTo in io.Copy.",
+                  "de": "Gleiches Muster wie io.WriterTo in io.Copy."
+                }
+              },
+              {
+                "id": "wrapper",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "A wrapper that embeds Store hides GetMany, so the upgrade silently does not happen through it.",
+                  "de": "Ein Wrapper, der Store einbettet, versteckt GetMany, das Upgrade findet durch ihn also still nicht statt."
+                },
+                "why": {
+                  "en": "TestWrapperHidesOptionalInterface shows Sync falling back to Get. Document that wrappers must forward the optional interface.",
+                  "de": "TestWrapperHidesOptionalInterface zeigt, wie Sync auf Get zurückfällt. Dokumentiere, dass Wrapper das optionale Interface weiterreichen müssen."
+                }
+              },
+              {
+                "id": "hidden",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The capability is discoverable only from docs: nothing in the Store signature mentions BatchGetter.",
+                  "de": "Die Fähigkeit ist nur über Docs auffindbar: Nichts in der Store-Signatur erwähnt BatchGetter."
+                },
+                "why": {
+                  "en": "Mention it in the Store and Sync doc comments, and keep the semantics identical to Get.",
+                  "de": "Erwähne sie in den Doc-Kommentaren von Store und Sync und halte die Semantik identisch zu Get."
+                }
+              },
+              {
+                "id": "v2",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "This design proves that a new major version is never needed.",
+                  "de": "Dieses Design beweist, dass nie eine neue Major-Version nötig ist."
+                },
+                "why": {
+                  "en": "It only avoids one break. Removing Store's frozen shape, or changing Sync's behaviour, still needs /v2.",
+                  "de": "Es vermeidet nur einen Bruch. Store von seiner eingefrorenen Form zu lösen oder Syncs Verhalten zu ändern, braucht weiter /v2."
+                }
+              }
+            ]
+          }
+        ],
+        "extend": [
+          {
+            "id": "extend",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "There is one interface and one code path in Sync.",
+                  "de": "Es gibt ein Interface und einen Codepfad in Sync."
+                },
+                "why": {
+                  "en": "Simplest to read and to document.",
+                  "de": "Am einfachsten zu lesen und zu dokumentieren."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every user type with Get and Put stops satisfying Store.",
+                  "de": "Jeder Nutzertyp mit Get und Put erfüllt Store nicht mehr."
+                },
+                "why": {
+                  "en": "Both fake consumers in compat_test.go fail to compile.",
+                  "de": "Beide Fake-Consumer in compat_test.go kompilieren nicht."
+                }
+              },
+              {
+                "id": "force",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Backends that cannot batch must now implement a GetMany that loops over Get, which is boilerplate in every implementation.",
+                  "de": "Backends, die nicht bündeln können, müssen jetzt ein GetMany implementieren, das über Get schleift, Boilerplate in jeder Implementierung."
+                },
+                "why": {
+                  "en": "Optional interfaces let the library do the fallback once.",
+                  "de": "Optionale Interfaces lassen die Library den Fallback einmal erledigen."
+                }
+              },
+              {
+                "id": "v2",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It is a legitimate change for a /v2 module, together with migration notes and a deprecation period for v1.",
+                  "de": "Es ist eine legitime Änderung für ein /v2-Modul, zusammen mit Migrationshinweisen und einer Deprecation-Phase für v1."
+                },
+                "why": {
+                  "en": "Go modules: major versions need the suffix, for example module example.com/store/v2 (go.dev/ref/mod).",
+                  "de": "Go-Module: Major-Versionen brauchen das Suffix, zum Beispiel module example.com/store/v2 (go.dev/ref/mod)."
+                }
+              },
+              {
+                "id": "retract",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "If it was released by mistake, retract removes the version from the module proxy.",
+                  "de": "Wurde es versehentlich veröffentlicht, entfernt retract die Version vom Module Proxy."
+                },
+                "why": {
+                  "en": "retract does not delete anything. The version stays downloadable, but go get warns about it and @latest queries skip it. go.dev/ref/mod: it \"should not be depended upon\".",
+                  "de": "retract löscht nichts. Die Version bleibt herunterladbar, aber go get warnt davor und @latest-Abfragen überspringen sie. go.dev/ref/mod: Sie \"should not be depended upon\"."
+                }
+              }
+            ]
+          }
+        ],
+        "store2": [
+          {
+            "id": "store2",
+            "options": [
+              {
+                "id": "untouched",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Store itself is not changed, so implementers of Store compile.",
+                  "de": "Store selbst ändert sich nicht, Implementierer von Store kompilieren also."
+                },
+                "why": {
+                  "en": "The first consumer in compat_test.go compiles.",
+                  "de": "Der erste Consumer in compat_test.go kompiliert."
+                }
+              },
+              {
+                "id": "explicit",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The signature states that src must support batching, which is explicit and compile-checked.",
+                  "de": "Die Signatur sagt, dass src Batching unterstützen muss, explizit und vom Compiler geprüft."
+                },
+                "why": {
+                  "en": "That is what the type system is good at, where the capability is truly required.",
+                  "de": "Dafür ist das Typsystem gut, wo die Fähigkeit wirklich nötig ist."
+                }
+              },
+              {
+                "id": "sync",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Sync(dst, src Store2, ...) rejects every old src, and the variable of type func(dst, src Store, ...) no longer accepts Sync.",
+                  "de": "Sync(dst, src Store2, ...) lehnt jedes alte src ab, und die Variable vom Typ func(dst, src Store, ...) nimmt Sync nicht mehr an."
+                },
+                "why": {
+                  "en": "Callers' arguments must now satisfy a stricter type, so existing calls fail.",
+                  "de": "Die Argumente der Aufrufer müssen jetzt einen strengeren Typ erfüllen, bestehende Aufrufe scheitern."
+                }
+              },
+              {
+                "id": "naming",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Names like Store2 age badly. A name that describes the capability, such as BatchGetter, scales better.",
+                  "de": "Namen wie Store2 altern schlecht. Ein Name, der die Fähigkeit beschreibt, etwa BatchGetter, skaliert besser."
+                },
+                "why": {
+                  "en": "The standard library names these after the method: WriterTo, ReaderFrom, StringWriter.",
+                  "de": "Die Standardbibliothek benennt sie nach der Methode: WriterTo, ReaderFrom, StringWriter."
+                }
+              },
+              {
+                "id": "fix",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Adding a second function SyncBatch(dst Store, src Store2) would break old callers too.",
+                  "de": "Eine zweite Funktion SyncBatch(dst Store, src Store2) würde alte Aufrufer ebenfalls brechen."
+                },
+                "why": {
+                  "en": "No: a new function is a compatible addition. It only makes users choose between two functions, where the optional interface lets Sync choose.",
+                  "de": "Nein: Eine neue Funktion ist eine kompatible Ergänzung. Sie lässt Nutzer nur zwischen zwei Funktionen wählen, während das optionale Interface Sync wählen lässt."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Everything exported is frozen, and the compiler only helps me if I test it. Store is an interface that users implement, so adding GetMany to it breaks every implementation, and demanding a bigger Store2 in Sync breaks every caller. I add a new optional interface, BatchGetter, and let Sync upgrade with a type assertion when src implements it, the way io.Copy uses io.WriterTo. Backends opt in, nobody has to change code, and the fallback lives in one place. The trade-off is discoverability and wrappers: a type that embeds Store hides GetMany, so wrappers must forward it, and the docs must say so. A compat test proves all of this by compiling old consumer code against each candidate. Real breaks need a /v2 module path. For a mistaken release I publish a fixed version and add a retract directive to go.mod, and for the old module I add a Deprecated: comment that points to v2. Parameters should stay narrow: Sync only needs to read src and write dst.",
+        "de": "Alles Exportierte ist eingefroren, und der Compiler hilft mir nur, wenn ich ihn testen lasse. Store ist ein Interface, das Nutzer implementieren, GetMany dort hinzuzufügen bricht also jede Implementierung, und ein größeres Store2 in Sync zu verlangen bricht jeden Aufrufer. Ich ergänze ein neues optionales Interface, BatchGetter, und lasse Sync per Type Assertion upgraden, wenn src es implementiert, so wie io.Copy io.WriterTo nutzt. Backends machen freiwillig mit, niemand muss Code ändern, und der Fallback steht an einer Stelle. Der Preis sind Auffindbarkeit und Wrapper: Ein Typ, der Store einbettet, versteckt GetMany, Wrapper müssen es also weiterreichen, und die Docs müssen es sagen. Ein Compat-Test belegt das alles, indem er alten Consumer-Code gegen jeden Kandidaten kompiliert. Echte Brüche brauchen einen /v2-Modulpfad. Bei einem fehlerhaften Release veröffentliche ich eine korrigierte Version und ergänze ein retract in der go.mod, und für das alte Modul einen Deprecated:-Kommentar, der auf v2 zeigt. Parameter sollen schmal bleiben: Sync muss src nur lesen und dst nur schreiben."
+      }
+    }
+  ]
+}

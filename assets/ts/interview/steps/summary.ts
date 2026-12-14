@@ -45,6 +45,7 @@ export const renderSummary: StepRenderer<SummaryStep> = (step, context) => {
     element('ul', { class: 'iv-scores' }, scoreCards),
     element('h3', { class: 'iv-subheading' }, [context.labels.modelAnswer]),
     element('blockquote', { class: 'iv-model-answer' }, [context.text(step.modelAnswer)]),
+    context.diagram(step.diagram),
     chart,
     actions(button(context.labels.restart, 'secondary', () => { context.restart(); })),
   ]);

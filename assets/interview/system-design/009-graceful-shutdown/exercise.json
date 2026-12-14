@@ -1,0 +1,919 @@
+{
+  "id": "graceful-shutdown",
+  "track": "system-design",
+  "order": 9,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Shut down a Go service gracefully on Kubernetes",
+    "de": "Fahre einen Go-Service auf Kubernetes sauber herunter"
+  },
+  "description": {
+    "en": "Go system design exercise: shut a Go ingestion service down on Kubernetes without losing rows, with a readiness flip, connection draining, a batch flush on a fresh deadline and a computed shutdown timeline against terminationGracePeriodSeconds.",
+    "de": "Go-System-Design-Übung: Fahre einen Go-Ingestion-Service auf Kubernetes ohne Zeilenverlust herunter, mit Readiness-Flip, Connection-Draining, Batch-Flush mit frischer Deadline und einer berechneten Shutdown-Zeitleiste gegen terminationGracePeriodSeconds."
+  },
+  "intro": {
+    "en": "Your Go service accepts rows over HTTP, collects them in a bounded queue of 200,000 rows and flushes batches of 100,000 rows with 4 workers to an analytical database. One insert takes 400 ms. A rolling deployment replaces the pod. No accepted row may be lost, and no client may see a connection error.",
+    "de": "Dein Go-Service nimmt Zeilen per HTTP an, sammelt sie in einer begrenzten Queue von 200.000 Zeilen und flusht Batches zu 100.000 Zeilen mit 4 Workern in eine analytische Datenbank. Ein Insert dauert 400 ms. Ein Rolling Deployment ersetzt den Pod. Keine angenommene Zeile darf verloren gehen, und kein Client darf einen Verbindungsfehler sehen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "inflight",
+              "correct": true,
+              "text": {
+                "en": "How long can an in-flight request take at most?",
+                "de": "Wie lange darf eine laufende Anfrage höchstens dauern?"
+              },
+              "why": {
+                "en": "The drain time has to cover the longest legitimate request.",
+                "de": "Die Drain-Zeit muss die längste legitime Anfrage abdecken."
+              }
+            },
+            {
+              "id": "durable",
+              "correct": true,
+              "text": {
+                "en": "Are accepted rows acknowledged before or after they are flushed?",
+                "de": "Werden angenommene Zeilen bestätigt, bevor oder nachdem sie geflusht sind?"
+              },
+              "why": {
+                "en": "If the client gets its ack before the flush, a kill loses acknowledged rows.",
+                "de": "Bekommt der Client sein Ack vor dem Flush, verliert ein Kill bestätigte Zeilen."
+              }
+            },
+            {
+              "id": "lb",
+              "correct": true,
+              "text": {
+                "en": "How fast does the load balancer or the service proxy stop sending traffic to a terminating pod?",
+                "de": "Wie schnell hört der Load-Balancer oder Service-Proxy auf, Traffic an einen endenden Pod zu schicken?"
+              },
+              "why": {
+                "en": "Removal from the endpoints runs in parallel with the shutdown, so there is a window with late requests.",
+                "de": "Das Entfernen aus den Endpoints läuft parallel zum Shutdown, es gibt also ein Fenster mit späten Anfragen."
+              }
+            },
+            {
+              "id": "grace",
+              "correct": true,
+              "text": {
+                "en": "Which terminationGracePeriodSeconds does the deployment have, and who may change it?",
+                "de": "Welches terminationGracePeriodSeconds hat das Deployment, und wer darf es ändern?"
+              },
+              "why": {
+                "en": "The budget for the whole shutdown is a deployment setting, not a code setting.",
+                "de": "Das Budget für den gesamten Shutdown ist eine Deployment-Einstellung, keine Code-Einstellung."
+              }
+            },
+            {
+              "id": "image",
+              "correct": false,
+              "text": {
+                "en": "Which base image should the container use?",
+                "de": "Welches Basis-Image soll der Container nutzen?"
+              },
+              "why": {
+                "en": "Does not change the shutdown behaviour.",
+                "de": "Ändert das Shutdown-Verhalten nicht."
+              }
+            },
+            {
+              "id": "logs",
+              "correct": false,
+              "text": {
+                "en": "Which log format should the shutdown messages use?",
+                "de": "Welches Log-Format sollen die Shutdown-Meldungen haben?"
+              },
+              "why": {
+                "en": "A detail for later.",
+                "de": "Ein Detail für später."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "timeline",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "The design needs a 10 s preStop sleep, up to 20 s to drain HTTP requests and 5 s as deadline for the final flush. Which statement about a deployment that uses the Kubernetes default grace period of 30 s is correct?",
+        "de": "Das Design braucht 10 s preStop-Sleep, bis zu 20 s zum Leeren der HTTP-Anfragen und 5 s als Deadline für den abschließenden Flush. Welche Aussage zu einem Deployment mit dem Kubernetes-Default von 30 s ist richtig?"
+      },
+      "choices": [
+        {
+          "id": "over",
+          "valid": true,
+          "title": {
+            "en": "It does not fit: the worst case needs 35 s, so the kubelet kills the process 5 s too early.",
+            "de": "Es passt nicht: Der schlechteste Fall braucht 35 s, der Kubelet beendet den Prozess also 5 s zu früh."
+          },
+          "body": {
+            "en": "10 s + 20 s + 5 s = 35 s\ndefault grace period = 30 s\n35 s - 30 s = 5 s missing\nwith 60 s: 25 s margin",
+            "de": "10 s + 20 s + 5 s = 35 s\nDefault-Grace-Period = 30 s\n35 s - 30 s = 5 s fehlen\nbei 60 s: 25 s Reserve"
+          },
+          "explanation": {
+            "en": "Correct. The Kubernetes documentation states the default of 30 s and that the preStop hook runs inside the grace period. Set terminationGracePeriodSeconds to 60 s. https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/",
+            "de": "Stimmt. Die Kubernetes-Dokumentation nennt den Default von 30 s und dass der preStop-Hook innerhalb der Grace Period läuft. Setze terminationGracePeriodSeconds auf 60 s. https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+          }
+        },
+        {
+          "id": "fits",
+          "valid": false,
+          "title": {
+            "en": "It fits, because the grace period only starts after SIGTERM.",
+            "de": "Es passt, weil die Grace Period erst nach SIGTERM beginnt."
+          },
+          "body": {
+            "en": "30 s >= 20 s + 5 s = 25 s",
+            "de": "30 s >= 20 s + 5 s = 25 s"
+          },
+          "explanation": {
+            "en": "The grace period starts when the pod is marked terminating, before the preStop hook runs. The hook's 10 s are part of the 30 s.",
+            "de": "Die Grace Period beginnt, wenn der Pod als terminating markiert wird, vor dem preStop-Hook. Die 10 s des Hooks gehören zu den 30 s."
+          }
+        },
+        {
+          "id": "max",
+          "valid": false,
+          "title": {
+            "en": "It fits with 30 s to spare.",
+            "de": "Es passt mit 30 s Reserve."
+          },
+          "body": {
+            "en": "Reads the grace period as extra time on top of the steps.",
+            "de": "Liest die Grace Period als zusätzliche Zeit obendrauf."
+          },
+          "explanation": {
+            "en": "The grace period is the total budget. The steps are summed against it.",
+            "de": "Die Grace Period ist das Gesamtbudget. Die Schritte werden dagegen aufsummiert."
+          }
+        },
+        {
+          "id": "extension",
+          "valid": false,
+          "title": {
+            "en": "The kubelet adds as much time as the preStop hook needs, so it always fits.",
+            "de": "Der Kubelet gibt so viel Zeit dazu, wie der preStop-Hook braucht, es passt also immer."
+          },
+          "body": {
+            "en": "Assumes an automatic extension.",
+            "de": "Nimmt eine automatische Verlängerung an."
+          },
+          "explanation": {
+            "en": "The documentation describes only a one-off extension of 2 s if the hook is still running after the grace period. It does not extend the budget for your code.",
+            "de": "Die Dokumentation beschreibt nur eine einmalige Verlängerung um 2 s, wenn der Hook nach der Grace Period noch läuft. Das Budget für deinen Code verlängert sie nicht."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which shutdown sequence do you implement?",
+        "de": "Welche Shutdown-Reihenfolge setzt du um?"
+      },
+      "choices": [
+        {
+          "id": "sequence",
+          "valid": true,
+          "title": {
+            "en": "Flip readiness, wait, stop the HTTP server gracefully, then drain and flush the batcher on a fresh deadline.",
+            "de": "Readiness umschalten, warten, den HTTP-Server geordnet stoppen, dann den Batcher mit frischer Deadline leeren und flushen."
+          },
+          "body": {
+            "en": "preStop: sleep 10 s (endpoint removal propagates)\nSIGTERM: readiness fails, server.Shutdown(ctx 20 s)\nthen batcher.Close(ctx 5 s), then exit\nterminationGracePeriodSeconds: 60",
+            "de": "preStop: sleep 10 s (Endpoint-Entfernung verbreitet sich)\nSIGTERM: Readiness schlägt fehl, server.Shutdown(ctx 20 s)\ndanach batcher.Close(ctx 5 s), danach Exit\nterminationGracePeriodSeconds: 60"
+          },
+          "explanation": {
+            "en": "Correct. New traffic stops first, then the producers of rows are done, and only then the queue is drained. Draining before the HTTP server has stopped would let new rows arrive behind the flush.",
+            "de": "Stimmt. Zuerst endet neuer Traffic, dann sind die Produzenten der Zeilen fertig, und erst danach wird die Queue geleert. Vor dem Stopp des HTTP-Servers zu leeren ließe neue Zeilen hinter dem Flush eintreffen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Ordered shutdown",
+              "de": "Geordneter Shutdown"
+            },
+            "layers": [
+              [
+                "lb"
+              ],
+              [
+                "server"
+              ],
+              [
+                "batcher"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "lb",
+                "label": {
+                  "en": "Load balancer",
+                  "de": "Load Balancer"
+                },
+                "note": {
+                  "en": "removes the endpoint",
+                  "de": "entfernt den Endpoint"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "server",
+                "label": {
+                  "en": "HTTP server",
+                  "de": "HTTP-Server"
+                },
+                "note": {
+                  "en": "readiness fails, drain 20 s",
+                  "de": "Readiness fällt, Drain 20 s"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "batcher",
+                "label": {
+                  "en": "Batcher",
+                  "de": "Batcher"
+                },
+                "note": {
+                  "en": "Close with its own 5 s",
+                  "de": "Close mit eigenen 5 s"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "lb",
+                "to": "server",
+                "label": {
+                  "en": "preStop sleep 10 s",
+                  "de": "preStop Sleep 10 s"
+                }
+              },
+              {
+                "from": "server",
+                "to": "batcher",
+                "label": {
+                  "en": "after the server stopped",
+                  "de": "nach dem Server-Stopp"
+                }
+              },
+              {
+                "from": "batcher",
+                "to": "db",
+                "label": {
+                  "en": "final flush",
+                  "de": "letzter Flush"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "exit",
+          "valid": false,
+          "title": {
+            "en": "On SIGTERM call os.Exit(0) right away.",
+            "de": "Bei SIGTERM sofort os.Exit(0) aufrufen."
+          },
+          "body": {
+            "en": "The process exits as soon as the signal is received.",
+            "de": "Der Prozess beendet sich, sobald das Signal ankommt."
+          },
+          "explanation": {
+            "en": "Up to 600,000 rows in the queue and in the workers' hands are lost, and in-flight requests get connection resets.",
+            "de": "Bis zu 600.000 Zeilen in der Queue und in den Händen der Worker gehen verloren, und laufende Anfragen bekommen Connection-Resets."
+          },
+          "diagram": {
+            "title": {
+              "en": "os.Exit on SIGTERM",
+              "de": "os.Exit bei SIGTERM"
+            },
+            "layers": [
+              [
+                "lb"
+              ],
+              [
+                "server"
+              ],
+              [
+                "batcher"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "lb",
+                "label": {
+                  "en": "Load balancer",
+                  "de": "Load Balancer"
+                },
+                "note": {
+                  "en": "still sends requests",
+                  "de": "schickt noch Requests"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "server",
+                "label": {
+                  "en": "HTTP server",
+                  "de": "HTTP-Server"
+                },
+                "note": {
+                  "en": "os.Exit(0) at once",
+                  "de": "os.Exit(0) sofort"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "batcher",
+                "label": {
+                  "en": "Batcher",
+                  "de": "Batcher"
+                },
+                "note": {
+                  "en": "queued rows are lost",
+                  "de": "Zeilen in der Queue gehen verloren"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "lb",
+                "to": "server",
+                "label": {
+                  "en": "requests in flight cut",
+                  "de": "laufende Requests gekappt"
+                }
+              },
+              {
+                "from": "server",
+                "to": "batcher",
+                "label": {
+                  "en": "never closed",
+                  "de": "nie geschlossen"
+                }
+              },
+              {
+                "from": "batcher",
+                "to": "db",
+                "label": {
+                  "en": "nothing flushed",
+                  "de": "nichts geflusht"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "defer",
+          "valid": false,
+          "title": {
+            "en": "Put defer batcher.Close() into main and install no signal handler.",
+            "de": "defer batcher.Close() in main setzen und keinen Signal-Handler installieren."
+          },
+          "body": {
+            "en": "func main() { defer batcher.Close(); serve() }",
+            "de": "func main() { defer batcher.Close(); serve() }"
+          },
+          "explanation": {
+            "en": "Go's default reaction to SIGTERM terminates the process without running deferred functions. The flush never happens.",
+            "de": "Go beendet den Prozess bei SIGTERM standardmäßig, ohne aufgeschobene Funktionen auszuführen. Der Flush findet nie statt."
+          },
+          "diagram": {
+            "title": {
+              "en": "defer without a signal handler",
+              "de": "defer ohne Signal-Handler"
+            },
+            "layers": [
+              [
+                "lb"
+              ],
+              [
+                "server"
+              ],
+              [
+                "batcher"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "lb",
+                "label": {
+                  "en": "Load balancer",
+                  "de": "Load Balancer"
+                },
+                "note": {
+                  "en": "still sends requests",
+                  "de": "schickt noch Requests"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "server",
+                "label": {
+                  "en": "HTTP server",
+                  "de": "HTTP-Server"
+                },
+                "note": {
+                  "en": "no signal handler",
+                  "de": "kein Signal-Handler"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "batcher",
+                "label": {
+                  "en": "Batcher",
+                  "de": "Batcher"
+                },
+                "note": {
+                  "en": "defer Close never runs",
+                  "de": "defer Close läuft nie"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "lb",
+                "to": "server",
+                "label": {
+                  "en": "SIGTERM kills the process",
+                  "de": "SIGTERM beendet den Prozess"
+                }
+              },
+              {
+                "from": "server",
+                "to": "batcher",
+                "label": {
+                  "en": "defer is skipped",
+                  "de": "defer wird übersprungen"
+                }
+              },
+              {
+                "from": "batcher",
+                "to": "db",
+                "label": {
+                  "en": "nothing flushed",
+                  "de": "nichts geflusht"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "sequence": [
+          {
+            "id": "sequence",
+            "options": [
+              {
+                "id": "flush",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Draining 600,000 rows is quick: 6 batches of 100,000 rows on 4 workers take 2 rounds of 400 ms, 800 ms.",
+                  "de": "Das Leeren von 600.000 Zeilen geht schnell: 6 Batches zu 100.000 Zeilen auf 4 Workern brauchen 2 Runden zu 400 ms, 800 ms."
+                },
+                "why": {
+                  "en": "A 5 s deadline leaves room for a retry after a failed insert.",
+                  "de": "Eine Deadline von 5 s lässt Platz für einen Retry nach einem fehlgeschlagenen Insert."
+                }
+              },
+              {
+                "id": "readiness",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The documentation says terminating endpoints always have ready=false, but removal runs in parallel with SIGTERM, so late requests can still arrive. The preStop sleep covers that window.",
+                  "de": "Die Dokumentation sagt, dass endende Endpoints immer ready=false haben, die Entfernung läuft aber parallel zu SIGTERM, späte Anfragen können also noch eintreffen. Der preStop-Sleep deckt dieses Fenster ab."
+                },
+                "why": {
+                  "en": "The sleep is a heuristic. The actual propagation time depends on the cluster and the load balancer.",
+                  "de": "Der Sleep ist eine Heuristik. Die tatsächliche Verbreitungszeit hängt von Cluster und Load-Balancer ab."
+                }
+              },
+              {
+                "id": "budget",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The sequence costs 10 + 20 + 5 = 35 s in the worst case, which needs a configured terminationGracePeriodSeconds above the default of 30 s.",
+                  "de": "Die Reihenfolge kostet im schlechtesten Fall 10 + 20 + 5 = 35 s, was ein konfiguriertes terminationGracePeriodSeconds über dem Default von 30 s braucht."
+                },
+                "why": {
+                  "en": "The code cannot change that. The manifest must.",
+                  "de": "Der Code kann das nicht ändern. Das Manifest muss es."
+                }
+              },
+              {
+                "id": "reuse-ctx",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The flush can reuse the context that was cancelled by SIGTERM.",
+                  "de": "Der Flush kann den Context wiederverwenden, den SIGTERM abgebrochen hat."
+                },
+                "why": {
+                  "en": "A cancelled context makes every insert fail immediately. The drain needs a fresh context with its own timeout.",
+                  "de": "Ein abgebrochener Context lässt jeden Insert sofort scheitern. Das Leeren braucht einen frischen Context mit eigenem Timeout."
+                }
+              }
+            ]
+          }
+        ],
+        "exit": [
+          {
+            "id": "exit",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The process ends immediately and the rollout is fast.",
+                  "de": "Der Prozess endet sofort, und das Rollout ist schnell."
+                },
+                "why": {
+                  "en": "True, and every rollout loses data.",
+                  "de": "Stimmt, und jedes Rollout verliert Daten."
+                }
+              },
+              {
+                "id": "loss",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Up to 600,000 rows, 120 MB at 200 B each, vanish with every pod replaced.",
+                  "de": "Bis zu 600.000 Zeilen, 120 MB bei je 200 B, verschwinden mit jedem ersetzten Pod."
+                },
+                "why": {
+                  "en": "At-least-once delivery from the sender helps only if the sender never got an ack for them.",
+                  "de": "At-least-once-Zustellung des Senders hilft nur, wenn er für sie nie ein Ack bekam."
+                }
+              },
+              {
+                "id": "clean",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Exit code 0 means the data was flushed.",
+                  "de": "Exit-Code 0 bedeutet, dass die Daten geflusht wurden."
+                },
+                "why": {
+                  "en": "The exit code reports only that the process ended, not what happened to the queue.",
+                  "de": "Der Exit-Code meldet nur, dass der Prozess endete, nicht was mit der Queue geschah."
+                }
+              }
+            ]
+          }
+        ],
+        "defer": [
+          {
+            "id": "defer",
+            "options": [
+              {
+                "id": "normal-exit",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "On a normal return from main the deferred Close does run.",
+                  "de": "Bei normalem Rückkehren aus main läuft das aufgeschobene Close."
+                },
+                "why": {
+                  "en": "True, but a pod is stopped by a signal, not by main returning.",
+                  "de": "Stimmt, aber ein Pod wird durch ein Signal gestoppt, nicht durch das Ende von main."
+                }
+              },
+              {
+                "id": "sigterm",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "SIGTERM kills the process without running defers, so the queue is lost, and after the grace period SIGKILL follows anyway.",
+                  "de": "SIGTERM beendet den Prozess ohne Defers, die Queue ist also verloren, und nach der Grace Period folgt ohnehin SIGKILL."
+                },
+                "why": {
+                  "en": "signal.NotifyContext turns the signal into a cancelled context that main can wait on.",
+                  "de": "signal.NotifyContext macht aus dem Signal einen abgebrochenen Context, auf den main warten kann."
+                }
+              },
+              {
+                "id": "panic",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "defer also runs on SIGKILL.",
+                  "de": "defer läuft auch bei SIGKILL."
+                },
+                "why": {
+                  "en": "SIGKILL cannot be caught. Nothing in the process runs.",
+                  "de": "SIGKILL lässt sich nicht abfangen. Im Prozess läuft nichts mehr."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Follow-ups",
+        "de": "Nachfragen"
+      },
+      "prompt": {
+        "en": "The interviewer asks how you make the shutdown reliable. Select the correct measures.",
+        "de": "Der Interviewer fragt, wie du den Shutdown zuverlässig machst. Markiere die richtigen Maßnahmen."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "notify",
+              "correct": true,
+              "text": {
+                "en": "Use signal.NotifyContext for SIGTERM and SIGINT and block main on that context.",
+                "de": "signal.NotifyContext für SIGTERM und SIGINT nutzen und main auf diesen Context warten lassen."
+              },
+              "why": {
+                "en": "It is the standard-library way to turn a signal into cancellation.",
+                "de": "Das ist der Standardbibliotheks-Weg, aus einem Signal eine Abbruchmeldung zu machen."
+              }
+            },
+            {
+              "id": "fresh",
+              "correct": true,
+              "text": {
+                "en": "Give http.Server.Shutdown and the batcher drain their own contexts with timeouts, derived from context.Background or context.WithoutCancel.",
+                "de": "http.Server.Shutdown und dem Batcher-Drain jeweils eigene Contexts mit Timeouts geben, abgeleitet von context.Background oder context.WithoutCancel."
+              },
+              "why": {
+                "en": "The signal context is already cancelled when the shutdown starts.",
+                "de": "Der Signal-Context ist beim Start des Shutdowns schon abgebrochen."
+              }
+            },
+            {
+              "id": "order",
+              "correct": true,
+              "text": {
+                "en": "Stop the producers (HTTP server) before closing the queue they write into.",
+                "de": "Die Produzenten (HTTP-Server) stoppen, bevor die Queue geschlossen wird, in die sie schreiben."
+              },
+              "why": {
+                "en": "Sending on a closed channel panics. The order is the correctness argument.",
+                "de": "Senden auf einen geschlossenen Channel löst eine Panik aus. Die Reihenfolge ist das Korrektheitsargument."
+              }
+            },
+            {
+              "id": "log-left",
+              "correct": true,
+              "text": {
+                "en": "Log how many rows were still queued when the deadline hit, and exit non-zero if any were dropped.",
+                "de": "Loggen, wie viele Zeilen bei Ablauf der Deadline noch in der Queue waren, und mit Fehlercode beenden, wenn welche verworfen wurden."
+              },
+              "why": {
+                "en": "A silent loss is the worst outcome. The count lets you tune the budget.",
+                "de": "Ein stiller Verlust ist das schlechteste Ergebnis. Die Zahl hilft, das Budget einzustellen."
+              }
+            },
+            {
+              "id": "ack-first",
+              "correct": false,
+              "text": {
+                "en": "Acknowledge rows to the client as soon as they are in the queue.",
+                "de": "Zeilen dem Client bestätigen, sobald sie in der Queue sind."
+              },
+              "why": {
+                "en": "The ack then promises durability that the process cannot give. After a kill, acknowledged rows are gone.",
+                "de": "Das Ack verspricht dann eine Dauerhaftigkeit, die der Prozess nicht geben kann. Nach einem Kill sind bestätigte Zeilen weg."
+              }
+            },
+            {
+              "id": "big-grace",
+              "correct": false,
+              "text": {
+                "en": "Set terminationGracePeriodSeconds to one hour to be safe.",
+                "de": "terminationGracePeriodSeconds auf eine Stunde setzen, sicher ist sicher."
+              },
+              "why": {
+                "en": "A hung shutdown then blocks every rollout and node drain for an hour. Size it from the measured timeline plus a margin.",
+                "de": "Ein hängender Shutdown blockiert dann jedes Rollout und jeden Node-Drain eine Stunde lang. Dimensioniere es aus der gemessenen Zeitleiste plus Reserve."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"On Kubernetes a pod is marked terminating, the preStop hook runs, then the container gets SIGTERM, and endpoint removal runs in parallel. After the grace period the kubelet sends SIGKILL; the default is 30 s and the preStop time counts against it (kubernetes.io, pod termination). My service handles SIGTERM with signal.NotifyContext, fails readiness, stops the HTTP server with a 20 s deadline, and only then closes the batcher and flushes with its own 5 s deadline. A 10 s preStop sleep covers the endpoint propagation. That timeline is 10 + 20 + 5 = 35 s, which is 5 s over the default, so I set terminationGracePeriodSeconds to 60 s and keep 25 s margin. The flush itself is cheap: 600,000 rows are 6 batches, 2 rounds of 400 ms on 4 workers. I log what was left in the queue and ack rows only as the delivery guarantee allows.\"",
+        "de": "„Auf Kubernetes wird ein Pod als terminating markiert, der preStop-Hook läuft, dann bekommt der Container SIGTERM, und die Endpoint-Entfernung läuft parallel. Nach der Grace Period sendet der Kubelet SIGKILL; der Default beträgt 30 s, und die preStop-Zeit zählt dagegen (kubernetes.io, Pod Termination). Mein Service behandelt SIGTERM mit signal.NotifyContext, lässt die Readiness fehlschlagen, stoppt den HTTP-Server mit 20 s Deadline und schließt erst dann den Batcher und flusht mit eigener Deadline von 5 s. Ein preStop-Sleep von 10 s deckt die Verbreitung der Endpoints ab. Diese Zeitleiste ist 10 + 20 + 5 = 35 s, also 5 s über dem Default, deshalb setze ich terminationGracePeriodSeconds auf 60 s und behalte 25 s Reserve. Der Flush selbst ist billig: 600.000 Zeilen sind 6 Batches, 2 Runden zu 400 ms auf 4 Workern. Ich logge, was in der Queue übrig blieb, und bestätige Zeilen nur so, wie die Zustellgarantie es erlaubt.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: shutdown sequence",
+          "de": "Referenz: Shutdown-Ablauf"
+        },
+        "layers": [
+          [
+            "lb"
+          ],
+          [
+            "server"
+          ],
+          [
+            "batcher"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "lb",
+            "label": {
+              "en": "Load balancer",
+              "de": "Load Balancer"
+            },
+            "note": {
+              "en": "removes the endpoint",
+              "de": "entfernt den Endpoint"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "server",
+            "label": {
+              "en": "HTTP server",
+              "de": "HTTP-Server"
+            },
+            "note": {
+              "en": "Shutdown(ctx 20 s)",
+              "de": "Shutdown(ctx 20 s)"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "batcher",
+            "label": {
+              "en": "Batcher",
+              "de": "Batcher"
+            },
+            "note": {
+              "en": "Close(ctx 5 s), then exit",
+              "de": "Close(ctx 5 s), dann Exit"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "lb",
+            "to": "server",
+            "label": {
+              "en": "preStop sleep 10 s",
+              "de": "preStop Sleep 10 s"
+            }
+          },
+          {
+            "from": "server",
+            "to": "batcher",
+            "label": {
+              "en": "after the server stopped",
+              "de": "nach dem Server-Stopp"
+            }
+          },
+          {
+            "from": "batcher",
+            "to": "db",
+            "label": {
+              "en": "final flush",
+              "de": "letzter Flush"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

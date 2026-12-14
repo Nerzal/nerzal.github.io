@@ -128,7 +128,7 @@ func pruneToLimit(root node, minimumShare float64, maxFrames int, protected map[
 	}
 }
 
-func flatten(root node, ownFunction func(string) bool) []flameFrame {
+func flatten(root node, ownFunction func(string) bool, divisor float64) []flameFrame {
 	var frames []flameFrame
 	usedIDs := map[string]bool{}
 	var walk func(parent node, parentID *string)
@@ -136,7 +136,7 @@ func flatten(root node, ownFunction func(string) bool) []flameFrame {
 		for _, child := range parent.children {
 			id := uniqueID(slug(child.name), parentID, usedIDs)
 			usedIDs[id] = true
-			frames = append(frames, flameFrame{ID: id, Name: child.name, Parent: parentID, Seconds: roundSeconds(child.value), Own: ownFunction(child.name)})
+			frames = append(frames, flameFrame{ID: id, Name: child.name, Parent: parentID, Seconds: roundValue(child.value, divisor), Own: ownFunction(child.name)})
 			walk(child, &id)
 		}
 	}

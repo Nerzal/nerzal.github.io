@@ -1,0 +1,76 @@
+{
+  "both": {
+    "nsPerOp": [
+      4334729,
+      4167872,
+      4536434,
+      4454676,
+      4211352,
+      4176046,
+      4157349,
+      4598785,
+      4327103,
+      4241205
+    ],
+    "medianNsPerOp": 4284154,
+    "bytesPerOp": 1072440,
+    "allocsPerOp": 6050,
+    "mannWhitneyTwoSidedPAgainstShipped": 0.00001
+  },
+  "gomaxprocs": 4,
+  "runsPerVariant": 10,
+  "shipped": {
+    "nsPerOp": [
+      13866047,
+      12458475,
+      12729427,
+      15576592,
+      13865704,
+      13152744,
+      12141360,
+      13599315,
+      12555495,
+      11809290
+    ],
+    "medianNsPerOp": 12941085.5,
+    "bytesPerOp": 3895627,
+    "allocsPerOp": 180054,
+    "mannWhitneyTwoSidedPAgainstShipped": 0
+  },
+  "sort-entries": {
+    "nsPerOp": [
+      10001339,
+      9270715,
+      9113301,
+      8971592,
+      9620308,
+      9249851,
+      9277751,
+      9680054,
+      9177255,
+      9483876
+    ],
+    "medianNsPerOp": 9274233,
+    "bytesPerOp": 3944568,
+    "allocsPerOp": 180054,
+    "mannWhitneyTwoSidedPAgainstShipped": 0.00001
+  },
+  "struct-key": {
+    "nsPerOp": [
+      10832932,
+      10512353,
+      10998449,
+      10725388,
+      10966853,
+      10971836,
+      10486645,
+      11125268,
+      11245438,
+      10823778
+    ],
+    "medianNsPerOp": 10899892.5,
+    "bytesPerOp": 978080,
+    "allocsPerOp": 61,
+    "mannWhitneyTwoSidedPAgainstShipped": 0.00001
+  }
+}

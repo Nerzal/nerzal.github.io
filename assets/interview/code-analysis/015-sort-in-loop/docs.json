@@ -1,0 +1,26 @@
+{
+  "BinarySearch": {
+    "title": "slices.BinarySearch",
+    "signature": "func BinarySearch[S ~[]E, E cmp.Ordered](x S, target E) (int, bool)",
+    "text": "BinarySearch searches for target in a sorted slice and returns the earliest position where target is found, or the position where target would appear in the sort order; it also returns a bool saying whether the target is really found in the slice. The slice must be sorted in increasing order.",
+    "url": "https://pkg.go.dev/slices#BinarySearch"
+  },
+  "Insert": {
+    "title": "slices.Insert",
+    "signature": "func Insert[S ~[]E, E any](s S, i int, v ...E) S",
+    "text": "Insert modifies s in place by inserting the values v... at index i, and returns the modified slice. The elements at s[i:] are shifted up to make room. In the returned slice r, r[i] == v[0], and, if i \u003c len(s), r[i+len(v)] == value originally at s[i]. Insert panics if i \u003e len(s). This function is O(len(s) + len(v)). If the result is empty, it has the same nilness as s.",
+    "url": "https://pkg.go.dev/slices#Insert"
+  },
+  "Sort": {
+    "title": "slices.Sort",
+    "signature": "func Sort[S ~[]E, E cmp.Ordered](x S)",
+    "text": "Sort sorts a slice of any ordered type in ascending order. When sorting floating-point numbers, NaNs are ordered before other values.",
+    "url": "https://pkg.go.dev/slices#Sort"
+  },
+  "append": {
+    "title": "append (builtin)",
+    "signature": "func append(slice []Type, elems ...Type) []Type",
+    "text": "The append built-in function appends elements to the end of a slice. If it has sufficient capacity, the destination is resliced to accommodate the new elements. If it does not, a new underlying array will be allocated. Append returns the updated slice. It is therefore necessary to store the result of append, often in the variable holding the slice itself:\n\n    slice = append(slice, elem1, elem2)\n    slice = append(slice, anotherSlice...)",
+    "url": "https://pkg.go.dev/builtin#append"
+  }
+}

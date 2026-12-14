@@ -1,0 +1,9 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/013-benchmem-reading
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkJoinConcat-24      	   35553	     28455 ns/op	   38904 B/op	     283 allocs/op
+BenchmarkJoinBuilder-24     	  383258	      2794 ns/op	    1296 B/op	      92 allocs/op
+BenchmarkJoinPrealloc-24    	  567099	      2041 ns/op	     688 B/op	      86 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/013-benchmem-reading	3.261s

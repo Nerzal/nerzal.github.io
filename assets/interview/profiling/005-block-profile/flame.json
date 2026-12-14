@@ -1,0 +1,100 @@
+{
+  "totalSeconds": 0.07,
+  "durationSeconds": 1.009,
+  "command": "pprof.StartCPUProfile around problem.Run(1)",
+  "frames": [
+    {
+      "id": "problem-process",
+      "name": "problem.process",
+      "parent": null,
+      "seconds": 0.05,
+      "own": true
+    },
+    {
+      "id": "crypto-sha256-sum256",
+      "name": "crypto/sha256.Sum256",
+      "parent": "problem-process",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-sum",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Sum",
+      "parent": "crypto-sha256-sum256",
+      "seconds": 0.03,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-checksum",
+      "name": "crypto/internal/fips140/sha256.(*Digest).checkSum",
+      "parent": "crypto-internal-fips140-sha256-digest-sum",
+      "seconds": 0.03,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-write",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "parent": "crypto-internal-fips140-sha256-digest-checksum",
+      "seconds": 0.03,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-block",
+      "name": "crypto/internal/fips140/sha256.block",
+      "parent": "crypto-internal-fips140-sha256-digest-write",
+      "seconds": 0.03,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-blockshani",
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "parent": "crypto-internal-fips140-sha256-block",
+      "seconds": 0.03,
+      "own": true
+    }
+  ],
+  "top": [
+    {
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "flat": "0.03s",
+      "flatPercent": "42.9%",
+      "cum": "0.03s",
+      "cumPercent": "42.9%"
+    },
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.02s",
+      "flatPercent": "28.6%",
+      "cum": "0.02s",
+      "cumPercent": "28.6%"
+    },
+    {
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "flat": "0.01s",
+      "flatPercent": "14.3%",
+      "cum": "0.04s",
+      "cumPercent": "57.1%"
+    },
+    {
+      "name": "problem.process",
+      "flat": "0.01s",
+      "flatPercent": "14.3%",
+      "cum": "0.05s",
+      "cumPercent": "71.4%"
+    },
+    {
+      "name": "crypto/internal/fips140/sha256.(*Digest).Sum",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.03s",
+      "cumPercent": "42.9%"
+    },
+    {
+      "name": "crypto/internal/fips140/sha256.(*Digest).checkSum",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.03s",
+      "cumPercent": "42.9%"
+    }
+  ]
+}

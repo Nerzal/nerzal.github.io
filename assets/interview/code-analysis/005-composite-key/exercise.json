@@ -1,0 +1,617 @@
+{
+  "id": "composite-key",
+  "track": "code-analysis",
+  "order": 5,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What does this metric lookup allocate?",
+    "de": "Was alloziert dieser Metrik-Lookup?"
+  },
+  "description": {
+    "en": "Go interview exercise: find the string-concatenated map key in a registry lookup and replace it with a struct key or nested maps, with benchmark numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: den per String-Konkatenation gebauten Map-Schlüssel in einem Registry-Lookup finden und durch einen Struct-Key oder verschachtelte Maps ersetzen, mit Benchmark-Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "Total sums up the values of many tenant and metric pairs. Find the line that costs time and memory per lookup.",
+    "de": "Total summiert die Werte vieler Tenant-Metrik-Paare. Finde die Zeile, die pro Lookup Zeit und Speicher kostet."
+  },
+  "godoc": [
+    "builtin.len"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/lookup.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "concat",
+          "line": 21,
+          "acceptedLines": [
+            21,
+            11
+          ],
+          "note": {
+            "en": "Finding: the key is concatenated anew for every lookup, which allocates and hashes a long string.",
+            "de": "Fund: Der Schlüssel wird bei jedem Lookup neu zusammengesetzt, das alloziert und hasht einen langen String."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "alloc",
+          "codeLine": {
+            "file": "problem/lookup.go",
+            "line": 21
+          },
+          "options": [
+            {
+              "id": "alloc",
+              "correct": true,
+              "text": {
+                "en": "Each lookup builds a new string on the heap, only to throw it away right after.",
+                "de": "Jeder Lookup baut einen neuen String auf dem Heap, den er gleich danach wegwirft."
+              },
+              "why": {
+                "en": "Measured: 2,500 allocations of 80 bytes for 2,500 lookups.",
+                "de": "Gemessen: 2.500 Allokationen mit 80 Byte bei 2.500 Lookups."
+              }
+            },
+            {
+              "id": "hash",
+              "correct": true,
+              "text": {
+                "en": "The map has to hash the whole long concatenated string.",
+                "de": "Die Map muss den ganzen langen zusammengesetzten String hashen."
+              },
+              "why": {
+                "en": "A struct key hashes the two existing strings and needs no copy.",
+                "de": "Ein Struct-Key hasht die beiden vorhandenen Strings und braucht keine Kopie."
+              }
+            },
+            {
+              "id": "lookup-alloc",
+              "correct": false,
+              "text": {
+                "en": "Looking up a string key in a map always allocates.",
+                "de": "Ein String-Schlüssel in einer Map nachzuschlagen alloziert immer."
+              },
+              "why": {
+                "en": "The lookup itself does not allocate. The concatenation in front of it does.",
+                "de": "Der Lookup selbst alloziert nicht. Die Konkatenation davor tut es."
+              }
+            },
+            {
+              "id": "cache",
+              "correct": false,
+              "text": {
+                "en": "The compiler caches the concatenated key between loop iterations.",
+                "de": "Der Compiler cached den zusammengesetzten Schlüssel zwischen Schleifendurchläufen."
+              },
+              "why": {
+                "en": "Tenant and metric change per iteration, so there is nothing to cache.",
+                "de": "Tenant und Metrik ändern sich pro Durchlauf, es gibt nichts zu cachen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "collision",
+          "codeLine": {
+            "file": "problem/lookup.go",
+            "line": 21
+          },
+          "options": [
+            {
+              "id": "ambiguous",
+              "correct": true,
+              "text": {
+                "en": "The colon is ambiguous: (\"a:b\", \"c\") and (\"a\", \"b:c\") build the same key.",
+                "de": "Der Doppelpunkt ist mehrdeutig: (\"a:b\", \"c\") und (\"a\", \"b:c\") ergeben denselben Schlüssel."
+              },
+              "why": {
+                "en": "The test in this exercise shows both lookups returning the same value.",
+                "de": "Der Test in dieser Übung zeigt, dass beide Lookups denselben Wert liefern."
+              }
+            },
+            {
+              "id": "fields",
+              "correct": true,
+              "text": {
+                "en": "A struct key compares both fields separately, so no separator is needed.",
+                "de": "Ein Struct-Key vergleicht beide Felder getrennt, ein Trennzeichen ist nicht nötig."
+              },
+              "why": {
+                "en": "Two different pairs can never produce equal keys.",
+                "de": "Zwei verschiedene Paare können nie gleiche Schlüssel ergeben."
+              }
+            },
+            {
+              "id": "rare",
+              "correct": false,
+              "text": {
+                "en": "A rare separator such as a NUL byte removes the problem completely.",
+                "de": "Ein seltenes Trennzeichen wie ein NUL-Byte beseitigt das Problem vollständig."
+              },
+              "why": {
+                "en": "Any separator can appear in arbitrary strings, unless every input is validated.",
+                "de": "Jedes Trennzeichen kann in beliebigen Strings vorkommen, solange nicht jede Eingabe validiert wird."
+              }
+            },
+            {
+              "id": "hash-only",
+              "correct": false,
+              "text": {
+                "en": "A map compares only hashes, so colliding keys overwrite each other.",
+                "de": "Eine Map vergleicht nur Hashes, kollidierende Schlüssel überschreiben sich also."
+              },
+              "why": {
+                "en": "After the hash, the map compares the keys themselves. Only equal keys share an entry.",
+                "de": "Nach dem Hash vergleicht die Map die Schlüssel selbst. Nur gleiche Schlüssel teilen sich einen Eintrag."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "struct",
+          "valid": true,
+          "title": {
+            "en": "Struct key {tenant, metric}",
+            "de": "Struct-Key {tenant, metric}"
+          },
+          "file": "solution_struct/lookup.go",
+          "explanation": {
+            "en": "One map, a comparable struct as key, no concatenation.",
+            "de": "Eine Map, ein vergleichbares Struct als Schlüssel, keine Konkatenation."
+          }
+        },
+        {
+          "id": "nested",
+          "valid": true,
+          "title": {
+            "en": "Nested maps tenant -> metric",
+            "de": "Verschachtelte Maps Tenant -> Metrik"
+          },
+          "file": "solution_nested/lookup.go",
+          "explanation": {
+            "en": "The inner map is looked up once per tenant, not once per pair.",
+            "de": "Die innere Map wird einmal pro Tenant nachgeschlagen, nicht einmal pro Paar."
+          }
+        },
+        {
+          "id": "hash",
+          "valid": false,
+          "title": {
+            "en": "FNV hash of both strings as uint64 key",
+            "de": "FNV-Hash beider Strings als uint64-Schlüssel"
+          },
+          "file": "solution_hash/lookup.go",
+          "explanation": {
+            "en": "Avoids the string key, but trades correctness and speed for it.",
+            "de": "Vermeidet den String-Key, tauscht dafür aber Korrektheit und Geschwindigkeit ein."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "struct": [
+          {
+            "id": "struct",
+            "options": [
+              {
+                "id": "no-alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No allocation per lookup.",
+                  "de": "Keine Allokation pro Lookup."
+                },
+                "why": {
+                  "en": "Measured: 0 allocations instead of 2,500.",
+                  "de": "Gemessen: 0 statt 2.500 Allokationen."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about 2.9 times faster than the original.",
+                  "de": "Es ist etwa 2,9 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 75.6 µs against 220 µs per Total call.",
+                  "de": "Gemessen: 75,6 µs gegen 220 µs pro Total-Aufruf."
+                }
+              },
+              {
+                "id": "exact",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Different pairs always give different keys.",
+                  "de": "Verschiedene Paare ergeben immer verschiedene Schlüssel."
+                },
+                "why": {
+                  "en": "The ambiguity of the colon is gone.",
+                  "de": "Die Mehrdeutigkeit des Doppelpunkts ist weg."
+                }
+              },
+              {
+                "id": "nested-faster",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is slower than nested maps in this access pattern.",
+                  "de": "Es ist in diesem Zugriffsmuster langsamer als verschachtelte Maps."
+                },
+                "why": {
+                  "en": "Measured: 75.6 µs against 35.6 µs. The struct key hashes both strings on every lookup.",
+                  "de": "Gemessen: 75,6 µs gegen 35,6 µs. Der Struct-Key hasht bei jedem Lookup beide Strings."
+                }
+              },
+              {
+                "id": "allowed",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Structs cannot be map keys.",
+                  "de": "Structs können keine Map-Schlüssel sein."
+                },
+                "why": {
+                  "en": "Structs of comparable fields are allowed as keys.",
+                  "de": "Structs aus vergleichbaren Feldern sind als Schlüssel erlaubt."
+                }
+              },
+              {
+                "id": "hidden",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The map hashes the struct by building a temporary string internally.",
+                  "de": "Die Map hasht das Struct, indem sie intern einen temporären String baut."
+                },
+                "why": {
+                  "en": "The hash runs over the fields directly. Measured: 0 allocations.",
+                  "de": "Der Hash läuft direkt über die Felder. Gemessen: 0 Allokationen."
+                }
+              }
+            ]
+          }
+        ],
+        "nested": [
+          {
+            "id": "nested",
+            "options": [
+              {
+                "id": "fastest",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the fastest variant here, about 6 times faster than the original.",
+                  "de": "Es ist hier die schnellste Variante, rund 6 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 35.6 µs against 220 µs, 0 allocations.",
+                  "de": "Gemessen: 35,6 µs gegen 220 µs, 0 Allokationen."
+                }
+              },
+              {
+                "id": "hoist",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The tenant lookup happens once per tenant, not once per metric.",
+                  "de": "Der Tenant-Lookup passiert einmal pro Tenant, nicht einmal pro Metrik."
+                },
+                "why": {
+                  "en": "That is where it beats the struct key: byMetric is reused in the inner loop.",
+                  "de": "Dort schlägt es den Struct-Key: byMetric wird in der inneren Schleife wiederverwendet."
+                }
+              },
+              {
+                "id": "nil-write",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Writing into the inner map of an unknown tenant panics until you create it.",
+                  "de": "In die innere Map eines unbekannten Tenants zu schreiben panict, bis man sie anlegt."
+                },
+                "why": {
+                  "en": "NewRegistry creates the inner map before it writes. Reading from a nil map is fine.",
+                  "de": "NewRegistry legt die innere Map vor dem Schreiben an. Lesen aus einer nil-Map ist in Ordnung."
+                }
+              },
+              {
+                "id": "cleanup",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Deleting entries leaves empty inner maps behind that you have to clean up.",
+                  "de": "Beim Löschen bleiben leere innere Maps zurück, die man aufräumen muss."
+                },
+                "why": {
+                  "en": "Two levels mean two places to keep consistent.",
+                  "de": "Zwei Ebenen heißen zwei Stellen, die konsistent bleiben müssen."
+                }
+              },
+              {
+                "id": "two-hashes",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Two hash computations per lookup make it slower than one concatenated key.",
+                  "de": "Zwei Hash-Berechnungen pro Lookup machen es langsamer als ein zusammengesetzter Schlüssel."
+                },
+                "why": {
+                  "en": "Measured: it is the fastest variant, because the outer lookup runs only once per tenant.",
+                  "de": "Gemessen: Es ist die schnellste Variante, weil der äußere Lookup nur einmal pro Tenant läuft."
+                }
+              },
+              {
+                "id": "nil-read",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Reading from a missing inner map panics.",
+                  "de": "Lesen aus einer fehlenden inneren Map panict."
+                },
+                "why": {
+                  "en": "Reading from a nil map returns the zero value.",
+                  "de": "Lesen aus einer nil-Map liefert den Nullwert."
+                }
+              }
+            ]
+          }
+        ],
+        "hash": [
+          {
+            "id": "hash",
+            "options": [
+              {
+                "id": "collision",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Two different pairs can share one 64-bit hash, and the map would merge them silently.",
+                  "de": "Zwei verschiedene Paare können sich einen 64-Bit-Hash teilen, und die Map würde sie stillschweigend verschmelzen."
+                },
+                "why": {
+                  "en": "The map only ever sees the uint64. It cannot tell the original pairs apart.",
+                  "de": "Die Map sieht nur das uint64. Sie kann die ursprünglichen Paare nicht unterscheiden."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is as slow as the original.",
+                  "de": "Es ist so langsam wie das Original."
+                },
+                "why": {
+                  "en": "Measured: 203 µs against 220 µs. The hand-written hash costs as much as the concatenation did.",
+                  "de": "Gemessen: 203 µs gegen 220 µs. Der selbst geschriebene Hash kostet so viel wie vorher die Konkatenation."
+                }
+              },
+              {
+                "id": "zero-allocs",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Zero allocations alone do not make it fast.",
+                  "de": "Null Allokationen allein machen es nicht schnell."
+                },
+                "why": {
+                  "en": "Measured: 0 allocations, but still the slowest of the three fixes.",
+                  "de": "Gemessen: 0 Allokationen, aber trotzdem die langsamste der drei Lösungen."
+                }
+              },
+              {
+                "id": "small-key",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The key is only 8 bytes, which saves memory per entry.",
+                  "de": "Der Schlüssel ist nur 8 Byte groß, das spart Speicher pro Eintrag."
+                },
+                "why": {
+                  "en": "True, but it does not justify the risk of silent collisions.",
+                  "de": "Stimmt, rechtfertigt aber nicht das Risiko stiller Kollisionen."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "64 bits are so many that collisions can be ruled out.",
+                  "de": "64 Bit sind so viel, dass Kollisionen ausgeschlossen sind."
+                },
+                "why": {
+                  "en": "They get very rare, not impossible. Correctness would depend on luck.",
+                  "de": "Sie werden sehr selten, nicht unmöglich. Die Korrektheit hinge vom Zufall ab."
+                }
+              },
+              {
+                "id": "compare",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The map still compares the original strings, so collisions are harmless.",
+                  "de": "Die Map vergleicht weiter die Original-Strings, Kollisionen sind also harmlos."
+                },
+                "why": {
+                  "en": "The map only stores the uint64 key. The original strings are not in it.",
+                  "de": "Die Map speichert nur den uint64-Schlüssel. Die Original-Strings stecken nicht darin."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Concatenating a key per lookup allocates, hashes a long string, and the separator can make different pairs equal. A struct key fixes allocations and ambiguity in one line. Nested maps are even faster when the inner loop can reuse the outer lookup. A hand-made hash as key saves nothing and risks silent collisions.",
+        "de": "Einen Schlüssel pro Lookup zusammenzusetzen alloziert, hasht einen langen String, und das Trennzeichen kann verschiedene Paare gleich machen. Ein Struct-Key behebt Allokationen und Mehrdeutigkeit in einer Zeile. Verschachtelte Maps sind noch schneller, wenn die innere Schleife den äußeren Lookup wiederverwenden kann. Ein selbstgebauter Hash als Schlüssel spart nichts und riskiert stille Kollisionen."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per Total call (median of 3 runs, 2,500 lookups)",
+          "de": "Laufzeit pro Total-Aufruf (Median aus 3 Läufen, 2.500 Lookups)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original (string concat)",
+              "de": "Original (String-Konkatenation)"
+            },
+            "value": 220,
+            "display": "220 µs, 2,500 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: FNV hash key",
+              "de": "Nicht tragfähig: FNV-Hash als Schlüssel"
+            },
+            "value": 203,
+            "display": "203 µs, collisions possible",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: struct key",
+              "de": "Lösung: Struct-Key"
+            },
+            "value": 75.6,
+            "display": "75.6 µs (2.9x), 0 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: nested maps",
+              "de": "Lösung: verschachtelte Maps"
+            },
+            "value": 35.6,
+            "display": "35.6 µs (6.2x), 0 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, one Total call = 50 x 50 = 2,500 lookups with keys of 33 and 46 characters, Go 1.27.4, windows/amd64, 24 threads. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, ein Total-Aufruf = 50 x 50 = 2.500 Lookups mit Schlüsseln von 33 und 46 Zeichen, Go 1.27.4, windows/amd64, 24 Threads. Absolute Zeiten schwanken mit der Last."
+        }
+      }
+    }
+  ]
+}

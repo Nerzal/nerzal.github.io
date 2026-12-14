@@ -48,7 +48,7 @@ func TestPruneToLimitRaisesThreshold(t *testing.T) {
 func TestFlattenDisambiguatesDuplicateIDsByParent(t *testing.T) {
 	tree := buildTree([]stack{{[]string{"a", "lock"}, 1}, {[]string{"b", "lock"}, 1}})
 	ids := []string{}
-	for _, frame := range flatten(tree, ownFunction) {
+	for _, frame := range flatten(tree, ownFunction, 1e9) {
 		ids = append(ids, frame.ID)
 	}
 	if !slices.Equal(ids, []string{"a", "lock", "b", "b-lock"}) {

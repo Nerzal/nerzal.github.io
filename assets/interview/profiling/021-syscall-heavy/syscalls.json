@@ -1,0 +1,33 @@
+{
+  "buffered": {
+    "readCalls": 978,
+    "readMillis": [
+      30.49,
+      26.808,
+      27.561
+    ],
+    "writeCalls": 977,
+    "writeMillis": [
+      93.284,
+      82.493,
+      70.591
+    ]
+  },
+  "goos": "windows",
+  "recordBytes": 32,
+  "records": 2000000,
+  "unbuffered": {
+    "readCalls": 2000001,
+    "readMillis": [
+      3182.148,
+      3150.128,
+      3128.495
+    ],
+    "writeCalls": 2000000,
+    "writeMillis": [
+      4959.491,
+      4462.764,
+      4405.856
+    ]
+  }
+}

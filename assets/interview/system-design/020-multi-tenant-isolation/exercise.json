@@ -1,0 +1,1070 @@
+{
+  "id": "multi-tenant-isolation",
+  "track": "system-design",
+  "order": 20,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Isolate tenants on a shared analytical cluster",
+    "de": "Isoliere Mandanten auf einem gemeinsamen analytischen Cluster"
+  },
+  "description": {
+    "en": "Go system design exercise: stop a noisy neighbour on a shared analytical cluster with per-tenant concurrency, memory and row quotas, fair queuing and a separate pool for heavy tenants, and compute wait times and shares.",
+    "de": "Go-System-Design-Übung: Stoppe einen lauten Nachbarn auf einem gemeinsamen analytischen Cluster mit Mandanten-Quoten für Nebenläufigkeit, Speicher und Zeilen, Fair Queuing und einem eigenen Pool für schwere Mandanten und berechne Wartezeiten und Anteile."
+  },
+  "intro": {
+    "en": "A shared analytical cluster runs 64 concurrent query slots with 256 GB of memory for 32 tenants. A Go gateway in front of it admits queries in arrival order. One tenant submits 200 reports at once, each running 32 seconds. Everybody else sees their dashboards freeze. Design the isolation.",
+    "de": "Ein gemeinsamer analytischer Cluster hat 64 gleichzeitige Abfrage-Slots und 256 GB Speicher für 32 Mandanten. Ein Go-Gateway davor lässt Abfragen in Ankunftsreihenfolge zu. Ein Mandant schickt 200 Reports auf einmal, jeder läuft 32 Sekunden. Alle anderen sehen ihre Dashboards einfrieren. Entwirf die Isolation."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "sla",
+              "correct": true,
+              "text": {
+                "en": "What latency do small tenants expect, and what may a big tenant get?",
+                "de": "Welche Latenz erwarten kleine Mandanten, und was darf ein großer bekommen?"
+              },
+              "why": {
+                "en": "Isolation trades the big tenant's speed for the others' predictability. The SLA says how much.",
+                "de": "Isolation tauscht die Geschwindigkeit des großen Mandanten gegen die Berechenbarkeit der anderen. Das SLA sagt, wie viel."
+              }
+            },
+            {
+              "id": "resource",
+              "correct": true,
+              "text": {
+                "en": "Which resource runs out first: slots, memory, rows read or disk bandwidth?",
+                "de": "Welche Ressource geht zuerst aus: Slots, Speicher, gelesene Zeilen oder Plattenbandbreite?"
+              },
+              "why": {
+                "en": "A quota on the wrong resource protects nothing.",
+                "de": "Eine Quote auf die falsche Ressource schützt nichts."
+              }
+            },
+            {
+              "id": "idle",
+              "correct": true,
+              "text": {
+                "en": "Should a tenant be allowed to use idle capacity?",
+                "de": "Darf ein Mandant freie Kapazität nutzen?"
+              },
+              "why": {
+                "en": "Strict caps waste capacity when the others are quiet. Burstable limits use it and yield when needed.",
+                "de": "Strikte Obergrenzen verschwenden Kapazität, wenn die anderen ruhig sind. Burst-fähige Limits nutzen sie und weichen bei Bedarf."
+              }
+            },
+            {
+              "id": "logo",
+              "correct": false,
+              "text": {
+                "en": "Which tenant is the biggest customer by revenue?",
+                "de": "Welcher Mandant ist nach Umsatz der größte Kunde?"
+              },
+              "why": {
+                "en": "Revenue may matter for a dedicated pool later, but it does not shape the mechanism.",
+                "de": "Umsatz kann später für einen eigenen Pool zählen, formt aber den Mechanismus nicht."
+              }
+            },
+            {
+              "id": "theme",
+              "correct": false,
+              "text": {
+                "en": "Should each tenant get its own dashboard theme?",
+                "de": "Soll jeder Mandant sein eigenes Dashboard-Theme bekommen?"
+              },
+              "why": {
+                "en": "Unrelated to resource isolation.",
+                "de": "Hat mit Ressourcenisolation nichts zu tun."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "The gateway admits queries in arrival order (FIFO). The heavy tenant's 200 queries of 32 s arrive first, and 64 slots exist. A small query arrives right after them. After how many seconds does it start?",
+        "de": "Das Gateway lässt Abfragen in Ankunftsreihenfolge zu (FIFO). Die 200 Abfragen des schweren Mandanten à 32 s kommen zuerst, und es gibt 64 Slots. Direkt danach kommt eine kleine Abfrage. Nach wie vielen Sekunden startet sie?"
+      },
+      "choices": [
+        {
+          "id": "waves",
+          "valid": true,
+          "title": {
+            "en": "96 seconds.",
+            "de": "96 Sekunden."
+          },
+          "body": {
+            "en": "position 201, 64 slots free after each 32 s wave\n201 - 64 = 137 queries must start first\nceil(137 / 64) = 3 waves x 32 s = 96 s",
+            "de": "Position 201, nach jeder 32-s-Welle werden 64 Slots frei\n201 - 64 = 137 Abfragen müssen zuerst starten\nceil(137 / 64) = 3 Wellen x 32 s = 96 s"
+          },
+          "explanation": {
+            "en": "Correct. A query that needs 0.5 s waits 96 s, about 190 times its own runtime.",
+            "de": "Stimmt. Eine Abfrage, die 0,5 s braucht, wartet 96 s, etwa das 190-Fache ihrer eigenen Laufzeit."
+          }
+        },
+        {
+          "id": "one",
+          "valid": false,
+          "title": {
+            "en": "32 seconds.",
+            "de": "32 Sekunden."
+          },
+          "body": {
+            "en": "This counts one wave.",
+            "de": "Das zählt eine Welle."
+          },
+          "explanation": {
+            "en": "The first wave only frees 64 slots, and 136 heavy queries are still ahead of the small one.",
+            "de": "Die erste Welle gibt nur 64 Slots frei, und 136 schwere Abfragen stehen noch vor der kleinen."
+          }
+        },
+        {
+          "id": "seq",
+          "valid": false,
+          "title": {
+            "en": "6,400 seconds.",
+            "de": "6.400 Sekunden."
+          },
+          "body": {
+            "en": "This runs the 200 queries one after another.",
+            "de": "Das lässt die 200 Abfragen nacheinander laufen."
+          },
+          "explanation": {
+            "en": "The cluster runs 64 in parallel, so the queue drains in waves.",
+            "de": "Der Cluster führt 64 parallel aus, die Queue leert sich also in Wellen."
+          }
+        },
+        {
+          "id": "zero",
+          "valid": false,
+          "title": {
+            "en": "0 seconds, the cluster has 64 slots.",
+            "de": "0 Sekunden, der Cluster hat 64 Slots."
+          },
+          "body": {
+            "en": "This ignores that the heavy tenant already fills them.",
+            "de": "Das ignoriert, dass der schwere Mandant sie schon füllt."
+          },
+          "explanation": {
+            "en": "All 64 slots are busy for the first 32 seconds, and the queue is longer than the slots.",
+            "de": "Alle 64 Slots sind die ersten 32 Sekunden belegt, und die Queue ist länger als die Slots."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which isolation design do you propose?",
+        "de": "Welches Isolationsdesign schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "fair",
+          "valid": true,
+          "title": {
+            "en": "A fair queue per tenant, a concurrency cap of 8 slots, per-query memory and row limits, and a separate pool for tenants that exceed them regularly.",
+            "de": "Eine faire Queue pro Mandant, eine Nebenläufigkeitsgrenze von 8 Slots, Speicher- und Zeilenlimits pro Abfrage und ein eigener Pool für Mandanten, die sie regelmäßig überschreiten."
+          },
+          "body": {
+            "en": "queue per tenant, round robin between tenants\ncap: 8 running queries per tenant (burst when idle)\nper query: 4 GB memory, row-read limit\nheavy tenants: dedicated pool",
+            "de": "Queue pro Mandant, Round Robin zwischen Mandanten\nGrenze: 8 laufende Abfragen pro Mandant (Burst bei Leerlauf)\npro Abfrage: 4 GB Speicher, Zeilenlimit\nschwere Mandanten: eigener Pool"
+          },
+          "explanation": {
+            "en": "Correct. The heavy tenant fills at most 8 of 64 slots, so small queries start at once, and no single query can exhaust memory.",
+            "de": "Stimmt. Der schwere Mandant füllt höchstens 8 von 64 Slots, kleine Abfragen starten also sofort, und keine einzelne Abfrage kann den Speicher erschöpfen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Fair queue per tenant",
+              "de": "Faire Queue pro Tenant"
+            },
+            "layers": [
+              [
+                "heavy",
+                "others"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "pool",
+                "dedicated"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "heavy",
+                "label": {
+                  "en": "Heavy tenant",
+                  "de": "Schwerer Tenant"
+                },
+                "note": {
+                  "en": "200 reports, 32 s each",
+                  "de": "200 Reports, je 32 s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "others",
+                "label": {
+                  "en": "Other tenants",
+                  "de": "Andere Tenants"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue per tenant",
+                  "de": "Queue pro Tenant"
+                },
+                "note": {
+                  "en": "round robin, cap 8 slots",
+                  "de": "Round Robin, max. 8 Slots"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "pool",
+                "label": {
+                  "en": "Shared pool, 64 slots",
+                  "de": "Geteilter Pool, 64 Slots"
+                },
+                "note": {
+                  "en": "4 GB memory per query",
+                  "de": "4 GB Speicher pro Query"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "dedicated",
+                "label": {
+                  "en": "Dedicated pool",
+                  "de": "Eigener Pool"
+                },
+                "note": {
+                  "en": "for tenants over their share",
+                  "de": "für Tenants über ihrem Anteil"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "heavy",
+                "to": "queue"
+              },
+              {
+                "from": "others",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "pool",
+                "label": {
+                  "en": "fair share, burst when idle",
+                  "de": "fairer Anteil, Burst"
+                }
+              },
+              {
+                "from": "queue",
+                "to": "dedicated",
+                "label": {
+                  "en": "regular overrun",
+                  "de": "dauerhaft darüber"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "scale",
+          "valid": false,
+          "title": {
+            "en": "Add nodes until FIFO is fast enough.",
+            "de": "Knoten ergänzen, bis FIFO schnell genug ist."
+          },
+          "body": {
+            "en": "128 slots instead of 64, FIFO order stays",
+            "de": "128 Slots statt 64, FIFO-Reihenfolge bleibt"
+          },
+          "explanation": {
+            "en": "The next tenant that submits 400 reports does the same thing again. Capacity without a per-tenant limit only moves the point of failure.",
+            "de": "Der nächste Mandant, der 400 Reports schickt, macht dasselbe wieder. Kapazität ohne Mandantenlimit verschiebt nur den Ausfallpunkt."
+          },
+          "diagram": {
+            "title": {
+              "en": "More nodes, same FIFO",
+              "de": "Mehr Nodes, gleiche FIFO"
+            },
+            "layers": [
+              [
+                "heavy",
+                "others"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "pool"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "heavy",
+                "label": {
+                  "en": "Heavy tenant",
+                  "de": "Schwerer Tenant"
+                },
+                "note": {
+                  "en": "200 reports, 32 s each",
+                  "de": "200 Reports, je 32 s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "others",
+                "label": {
+                  "en": "Other tenants",
+                  "de": "Andere Tenants"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "One FIFO queue",
+                  "de": "Eine FIFO-Queue"
+                },
+                "note": {
+                  "en": "first in, first out",
+                  "de": "wer zuerst kommt"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "pool",
+                "label": {
+                  "en": "Pool, 128 slots",
+                  "de": "Pool, 128 Slots"
+                },
+                "note": {
+                  "en": "twice the slots",
+                  "de": "doppelt so viele Slots"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "heavy",
+                "to": "queue",
+                "label": {
+                  "en": "heavy fills the queue",
+                  "de": "Schwerer füllt die Queue"
+                }
+              },
+              {
+                "from": "others",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "pool",
+                "label": {
+                  "en": "FIFO order stays",
+                  "de": "FIFO-Reihenfolge bleibt"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "kill",
+          "valid": false,
+          "title": {
+            "en": "Keep FIFO and kill every query that runs longer than 10 seconds.",
+            "de": "FIFO behalten und jede Abfrage beenden, die länger als 10 Sekunden läuft."
+          },
+          "body": {
+            "en": "global timeout: 10 s",
+            "de": "globales Timeout: 10 s"
+          },
+          "explanation": {
+            "en": "The reports of the heavy tenant fail instead of waiting, and a legitimate long query of any tenant is cut. The queue problem remains for queries shorter than 10 s.",
+            "de": "Die Reports des schweren Mandanten scheitern statt zu warten, und eine legitime lange Abfrage jedes Mandanten wird abgebrochen. Das Queue-Problem bleibt für Abfragen unter 10 s."
+          },
+          "diagram": {
+            "title": {
+              "en": "FIFO plus a 10 s kill",
+              "de": "FIFO plus 10-s-Abbruch"
+            },
+            "layers": [
+              [
+                "heavy",
+                "others"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "pool"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "heavy",
+                "label": {
+                  "en": "Heavy tenant",
+                  "de": "Schwerer Tenant"
+                },
+                "note": {
+                  "en": "200 reports, 32 s each",
+                  "de": "200 Reports, je 32 s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "others",
+                "label": {
+                  "en": "Other tenants",
+                  "de": "Andere Tenants"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "One FIFO queue",
+                  "de": "Eine FIFO-Queue"
+                },
+                "note": {
+                  "en": "first in, first out",
+                  "de": "wer zuerst kommt"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "pool",
+                "label": {
+                  "en": "Pool, 64 slots",
+                  "de": "Pool, 64 Slots"
+                },
+                "note": {
+                  "en": "kills queries over 10 s",
+                  "de": "bricht Queries über 10 s ab"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "heavy",
+                "to": "queue",
+                "label": {
+                  "en": "heavy fills the queue",
+                  "de": "Schwerer füllt die Queue"
+                }
+              },
+              {
+                "from": "others",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "pool",
+                "label": {
+                  "en": "FIFO order stays",
+                  "de": "FIFO-Reihenfolge bleibt"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "fair": [
+          {
+            "id": "fair",
+            "options": [
+              {
+                "id": "wait",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A small query waits for at most one free slot among the other tenants instead of 96 s, because the heavy tenant holds 8 of 64 slots.",
+                  "de": "Eine kleine Abfrage wartet höchstens auf einen freien Slot unter den anderen Mandanten statt 96 s, weil der schwere Mandant 8 von 64 Slots hält."
+                },
+                "why": {
+                  "en": "The heavy tenant's share is 8 / 64 = 12.5 percent. With all 32 tenants active, the fair share is 64 / 32 = 2 slots each.",
+                  "de": "Der Anteil des schweren Mandanten ist 8 / 64 = 12,5 Prozent. Bei 32 aktiven Mandanten ist der faire Anteil 64 / 32 = 2 Slots je Mandant."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A 4 GB limit per query means 64 running queries use at most 64 x 4 = 256 GB, exactly the cluster memory.",
+                  "de": "Ein Limit von 4 GB pro Abfrage heißt, 64 laufende Abfragen brauchen höchstens 64 x 4 = 256 GB, genau den Clusterspeicher."
+                },
+                "why": {
+                  "en": "No single report can push the nodes out of memory.",
+                  "de": "Kein einzelner Report kann die Knoten aus dem Speicher drängen."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The heavy tenant now needs 200 x 32 / 8 = 800 s for its 200 reports instead of about 100 s.",
+                  "de": "Der schwere Mandant braucht für seine 200 Reports nun 200 x 32 / 8 = 800 s statt etwa 100 s."
+                },
+                "why": {
+                  "en": "That is the price of isolation. A dedicated pool lets that tenant buy more capacity.",
+                  "de": "Das ist der Preis der Isolation. Ein eigener Pool lässt diesen Mandanten mehr Kapazität kaufen."
+                }
+              },
+              {
+                "id": "sum",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A cap of 8 per tenant guarantees every tenant 8 slots.",
+                  "de": "Eine Grenze von 8 pro Mandant garantiert jedem Mandanten 8 Slots."
+                },
+                "why": {
+                  "en": "32 x 8 = 256 is far above 64. Caps limit, they do not reserve. Guarantees come from fair queuing or reservations.",
+                  "de": "32 x 8 = 256 liegt weit über 64. Grenzen begrenzen, sie reservieren nicht. Garantien kommen aus Fair Queuing oder Reservierungen."
+                }
+              }
+            ]
+          }
+        ],
+        "scale": [
+          {
+            "id": "scale",
+            "options": [
+              {
+                "id": "easy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No code change in the gateway.",
+                  "de": "Keine Codeänderung im Gateway."
+                },
+                "why": {
+                  "en": "It is the fastest fix for this one incident.",
+                  "de": "Es ist der schnellste Fix für diesen einen Vorfall."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Doubling to 128 slots only shortens this incident: a query behind the same 200 reports still waits 32 s instead of 96 s, and the cluster cost doubles.",
+                  "de": "Verdopplung auf 128 Slots verkürzt nur diesen Vorfall: Eine Abfrage hinter denselben 200 Reports wartet immer noch 32 s statt 96 s, und die Clusterkosten verdoppeln sich."
+                },
+                "why": {
+                  "en": "The structural problem stays.",
+                  "de": "Das strukturelle Problem bleibt."
+                }
+              },
+              {
+                "id": "fair",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "More slots make the system fair.",
+                  "de": "Mehr Slots machen das System fair."
+                },
+                "why": {
+                  "en": "Fairness is a scheduling rule, not a capacity number.",
+                  "de": "Fairness ist eine Scheduling-Regel, keine Kapazitätszahl."
+                }
+              }
+            ]
+          }
+        ],
+        "kill": [
+          {
+            "id": "kill",
+            "options": [
+              {
+                "id": "bound",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A global timeout bounds the damage of any single runaway query.",
+                  "de": "Ein globales Timeout begrenzt den Schaden jeder einzelnen außer Kontrolle geratenen Abfrage."
+                },
+                "why": {
+                  "en": "It is a useful safety net next to the other measures.",
+                  "de": "Es ist ein nützliches Sicherheitsnetz neben den anderen Maßnahmen."
+                }
+              },
+              {
+                "id": "cut",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Reports that take 32 s are all cut at 10 s, so the heavy tenant gets no results at all.",
+                  "de": "Reports mit 32 s werden alle bei 10 s abgebrochen, der schwere Mandant bekommt also gar keine Ergebnisse."
+                },
+                "why": {
+                  "en": "Retrying them only repeats the load.",
+                  "de": "Sie zu wiederholen, wiederholt nur die Last."
+                }
+              },
+              {
+                "id": "fifo",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It removes the queueing delay for small queries.",
+                  "de": "Es beseitigt die Wartezeit kleiner Abfragen."
+                },
+                "why": {
+                  "en": "Queries shorter than 10 s still wait behind each other in FIFO order.",
+                  "de": "Abfragen unter 10 s warten in FIFO-Reihenfolge weiter hintereinander."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "fairness",
+      "title": {
+        "en": "Who limits the heavy tenant",
+        "de": "Wer begrenzt den schweren Tenant"
+      },
+      "prompt": {
+        "en": "A tenant submits 200 reports of 32 s each into a cluster with 64 slots. Which component keeps this tenant from occupying every slot? Tap it.",
+        "de": "Ein Tenant schickt 200 Reports zu je 32 s in einen Cluster mit 64 Slots. Welche Komponente hindert ihn daran, alle Slots zu belegen? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Fair queue per tenant",
+          "de": "Faire Queue pro Tenant"
+        },
+        "layers": [
+          [
+            "heavy",
+            "others"
+          ],
+          [
+            "queue"
+          ],
+          [
+            "pool",
+            "dedicated"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "heavy",
+            "label": {
+              "en": "Heavy tenant",
+              "de": "Schwerer Tenant"
+            },
+            "note": {
+              "en": "200 reports, 32 s each",
+              "de": "200 Reports, je 32 s"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "others",
+            "label": {
+              "en": "Other tenants",
+              "de": "Andere Tenants"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue per tenant",
+              "de": "Queue pro Tenant"
+            },
+            "note": {
+              "en": "round robin, cap 8 slots",
+              "de": "Round Robin, max. 8 Slots"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "pool",
+            "label": {
+              "en": "Shared pool, 64 slots",
+              "de": "Geteilter Pool, 64 Slots"
+            },
+            "note": {
+              "en": "4 GB memory per query",
+              "de": "4 GB Speicher pro Query"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "dedicated",
+            "label": {
+              "en": "Dedicated pool",
+              "de": "Eigener Pool"
+            },
+            "note": {
+              "en": "for tenants over their share",
+              "de": "für Tenants über ihrem Anteil"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "heavy",
+            "to": "queue"
+          },
+          {
+            "from": "others",
+            "to": "queue"
+          },
+          {
+            "from": "queue",
+            "to": "pool",
+            "label": {
+              "en": "fair share, burst when idle",
+              "de": "fairer Anteil, Burst"
+            }
+          },
+          {
+            "from": "queue",
+            "to": "dedicated",
+            "label": {
+              "en": "regular overrun",
+              "de": "dauerhaft darüber"
+            },
+            "dashed": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "queue",
+          "nodes": [
+            "queue"
+          ],
+          "note": {
+            "en": "The per-tenant queue with round robin and a cap of 8 slots. It serves tenants in turn, so the heavy tenant waits in its own line and the others keep their slots.",
+            "de": "Die Queue pro Tenant mit Round Robin und einem Limit von 8 Slots. Sie bedient die Tenants reihum, der schwere Tenant wartet in seiner eigenen Schlange und die anderen behalten ihre Slots."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "pool"
+          ],
+          "text": {
+            "en": "The pool is the shared resource that gets exhausted. It does not decide who gets a slot.",
+            "de": "Der Pool ist die geteilte Ressource, die ausgeschöpft wird. Er entscheidet nicht, wer einen Slot bekommt."
+          }
+        },
+        {
+          "nodes": [
+            "dedicated"
+          ],
+          "text": {
+            "en": "The dedicated pool is the escape hatch for tenants that regularly exceed their share. It does not stop the first burst.",
+            "de": "Der eigene Pool ist der Ausweg für Tenants, die dauerhaft über ihrem Anteil liegen. Den ersten Burst hält er nicht auf."
+          }
+        },
+        {
+          "nodes": [
+            "heavy",
+            "others"
+          ],
+          "text": {
+            "en": "The tenants are the source of the load. The protection sits between them and the pool.",
+            "de": "Die Tenants sind die Quelle der Last. Der Schutz sitzt zwischen ihnen und dem Pool."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which pitfalls must the isolation handle? Select all that apply.",
+        "de": "Welche Fallstricke muss die Isolation behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "identity",
+              "correct": true,
+              "text": {
+                "en": "The tenant id comes from a request header the client can set.",
+                "de": "Die Mandanten-ID kommt aus einem Header, den der Client setzen kann."
+              },
+              "why": {
+                "en": "Derive the tenant from the authenticated identity, or one tenant can hide behind many ids and dodge its quota.",
+                "de": "Leite den Mandanten aus der authentifizierten Identität ab, sonst kann sich ein Mandant hinter vielen IDs verstecken und seine Quote umgehen."
+              }
+            },
+            {
+              "id": "retry",
+              "correct": true,
+              "text": {
+                "en": "Rejected queries are retried at once by the client.",
+                "de": "Abgelehnte Abfragen werden vom Client sofort wiederholt."
+              },
+              "why": {
+                "en": "The retries re-create the flood. Return a clear error with a retry-after hint and apply retry budgets.",
+                "de": "Die Wiederholungen erzeugen die Flut neu. Gib einen klaren Fehler mit Retry-After-Hinweis zurück und nutze Retry-Budgets."
+              }
+            },
+            {
+              "id": "late",
+              "correct": true,
+              "text": {
+                "en": "A rows-read quota is only checked after the query finished.",
+                "de": "Eine Quote für gelesene Zeilen wird erst nach Ende der Abfrage geprüft."
+              },
+              "why": {
+                "en": "The damage is done. Estimate cost before admission and also enforce a limit while the query runs.",
+                "de": "Der Schaden ist angerichtet. Schätze die Kosten vor der Zulassung und erzwinge ein Limit auch während der Laufzeit."
+              }
+            },
+            {
+              "id": "idle",
+              "correct": true,
+              "text": {
+                "en": "Hard caps leave slots empty when only one tenant is active.",
+                "de": "Harte Grenzen lassen Slots leer, wenn nur ein Mandant aktiv ist."
+              },
+              "why": {
+                "en": "Let a tenant burst above its cap while capacity is free, and shrink it back when others queue.",
+                "de": "Lass einen Mandanten über seine Grenze bursten, solange Kapazität frei ist, und nimm sie zurück, wenn andere warten."
+              }
+            },
+            {
+              "id": "one",
+              "correct": false,
+              "text": {
+                "en": "A single global rate limit protects every tenant equally.",
+                "de": "Ein einziges globales Rate-Limit schützt jeden Mandanten gleich."
+              },
+              "why": {
+                "en": "A global limit is first come, first served, so the loudest tenant takes the budget. Limits must be per tenant.",
+                "de": "Ein globales Limit arbeitet nach Ankunft, der lauteste Mandant nimmt sich also das Budget. Limits müssen pro Mandant gelten."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "The noisy neighbour problem comes from first-in-first-out admission. With 64 slots, the heavy tenant's 200 reports of 32 seconds occupy all slots, and the 201st query waits 96 seconds, which is three waves of 32 seconds. I would give every tenant its own queue and serve the queues round robin, so with 32 active tenants each is guaranteed about 2 slots. I add a concurrency cap of 8 slots per tenant, which limits the heavy tenant to 12.5 percent of the cluster while it can still burst when others are idle, and a memory limit of 4 GB per query, so 64 queries stay within 256 GB. A row-read estimate rejects absurd queries before admission. The heavy tenant pays with 800 seconds for its 200 reports, so tenants that regularly exceed their share move to a dedicated pool. The tenant comes from the authenticated identity, and rejected queries return a retry-after hint so clients do not retry in a flood.",
+        "de": "Das Noisy-Neighbour-Problem kommt von der Zulassung in Ankunftsreihenfolge. Bei 64 Slots belegen die 200 Reports des schweren Mandanten mit je 32 Sekunden alle Slots, und die 201. Abfrage wartet 96 Sekunden, drei Wellen à 32 Sekunden. Ich würde jedem Mandanten eine eigene Queue geben und die Queues reihum bedienen, sodass bei 32 aktiven Mandanten jeder etwa 2 Slots garantiert bekommt. Dazu kommt eine Nebenläufigkeitsgrenze von 8 Slots pro Mandant, die den schweren Mandanten auf 12,5 Prozent des Clusters begrenzt, aber Burst bei Leerlauf erlaubt, und ein Speicherlimit von 4 GB pro Abfrage, damit 64 Abfragen in 256 GB bleiben. Eine Schätzung der gelesenen Zeilen lehnt absurde Abfragen vor der Zulassung ab. Der schwere Mandant zahlt mit 800 Sekunden für seine 200 Reports, Mandanten, die ihren Anteil regelmäßig überschreiten, wandern deshalb in einen eigenen Pool. Den Mandanten leite ich aus der authentifizierten Identität ab, und abgelehnte Abfragen liefern einen Retry-After-Hinweis, damit Clients nicht in einer Flut wiederholen."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: isolated tenants",
+          "de": "Referenz: isolierte Tenants"
+        },
+        "layers": [
+          [
+            "heavy",
+            "others"
+          ],
+          [
+            "queue"
+          ],
+          [
+            "pool",
+            "dedicated"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "heavy",
+            "label": {
+              "en": "Heavy tenant",
+              "de": "Schwerer Tenant"
+            },
+            "note": {
+              "en": "at most 12.5% of the cluster",
+              "de": "höchstens 12,5% des Clusters"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "others",
+            "label": {
+              "en": "Other tenants",
+              "de": "Andere Tenants"
+            },
+            "note": {
+              "en": "about 2 slots each",
+              "de": "etwa 2 Slots je Tenant"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue per tenant",
+              "de": "Queue pro Tenant"
+            },
+            "note": {
+              "en": "round robin, cap 8 slots",
+              "de": "Round Robin, max. 8 Slots"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "pool",
+            "label": {
+              "en": "Shared pool, 64 slots",
+              "de": "Geteilter Pool, 64 Slots"
+            },
+            "note": {
+              "en": "64 × 4 GB = 256 GB",
+              "de": "64 × 4 GB = 256 GB"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "dedicated",
+            "label": {
+              "en": "Dedicated pool",
+              "de": "Eigener Pool"
+            },
+            "note": {
+              "en": "for regular heavy tenants",
+              "de": "für dauerhaft schwere Tenants"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "heavy",
+            "to": "queue"
+          },
+          {
+            "from": "others",
+            "to": "queue"
+          },
+          {
+            "from": "queue",
+            "to": "pool",
+            "label": {
+              "en": "fair share",
+              "de": "fairer Anteil"
+            }
+          },
+          {
+            "from": "queue",
+            "to": "dedicated",
+            "label": {
+              "en": "regular overrun",
+              "de": "dauerhaft darüber"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

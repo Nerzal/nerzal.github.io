@@ -1,0 +1,831 @@
+{
+  "id": "end-to-end-investigation",
+  "track": "profiling",
+  "order": 30,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Walk through a whole performance investigation, from symptom to verified fix",
+    "de": "Eine ganze Performance-Untersuchung durchgehen, vom Symptom bis zum verifizierten Fix"
+  },
+  "description": {
+    "en": "Go interview exercise: investigate a slow ranking endpoint end to end with symptoms, a CPU profile, an allocation profile, three fixes, ten benchmark runs and an exact rank test, and phrase it as an interview answer.",
+    "de": "Go-Interviewübung: einen langsamen Ranking-Endpunkt von Anfang bis Ende untersuchen, mit Symptomen, CPU-Profil, Allokationsprofil, drei Fixes, zehn Benchmark-Läufen und einem exakten Rangtest, und das als Interviewantwort formulieren."
+  },
+  "intro": {
+    "en": "A ranking function takes 14 ms per call and the interviewer asks how you would debug it. You work through the evidence in the order you would collect it: symptoms, hypothesis, profile, second signal, fixes, verification.",
+    "de": "Eine Ranking-Funktion braucht 14 ms pro Aufruf, und die Interviewerin fragt, wie du sie debuggen würdest. Du gehst die Evidenz in der Reihenfolge durch, in der du sie sammeln würdest: Symptome, Hypothese, Profil, zweites Signal, Fixes, Verifikation."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "symptoms",
+      "title": {
+        "en": "Read the symptoms",
+        "de": "Die Symptome lesen"
+      },
+      "prompt": {
+        "en": "A ranking endpoint takes 14 ms per call. Before you open a profiler, you read the first measurements. Which conclusions are justified?",
+        "de": "Ein Ranking-Endpunkt braucht 14 ms pro Aufruf. Bevor du einen Profiler öffnest, liest du die ersten Messwerte. Welche Schlüsse sind gerechtfertigt?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Symptoms of the shipped TopCustomers",
+            "de": "Symptome des ausgelieferten TopCustomers"
+          },
+          "columns": [
+            "signal",
+            "value"
+          ],
+          "rows": [
+            [
+              "time per call (60,000 orders, 6,000 customers)",
+              "14.1 ms (142 calls in 2.01 s)"
+            ],
+            [
+              "goroutines serving the work",
+              "1"
+            ],
+            [
+              "mutex profile",
+              "off, and there is no second goroutine to contend with"
+            ],
+            [
+              "GC cycles per second",
+              "48.8"
+            ],
+            [
+              "allocated per call",
+              "3.74 MiB"
+            ],
+            [
+              "GC share of all CPU",
+              "2.8%"
+            ]
+          ],
+          "source": {
+            "en": "symptoms.json: 2 s loop of problem.TopCustomers(orders, 10), GOMAXPROCS 4, runtime/metrics deltas. Windows, Go 1.27.4.",
+            "de": "symptoms.json: 2-s-Schleife von problem.TopCustomers(orders, 10), GOMAXPROCS 4, runtime/metrics-Deltas. Windows, Go 1.27.4."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "symptoms",
+          "options": [
+            {
+              "id": "bound",
+              "correct": true,
+              "text": {
+                "en": "The work runs on one goroutine with nothing to wait for, so the time per call is compute time. That makes a CPU profile the right first tool.",
+                "de": "Die Arbeit läuft in einer Goroutine ohne etwas, worauf sie warten müsste, die Zeit pro Aufruf ist also Rechenzeit. Das macht das CPU-Profil zum richtigen ersten Werkzeug."
+              },
+              "why": {
+                "en": "A request that waits on I/O or locks would show a gap between wall time and CPU time. With one goroutine and no blocking calls there is no gap to explain.",
+                "de": "Ein Request, der auf I/O oder Locks wartet, zeigt eine Lücke zwischen Wandzeit und CPU-Zeit. Mit einer Goroutine und ohne blockierende Aufrufe gibt es keine Lücke zu erklären."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": true,
+              "text": {
+                "en": "3.74 MiB allocated per call and 48.8 GC cycles per second say allocation is part of the story, although the GC itself takes only 2.8% of the CPU.",
+                "de": "3,74 MiB Allokation pro Aufruf und 48,8 GC-Zyklen pro Sekunde sagen, dass Allokation Teil der Geschichte ist, obwohl der GC selbst nur 2,8 % der CPU braucht."
+              },
+              "why": {
+                "en": "The cost of allocating (mallocgc, boxing, copying) is paid in the calling function, not in the GC. That is a hypothesis to test with an allocation profile after the CPU profile.",
+                "de": "Die Kosten des Allokierens (mallocgc, Boxing, Kopieren) fallen in der aufrufenden Funktion an, nicht im GC. Das ist eine Hypothese, die du nach dem CPU-Profil mit einem Allokationsprofil prüfst."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "gc",
+              "correct": false,
+              "text": {
+                "en": "GC at 2.8% of the CPU is the bottleneck.",
+                "de": "Der GC mit 2,8 % der CPU ist der Engpass."
+              },
+              "why": {
+                "en": "2.8% cannot explain 14 ms. Tuning GOGC would work on the wrong 3%.",
+                "de": "2,8 % können 14 ms nicht erklären. GOGC zu tunen würde an den falschen 3 % arbeiten."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "lock",
+              "correct": false,
+              "text": {
+                "en": "The endpoint needs the mutex profile because latency is high.",
+                "de": "Der Endpunkt braucht das Mutex-Profil, weil die Latenz hoch ist."
+              },
+              "why": {
+                "en": "High latency alone does not point at locks. With one goroutine a lock cannot be contended.",
+                "de": "Hohe Latenz allein zeigt nicht auf Locks. Mit einer Goroutine kann ein Lock nicht umkämpft sein."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "first",
+      "title": {
+        "en": "Symptom to first profile",
+        "de": "Vom Symptom zum ersten Profil"
+      },
+      "prompt": {
+        "en": "A ranking endpoint takes 14 ms per call and the team wants it faster. You read the measurements above. Which profile do you take first, and why?",
+        "de": "Ein Ranking-Endpunkt braucht 14 ms pro Aufruf, das Team will ihn schneller haben. Du hast die Messwerte oben gelesen. Welches Profil nimmst du zuerst, und warum?"
+      },
+      "choices": [
+        {
+          "id": "cpu",
+          "valid": true,
+          "title": {
+            "en": "The CPU profile",
+            "de": "Das CPU-Profil"
+          },
+          "body": {
+            "en": "One goroutine does all the work and never waits, so the time is spent running. The CPU profile says which functions.",
+            "de": "Eine Goroutine macht die ganze Arbeit und wartet nie, die Zeit vergeht also mit Laufen. Das CPU-Profil sagt, welche Funktionen."
+          },
+          "explanation": {
+            "en": "Hypothesis: the call is CPU-bound in its own code. Evidence for it: 1 goroutine, no waiting, the wall time per call equals the compute time. The 48.8 GC cycles per second say allocation matters too, which is the second signal to take after the CPU profile (the GC itself is only 2.8% of the CPU).",
+            "de": "Hypothese: Der Aufruf ist in seinem eigenen Code CPU-gebunden. Belege: 1 Goroutine, kein Warten, die Wandzeit pro Aufruf entspricht der Rechenzeit. Die 48,8 GC-Zyklen pro Sekunde zeigen, dass auch Allokation zählt; das ist das zweite Signal nach dem CPU-Profil (der GC selbst macht nur 2,8 % der CPU aus)."
+          }
+        },
+        {
+          "id": "mutex",
+          "valid": false,
+          "title": {
+            "en": "The mutex profile",
+            "de": "Das Mutex-Profil"
+          },
+          "body": {
+            "en": "Suspect lock contention.",
+            "de": "Lock-Contention vermuten."
+          },
+          "explanation": {
+            "en": "There is a single goroutine, so no lock can be contended. The profile would be empty.",
+            "de": "Es gibt eine einzige Goroutine, also kann kein Lock umkämpft sein. Das Profil wäre leer."
+          }
+        },
+        {
+          "id": "trace",
+          "valid": false,
+          "title": {
+            "en": "An execution trace",
+            "de": "Ein Execution-Trace"
+          },
+          "body": {
+            "en": "Look for scheduling delay.",
+            "de": "Nach Scheduling-Delay suchen."
+          },
+          "explanation": {
+            "en": "Nothing waits: one goroutine runs the whole 14 ms. A trace is for latency that a CPU profile cannot see, and here the CPU profile can see it.",
+            "de": "Nichts wartet: Eine Goroutine läuft die ganzen 14 ms. Ein Trace ist für Latenz, die ein CPU-Profil nicht sieht, und hier sieht das CPU-Profil sie."
+          }
+        },
+        {
+          "id": "heap",
+          "valid": false,
+          "title": {
+            "en": "An inuse heap profile",
+            "de": "Ein Inuse-Heap-Profil"
+          },
+          "body": {
+            "en": "Suspect a memory problem.",
+            "de": "Ein Speicherproblem vermuten."
+          },
+          "explanation": {
+            "en": "The allocations are temporary: 3.74 MiB per call, freed by the GC. A profile of live memory would show almost nothing; the allocation profile (allocs) is the one that counts them.",
+            "de": "Die Allokationen sind temporär: 3,74 MiB pro Aufruf, vom GC freigegeben. Ein Profil des lebenden Speichers zeigt fast nichts; das Allokationsprofil (allocs) zählt sie."
+          }
+        },
+        {
+          "id": "gogc",
+          "valid": false,
+          "title": {
+            "en": "Raise GOGC",
+            "de": "GOGC erhöhen"
+          },
+          "body": {
+            "en": "48.8 GC cycles per second look like the problem.",
+            "de": "48,8 GC-Zyklen pro Sekunde sehen nach dem Problem aus."
+          },
+          "explanation": {
+            "en": "GC is 2.8% of the CPU. Fewer cycles would save part of that, not the other 97%. See the gc-assist exercise for when GC settings are the right lever.",
+            "de": "Der GC macht 2,8 % der CPU aus. Weniger Zyklen sparen einen Teil davon, nicht die anderen 97 %. Wann GC-Einstellungen der richtige Hebel sind, zeigt die Übung gc-assist."
+          }
+        }
+      ]
+    },
+    {
+      "type": "pick-frames",
+      "id": "cpu",
+      "title": {
+        "en": "Read the CPU profile",
+        "de": "Das CPU-Profil lesen"
+      },
+      "prompt": {
+        "en": "This is the CPU profile of the shipped TopCustomers. Pick the frames where you change the call in your own code.",
+        "de": "Das ist das CPU-Profil des ausgelieferten TopCustomers. Wähle die Frames, an denen du den Aufruf in deinem eigenen Code änderst."
+      },
+      "profile": "flame-cpu.json",
+      "levers": [
+        {
+          "id": "sprintf",
+          "frames": [
+            "fmt-sprintf"
+          ],
+          "note": {
+            "en": "fmt.Sprintf builds the 'region/customer' key for every order: 0.65 s (33.9% of TopCustomers), with convTstring boxing the arguments (0.18 s) and 222 MB of sampled allocation. A struct key avoids the string entirely.",
+            "de": "fmt.Sprintf baut den Schlüssel 'region/customer' für jede Bestellung: 0,65 s (33,9 % von TopCustomers), dazu boxt convTstring die Argumente (0,18 s) bei 222 MB geschätzter Allokation. Ein Struct-Schlüssel vermeidet den String ganz."
+          }
+        },
+        {
+          "id": "sort",
+          "frames": [
+            "sort-slice"
+          ],
+          "note": {
+            "en": "sort.Slice is 0.79 s (41.1%), and 0.24 s of it is a map lookup inside the comparator. Sorting typed entries removes the lookups.",
+            "de": "sort.Slice macht 0,79 s (41,1 %) aus, und davon sind 0,24 s ein Map-Lookup im Komparator. Typisierte Einträge zu sortieren entfernt die Lookups."
+          }
+        },
+        {
+          "id": "convert",
+          "frames": [
+            "runtime-convtstring"
+          ],
+          "note": {
+            "en": "runtime.convTstring is the boxing of the Sprintf arguments (0.18 s). It goes away with the Sprintf call, so it is a symptom of the first lever, not a third change.",
+            "de": "runtime.convTstring ist das Boxing der Sprintf-Argumente (0,18 s). Es verschwindet mit dem Sprintf-Aufruf und ist damit ein Symptom des ersten Hebels, keine dritte Änderung."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "frames": [
+            "sort-pdqsort-func",
+            "sort-pdqsort-func-sort-pdqsort-func",
+            "sort-pdqsort-func-sort-pdqsort-func-sort-pdqsort-func",
+            "sort-pdqsort-func-sort-pdqsort-func-sort-pdqsort-func-sort-pdqsort-func",
+            "sort-partition-func"
+          ],
+          "text": {
+            "en": "Inside the standard library's sort. You do not edit pdqsort; you change what you hand to sort.Slice.",
+            "de": "Innerhalb der Standardbibliothek. Du änderst nicht pdqsort, sondern das, was du sort.Slice übergibst."
+          }
+        },
+        {
+          "frames": [
+            "runtime-mapaccess1-faststr",
+            "runtime-mapaccess2-faststr",
+            "problem-topcustomers-func1",
+            "runtime-mapassign-faststr"
+          ],
+          "text": {
+            "en": "Map operations. The lookup in the comparator belongs to the sort lever, the assign to the key you choose. Look for the call that causes them.",
+            "de": "Map-Operationen. Der Lookup im Komparator gehört zum Sort-Hebel, das Assign zum gewählten Schlüssel. Suche den Aufruf, der sie verursacht."
+          }
+        },
+        {
+          "frames": [
+            "fmt-pp-doprintf",
+            "fmt-pp-printarg",
+            "fmt-pp-fmtstring",
+            "runtime-slicebytetostring",
+            "runtime-mallocgc",
+            "runtime-convtstring-runtime-mallocgc",
+            "runtime-mallocgcsmallscannoheadersc2"
+          ],
+          "text": {
+            "en": "Too deep: internals of fmt and the allocator. You change the Sprintf call, not these.",
+            "de": "Zu tief: Interna von fmt und Allokator. Du änderst den Sprintf-Aufruf, nicht diese."
+          }
+        },
+        {
+          "frames": [
+            "problem-topcustomers"
+          ],
+          "text": {
+            "en": "Too broad: this is the whole function.",
+            "de": "Zu breit: Das ist die ganze Funktion."
+          }
+        },
+        {
+          "frames": [
+            "runtime-gcbgmarkworker",
+            "runtime-systemstack",
+            "runtime-gcbgmarkworker-func2"
+          ],
+          "text": {
+            "en": "Background GC work, 0.19 s. It follows from the allocations.",
+            "de": "GC-Arbeit im Hintergrund, 0,19 s. Sie folgt aus den Allokationen."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2,
+      "pprofGraph": "cpu.svg",
+      "pprofFile": "cpu.pprof"
+    },
+    {
+      "type": "multi-select",
+      "id": "alloc",
+      "title": {
+        "en": "Second signal: allocations",
+        "de": "Zweites Signal: Allokationen"
+      },
+      "prompt": {
+        "en": "The CPU profile has two big levers. The allocation profile is the second signal. Which conclusions hold?",
+        "de": "Das CPU-Profil hat zwei große Hebel. Das Allokationsprofil ist das zweite Signal. Welche Schlüsse gelten?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Allocation profile, alloc_space",
+            "de": "Allokationsprofil, alloc_space"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "problem.TopCustomers",
+              "334.55 MB",
+              "59.2%",
+              "555.28 MB",
+              "98.3%"
+            ],
+            [
+              "fmt.Sprintf",
+              "222.30 MB",
+              "39.4%",
+              "222.30 MB",
+              "39.4%"
+            ],
+            [
+              "problem.NewOrders",
+              "2.43 MB",
+              "0.4%",
+              "4.00 MB",
+              "0.7%"
+            ]
+          ],
+          "source": {
+            "en": "allocs.pprof from the same loop; values are the profiler's sampled estimates.",
+            "de": "allocs.pprof aus derselben Schleife; die Werte sind Stichproben-Schätzungen des Profilers."
+          }
+        },
+        {
+          "title": {
+            "en": "Allocation profile, alloc_objects",
+            "de": "Allokationsprofil, alloc_objects"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "problem.TopCustomers",
+              "16354192",
+              "63.7%",
+              "25551287",
+              "99.5%"
+            ],
+            [
+              "fmt.Sprintf",
+              "9295400",
+              "36.2%",
+              "9295400",
+              "36.2%"
+            ]
+          ],
+          "source": {
+            "en": "Same profile, object counts.",
+            "de": "Dasselbe Profil, Objektzahlen."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "alloc",
+          "options": [
+            {
+              "id": "sprintf",
+              "correct": true,
+              "text": {
+                "en": "fmt.Sprintf accounts for 39.4% of the sampled allocated bytes (222 MB) and 36.2% of the objects (9.3 million), for a function that only builds a map key.",
+                "de": "fmt.Sprintf macht 39,4 % der geschätzten allokierten Bytes (222 MB) und 36,2 % der Objekte (9,3 Millionen) aus, für eine Funktion, die nur einen Map-Schlüssel baut."
+              },
+              "why": {
+                "en": "The CPU profile showed the time, the allocation profile shows the garbage. Both point at the same line, which makes it the first fix.",
+                "de": "Das CPU-Profil zeigte die Zeit, das Allokationsprofil zeigt den Müll. Beide zeigen auf dieselbe Zeile, das macht sie zum ersten Fix."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "flat",
+              "correct": true,
+              "text": {
+                "en": "problem.TopCustomers itself has 59.2% flat of the bytes: the map, the key slice and the growing result are allocated in the function, not in a library call.",
+                "de": "problem.TopCustomers selbst hat 59,2 % flat der Bytes: Die Map, das Key-Slice und das wachsende Ergebnis werden in der Funktion allokiert, nicht in einem Bibliotheksaufruf."
+              },
+              "why": {
+                "en": "Removing Sprintf does not bring allocations to zero. After the fix 1.07 MB and 6,050 objects per call remain.",
+                "de": "Sprintf zu entfernen bringt die Allokationen nicht auf null. Nach dem Fix bleiben 1,07 MB und 6.050 Objekte pro Aufruf."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "sort",
+              "correct": true,
+              "text": {
+                "en": "The sort does not appear in the allocation profile, so sorting is a CPU problem, not an allocation problem. That is why replacing the sort changes ns/op but not allocs/op.",
+                "de": "Die Sortierung taucht im Allokationsprofil nicht auf, Sortieren ist also ein CPU-Problem, kein Allokationsproblem. Deshalb ändert der Austausch der Sortierung ns/op, aber nicht allocs/op."
+              },
+              "why": {
+                "en": "The sort-entries variant has the same 180,054 allocations as the shipped one and is still 28% faster at the median.",
+                "de": "Die Variante sort-entries hat dieselben 180.054 Allokationen wie die ausgelieferte und ist im Median trotzdem 28 % schneller."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "gcfirst",
+              "correct": false,
+              "text": {
+                "en": "48.8 GC cycles per second mean the garbage collector should be tuned first.",
+                "de": "48,8 GC-Zyklen pro Sekunde heißen, dass der Garbage Collector zuerst getunt werden sollte."
+              },
+              "why": {
+                "en": "The cycles are a consequence of 3.74 MiB per call. Remove the garbage and the cycles go with it.",
+                "de": "Die Zyklen sind eine Folge von 3,74 MiB pro Aufruf. Entferne den Müll, und die Zyklen gehen mit."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "estimate",
+              "correct": false,
+              "text": {
+                "en": "The allocation profile's 222 MB is an exact count of the bytes Sprintf allocated.",
+                "de": "Die 222 MB des Allokationsprofils sind eine exakte Zählung der von Sprintf allokierten Bytes."
+              },
+              "why": {
+                "en": "The memory profiler samples (by default about one allocation per 512 KiB) and scales up. Use the percentages and the ranking, not the megabytes, and confirm with B/op and allocs/op from a benchmark.",
+                "de": "Der Memory-Profiler sampelt (standardmäßig etwa eine Allokation pro 512 KiB) und rechnet hoch. Nutze die Prozente und die Rangfolge, nicht die Megabytes, und bestätige mit B/op und allocs/op aus einem Benchmark."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "fix",
+      "title": {
+        "en": "Fix and measure",
+        "de": "Beheben und messen"
+      },
+      "prompt": {
+        "en": "You implemented each lever alone and both together and ran ten benchmark runs per variant. Which conclusions hold?",
+        "de": "Du hast jeden Hebel einzeln und beide zusammen umgesetzt und zehn Benchmark-Läufe pro Variante gemacht. Welche Schlüsse gelten?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Ten benchmark runs per variant",
+            "de": "Zehn Benchmark-Läufe pro Variante"
+          },
+          "columns": [
+            "variant",
+            "ms/op, 10 runs",
+            "median ms/op",
+            "B/op",
+            "allocs/op",
+            "p vs shipped"
+          ],
+          "rows": [
+            [
+              "shipped",
+              "11.81 to 15.58 ms",
+              "12.94",
+              "3,895,627",
+              "180,054",
+              "-"
+            ],
+            [
+              "sort typed entries (Sprintf stays)",
+              "8.97 to 10.00 ms",
+              "9.27",
+              "3,944,568",
+              "180,054",
+              "0.00001"
+            ],
+            [
+              "struct key (comparator still looks up the map)",
+              "10.49 to 11.25 ms",
+              "10.90",
+              "978,080",
+              "61",
+              "0.00001"
+            ],
+            [
+              "struct key and typed entries",
+              "4.16 to 4.60 ms",
+              "4.28",
+              "1,072,440",
+              "6,050",
+              "0.00001"
+            ]
+          ],
+          "source": {
+            "en": "bench.json: testing.Benchmark, ten runs per variant, same input, TestVariantsAgree pins identical output. p is the exact two-sided Mann-Whitney test; with 10 against 10 the smallest possible value is 0.00001.",
+            "de": "bench.json: testing.Benchmark, zehn Läufe pro Variante, gleiche Eingabe, TestVariantsAgree sichert identische Ausgabe. p ist der exakte zweiseitige Mann-Whitney-Test; bei 10 gegen 10 ist 0,00001 der kleinstmögliche Wert."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "fix",
+          "options": [
+            {
+              "id": "each",
+              "correct": true,
+              "text": {
+                "en": "Each fix alone is real: medians of 9.27 ms (typed entries) and 10.90 ms (struct key) against 12.94 ms shipped, with no overlap between the ranges and p = 0.00001 for both.",
+                "de": "Jeder Fix allein ist real: Mediane von 9,27 ms (typisierte Einträge) und 10,90 ms (Struct-Schlüssel) gegenüber 12,94 ms ausgeliefert, ohne Überlappung der Bereiche und mit p = 0,00001 für beide."
+              },
+              "why": {
+                "en": "10 against 10 runs can reach p = 0.00001, which is the floor of the exact test. Fewer than 4 runs per side could not reach 0.05 at all.",
+                "de": "10 gegen 10 Läufe können p = 0,00001 erreichen, die Untergrenze des exakten Tests. Weniger als 4 Läufe pro Seite könnten 0,05 gar nicht erreichen."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "both",
+              "correct": true,
+              "text": {
+                "en": "Both together give a median of 4.28 ms, 3.0 times faster than shipped, and 6,050 instead of 180,054 allocations per call. The effects are not additive: the two single fixes save 3.67 and 2.04 ms, and the pair saves 8.66 ms.",
+                "de": "Beide zusammen ergeben einen Median von 4,28 ms, 3,0-mal schneller als ausgeliefert, und 6.050 statt 180.054 Allokationen pro Aufruf. Die Effekte sind nicht additiv: Die beiden Einzelfixes sparen 3,67 und 2,04 ms, das Paar spart 8,66 ms."
+              },
+              "why": {
+                "en": "The struct-key variant still looks up the map in the sort comparator (with a more expensive key), so its sort part gets cheaper only when typed entries are sorted too. Measure the combination, not just the parts.",
+                "de": "Die Variante mit Struct-Schlüssel schlägt im Sortier-Komparator weiter in der Map nach (mit einem teureren Schlüssel), ihr Sortieranteil wird also erst billiger, wenn auch typisierte Einträge sortiert werden. Miss die Kombination, nicht nur die Teile."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "allocs",
+              "correct": true,
+              "text": {
+                "en": "allocs/op tells the mechanism: the struct key takes allocations from 180,054 to 61 (key variant) and the sort change leaves them at 180,054.",
+                "de": "allocs/op nennt den Mechanismus: Der Struct-Schlüssel senkt die Allokationen von 180.054 auf 61 (Schlüsselvariante), und die Sortieränderung lässt sie bei 180.054."
+              },
+              "why": {
+                "en": "A change that moves ns/op without moving allocs/op acts on CPU work. A change that moves both acts on allocation. The two columns separate the causes.",
+                "de": "Eine Änderung, die ns/op bewegt, aber nicht allocs/op, wirkt auf CPU-Arbeit. Eine Änderung, die beide bewegt, wirkt auf Allokation. Die beiden Spalten trennen die Ursachen."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "cost",
+              "correct": true,
+              "text": {
+                "en": "The fixes have costs. The struct key couples the code to the (region, customer) shape instead of an opaque string, and typed entries copy the totals into a new slice. The output is pinned identical by TestVariantsAgree.",
+                "de": "Die Fixes haben Kosten. Der Struct-Schlüssel koppelt den Code an die Form (Region, Kunde) statt an einen opaken String, und typisierte Einträge kopieren die Summen in ein neues Slice. Die Ausgabe ist durch TestVariantsAgree identisch abgesichert."
+              },
+              "why": {
+                "en": "Readability matters too. If the endpoint were not on a hot path, the original would be the better code.",
+                "de": "Auch Lesbarkeit zählt. Läge der Endpunkt nicht auf einem heißen Pfad, wäre das Original der bessere Code."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "single",
+              "correct": false,
+              "text": {
+                "en": "The first fix I tried gave 28% and was enough, so the investigation is finished.",
+                "de": "Der erste Fix, den ich probierte, brachte 28 % und genügte, die Untersuchung ist also beendet."
+              },
+              "why": {
+                "en": "The CPU profile listed two independent costs at 41.1% and 33.9% of the call. Stopping after one leaves most of the achievable 3x on the table.",
+                "de": "Das CPU-Profil nannte zwei unabhängige Kosten mit 41,1 % und 33,9 % des Aufrufs. Nach einem aufzuhören lässt den größten Teil der erreichbaren 3x liegen."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "noise",
+              "correct": false,
+              "text": {
+                "en": "The ranges of the shipped and the single-fix variants overlap, so the single fixes are noise.",
+                "de": "Die Bereiche der ausgelieferten und der Einzelfix-Varianten überlappen sich, die Einzelfixes sind also Rauschen."
+              },
+              "why": {
+                "en": "They do not overlap in this run (shipped 11.81-15.58 ms, typed entries 8.97-10.00 ms, struct key 10.49-11.25 ms), and even overlapping ranges can differ significantly under a rank test.",
+                "de": "In diesem Lauf überlappen sie sich nicht (ausgeliefert 11,81-15,58 ms, typisierte Einträge 8,97-10,00 ms, Struct-Schlüssel 10,49-11,25 ms), und selbst überlappende Bereiche können sich im Rangtest signifikant unterscheiden."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "verify",
+      "title": {
+        "en": "Close the loop",
+        "de": "Den Kreis schließen"
+      },
+      "prompt": {
+        "en": "How do you confirm the fix is worth shipping?",
+        "de": "Wie bestätigst du, dass der Fix auslieferungswürdig ist?"
+      },
+      "choices": [
+        {
+          "id": "repeat",
+          "valid": true,
+          "title": {
+            "en": "Repeat the benchmark, check identical output, then compare the production metric",
+            "de": "Den Benchmark wiederholen, identische Ausgabe prüfen, dann die Produktionsmetrik vergleichen"
+          },
+          "body": {
+            "en": "Ten runs per variant, TestVariantsAgree on the output, then the endpoint's p50 and p99 and its CPU per request after the deploy.",
+            "de": "Zehn Läufe pro Variante, TestVariantsAgree auf der Ausgabe, dann p50 und p99 des Endpunkts und seine CPU pro Request nach dem Deploy."
+          },
+          "explanation": {
+            "en": "The benchmark shows the code got 3.0x faster (median 12.94 to 4.28 ms, p = 0.00001). The identical-output test shows it still does the same job. The production metric shows that the benchmark input matches real traffic, which the benchmark itself cannot prove. Compare the deploy with a before/after as in the continuous-profiling-diff exercise, per request.",
+            "de": "Der Benchmark zeigt, dass der Code 3,0-mal schneller wurde (Median 12,94 auf 4,28 ms, p = 0,00001). Der Test auf identische Ausgabe zeigt, dass er denselben Job erledigt. Die Produktionsmetrik zeigt, dass die Benchmark-Eingabe dem echten Traffic entspricht, was der Benchmark selbst nicht beweisen kann. Vergleiche den Deploy per Request mit einem Vorher/Nachher wie in der Übung continuous-profiling-diff."
+          }
+        },
+        {
+          "id": "once",
+          "valid": false,
+          "title": {
+            "en": "Run the benchmark once and ship",
+            "de": "Den Benchmark einmal laufen lassen und ausliefern"
+          },
+          "body": {
+            "en": "One run showed an improvement.",
+            "de": "Ein Lauf zeigte eine Verbesserung."
+          },
+          "explanation": {
+            "en": "A single run has no estimate of its own noise. In this data set the shipped variant alone ranges from 11.81 to 15.58 ms across runs.",
+            "de": "Ein einzelner Lauf hat keine Schätzung seines eigenen Rauschens. In diesem Datensatz reicht schon die ausgelieferte Variante allein von 11,81 bis 15,58 ms über die Läufe."
+          }
+        },
+        {
+          "id": "cpuonly",
+          "valid": false,
+          "title": {
+            "en": "Take a new CPU profile and see that Sprintf is gone",
+            "de": "Ein neues CPU-Profil nehmen und sehen, dass Sprintf weg ist"
+          },
+          "body": {
+            "en": "The frame disappears, so the work is done.",
+            "de": "Der Frame verschwindet, also ist die Arbeit getan."
+          },
+          "explanation": {
+            "en": "It confirms the mechanism but not the size, and not that the output is the same. A profile is evidence for where time went, not for how much faster the call got.",
+            "de": "Es bestätigt den Mechanismus, aber nicht die Größe und nicht, dass die Ausgabe gleich ist. Ein Profil belegt, wohin die Zeit ging, nicht, um wie viel der Aufruf schneller wurde."
+          }
+        },
+        {
+          "id": "microbench",
+          "valid": false,
+          "title": {
+            "en": "Trust the benchmark alone",
+            "de": "Dem Benchmark allein vertrauen"
+          },
+          "body": {
+            "en": "The benchmark is controlled, so production data is unnecessary.",
+            "de": "Der Benchmark ist kontrolliert, Produktionsdaten sind also unnötig."
+          },
+          "explanation": {
+            "en": "The benchmark uses 6,000 customers and 60,000 orders. If production calls the function with 50 orders, the whole investigation optimised a path that does not matter.",
+            "de": "Der Benchmark nutzt 6.000 Kunden und 60.000 Bestellungen. Ruft die Produktion die Funktion mit 50 Bestellungen auf, hat die ganze Untersuchung einen Pfad optimiert, der keine Rolle spielt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Symptom: 14 ms per call, one goroutine, nothing waits, mutex profile pointless, GC only 2.8% of CPU but 3.74 MiB allocated per call. Hypothesis: CPU-bound in our own code, with allocation as the second signal. CPU profile: under TopCustomers, sort.Slice is 41.1% (almost a third of it a map lookup in the comparator) and fmt.Sprintf 33.9%, plus boxing at 9.4%. Allocation profile: Sprintf is 39.4% of bytes and 36.2% of objects; the sort does not allocate. Fixes, each as a variant with identical output pinned by a test: typed entries for the sort, a struct key instead of Sprintf. Verification: ten benchmark runs per variant and an exact rank test. Median 12.94 ms shipped, 9.27 and 10.90 ms for the single fixes, 4.28 ms for both (3.0x, 180,054 to 6,050 allocations), not additive. Then I compare the production p50, p99 and CPU per request after the deploy, because the benchmark only proves the input I gave it. The trade-off is coupling to a key shape and one extra slice.",
+        "de": "Symptom: 14 ms pro Aufruf, eine Goroutine, nichts wartet, Mutex-Profil sinnlos, GC nur 2,8 % der CPU, aber 3,74 MiB Allokation pro Aufruf. Hypothese: CPU-gebunden im eigenen Code, mit Allokation als zweitem Signal. CPU-Profil: Unter TopCustomers macht sort.Slice 41,1 % aus (fast ein Drittel davon ein Map-Lookup im Komparator) und fmt.Sprintf 33,9 %, dazu Boxing mit 9,4 %. Allokationsprofil: Sprintf macht 39,4 % der Bytes und 36,2 % der Objekte aus; die Sortierung allokiert nicht. Fixes, jeweils als Variante mit durch einen Test abgesicherter identischer Ausgabe: typisierte Einträge für die Sortierung, ein Struct-Schlüssel statt Sprintf. Verifikation: zehn Benchmark-Läufe pro Variante und ein exakter Rangtest. Median 12,94 ms ausgeliefert, 9,27 und 10,90 ms für die Einzelfixes, 4,28 ms für beide (3,0x, 180.054 auf 6.050 Allokationen), nicht additiv. Danach vergleiche ich p50, p99 und CPU pro Request in Produktion nach dem Deploy, weil der Benchmark nur die Eingabe beweist, die ich ihm gab. Der Preis: Kopplung an eine Schlüsselform und ein zusätzliches Slice."
+      },
+      "chart": {
+        "title": {
+          "en": "Median time per call (ms)",
+          "de": "Median-Zeit pro Aufruf (ms)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Shipped",
+              "de": "Ausgeliefert"
+            },
+            "value": 12.941,
+            "display": "12.94 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Typed entries for the sort",
+              "de": "Typisierte Einträge für die Sortierung"
+            },
+            "value": 9.274,
+            "display": "9.27 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Struct key",
+              "de": "Struct-Schlüssel"
+            },
+            "value": 10.9,
+            "display": "10.90 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Both",
+              "de": "Beides"
+            },
+            "value": 4.284,
+            "display": "4.28 ms",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "bench.json, median of ten runs per variant, Go 1.27.4, GOMAXPROCS 4.",
+          "de": "bench.json, Median aus zehn Läufen pro Variante, Go 1.27.4, GOMAXPROCS 4."
+        }
+      }
+    }
+  ]
+}

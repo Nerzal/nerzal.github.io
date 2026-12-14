@@ -1,0 +1,804 @@
+{
+  "id": "result-streaming",
+  "track": "system-design",
+  "order": 6,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Return a 50 GB query result to a Go service",
+    "de": "Liefere ein Abfrageergebnis von 50 GB an einen Go-Service"
+  },
+  "description": {
+    "en": "Go system design exercise: stream a 50 GB analytical query result into a Go service with bounded memory, backpressure, cancellation and compression, and compute transfer times and memory bounds.",
+    "de": "Go-System-Design-Übung: Streame ein Abfrageergebnis von 50 GB mit begrenztem Speicher, Backpressure, Abbruch und Kompression in einen Go-Service und berechne Übertragungszeiten und Speichergrenzen."
+  },
+  "intro": {
+    "en": "A nightly Go job exports the result of an analytical query: 50 GB. The container has a 4 GB memory limit, the link to the database is 1 Gbit/s, and the job processes about 50 MB/s of rows. The user can cancel the export at any time.",
+    "de": "Ein nächtlicher Go-Job exportiert das Ergebnis einer analytischen Abfrage: 50 GB. Der Container hat ein Speicherlimit von 4 GB, die Leitung zur Datenbank hat 1 Gbit/s, und der Job verarbeitet etwa 50 MB/s an Zeilen. Der Nutzer kann den Export jederzeit abbrechen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "consume",
+              "correct": true,
+              "text": {
+                "en": "What does the consumer do with the rows: aggregate, write to a file, forward to another service?",
+                "de": "Was macht der Konsument mit den Zeilen: aggregieren, in eine Datei schreiben, an einen anderen Service weitergeben?"
+              },
+              "why": {
+                "en": "Its speed is the speed of the whole pipeline. A slow consumer forces backpressure all the way to the database.",
+                "de": "Seine Geschwindigkeit ist die Geschwindigkeit der ganzen Pipeline. Ein langsamer Konsument erzwingt Backpressure bis zur Datenbank."
+              }
+            },
+            {
+              "id": "resume",
+              "correct": true,
+              "text": {
+                "en": "Must a failed export resume, or may it restart from scratch?",
+                "de": "Muss ein fehlgeschlagener Export fortsetzbar sein, oder darf er von vorn beginnen?"
+              },
+              "why": {
+                "en": "At 400 s per run a restart is cheap. At hours it is not, and the query needs a resumable key.",
+                "de": "Bei 400 s pro Lauf ist ein Neustart billig. Bei Stunden nicht, und die Abfrage braucht einen fortsetzbaren Schlüssel."
+              }
+            },
+            {
+              "id": "consistency",
+              "correct": true,
+              "text": {
+                "en": "Must the result be a consistent snapshot, and how long may the query hold server resources?",
+                "de": "Muss das Ergebnis ein konsistenter Snapshot sein, und wie lange darf die Abfrage Server-Ressourcen halten?"
+              },
+              "why": {
+                "en": "A long stream holds a connection and possibly a snapshot for its whole duration.",
+                "de": "Ein langer Stream hält eine Verbindung und womöglich einen Snapshot für seine gesamte Dauer."
+              }
+            },
+            {
+              "id": "limit",
+              "correct": true,
+              "text": {
+                "en": "Is the memory limit of 4 GB hard, and what else runs in the same process?",
+                "de": "Ist das Speicherlimit von 4 GB hart, und was läuft noch im selben Prozess?"
+              },
+              "why": {
+                "en": "The memory bound of the stream has to fit next to everything else.",
+                "de": "Die Speichergrenze des Streams muss neben alles andere passen."
+              }
+            },
+            {
+              "id": "format",
+              "correct": false,
+              "text": {
+                "en": "Should the export file be named with a timestamp or a UUID?",
+                "de": "Soll die Exportdatei einen Zeitstempel oder eine UUID im Namen tragen?"
+              },
+              "why": {
+                "en": "A detail that does not affect the design.",
+                "de": "Ein Detail, das das Design nicht berührt."
+              }
+            },
+            {
+              "id": "bigger",
+              "correct": false,
+              "text": {
+                "en": "Can we simply buy a node with 64 GB of RAM?",
+                "de": "Können wir einfach einen Node mit 64 GB RAM kaufen?"
+              },
+              "why": {
+                "en": "That postpones the problem to the next result that is 100 GB. Streaming makes the memory independent of the result size.",
+                "de": "Das verschiebt das Problem auf das nächste Ergebnis mit 100 GB. Streaming macht den Speicher unabhängig von der Ergebnisgröße."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "transfer",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "How long does the transfer take on the 1 Gbit/s link, without compression and ignoring the consumer?",
+        "de": "Wie lange dauert die Übertragung auf der 1-Gbit/s-Leitung, ohne Kompression und ohne den Konsumenten?"
+      },
+      "choices": [
+        {
+          "id": "correct",
+          "valid": true,
+          "title": {
+            "en": "400 s, about 6.7 minutes.",
+            "de": "400 s, etwa 6,7 Minuten."
+          },
+          "body": {
+            "en": "1 Gbit/s / 8 = 125 MB/s\n50 GB = 50,000 MB\n50,000 MB / 125 MB/s = 400 s",
+            "de": "1 Gbit/s / 8 = 125 MB/s\n50 GB = 50.000 MB\n50.000 MB / 125 MB/s = 400 s"
+          },
+          "explanation": {
+            "en": "Correct. The link is the physical lower bound. The job processes only 50 MB/s, so the consumer is the real bottleneck: 50,000 MB / 50 MB/s = 1,000 s.",
+            "de": "Stimmt. Die Leitung ist die physikalische Untergrenze. Der Job verarbeitet nur 50 MB/s, der Konsument ist also der echte Engpass: 50.000 MB / 50 MB/s = 1.000 s."
+          }
+        },
+        {
+          "id": "bytes",
+          "valid": false,
+          "title": {
+            "en": "50 s.",
+            "de": "50 s."
+          },
+          "body": {
+            "en": "Reads 1 Gbit/s as 1 GB/s.",
+            "de": "Liest 1 Gbit/s als 1 GB/s."
+          },
+          "explanation": {
+            "en": "Bits and bytes are mixed up by a factor of 8. 1 Gbit/s carries 125 MB/s.",
+            "de": "Bit und Byte sind um den Faktor 8 vertauscht. 1 Gbit/s trägt 125 MB/s."
+          }
+        },
+        {
+          "id": "wrong-way",
+          "valid": false,
+          "title": {
+            "en": "3,200 s.",
+            "de": "3.200 s."
+          },
+          "body": {
+            "en": "Treats the 1 Gbit/s link as 125 Mbit/s: 400 Gbit / 0.125 Gbit/s.",
+            "de": "Behandelt die 1-Gbit/s-Leitung als 125 Mbit/s: 400 Gbit / 0,125 Gbit/s."
+          },
+          "explanation": {
+            "en": "The conversion divides the link speed by 8 once, not twice. The result is 8 times too long.",
+            "de": "Die Umrechnung teilt die Leitungsgeschwindigkeit einmal durch 8, nicht zweimal. Das Ergebnis ist um den Faktor 8 zu lang."
+          }
+        },
+        {
+          "id": "instant",
+          "valid": false,
+          "title": {
+            "en": "Seconds, because the database is columnar and fast.",
+            "de": "Sekunden, weil die Datenbank spaltenorientiert und schnell ist."
+          },
+          "body": {
+            "en": "Confuses query speed with transfer time.",
+            "de": "Verwechselt Abfragegeschwindigkeit mit Übertragungszeit."
+          },
+          "explanation": {
+            "en": "The database may produce the result quickly, but 50 GB still have to cross the wire and be processed.",
+            "de": "Die Datenbank kann das Ergebnis schnell erzeugen, aber 50 GB müssen trotzdem über die Leitung und verarbeitet werden."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "delivery",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How does the service receive the result?",
+        "de": "Wie empfängt der Service das Ergebnis?"
+      },
+      "choices": [
+        {
+          "id": "stream",
+          "valid": true,
+          "title": {
+            "en": "Stream it in blocks through a bounded buffer, with the context bound to the request.",
+            "de": "Blockweise durch einen begrenzten Puffer streamen, mit dem Context an die Anfrage gebunden."
+          },
+          "body": {
+            "en": "block 8 MB, buffer 4 blocks\nmemory = 4 x 8 MB = 32 MB, independent of 50 GB\nfull buffer = the reader stops reading = backpressure",
+            "de": "Block 8 MB, Puffer 4 Blöcke\nSpeicher = 4 x 8 MB = 32 MB, unabhängig von 50 GB\nvoller Puffer = der Leser liest nicht weiter = Backpressure"
+          },
+          "explanation": {
+            "en": "Correct. Memory is a constant 32 MB, and TCP flow control carries the backpressure to the server without extra code.",
+            "de": "Stimmt. Der Speicher beträgt konstant 32 MB, und die TCP-Flusskontrolle trägt das Backpressure ohne zusätzlichen Code zum Server."
+          },
+          "diagram": {
+            "title": {
+              "en": "Stream through a bounded buffer",
+              "de": "Streamen über begrenzten Puffer"
+            },
+            "layers": [
+              [
+                "db"
+              ],
+              [
+                "mid"
+              ],
+              [
+                "job"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "mid",
+                "label": {
+                  "en": "Buffer, 4 blocks",
+                  "de": "Puffer, 4 Blöcke"
+                },
+                "note": {
+                  "en": "32 MB, full means stop reading",
+                  "de": "32 MB, voll heißt: nicht weiterlesen"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "job",
+                "label": {
+                  "en": "Job",
+                  "de": "Job"
+                },
+                "note": {
+                  "en": "50 MB/s",
+                  "de": "50 MB/s"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "db",
+                "to": "mid",
+                "label": {
+                  "en": "blocks of 8 MB",
+                  "de": "Blöcke à 8 MB"
+                }
+              },
+              {
+                "from": "mid",
+                "to": "job",
+                "label": {
+                  "en": "slow job slows reading",
+                  "de": "langsamer Job bremst Lesen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "buffer",
+          "valid": false,
+          "title": {
+            "en": "Read the whole result into a slice and process it afterwards.",
+            "de": "Das ganze Ergebnis in einen Slice lesen und danach verarbeiten."
+          },
+          "body": {
+            "en": "rows, err := readAll(stream)",
+            "de": "rows, err := readAll(stream)"
+          },
+          "explanation": {
+            "en": "50 GB against a 4 GB limit is 12.5 times too much. The process is killed by the OOM killer before the transfer is finished.",
+            "de": "50 GB gegen ein Limit von 4 GB sind das 12,5-Fache. Der OOM-Killer beendet den Prozess, bevor die Übertragung fertig ist."
+          },
+          "diagram": {
+            "title": {
+              "en": "Whole result in memory",
+              "de": "Ganzes Ergebnis im Speicher"
+            },
+            "layers": [
+              [
+                "db"
+              ],
+              [
+                "mid"
+              ],
+              [
+                "job"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "mid",
+                "label": {
+                  "en": "Slice, 50 GB",
+                  "de": "Slice, 50 GB"
+                },
+                "note": {
+                  "en": "limit is 4 GB",
+                  "de": "Limit sind 4 GB"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "job",
+                "label": {
+                  "en": "Job",
+                  "de": "Job"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "db",
+                "to": "mid",
+                "label": {
+                  "en": "read everything",
+                  "de": "alles lesen"
+                }
+              },
+              {
+                "from": "mid",
+                "to": "job",
+                "label": {
+                  "en": "process afterwards",
+                  "de": "danach verarbeiten"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "offset",
+          "valid": false,
+          "title": {
+            "en": "Page through the result with repeated LIMIT/OFFSET queries.",
+            "de": "Das Ergebnis mit wiederholten LIMIT/OFFSET-Abfragen durchblättern."
+          },
+          "body": {
+            "en": "page n: SELECT ... LIMIT 100000 OFFSET n x 100000",
+            "de": "Seite n: SELECT ... LIMIT 100000 OFFSET n x 100000"
+          },
+          "explanation": {
+            "en": "Each page re-executes the query and skips all earlier rows, so the total work grows quadratically. Concurrent writes also shift rows between pages.",
+            "de": "Jede Seite führt die Abfrage erneut aus und überspringt alle früheren Zeilen, der Gesamtaufwand wächst also quadratisch. Gleichzeitige Schreibvorgänge verschieben außerdem Zeilen zwischen Seiten."
+          },
+          "diagram": {
+            "title": {
+              "en": "LIMIT/OFFSET paging",
+              "de": "Paging mit LIMIT/OFFSET"
+            },
+            "layers": [
+              [
+                "job"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "job",
+                "label": {
+                  "en": "Job",
+                  "de": "Job"
+                },
+                "note": {
+                  "en": "one query per page",
+                  "de": "eine Query pro Seite"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "skips n x 100,000 rows each time",
+                  "de": "überspringt n × 100.000 Zeilen"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "job",
+                "to": "db",
+                "label": {
+                  "en": "page n, OFFSET n x 100,000",
+                  "de": "Seite n, OFFSET n × 100.000"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "delivery",
+      "groupsByChoice": {
+        "stream": [
+          {
+            "id": "stream",
+            "options": [
+              {
+                "id": "bound",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Memory is bounded by block size times buffer depth: 4 x 8 MB = 32 MB.",
+                  "de": "Der Speicher ist durch Blockgröße mal Puffertiefe begrenzt: 4 x 8 MB = 32 MB."
+                },
+                "why": {
+                  "en": "The bound stays the same for a result of 500 GB.",
+                  "de": "Die Grenze bleibt bei einem Ergebnis von 500 GB gleich."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The slow consumer sets the pace: 50,000 MB at 50 MB/s takes 1,000 s instead of 400 s, and the connection stays open that long.",
+                  "de": "Der langsame Konsument gibt das Tempo vor: 50.000 MB bei 50 MB/s dauern 1.000 s statt 400 s, und die Verbindung bleibt so lange offen."
+                },
+                "why": {
+                  "en": "The connection slot and possibly a server-side snapshot are held for 1,000 s. Count that against the pool.",
+                  "de": "Der Verbindungsslot und womöglich ein serverseitiger Snapshot sind 1.000 s belegt. Rechne das gegen den Pool."
+                }
+              },
+              {
+                "id": "cancel",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "If the user cancels after 10 s, cancelling the context stops the server within moments. Without it the server keeps sending: 400 s - 10 s of wasted transfer.",
+                  "de": "Bricht der Nutzer nach 10 s ab, stoppt das Abbrechen des Contexts den Server binnen Momenten. Ohne das sendet der Server weiter: 400 s - 10 s verschwendete Übertragung."
+                },
+                "why": {
+                  "en": "At 125 MB/s the first 10 s already moved 1.25 GB.",
+                  "de": "Bei 125 MB/s haben die ersten 10 s schon 1,25 GB bewegt."
+                }
+              },
+              {
+                "id": "no-close",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The stream can simply be dropped when the loop ends early.",
+                  "de": "Der Stream kann einfach liegen bleiben, wenn die Schleife früher endet."
+                },
+                "why": {
+                  "en": "A stream that is not closed holds its connection and the server work.",
+                  "de": "Ein nicht geschlossener Stream hält seine Verbindung und die Arbeit auf dem Server."
+                }
+              }
+            ]
+          }
+        ],
+        "buffer": [
+          {
+            "id": "buffer",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the simplest code and allows random access to the rows.",
+                  "de": "Es ist der einfachste Code und erlaubt wahlfreien Zugriff auf die Zeilen."
+                },
+                "why": {
+                  "en": "True, for results that fit into memory.",
+                  "de": "Stimmt, bei Ergebnissen, die in den Speicher passen."
+                }
+              },
+              {
+                "id": "oom",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It needs 50 GB against a 4 GB limit and fails with an out-of-memory kill.",
+                  "de": "Es braucht 50 GB bei einem Limit von 4 GB und scheitert mit einem Out-of-Memory-Kill."
+                },
+                "why": {
+                  "en": "Even 4 GB of data would hit the limit, because decoded Go values are larger than the wire bytes.",
+                  "de": "Selbst 4 GB Daten würden das Limit erreichen, weil dekodierte Go-Werte größer sind als die Bytes auf der Leitung."
+                }
+              },
+              {
+                "id": "gc",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The garbage collector frees the rows while they are being read.",
+                  "de": "Der Garbage Collector gibt die Zeilen frei, während sie gelesen werden."
+                },
+                "why": {
+                  "en": "The slice still references every row, so nothing is collectable until the end.",
+                  "de": "Der Slice referenziert weiter jede Zeile, bis zum Ende ist also nichts einsammelbar."
+                }
+              }
+            ]
+          }
+        ],
+        "offset": [
+          {
+            "id": "offset",
+            "options": [
+              {
+                "id": "stateless",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Every page is an independent short query, so no connection is held for long.",
+                  "de": "Jede Seite ist eine eigenständige kurze Abfrage, es wird also keine Verbindung lange gehalten."
+                },
+                "why": {
+                  "en": "True, and a failed page can be retried alone.",
+                  "de": "Stimmt, und eine fehlgeschlagene Seite lässt sich einzeln wiederholen."
+                }
+              },
+              {
+                "id": "quadratic",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Page n skips n x 100,000 rows first, so the total work is quadratic in the number of pages.",
+                  "de": "Seite n überspringt zuerst n x 100.000 Zeilen, der Gesamtaufwand ist also quadratisch in der Seitenzahl."
+                },
+                "why": {
+                  "en": "Keyset pagination (WHERE key > last) avoids the skipping.",
+                  "de": "Keyset-Pagination (WHERE key > last) vermeidet das Überspringen."
+                }
+              },
+              {
+                "id": "consistent",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "All pages show one consistent snapshot.",
+                  "de": "Alle Seiten zeigen einen konsistenten Snapshot."
+                },
+                "why": {
+                  "en": "Each page runs at a different time. Rows inserted in between shift later pages and cause duplicates or gaps.",
+                  "de": "Jede Seite läuft zu einer anderen Zeit. Dazwischen eingefügte Zeilen verschieben spätere Seiten und erzeugen Duplikate oder Lücken."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Select the measures that belong into the design.",
+        "de": "Markiere die Maßnahmen, die ins Design gehören."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "compress",
+              "correct": true,
+              "text": {
+                "en": "Enable wire compression when the link is the bottleneck: at 4:1, 12.5 GB cross the wire in 100 s instead of 50 GB in 400 s.",
+                "de": "Kompression auf der Leitung aktivieren, wenn die Leitung der Engpass ist: Bei 4:1 laufen 12,5 GB in 100 s über die Leitung statt 50 GB in 400 s."
+              },
+              "why": {
+                "en": "It costs CPU for decompression. It does not help when the consumer, at 50 MB/s, is the bottleneck. Measure before you switch it on.",
+                "de": "Es kostet CPU für die Dekompression. Es hilft nicht, wenn der Konsument mit 50 MB/s der Engpass ist. Miss, bevor du es einschaltest."
+              }
+            },
+            {
+              "id": "defer-close",
+              "correct": true,
+              "text": {
+                "en": "Close the stream with defer and check the error that the iteration ends with.",
+                "de": "Den Stream mit defer schließen und den Fehler prüfen, mit dem die Iteration endet."
+              },
+              "why": {
+                "en": "A broken connection looks like a normal end of data if the final error is ignored.",
+                "de": "Eine abgebrochene Verbindung sieht wie ein normales Datenende aus, wenn der abschließende Fehler ignoriert wird."
+              }
+            },
+            {
+              "id": "idle",
+              "correct": true,
+              "text": {
+                "en": "Use an idle timeout between blocks instead of one total timeout.",
+                "de": "Einen Idle-Timeout zwischen Blöcken statt eines Gesamt-Timeouts nutzen."
+              },
+              "why": {
+                "en": "A healthy export may legitimately run for 1,000 s. A stalled one sends nothing for seconds.",
+                "de": "Ein gesunder Export darf legitim 1.000 s laufen. Ein hängender sendet sekundenlang nichts."
+              }
+            },
+            {
+              "id": "checkpoint",
+              "correct": true,
+              "text": {
+                "en": "Make the export resumable with keyset checkpoints if a run takes hours.",
+                "de": "Den Export mit Keyset-Checkpoints fortsetzbar machen, wenn ein Lauf Stunden dauert."
+              },
+              "why": {
+                "en": "Resuming from the last key avoids repeating the first 49 GB after a failure at the end.",
+                "de": "Das Fortsetzen ab dem letzten Schlüssel vermeidet, nach einem Fehler am Ende die ersten 49 GB zu wiederholen."
+              }
+            },
+            {
+              "id": "readall",
+              "correct": false,
+              "text": {
+                "en": "Use io.ReadAll on the body to keep the code short.",
+                "de": "io.ReadAll auf dem Body nutzen, um den Code kurz zu halten."
+              },
+              "why": {
+                "en": "It buffers everything and has no memory bound. It is the unbounded-buffer design in one line.",
+                "de": "Es puffert alles und hat keine Speichergrenze. Es ist das Design mit unbegrenztem Puffer in einer Zeile."
+              }
+            },
+            {
+              "id": "no-timeout",
+              "correct": false,
+              "text": {
+                "en": "Set no timeout, because the export is long-running anyway.",
+                "de": "Keinen Timeout setzen, weil der Export ohnehin lange läuft."
+              },
+              "why": {
+                "en": "A stalled connection would block the job forever and hold a database slot.",
+                "de": "Eine hängende Verbindung würde den Job für immer blockieren und einen Datenbank-Slot halten."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"A 50 GB result must never be buffered: against a 4 GB limit that is 12.5 times too much. I stream it in blocks of 8 MB through a bounded buffer of 4 blocks, so memory is a constant 32 MB, and a slow consumer applies backpressure through TCP flow control. The link at 1 Gbit/s carries 125 MB/s, so the transfer needs at least 400 s. Because the job processes only 50 MB/s, it takes 1,000 s, and the connection stays open that long. I bind the stream to a context so a cancel after 10 s stops the server, close the stream with defer, check the final error and use an idle timeout between blocks. Compression at 4:1 would cut the wire time to 100 s, but only helps if the link, not the consumer, is the bottleneck. For multi-hour runs I add keyset checkpoints.\"",
+        "de": "„Ein Ergebnis von 50 GB darf nie gepuffert werden: Bei einem Limit von 4 GB ist das das 12,5-Fache. Ich streame es in Blöcken von 8 MB durch einen begrenzten Puffer aus 4 Blöcken, der Speicher beträgt also konstant 32 MB, und ein langsamer Konsument übt über die TCP-Flusskontrolle Backpressure aus. Die Leitung mit 1 Gbit/s trägt 125 MB/s, die Übertragung braucht also mindestens 400 s. Weil der Job nur 50 MB/s verarbeitet, dauert sie 1.000 s, und die Verbindung bleibt so lange offen. Ich binde den Stream an einen Context, damit ein Abbruch nach 10 s den Server stoppt, schließe den Stream mit defer, prüfe den abschließenden Fehler und nutze einen Idle-Timeout zwischen Blöcken. Kompression mit 4:1 würde die Leitungszeit auf 100 s senken, hilft aber nur, wenn die Leitung und nicht der Konsument der Engpass ist. Für Läufe über mehrere Stunden ergänze ich Keyset-Checkpoints.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: bounded stream",
+          "de": "Referenz: begrenzter Stream"
+        },
+        "layers": [
+          [
+            "db"
+          ],
+          [
+            "mid"
+          ],
+          [
+            "job"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "kind": "store"
+          },
+          {
+            "id": "mid",
+            "label": {
+              "en": "Buffer, 4 blocks",
+              "de": "Puffer, 4 Blöcke"
+            },
+            "note": {
+              "en": "32 MB, full means stop reading",
+              "de": "32 MB, voll heißt: nicht weiterlesen"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "job",
+            "label": {
+              "en": "Job",
+              "de": "Job"
+            },
+            "note": {
+              "en": "125 MB/s on the wire",
+              "de": "125 MB/s auf der Leitung"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "db",
+            "to": "mid",
+            "label": {
+              "en": "1 Gbit/s, 8 MB blocks",
+              "de": "1 Gbit/s, 8-MB-Blöcke"
+            }
+          },
+          {
+            "from": "mid",
+            "to": "job",
+            "label": {
+              "en": "cancel stops the server",
+              "de": "Cancel stoppt den Server"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

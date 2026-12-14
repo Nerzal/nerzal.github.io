@@ -1,0 +1,38 @@
+{
+  "Lock": {
+    "title": "sync.(*Mutex).Lock",
+    "signature": "func (m *Mutex) Lock()",
+    "text": "Lock locks m. If the lock is already in use, the calling goroutine blocks until the mutex is available.",
+    "url": "https://pkg.go.dev/sync#Mutex.Lock"
+  },
+  "MakeSeed": {
+    "title": "maphash.MakeSeed",
+    "signature": "func MakeSeed() Seed",
+    "text": "MakeSeed returns a new random seed.",
+    "url": "https://pkg.go.dev/hash/maphash#MakeSeed"
+  },
+  "Marshal": {
+    "title": "json.Marshal",
+    "signature": "func Marshal(v any) ([]byte, error)",
+    "text": "Marshal returns the JSON encoding of v.\n\nMarshal traverses the value v recursively.",
+    "url": "https://pkg.go.dev/encoding/json#Marshal"
+  },
+  "RWMutex": {
+    "title": "sync.RWMutex",
+    "signature": "type RWMutex struct { // Has unexported fields. }",
+    "text": "A RWMutex is a reader/writer mutual exclusion lock. The lock can be held by an arbitrary number of readers or a single writer. The zero value for a RWMutex is an unlocked mutex.\n\nA RWMutex must not be copied after first use.",
+    "url": "https://pkg.go.dev/sync#RWMutex"
+  },
+  "String": {
+    "title": "maphash.String",
+    "signature": "func String(seed Seed, s string) uint64",
+    "text": "String returns the hash of s with the given seed.\n\nString is equivalent to, but more convenient and efficient than:",
+    "url": "https://pkg.go.dev/hash/maphash#String"
+  },
+  "Unlock": {
+    "title": "sync.(*Mutex).Unlock",
+    "signature": "func (m *Mutex) Unlock()",
+    "text": "Unlock unlocks m. It is a run-time error if m is not locked on entry to Unlock.\n\nA locked Mutex is not associated with a particular goroutine. It is allowed for one goroutine to lock a Mutex and then arrange for another goroutine to unlock it.",
+    "url": "https://pkg.go.dev/sync#Mutex.Unlock"
+  }
+}

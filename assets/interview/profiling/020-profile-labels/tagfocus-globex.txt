@@ -1,0 +1,11 @@
+File: 020-profile-labels.test.exe
+Type: cpu
+Duration: 3.36s, Total samples = 3.31s (98.38%)
+Active filters:
+   tagfocus=tenant=globex
+Showing nodes accounting for 1s, 30.21% of 3.31s total
+Showing top 3 nodes out of 8
+      flat  flat%   sum%        cum   cum%
+     0.99s 29.91% 29.91%         1s 30.21%  nerzal.github.io/interview/profiling/020-profile-labels/problem.spin (inline)
+     0.01s   0.3% 30.21%      0.01s   0.3%  runtime.asyncPreempt
+         0     0% 30.21%         1s 30.21%  nerzal.github.io/interview/profiling/020-profile-labels/problem.Handle

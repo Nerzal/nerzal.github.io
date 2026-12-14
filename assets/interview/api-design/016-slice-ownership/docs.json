@@ -1,0 +1,14 @@
+{
+  "Clone": {
+    "title": "slices.Clone",
+    "signature": "func Clone[S ~[]E, E any](s S) S",
+    "text": "Clone returns a copy of the slice. The elements are copied using assignment, so this is a shallow clone. The result may have additional unused capacity. The result preserves the nilness of s.",
+    "url": "https://pkg.go.dev/slices#Clone"
+  },
+  "Strings": {
+    "title": "sort.Strings",
+    "signature": "func Strings(x []string)",
+    "text": "Strings sorts a slice of strings in increasing order.\n\nNote: as of Go 1.22, this function simply calls slices.Sort.",
+    "url": "https://pkg.go.dev/sort#Strings"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "batchItems": 4000,
+  "gomaxprocs": 4,
+  "requestsPerRun": 1500,
+  "runs": [
+    {
+      "requests": 1500,
+      "requestP50Microseconds": 24,
+      "requestP99Microseconds": 365,
+      "requestMaxMicroseconds": 1115,
+      "schedLatencyP99Milliseconds": 0.0001,
+      "batchMilliseconds": 405.85
+    },
+    {
+      "requests": 1500,
+      "requestP50Microseconds": 29,
+      "requestP99Microseconds": 435,
+      "requestMaxMicroseconds": 8133,
+      "schedLatencyP99Milliseconds": 0.0001,
+      "batchMilliseconds": 456.5
+    },
+    {
+      "requests": 1500,
+      "requestP50Microseconds": 19,
+      "requestP99Microseconds": 480,
+      "requestMaxMicroseconds": 6399,
+      "schedLatencyP99Milliseconds": 0.0001,
+      "batchMilliseconds": 466.03
+    }
+  ],
+  "variant": "workers2"
+}

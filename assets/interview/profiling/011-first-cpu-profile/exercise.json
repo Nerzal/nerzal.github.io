@@ -1,0 +1,286 @@
+{
+  "id": "first-cpu-profile",
+  "track": "profiling",
+  "order": 11,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you read a first CPU profile with go tool pprof -top?",
+    "de": "Wie liest du ein erstes CPU-Profil mit go tool pprof -top?"
+  },
+  "description": {
+    "en": "Go interview exercise: record a CPU profile from a benchmark with -cpuprofile, read flat and cum in go tool pprof -top, and pick the function to look at first.",
+    "de": "Go-Interviewübung: ein CPU-Profil aus einem Benchmark mit -cpuprofile aufnehmen, flat und cum in go tool pprof -top lesen und die Funktion wählen, die du zuerst ansiehst."
+  },
+  "intro": {
+    "en": "Your benchmark is slower than expected. You recorded a CPU profile and ran go tool pprof -top on it. The program is tiny: Score calls scoreWord for every word, and scoreWord calls hashWord.",
+    "de": "Dein Benchmark ist langsamer als erwartet. Du hast ein CPU-Profil aufgenommen und go tool pprof -top darauf ausgeführt. Das Programm ist klein: Score ruft für jedes Wort scoreWord auf, und scoreWord ruft hashWord auf."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "flat",
+      "title": {
+        "en": "Find the busy function",
+        "de": "Die ausgelastete Funktion finden"
+      },
+      "prompt": {
+        "en": "This is the output of go tool pprof -top for a 3 second benchmark. Mark the row of the function that spends the most time in its own code (flat).",
+        "de": "Das ist die Ausgabe von go tool pprof -top für einen 3-Sekunden-Benchmark. Markiere die Zeile der Funktion, die die meiste Zeit in ihrem eigenen Code verbringt (flat)."
+      },
+      "file": "top.txt",
+      "findings": [
+        {
+          "id": "hashWord",
+          "line": 8,
+          "acceptedLines": [
+            8
+          ],
+          "note": {
+            "en": "problem.hashWord has flat 3.02s (92.64%). Almost every sample landed inside its loop, so this is where the CPU time goes.",
+            "de": "problem.hashWord hat flat 3,02 s (92,64 %). Fast jede Messung landete in ihrer Schleife, hier geht die CPU-Zeit hin."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "flat-cum",
+      "title": {
+        "en": "Flat and cum",
+        "de": "Flat und cum"
+      },
+      "prompt": {
+        "en": "Which statements about the two profile views are true?",
+        "de": "Welche Aussagen zu den beiden Profilansichten stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "go tool pprof -top, flat view",
+            "de": "go tool pprof -top, flat-Ansicht"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat%",
+            "cum",
+            "cum%"
+          ],
+          "rows": [
+            [
+              "problem.hashWord",
+              "3.02s",
+              "92.64%",
+              "3.02s",
+              "92.64%"
+            ],
+            [
+              "strings.ToLower",
+              "0.06s",
+              "1.84%",
+              "0.12s",
+              "3.68%"
+            ],
+            [
+              "problem.Score",
+              "0.01s",
+              "0.31%",
+              "3.17s",
+              "97.24%"
+            ],
+            [
+              "problem.scoreWord",
+              "0.01s",
+              "0.31%",
+              "3.16s",
+              "96.93%"
+            ]
+          ],
+          "source": {
+            "en": "Total samples 3.26s over a 3.36s run. go tool pprof -top and -top -cum on cpu.pprof, Go 1.27.4.",
+            "de": "Gesamt 3,26 s Messzeit bei einem 3,36-s-Lauf. go tool pprof -top und -top -cum auf cpu.pprof, Go 1.27.4."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "flat-cum",
+          "options": [
+            {
+              "id": "flat",
+              "correct": true,
+              "text": {
+                "en": "flat is the time spent in the function's own code. Time spent in functions it calls does not count.",
+                "de": "flat ist die Zeit im eigenen Code der Funktion. Zeit in aufgerufenen Funktionen zählt nicht mit."
+              },
+              "why": {
+                "en": "problem.Score has flat 0.01s, because its loop only adds numbers. The work happens in the functions below it.",
+                "de": "problem.Score hat flat 0,01 s, weil die Schleife nur addiert. Die Arbeit passiert in den Funktionen darunter."
+              }
+            },
+            {
+              "id": "cum",
+              "correct": true,
+              "text": {
+                "en": "cum includes the function and everything it calls, so a caller sits high in the cum list even when it does almost nothing itself.",
+                "de": "cum enthält die Funktion und alles, was sie aufruft. Ein Aufrufer steht deshalb weit oben in der cum-Liste, auch wenn er selbst fast nichts tut."
+              },
+              "why": {
+                "en": "problem.Score has cum 3.17s (97.24%) and flat 0.01s. The same holds for problem.scoreWord (cum 3.16s, flat 0.01s).",
+                "de": "problem.Score hat cum 3,17 s (97,24 %) und flat 0,01 s. Dasselbe gilt für problem.scoreWord (cum 3,16 s, flat 0,01 s)."
+              }
+            },
+            {
+              "id": "sum",
+              "correct": false,
+              "text": {
+                "en": "The functions at the top of the cum list are the slowest ones and should be optimised first.",
+                "de": "Die Funktionen oben in der cum-Liste sind die langsamsten und sollten zuerst optimiert werden."
+              },
+              "why": {
+                "en": "The top of the cum list is the entry point: BenchmarkScore and testing.(*B).runN have cum 3.17s and flat 0. Optimising them means nothing, you follow the chain down to the function with the high flat value.",
+                "de": "Oben in der cum-Liste steht der Einstiegspunkt: BenchmarkScore und testing.(*B).runN haben cum 3,17 s und flat 0. Sie zu optimieren ergibt nichts, du folgst der Kette nach unten bis zur Funktion mit dem hohen flat-Wert."
+              }
+            },
+            {
+              "id": "runtime",
+              "correct": false,
+              "text": {
+                "en": "runtime.semawakeup and runtime.mallocgcTinySC2 are in the list, so the Go runtime is the problem.",
+                "de": "runtime.semawakeup und runtime.mallocgcTinySC2 stehen in der Liste, also ist die Go-Runtime das Problem."
+              },
+              "why": {
+                "en": "They have flat 0.04s and 0.02s, together about 2% of the 3.26s. Small runtime rows are normal background in a profile.",
+                "de": "Sie haben flat 0,04 s und 0,02 s, zusammen etwa 2 % der 3,26 s. Kleine Runtime-Zeilen sind normales Hintergrundrauschen in einem Profil."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "first",
+      "title": {
+        "en": "Where do you look first?",
+        "de": "Wo schaust du zuerst hin?"
+      },
+      "prompt": {
+        "en": "You can open the source of one function. Which one do you read first?",
+        "de": "Du kannst den Quelltext einer Funktion öffnen. Welche liest du zuerst?"
+      },
+      "choices": [
+        {
+          "id": "hash",
+          "valid": true,
+          "title": {
+            "en": "problem.hashWord",
+            "de": "problem.hashWord"
+          },
+          "body": {
+            "en": "flat 3.02s (92.64%), cum 3.02s: it calls nothing expensive, all the time is its own loops.",
+            "de": "flat 3,02 s (92,64 %), cum 3,02 s: Sie ruft nichts Teures auf, die gesamte Zeit steckt in ihren eigenen Schleifen."
+          },
+          "explanation": {
+            "en": "Right. A high flat value with a similar cum value means the function itself is the hot spot. Next step: pprof -list hashWord to find the line.",
+            "de": "Richtig. Ein hoher flat-Wert mit ähnlichem cum-Wert heißt: Die Funktion selbst ist der Hotspot. Nächster Schritt: pprof -list hashWord, um die Zeile zu finden."
+          }
+        },
+        {
+          "id": "score",
+          "valid": false,
+          "title": {
+            "en": "problem.Score",
+            "de": "problem.Score"
+          },
+          "body": {
+            "en": "cum 3.17s (97.24%), flat 0.01s.",
+            "de": "cum 3,17 s (97,24 %), flat 0,01 s."
+          },
+          "explanation": {
+            "en": "Score has the highest cum of the problem code, but only because it calls scoreWord for every word. Its own code takes 0.01s, there is nothing to find inside it.",
+            "de": "Score hat das höchste cum im Problemcode, aber nur weil es für jedes Wort scoreWord aufruft. Der eigene Code braucht 0,01 s, darin gibt es nichts zu finden."
+          }
+        },
+        {
+          "id": "lower",
+          "valid": false,
+          "title": {
+            "en": "strings.ToLower",
+            "de": "strings.ToLower"
+          },
+          "body": {
+            "en": "flat 0.06s (1.84%), cum 0.12s (3.68%).",
+            "de": "flat 0,06 s (1,84 %), cum 0,12 s (3,68 %)."
+          },
+          "explanation": {
+            "en": "It is the second biggest flat entry of the profile, but even removing it entirely saves under 4%. The standard library function is also not yours to change.",
+            "de": "Sie ist der zweitgrößte flat-Eintrag des Profils, aber selbst ihr vollständiges Entfernen spart unter 4 %. Die Standardbibliotheksfunktion kannst du außerdem nicht ändern."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Reading a first CPU profile",
+        "de": "Ein erstes CPU-Profil lesen"
+      },
+      "modelAnswer": {
+        "en": "Record with go test -run='^$' -bench=. -cpuprofile=cpu.pprof, then run go tool pprof -top cpu.pprof. Start with the highest flat value: it names the function whose own code burns the time (here problem.hashWord, 3.02s of 3.26s). A high cum value with flat near 0 marks a caller that only forwards the work, so you follow it down. Open the hot function with -list next.",
+        "de": "Nimm mit go test -run='^$' -bench=. -cpuprofile=cpu.pprof auf und führe dann go tool pprof -top cpu.pprof aus. Beginne beim höchsten flat-Wert: Er nennt die Funktion, deren eigener Code die Zeit verbraucht (hier problem.hashWord, 3,02 s von 3,26 s). Ein hoher cum-Wert bei flat nahe 0 kennzeichnet einen Aufrufer, der die Arbeit nur weiterreicht, du folgst ihm nach unten. Öffne die heiße Funktion danach mit -list."
+      },
+      "chart": {
+        "title": {
+          "en": "Share of the 3.26s of samples",
+          "de": "Anteil an den 3,26 s Messzeit"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "hashWord flat",
+              "de": "hashWord flat"
+            },
+            "value": 92.64,
+            "display": "92.64%",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "ToLower flat",
+              "de": "ToLower flat"
+            },
+            "value": 1.84,
+            "display": "1.84%",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Score flat",
+              "de": "Score flat"
+            },
+            "value": 0.31,
+            "display": "0.31%",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Score cum",
+              "de": "Score cum"
+            },
+            "value": 97.24,
+            "display": "97.24%",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "go tool pprof -top and -top -cum on cpu.pprof.",
+          "de": "go tool pprof -top und -top -cum auf cpu.pprof."
+        }
+      }
+    }
+  ]
+}

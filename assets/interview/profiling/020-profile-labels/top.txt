@@ -1,0 +1,11 @@
+File: 020-profile-labels.test.exe
+Type: cpu
+Duration: 3.36s, Total samples = 3.31s (98.38%)
+Showing nodes accounting for 3.31s, 100% of 3.31s total
+Dropped 3 nodes (cum <= 0.02s)
+Showing top 4 nodes out of 31
+      flat  flat%   sum%        cum   cum%
+     3.25s 98.19% 98.19%      3.27s 98.79%  nerzal.github.io/interview/profiling/020-profile-labels/problem.spin
+     0.04s  1.21% 99.40%      0.04s  1.21%  runtime.cgocall
+     0.02s   0.6%   100%      0.02s   0.6%  runtime.asyncPreempt
+         0     0%   100%      0.02s   0.6%  internal/syscall/windows/registry.Key.GetMUIStringValue

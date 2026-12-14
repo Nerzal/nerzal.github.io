@@ -1,0 +1,32 @@
+{
+  "batchItems": 4000,
+  "gomaxprocs": 4,
+  "requestsPerRun": 1500,
+  "runs": [
+    {
+      "requests": 1500,
+      "requestP50Microseconds": 64,
+      "requestP99Microseconds": 114533,
+      "requestMaxMicroseconds": 128489,
+      "schedLatencyP99Milliseconds": 41.943,
+      "batchMilliseconds": 244.11
+    },
+    {
+      "requests": 1500,
+      "requestP50Microseconds": 74,
+      "requestP99Microseconds": 183839,
+      "requestMaxMicroseconds": 197817,
+      "schedLatencyP99Milliseconds": 117.4405,
+      "batchMilliseconds": 258.83
+    },
+    {
+      "requests": 1500,
+      "requestP50Microseconds": 76,
+      "requestP99Microseconds": 174591,
+      "requestMaxMicroseconds": 188559,
+      "schedLatencyP99Milliseconds": 201.3266,
+      "batchMilliseconds": 267.26
+    }
+  ],
+  "variant": "unbounded"
+}

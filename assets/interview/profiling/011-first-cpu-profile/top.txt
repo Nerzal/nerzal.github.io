@@ -1,0 +1,13 @@
+File: 011-first-cpu-profile.test.exe
+Type: cpu
+Duration: 3.36s, Total samples = 3.26s (97.02%)
+Showing nodes accounting for 3.16s, 96.93% of 3.26s total
+Dropped 16 nodes (cum <= 0.02s)
+Showing top 6 nodes out of 44
+      flat  flat%   sum%        cum   cum%
+     3.02s 92.64% 92.64%      3.02s 92.64%  nerzal.github.io/interview/profiling/011-first-cpu-profile/problem.hashWord
+     0.06s  1.84% 94.48%      0.12s  3.68%  strings.ToLower
+     0.04s  1.23% 95.71%      0.04s  1.23%  runtime.semawakeup
+     0.02s  0.61% 96.32%      0.02s  0.61%  runtime.mallocgcTinySC2
+     0.01s  0.31% 96.63%      0.03s  0.92%  internal/bytealg.MakeNoZero
+     0.01s  0.31% 96.93%      3.17s 97.24%  nerzal.github.io/interview/profiling/011-first-cpu-profile/problem.Score

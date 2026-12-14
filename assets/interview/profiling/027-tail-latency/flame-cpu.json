@@ -1,0 +1,233 @@
+{
+  "totalSeconds": 3.25,
+  "durationSeconds": 1.311,
+  "command": "pprof.StartCPUProfile around 3 workers x 40,000 requests, GOMAXPROCS 4",
+  "frames": [
+    {
+      "id": "027-tail-latency-test-worker",
+      "name": "027-tail-latency_test.worker",
+      "parent": null,
+      "seconds": 2.87,
+      "own": true
+    },
+    {
+      "id": "problem-service-handle",
+      "name": "problem.(*Service).Handle",
+      "parent": "027-tail-latency-test-worker",
+      "seconds": 2.83,
+      "own": true
+    },
+    {
+      "id": "crypto-sha256-sum256",
+      "name": "crypto/sha256.Sum256",
+      "parent": "problem-service-handle",
+      "seconds": 2.79,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-write",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "parent": "crypto-sha256-sum256",
+      "seconds": 2.74,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-block",
+      "name": "crypto/internal/fips140/sha256.block",
+      "parent": "crypto-internal-fips140-sha256-digest-write",
+      "seconds": 2.74,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-blockshani",
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "parent": "crypto-internal-fips140-sha256-block",
+      "seconds": 2.74,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-sum",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Sum",
+      "parent": "crypto-sha256-sum256",
+      "seconds": 0.05,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-checksum",
+      "name": "crypto/internal/fips140/sha256.(*Digest).checkSum",
+      "parent": "crypto-internal-fips140-sha256-digest-sum",
+      "seconds": 0.05,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-checksum-crypto-internal-fips140-sha256-digest-write",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "parent": "crypto-internal-fips140-sha256-digest-checksum",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-checksum-crypto-internal-fips140-sha256-digest-write-crypto-internal-fips140-sha256-block",
+      "name": "crypto/internal/fips140/sha256.block",
+      "parent": "crypto-internal-fips140-sha256-digest-checksum-crypto-internal-fips140-sha256-digest-write",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "027-tail-latency-test-precisenanoseconds",
+      "name": "027-tail-latency_test.preciseNanoseconds",
+      "parent": "027-tail-latency-test-worker",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "syscall-lazyproc-call",
+      "name": "syscall.(*LazyProc).Call",
+      "parent": "027-tail-latency-test-precisenanoseconds",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "syscall-proc-call",
+      "name": "syscall.(*Proc).Call",
+      "parent": "syscall-lazyproc-call",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "syscall-syscalln",
+      "name": "syscall.SyscallN",
+      "parent": "syscall-proc-call",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "syscall-syscalln-syscall-syscalln",
+      "name": "syscall.syscalln",
+      "parent": "syscall-syscalln",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "runtime-cgocall",
+      "name": "runtime.cgocall",
+      "parent": "syscall-syscalln-syscall-syscalln",
+      "seconds": 0.04,
+      "own": false
+    },
+    {
+      "id": "027-tail-latency-test-serve-func1",
+      "name": "027-tail-latency_test.serve.func1",
+      "parent": null,
+      "seconds": 0.32,
+      "own": true
+    },
+    {
+      "id": "problem-service-maintain",
+      "name": "problem.(*Service).Maintain",
+      "parent": "027-tail-latency-test-serve-func1",
+      "seconds": 0.32,
+      "own": true
+    },
+    {
+      "id": "problem-service-maintain-027-tail-latency-test-precisenanoseconds",
+      "name": "027-tail-latency_test.preciseNanoseconds",
+      "parent": "problem-service-maintain",
+      "seconds": 0.32,
+      "own": true
+    },
+    {
+      "id": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call",
+      "name": "syscall.(*LazyProc).Call",
+      "parent": "problem-service-maintain-027-tail-latency-test-precisenanoseconds",
+      "seconds": 0.3,
+      "own": true
+    },
+    {
+      "id": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call",
+      "name": "syscall.(*Proc).Call",
+      "parent": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call",
+      "seconds": 0.28,
+      "own": true
+    },
+    {
+      "id": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call-syscall-syscalln",
+      "name": "syscall.SyscallN",
+      "parent": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call",
+      "seconds": 0.26,
+      "own": true
+    },
+    {
+      "id": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call-syscall-syscalln-syscall-syscalln",
+      "name": "syscall.syscalln",
+      "parent": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call-syscall-syscalln",
+      "seconds": 0.26,
+      "own": true
+    },
+    {
+      "id": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call-syscall-syscalln-syscall-syscalln-runtime-cgocall",
+      "name": "runtime.cgocall",
+      "parent": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call-syscall-syscalln-syscall-syscalln",
+      "seconds": 0.25,
+      "own": false
+    },
+    {
+      "id": "runtime-ospreemptextenter",
+      "name": "runtime.osPreemptExtEnter",
+      "parent": "problem-service-maintain-027-tail-latency-test-precisenanoseconds-syscall-lazyproc-call-syscall-proc-call-syscall-syscalln-syscall-syscalln-runtime-cgocall",
+      "seconds": 0.05,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "flat": "2.77s",
+      "flatPercent": "85.2%",
+      "cum": "2.77s",
+      "cumPercent": "85.2%"
+    },
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.24s",
+      "flatPercent": "7.4%",
+      "cum": "0.33s",
+      "cumPercent": "10.2%"
+    },
+    {
+      "name": "runtime.osPreemptExtEnter",
+      "flat": "0.05s",
+      "flatPercent": "1.5%",
+      "cum": "0.05s",
+      "cumPercent": "1.5%"
+    },
+    {
+      "name": "internal/runtime/atomic.(*Uint32).CompareAndSwap",
+      "flat": "0.02s",
+      "flatPercent": "0.6%",
+      "cum": "0.02s",
+      "cumPercent": "0.6%"
+    },
+    {
+      "name": "syscall.(*LazyProc).Call",
+      "flat": "0.02s",
+      "flatPercent": "0.6%",
+      "cum": "0.35s",
+      "cumPercent": "10.8%"
+    },
+    {
+      "name": "crypto/internal/fips140/sha256.(*Digest).checkSum",
+      "flat": "0.01s",
+      "flatPercent": "0.3%",
+      "cum": "0.05s",
+      "cumPercent": "1.5%"
+    },
+    {
+      "name": "problem.(*Service).Handle",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "2.83s",
+      "cumPercent": "87.1%"
+    }
+  ]
+}

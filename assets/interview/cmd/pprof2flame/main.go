@@ -17,14 +17,16 @@ type flameProfile struct {
 	TotalSeconds    float64      `json:"totalSeconds"`
 	DurationSeconds float64      `json:"durationSeconds"`
 	Command         string       `json:"command"`
+	Unit            string       `json:"unit,omitempty"`
 	Frames          []flameFrame `json:"frames"`
 	Top             []topRow     `json:"top"`
 }
 
 type options struct {
-	input, output, rootName, command, sample string
-	levers                                   []string
-	maxFrames                                int
+	input, output, rootName, command, sample, scale string
+	flame                                           bool
+	levers                                          []string
+	maxFrames                                       int
 }
 
 func main() {
@@ -42,7 +44,9 @@ func parseOptions() options {
 	flag.StringVar(&chosen.output, "out", "", "output JSON file")
 	flag.StringVar(&chosen.rootName, "root", "", "function whose callers are cut away, e.g. problem.FormatUserReport")
 	flag.StringVar(&chosen.command, "command", "", "command shown to the learner")
-	flag.StringVar(&chosen.sample, "sample", "cpu", "sample type: cpu, alloc_space or alloc_objects")
+	flag.StringVar(&chosen.sample, "sample", "cpu", "sample type: cpu, alloc_space, alloc_objects, inuse_space, inuse_objects, contentions, delay, goroutine, ...")
+	flag.StringVar(&chosen.scale, "scale", "", "unit of the printed values: s, ms, mb, count (default depends on the sample unit)")
+	flag.BoolVar(&chosen.flame, "flame", false, "write a flame graph (frames) for non-CPU samples; frame values use -scale in the seconds field")
 	flag.StringVar(&levers, "levers", "", "comma-separated function names that are never pruned")
 	flag.IntVar(&chosen.maxFrames, "max-frames", 25, "upper bound for the frames in the flame graph")
 	flag.Parse()
@@ -60,8 +64,8 @@ func run(chosen options) error {
 		return err
 	}
 	stacks := cutAboveRoot(extractStacks(loaded, sampleIndex), chosen.rootName)
-	rows := topByFlat(stacks, 6, chosen.levers, formatByUnit(unit))
-	if chosen.sample != "cpu" {
+	rows := topByFlat(stacks, 6, chosen.levers, formatByScale(chosen.scale, unit))
+	if chosen.sample != "cpu" && !chosen.flame {
 		return writeJSON(chosen.output, rows)
 	}
 	return writeJSON(chosen.output, buildFlameProfile(loaded, stacks, rows, chosen))
@@ -72,14 +76,24 @@ func buildFlameProfile(loaded *profile.Profile, stacks []stack, rows []topRow, c
 	for _, lever := range chosen.levers {
 		protected[lever] = true
 	}
+	divisor := scaleDivisor(chosen.scale, unitOf(loaded, chosen.sample))
 	tree := pruneToLimit(buildTree(stacks), 0.01, chosen.maxFrames, protected)
 	return flameProfile{
-		TotalSeconds:    roundSeconds(totalValue(stacks)),
+		TotalSeconds:    roundValue(totalValue(stacks), divisor),
 		DurationSeconds: roundSeconds(loaded.DurationNanos),
 		Command:         chosen.command,
-		Frames:          flatten(tree, ownFunction),
+		Unit:            unitLabel(chosen.scale, unitOf(loaded, chosen.sample)),
+		Frames:          flatten(tree, ownFunction, divisor),
 		Top:             rows,
 	}
+}
+
+func unitOf(loaded *profile.Profile, name string) string {
+	index := slices.IndexFunc(loaded.SampleType, func(sample *profile.ValueType) bool { return sample.Type == name })
+	if index < 0 {
+		return "nanoseconds"
+	}
+	return loaded.SampleType[index].Unit
 }
 
 func readProfile(path string) (*profile.Profile, error) {

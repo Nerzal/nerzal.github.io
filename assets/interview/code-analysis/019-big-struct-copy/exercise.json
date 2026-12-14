@@ -1,0 +1,487 @@
+{
+  "id": "big-struct-copy",
+  "track": "code-analysis",
+  "order": 19,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Does ranging over 256-byte records by value cost anything?",
+    "de": "Kostet das Durchlaufen von 256-Byte-Records per Wert etwas?"
+  },
+  "description": {
+    "en": "Go interview exercise: measure the cost of copying 256-byte structs in a range loop and a by-value call, and compare index access and a pointer slice, with honest numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: die Kosten des Kopierens von 256-Byte-Structs in einer range-Schleife und einem Aufruf per Wert messen und Index-Zugriff mit einem Pointer-Slice vergleichen, mit ehrlichen Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "The function sums a score over 10,000 records of 256 bytes each. The record is copied in the loop and again when Score is called. Find where, and decide whether it is worth changing.",
+    "de": "Die Funktion summiert einen Score über 10.000 Records zu je 256 Byte. Der Record wird in der Schleife und beim Aufruf von Score kopiert. Finde die Stellen und entscheide, ob sich eine Änderung lohnt."
+  },
+  "godoc": [
+    "builtin.len"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/score.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "range",
+          "line": 19,
+          "acceptedLines": [
+            19
+          ],
+          "note": {
+            "en": "Finding 1: range with a value variable copies each 256-byte record into the loop variable.",
+            "de": "Fund 1: range mit Wert-Variable kopiert jeden 256-Byte-Record in die Schleifenvariable."
+          }
+        },
+        {
+          "id": "call",
+          "line": 9,
+          "acceptedLines": [
+            9,
+            20
+          ],
+          "note": {
+            "en": "Finding 2: Score takes the record by value, so the call passes another 256-byte copy unless the compiler inlines it away.",
+            "de": "Fund 2: Score nimmt den Record per Wert, der Aufruf reicht also eine weitere 256-Byte-Kopie durch, sofern der Compiler es nicht per Inlining wegoptimiert."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "range",
+          "codeLine": {
+            "file": "problem/score.go",
+            "line": 19
+          },
+          "options": [
+            {
+              "id": "copy",
+              "correct": true,
+              "text": {
+                "en": "Each iteration copies 32 words of memory before the loop body starts.",
+                "de": "Jede Iteration kopiert 32 Wörter Speicher, bevor der Schleifenrumpf beginnt."
+              },
+              "why": {
+                "en": "The cost is the extra copy into the loop variable. It is CPU work, not a new allocation.",
+                "de": "Die Kosten sind die zusätzliche Kopie in die Schleifenvariable. Das ist CPU-Arbeit, keine neue Allokation."
+              }
+            },
+            {
+              "id": "noalloc",
+              "correct": true,
+              "text": {
+                "en": "Nothing is allocated on the heap.",
+                "de": "Auf dem Heap wird nichts alloziert."
+              },
+              "why": {
+                "en": "Measured: 0 B and 0 allocations in all variants. The loss is CPU time.",
+                "de": "Gemessen: 0 B und 0 Allokationen in allen Varianten. Der Verlust ist CPU-Zeit."
+              }
+            },
+            {
+              "id": "heap",
+              "correct": false,
+              "text": {
+                "en": "Each copy lands on the heap and adds work for the garbage collector.",
+                "de": "Jede Kopie landet auf dem Heap und macht dem Garbage Collector Arbeit."
+              },
+              "why": {
+                "en": "The copy lives on the stack. There is no garbage and no GC work.",
+                "de": "Die Kopie liegt auf dem Stack. Es gibt keinen Müll und keine GC-Arbeit."
+              }
+            },
+            {
+              "id": "shared",
+              "correct": false,
+              "text": {
+                "en": "Since Go 1.22 the loop variable is shared by all iterations, so no copy is needed.",
+                "de": "Seit Go 1.22 teilen sich alle Iterationen die Schleifenvariable, also ist keine Kopie nötig."
+              },
+              "why": {
+                "en": "It is the opposite: since Go 1.22 each iteration has its own variable, filled by a copy.",
+                "de": "Es ist umgekehrt: Seit Go 1.22 hat jede Iteration ihre eigene Variable, die per Kopie gefüllt wird."
+              }
+            }
+          ]
+        },
+        {
+          "id": "call",
+          "codeLine": {
+            "file": "problem/score.go",
+            "line": 20
+          },
+          "options": [
+            {
+              "id": "pass",
+              "correct": true,
+              "text": {
+                "en": "A by-value parameter is another copy of the struct.",
+                "de": "Ein Parameter per Wert ist eine weitere Kopie des Structs."
+              },
+              "why": {
+                "en": "Whether the compiler removes it depends on inlining. Do not assume it, and look at the numbers.",
+                "de": "Ob der Compiler sie entfernt, hängt vom Inlining ab. Nimm es nicht an, sondern schau auf die Zahlen."
+              }
+            },
+            {
+              "id": "api",
+              "correct": true,
+              "text": {
+                "en": "A pointer parameter changes the API: the callee could now modify the caller's record.",
+                "de": "Ein Pointer-Parameter ändert die API: Der Aufgerufene könnte nun den Record des Aufrufers verändern."
+              },
+              "why": {
+                "en": "For a read-only function that is a risk to document, not a reason to avoid pointers.",
+                "de": "Bei einer lesenden Funktion ist das ein Risiko zum Dokumentieren, kein Grund, Pointer zu meiden."
+              }
+            },
+            {
+              "id": "small",
+              "correct": false,
+              "text": {
+                "en": "Passing structs by value is always as cheap as passing a pointer.",
+                "de": "Structs per Wert zu übergeben ist immer so billig wie ein Pointer."
+              },
+              "why": {
+                "en": "Only for small structs. At 256 bytes the copy is 32 times the size of a pointer.",
+                "de": "Nur bei kleinen Structs. Bei 256 Byte ist die Kopie 32 mal so groß wie ein Pointer."
+              }
+            },
+            {
+              "id": "escape",
+              "correct": false,
+              "text": {
+                "en": "A pointer parameter forces the record onto the heap.",
+                "de": "Ein Pointer-Parameter zwingt den Record auf den Heap."
+              },
+              "why": {
+                "en": "Only if the callee lets the pointer escape. Score does not, and the records already live in the caller's slice.",
+                "de": "Nur wenn der Aufgerufene den Pointer entweichen lässt. Score tut das nicht, und die Records liegen schon im Slice des Aufrufers."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "index",
+          "valid": true,
+          "title": {
+            "en": "Index loop and Score taking a pointer",
+            "de": "Index-Schleife und Score mit Pointer-Parameter"
+          },
+          "file": "solution_index/score.go",
+          "explanation": {
+            "en": "Reads each record in place in the slice. Same data layout, no copy.",
+            "de": "Liest jeden Record an Ort und Stelle im Slice. Gleiches Datenlayout, keine Kopie."
+          }
+        },
+        {
+          "id": "pointers",
+          "valid": false,
+          "title": {
+            "en": "Change the input to []*Record",
+            "de": "Die Eingabe auf []*Record ändern"
+          },
+          "file": "solution_pointers/score.go",
+          "explanation": {
+            "en": "No copy either, but it forces callers to create and hold 10,000 separate objects, and it measured no faster than the index loop.",
+            "de": "Auch keine Kopie, zwingt Aufrufer aber, 10.000 einzelne Objekte anzulegen und zu halten, und es war messbar nicht schneller als die Index-Schleife."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "index": [
+          {
+            "id": "index",
+            "options": [
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "About 1.5 times faster.",
+                  "de": "Etwa 1,5 mal schneller."
+                },
+                "why": {
+                  "en": "Measured: 87 µs against 132 µs for 10,000 records. A real gain, but small in absolute terms.",
+                  "de": "Gemessen: 87 µs gegen 132 µs für 10.000 Records. Ein echter Gewinn, in absoluten Zahlen aber klein."
+                }
+              },
+              {
+                "id": "layout",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The records stay contiguous in memory, which the CPU prefetcher likes.",
+                  "de": "Die Records bleiben zusammenhängend im Speicher, was der Prefetcher der CPU mag."
+                },
+                "why": {
+                  "en": "Sequential access over one array is the cheapest memory pattern.",
+                  "de": "Sequenzieller Zugriff über ein Array ist das billigste Speichermuster."
+                }
+              },
+              {
+                "id": "readability",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The loop is slightly noisier: for index := range and &records[index].",
+                  "de": "Die Schleife ist etwas unruhiger: for index := range und &records[index]."
+                },
+                "why": {
+                  "en": "Readability costs a little. Only pay it where a benchmark or profile shows records of this size in a hot loop.",
+                  "de": "Die Lesbarkeit leidet etwas. Zahle das nur, wo ein Benchmark oder Profil Records dieser Größe in einer heißen Schleife zeigt."
+                }
+              },
+              {
+                "id": "mutate",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The callee gets a pointer into the caller's slice and could modify it.",
+                  "de": "Der Aufgerufene bekommt einen Pointer in den Slice des Aufrufers und könnte ihn verändern."
+                },
+                "why": {
+                  "en": "Here Score only reads. In a public API, document it or keep the by-value signature.",
+                  "de": "Hier liest Score nur. In einer öffentlichen API dokumentierst du das oder behältst die Signatur per Wert."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It removes allocations, which explains the speedup.",
+                  "de": "Es entfernt Allokationen, was den Tempogewinn erklärt."
+                },
+                "why": {
+                  "en": "There were none to remove. Both versions measure 0 allocations.",
+                  "de": "Es gab keine zu entfernen. Beide Versionen messen 0 Allokationen."
+                }
+              },
+              {
+                "id": "always",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The same change speeds up any loop over structs.",
+                  "de": "Dieselbe Änderung beschleunigt jede Schleife über Structs."
+                },
+                "why": {
+                  "en": "For small structs of a few words the copy is cheap and the compiler can avoid it. The gain tends to grow with struct size.",
+                  "de": "Bei kleinen Structs von wenigen Wörtern ist die Kopie billig, und der Compiler vermeidet sie oft. Der Gewinn wächst mit der Structgröße."
+                }
+              }
+            ]
+          }
+        ],
+        "pointers": [
+          {
+            "id": "pointers",
+            "options": [
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is no faster than the index loop.",
+                  "de": "Es ist nicht schneller als die Index-Schleife."
+                },
+                "why": {
+                  "en": "Measured: 87 µs for both. Skipping the copy is what helps, not the slice type.",
+                  "de": "Gemessen: 87 µs bei beiden. Das Weglassen der Kopie hilft, nicht der Slice-Typ."
+                }
+              },
+              {
+                "id": "objects",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It needs 10,000 separate objects instead of one array.",
+                  "de": "Es braucht 10.000 einzelne Objekte statt eines Arrays."
+                },
+                "why": {
+                  "en": "Callers must allocate each record and pay GC work for all of them. The benchmark input is built once, so this cost does not show in the numbers.",
+                  "de": "Aufrufer müssen jeden Record allozieren und GC-Arbeit für alle zahlen. Die Benchmark-Eingabe wird einmal gebaut, daher taucht dieser Preis in den Zahlen nicht auf."
+                }
+              },
+              {
+                "id": "chase",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Each element is one more pointer to follow.",
+                  "de": "Jedes Element ist ein weiterer Pointer, dem man folgen muss."
+                },
+                "why": {
+                  "en": "In this benchmark the records were allocated one after another, so the memory is still close. After a long-running program shuffles the heap it will not be.",
+                  "de": "In diesem Benchmark wurden die Records nacheinander alloziert, der Speicher liegt also nah beieinander. Hat ein lange laufendes Programm den Heap durchmischt, ist das nicht mehr so."
+                }
+              },
+              {
+                "id": "api",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It changes the public signature, so every caller has to be touched.",
+                  "de": "Es ändert die öffentliche Signatur, jeder Aufrufer muss angefasst werden."
+                },
+                "why": {
+                  "en": "The index version keeps the input type []Record.",
+                  "de": "Die Index-Version behält den Eingabetyp []Record."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is clearly slower than the index loop in this benchmark.",
+                  "de": "Es ist in diesem Benchmark deutlich langsamer als die Index-Schleife."
+                },
+                "why": {
+                  "en": "It measured equal. That is why the reasons against it are layout and API, not this benchmark.",
+                  "de": "Es maß gleich. Darum sind die Gründe dagegen Layout und API, nicht dieser Benchmark."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Copying a 256-byte struct per iteration is real but modest work: measured 132 µs against 87 µs for 10,000 records, with no allocations either way. Index the slice (for index := range records, &records[index]) and pass a pointer to read-only helpers when a profile shows such a loop is hot. A []*Record gives no extra gain here and changes the data layout and the API. For small structs the copy is cheap, so measure before rewriting.",
+        "de": "Ein 256-Byte-Struct pro Iteration zu kopieren ist echte, aber überschaubare Arbeit: gemessen 132 µs gegen 87 µs für 10.000 Records, in beiden Fällen ohne Allokationen. Indiziere den Slice (for index := range records, &records[index]) und gib lesenden Helfern einen Pointer, wenn ein Profil zeigt, dass so eine Schleife heiß ist. Ein []*Record bringt hier keinen Zusatzgewinn und ändert Datenlayout und API. Bei kleinen Structs ist die Kopie billig, miss also vor dem Umbau."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 records of 256 bytes)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Records zu 256 Byte)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original: range by value",
+              "de": "Original: range per Wert"
+            },
+            "value": 131.8,
+            "display": "132 µs, 0 B, 0 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: index + pointer",
+              "de": "Lösung: Index + Pointer"
+            },
+            "value": 86.9,
+            "display": "87 µs (1.5x), 0 B, 0 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Invalid: []*Record",
+              "de": "Nicht tragfähig: []*Record"
+            },
+            "value": 86.7,
+            "display": "87 µs, 0 B, no extra gain, API change",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 10,000 records, 2.5 MB. Values in µs. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 10.000 Records, 2,5 MB. Werte in µs. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

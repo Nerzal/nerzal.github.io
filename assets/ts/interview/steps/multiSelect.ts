@@ -14,6 +14,7 @@ export const renderMultiSelect: StepRenderer<MultiSelectStep> = (step, context) 
     context.complete({ stepId: step.id, earned: result.correct, possible: result.total });
   });
   return element('div', { class: 'iv-step iv-step--select' }, [
+    context.diagram(step.diagram),
     dataTables(step.tables ?? [], context),
     groups.element,
     feedback.element,

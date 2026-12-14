@@ -1,0 +1,26 @@
+{
+  "GOMAXPROCS": {
+    "title": "runtime.GOMAXPROCS",
+    "signature": "func GOMAXPROCS(n int) int",
+    "text": "GOMAXPROCS sets the maximum number of CPUs that can be executing simultaneously and returns the previous setting. If n \u003c 1, it does not change the current setting.\n\n# Default",
+    "url": "https://pkg.go.dev/runtime#GOMAXPROCS"
+  },
+  "Go": {
+    "title": "sync.(*WaitGroup).Go",
+    "signature": "func (wg *WaitGroup) Go(f func())",
+    "text": "Go calls f in a new goroutine and adds that task to the WaitGroup. When f returns, the task is removed from the WaitGroup.\n\nThe function f must not panic.",
+    "url": "https://pkg.go.dev/sync#WaitGroup.Go"
+  },
+  "Int64": {
+    "title": "atomic.Int64",
+    "signature": "type Int64 struct { // Has unexported fields. }",
+    "text": "An Int64 is an atomic int64. The zero value is zero.\n\nInt64 must not be copied after first use.",
+    "url": "https://pkg.go.dev/sync/atomic#Int64"
+  },
+  "PB": {
+    "title": "testing.PB",
+    "signature": "type PB struct { // Has unexported fields. }",
+    "text": "A PB is used by RunParallel for running parallel benchmarks.",
+    "url": "https://pkg.go.dev/testing#PB"
+  }
+}

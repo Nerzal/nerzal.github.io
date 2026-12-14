@@ -1,0 +1,908 @@
+{
+  "id": "retries-backoff",
+  "track": "system-design",
+  "order": 3,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design retries with backoff for a database client",
+    "de": "Entwirf Retries mit Backoff für einen Datenbank-Client"
+  },
+  "description": {
+    "en": "Go system design exercise: design retries for an analytical database client with exponential backoff, jitter, a retry budget and idempotent writes, and compute the retry amplification across layers.",
+    "de": "Go-System-Design-Übung: Entwirf Retries für einen Client einer analytischen Datenbank mit exponentiellem Backoff, Jitter, Retry-Budget und idempotenten Schreibvorgängen und berechne die Retry-Verstärkung über mehrere Schichten."
+  },
+  "intro": {
+    "en": "A request travels through three layers: an API gateway, your Go service and the database client library. Each layer retries a failed call up to 3 times in total. The database has a short hiccup. Design the retry behaviour so that the retries heal the hiccup instead of causing an outage.",
+    "de": "Eine Anfrage läuft durch drei Schichten: ein API-Gateway, deinen Go-Service und die Client-Bibliothek der Datenbank. Jede Schicht versucht einen fehlgeschlagenen Aufruf insgesamt bis zu 3-mal. Die Datenbank hat einen kurzen Aussetzer. Entwirf das Retry-Verhalten so, dass die Retries den Aussetzer heilen, statt einen Ausfall zu verursachen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "idempotent",
+              "correct": true,
+              "text": {
+                "en": "Is the operation idempotent, or can a write be applied twice?",
+                "de": "Ist die Operation idempotent, oder kann ein Schreibvorgang doppelt angewendet werden?"
+              },
+              "why": {
+                "en": "Retrying a non-idempotent write can duplicate data. Idempotency decides what is safe to retry at all.",
+                "de": "Ein Retry auf einen nicht-idempotenten Schreibvorgang kann Daten duplizieren. Die Idempotenz entscheidet, was überhaupt gefahrlos wiederholbar ist."
+              }
+            },
+            {
+              "id": "layers",
+              "correct": true,
+              "text": {
+                "en": "Which other layers retry as well, and how often?",
+                "de": "Welche anderen Schichten wiederholen ebenfalls, und wie oft?"
+              },
+              "why": {
+                "en": "Retries multiply across layers. Only the whole call chain shows the real amplification.",
+                "de": "Retries multiplizieren sich über Schichten. Erst die ganze Aufrufkette zeigt die echte Verstärkung."
+              }
+            },
+            {
+              "id": "budget",
+              "correct": true,
+              "text": {
+                "en": "How much extra load can the database take during an incident?",
+                "de": "Wie viel Zusatzlast verträgt die Datenbank während eines Vorfalls?"
+              },
+              "why": {
+                "en": "The retry budget is derived from the spare capacity, not from a gut feeling.",
+                "de": "Das Retry-Budget leitet sich aus der freien Kapazität ab, nicht aus dem Bauchgefühl."
+              }
+            },
+            {
+              "id": "deadline",
+              "correct": true,
+              "text": {
+                "en": "What is the end-to-end deadline of the caller?",
+                "de": "Wie lautet die Gesamt-Deadline des Aufrufers?"
+              },
+              "why": {
+                "en": "All attempts plus all waits must fit into it. Retrying after the caller has given up is wasted load.",
+                "de": "Alle Versuche plus alle Wartezeiten müssen hineinpassen. Ein Retry nach dem Aufgeben des Aufrufers ist verschwendete Last."
+              }
+            },
+            {
+              "id": "library",
+              "correct": false,
+              "text": {
+                "en": "Which retry library is the most popular?",
+                "de": "Welche Retry-Bibliothek ist die beliebteste?"
+              },
+              "why": {
+                "en": "Popularity does not change the policy. A dozen lines of stdlib cover the loop.",
+                "de": "Beliebtheit ändert die Strategie nicht. Ein Dutzend Zeilen Standardbibliothek decken die Schleife ab."
+              }
+            },
+            {
+              "id": "logger",
+              "correct": false,
+              "text": {
+                "en": "Which log level should a retry have?",
+                "de": "Welches Log-Level soll ein Retry haben?"
+              },
+              "why": {
+                "en": "A detail for later. It does not shape the design.",
+                "de": "Ein Detail für später. Es formt das Design nicht."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "amplification",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Each of the 3 layers makes up to 3 attempts, and the database is down. How many calls can one user request cause at the database?",
+        "de": "Jede der 3 Schichten macht bis zu 3 Versuche, und die Datenbank ist ausgefallen. Wie viele Aufrufe kann eine Nutzeranfrage an der Datenbank auslösen?"
+      },
+      "choices": [
+        {
+          "id": "multiply",
+          "valid": true,
+          "title": {
+            "en": "27 calls, which is 27 times the normal load.",
+            "de": "27 Aufrufe, also das 27-Fache der normalen Last."
+          },
+          "body": {
+            "en": "3 x 3 x 3 = 27 attempts\n4 layers would give 3^4 = 81",
+            "de": "3 x 3 x 3 = 27 Versuche\n4 Schichten ergäben 3^4 = 81"
+          },
+          "explanation": {
+            "en": "Correct. Retries multiply because every attempt of an outer layer triggers all attempts of the inner layers.",
+            "de": "Stimmt. Retries multiplizieren sich, weil jeder Versuch einer äußeren Schicht alle Versuche der inneren auslöst."
+          }
+        },
+        {
+          "id": "add",
+          "valid": false,
+          "title": {
+            "en": "9 calls, which is 3 + 3 + 3.",
+            "de": "9 Aufrufe, also 3 + 3 + 3."
+          },
+          "body": {
+            "en": "Adding treats the layers as independent.",
+            "de": "Addieren behandelt die Schichten als unabhängig."
+          },
+          "explanation": {
+            "en": "The layers are nested, not sequential. The gateway retries the whole chain below it.",
+            "de": "Die Schichten sind verschachtelt, nicht nacheinander. Das Gateway wiederholt die ganze Kette darunter."
+          }
+        },
+        {
+          "id": "once",
+          "valid": false,
+          "title": {
+            "en": "3 calls, because only the client library talks to the database.",
+            "de": "3 Aufrufe, weil nur die Client-Bibliothek mit der Datenbank spricht."
+          },
+          "body": {
+            "en": "This ignores that the outer layers call the client again on each of their attempts.",
+            "de": "Das ignoriert, dass die äußeren Schichten den Client bei jedem ihrer Versuche erneut aufrufen."
+          },
+          "explanation": {
+            "en": "Every retry in the gateway starts a new call through the service and the client, each with 3 attempts of its own.",
+            "de": "Jeder Retry im Gateway startet einen neuen Aufruf durch Service und Client, jeweils mit eigenen 3 Versuchen."
+          }
+        },
+        {
+          "id": "four",
+          "valid": false,
+          "title": {
+            "en": "81 calls.",
+            "de": "81 Aufrufe."
+          },
+          "body": {
+            "en": "This counts four layers. There are three.",
+            "de": "Das zählt vier Schichten. Es sind drei."
+          },
+          "explanation": {
+            "en": "The exponent is the number of layers: 3^3 = 27.",
+            "de": "Der Exponent ist die Zahl der Schichten: 3^3 = 27."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which retry policy do you propose?",
+        "de": "Welche Retry-Strategie schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "single",
+          "valid": true,
+          "title": {
+            "en": "Retry in one layer only, with exponential backoff, full jitter, a retry budget and an idempotency token.",
+            "de": "Nur in einer Schicht wiederholen, mit exponentiellem Backoff, Full Jitter, Retry-Budget und Idempotenz-Token."
+          },
+          "body": {
+            "en": "delay(n) = random(0, min(5 s, 100 ms x 2^n))\nretries <= 10% of the request rate\nother layers: 1 attempt, they pass the error up",
+            "de": "delay(n) = random(0, min(5 s, 100 ms x 2^n))\nRetries <= 10% der Anfragerate\nandere Schichten: 1 Versuch, sie reichen den Fehler weiter"
+          },
+          "explanation": {
+            "en": "Correct. One layer owns the policy, so amplification stays at 1.1x instead of 27x.",
+            "de": "Stimmt. Eine Schicht besitzt die Strategie, die Verstärkung bleibt bei 1,1x statt 27x."
+          },
+          "diagram": {
+            "title": {
+              "en": "Retries in one layer only",
+              "de": "Retries nur in einer Schicht"
+            },
+            "layers": [
+              [
+                "gateway"
+              ],
+              [
+                "service"
+              ],
+              [
+                "client"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "gateway",
+                "label": {
+                  "en": "Gateway",
+                  "de": "Gateway"
+                },
+                "note": {
+                  "en": "1 attempt",
+                  "de": "1 Versuch"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "service",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "1 attempt",
+                  "de": "1 Versuch"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "client",
+                "label": {
+                  "en": "DB client",
+                  "de": "DB-Client"
+                },
+                "note": {
+                  "en": "backoff, jitter, 10% budget",
+                  "de": "Backoff, Jitter, 10% Budget"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "about 1.1× load",
+                  "de": "etwa 1,1× Last"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "gateway",
+                "to": "service",
+                "label": {
+                  "en": "pass error up",
+                  "de": "Fehler nach oben"
+                }
+              },
+              {
+                "from": "service",
+                "to": "client",
+                "label": {
+                  "en": "pass error up",
+                  "de": "Fehler nach oben"
+                }
+              },
+              {
+                "from": "client",
+                "to": "db",
+                "label": {
+                  "en": "retries with backoff",
+                  "de": "Retries mit Backoff"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "everywhere",
+          "valid": false,
+          "title": {
+            "en": "Every layer retries 3 times immediately, so every layer is resilient on its own.",
+            "de": "Jede Schicht wiederholt sofort 3-mal, damit jede Schicht für sich robust ist."
+          },
+          "body": {
+            "en": "gateway x service x client = 27 attempts, no waiting",
+            "de": "Gateway x Service x Client = 27 Versuche, ohne Wartezeit"
+          },
+          "explanation": {
+            "en": "Each layer looks safe in isolation. Together they turn a hiccup into 27 times the load on a database that is already struggling.",
+            "de": "Jede Schicht wirkt für sich sicher. Zusammen machen sie aus einem Aussetzer das 27-Fache an Last auf eine Datenbank, die ohnehin kämpft."
+          },
+          "diagram": {
+            "title": {
+              "en": "Every layer retries",
+              "de": "Jede Schicht wiederholt"
+            },
+            "layers": [
+              [
+                "gateway"
+              ],
+              [
+                "service"
+              ],
+              [
+                "client"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "gateway",
+                "label": {
+                  "en": "Gateway",
+                  "de": "Gateway"
+                },
+                "note": {
+                  "en": "3 attempts",
+                  "de": "3 Versuche"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "service",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "3 attempts",
+                  "de": "3 Versuche"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "client",
+                "label": {
+                  "en": "DB client",
+                  "de": "DB-Client"
+                },
+                "note": {
+                  "en": "3 attempts",
+                  "de": "3 Versuche"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "27× load",
+                  "de": "27× Last"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "gateway",
+                "to": "service",
+                "label": {
+                  "en": "pass error up",
+                  "de": "Fehler nach oben"
+                }
+              },
+              {
+                "from": "service",
+                "to": "client",
+                "label": {
+                  "en": "pass error up",
+                  "de": "Fehler nach oben"
+                }
+              },
+              {
+                "from": "client",
+                "to": "db",
+                "label": {
+                  "en": "27 calls, no waiting",
+                  "de": "27 Aufrufe, ohne Wartezeit"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "fixed",
+          "valid": false,
+          "title": {
+            "en": "One layer retries every 100 ms, up to 3 times, without jitter.",
+            "de": "Eine Schicht wiederholt alle 100 ms, bis zu 3-mal, ohne Jitter."
+          },
+          "body": {
+            "en": "all clients fail at the same moment and retry at the same moment",
+            "de": "alle Clients scheitern im selben Moment und wiederholen im selben Moment"
+          },
+          "explanation": {
+            "en": "Fixed delays synchronise the clients. 10,000 clients that failed together send 10,000 requests in the same millisecond again.",
+            "de": "Feste Wartezeiten synchronisieren die Clients. 10.000 Clients, die gemeinsam scheiterten, senden dieselben 10.000 Anfragen in derselben Millisekunde erneut."
+          },
+          "diagram": {
+            "title": {
+              "en": "Fixed delay, no jitter",
+              "de": "Feste Wartezeit, ohne Jitter"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "retry"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Many clients",
+                  "de": "Viele Clients"
+                },
+                "note": {
+                  "en": "all fail together",
+                  "de": "scheitern gemeinsam"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "retry",
+                "label": {
+                  "en": "Retry every 100 ms",
+                  "de": "Retry alle 100 ms"
+                },
+                "note": {
+                  "en": "3 attempts, no jitter",
+                  "de": "3 Versuche, ohne Jitter"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "hit in synchronised waves",
+                  "de": "wird in Wellen getroffen"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "retry"
+              },
+              {
+                "from": "retry",
+                "to": "db",
+                "label": {
+                  "en": "same millisecond",
+                  "de": "dieselbe Millisekunde"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "single": [
+          {
+            "id": "single",
+            "options": [
+              {
+                "id": "jitter",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Full jitter spreads 10,000 failed clients over the delay window instead of one millisecond.",
+                  "de": "Full Jitter verteilt 10.000 gescheiterte Clients über das Wartefenster statt auf eine Millisekunde."
+                },
+                "why": {
+                  "en": "With a 100 ms window that is about 100 requests per millisecond instead of 10,000 at once.",
+                  "de": "Bei einem Fenster von 100 ms sind das etwa 100 Anfragen pro Millisekunde statt 10.000 auf einmal."
+                }
+              },
+              {
+                "id": "budget",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A retry budget of 10 percent caps the load at 1,100 requests per second for a base rate of 1,000, even if everything fails.",
+                  "de": "Ein Retry-Budget von 10 Prozent begrenzt die Last bei einer Basisrate von 1.000 auf 1.100 Anfragen pro Sekunde, selbst wenn alles scheitert."
+                },
+                "why": {
+                  "en": "Without the budget, 3 attempts per request would mean 3,000 requests per second.",
+                  "de": "Ohne Budget wären 3 Versuche pro Anfrage 3.000 Anfragen pro Sekunde."
+                }
+              },
+              {
+                "id": "latency",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A retry costs latency: five retries wait 100 + 200 + 400 + 800 + 1,600 = 3,100 ms at most, 1,550 ms on average with full jitter.",
+                  "de": "Ein Retry kostet Latenz: fünf Retries warten 100 + 200 + 400 + 800 + 1.600 = 3.100 ms höchstens, mit Full Jitter im Mittel 1.550 ms."
+                },
+                "why": {
+                  "en": "The total has to fit into the caller's deadline, otherwise the last attempts are wasted.",
+                  "de": "Die Summe muss in die Deadline des Aufrufers passen, sonst sind die letzten Versuche verschwendet."
+                }
+              },
+              {
+                "id": "all-errors",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is safe to retry every error, because a retry never hurts.",
+                  "de": "Es ist sicher, jeden Fehler zu wiederholen, ein Retry schadet nie."
+                },
+                "why": {
+                  "en": "A 400 or 403 fails again with the same result, and a non-idempotent write can be applied twice.",
+                  "de": "Ein 400 oder 403 scheitert mit demselben Ergebnis erneut, und ein nicht-idempotenter Schreibvorgang kann doppelt angewendet werden."
+                }
+              }
+            ]
+          }
+        ],
+        "everywhere": [
+          {
+            "id": "everywhere",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Each team can add resilience without coordinating with the others.",
+                  "de": "Jedes Team kann Resilienz ohne Abstimmung mit den anderen einbauen."
+                },
+                "why": {
+                  "en": "True, and nobody sees the whole chain, so the 27x goes unnoticed.",
+                  "de": "Stimmt, und niemand sieht die ganze Kette, das 27-Fache fällt also nicht auf."
+                }
+              },
+              {
+                "id": "amplify",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "During an outage the database receives 27 times the normal load.",
+                  "de": "Während eines Ausfalls erhält die Datenbank das 27-Fache der normalen Last."
+                },
+                "why": {
+                  "en": "At 1,000 requests per second that is 27,000 per second against a database that cannot serve even 1,000.",
+                  "de": "Bei 1.000 Anfragen pro Sekunde sind das 27.000 pro Sekunde gegen eine Datenbank, die nicht einmal 1.000 schafft."
+                }
+              },
+              {
+                "id": "heals",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The immediate retries give the database time to recover.",
+                  "de": "Die sofortigen Retries geben der Datenbank Zeit zur Erholung."
+                },
+                "why": {
+                  "en": "Without waiting there is no recovery time. The retries are the load.",
+                  "de": "Ohne Wartezeit gibt es keine Erholungszeit. Die Retries sind die Last."
+                }
+              }
+            ]
+          }
+        ],
+        "fixed": [
+          {
+            "id": "fixed",
+            "options": [
+              {
+                "id": "predictable",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The delay is predictable and easy to test.",
+                  "de": "Die Wartezeit ist vorhersehbar und leicht zu testen."
+                },
+                "why": {
+                  "en": "True. The price is that all clients are in lockstep.",
+                  "de": "Stimmt. Der Preis ist, dass alle Clients im Gleichschritt laufen."
+                }
+              },
+              {
+                "id": "herd",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "All clients retry together, so the database sees thundering-herd waves every 100 ms.",
+                  "de": "Alle Clients wiederholen gemeinsam, die Datenbank sieht also alle 100 ms Thundering-Herd-Wellen."
+                },
+                "why": {
+                  "en": "Each wave is as large as the first failure. The database never gets a quiet moment.",
+                  "de": "Jede Welle ist so groß wie der erste Fehlschlag. Die Datenbank bekommt keinen ruhigen Moment."
+                }
+              },
+              {
+                "id": "short",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "3 attempts at 100 ms is long enough for any outage to pass.",
+                  "de": "3 Versuche im Abstand von 100 ms reichen, damit jeder Ausfall vorbeigeht."
+                },
+                "why": {
+                  "en": "The three attempts are over after 300 ms. Real outages last seconds, so the retries only add load.",
+                  "de": "Die drei Versuche sind nach 300 ms vorbei. Echte Ausfälle dauern Sekunden, die Retries erhöhen also nur die Last."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failures does the client retry? Select the ones that are safe and useful to retry.",
+        "de": "Welche Fehler wiederholt der Client? Markiere die, deren Wiederholung sicher und sinnvoll ist."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "timeout",
+              "correct": true,
+              "text": {
+                "en": "A timeout on an idempotent or token-protected insert.",
+                "de": "Ein Timeout bei einem idempotenten oder Token-geschützten Insert."
+              },
+              "why": {
+                "en": "The write may or may not have been applied. With a dedup token the retry is harmless.",
+                "de": "Der Schreibvorgang kann angewendet worden sein oder nicht. Mit Dedup-Token ist der Retry harmlos."
+              }
+            },
+            {
+              "id": "unavailable",
+              "correct": true,
+              "text": {
+                "en": "HTTP 503 or a connection reset.",
+                "de": "HTTP 503 oder ein Connection-Reset."
+              },
+              "why": {
+                "en": "Transient by nature. Honour a Retry-After header if the server sends one (RFC 9110, section 10.2.3).",
+                "de": "Von Natur aus vorübergehend. Beachte einen Retry-After-Header, falls der Server ihn sendet (RFC 9110, Abschnitt 10.2.3)."
+              }
+            },
+            {
+              "id": "too-many",
+              "correct": true,
+              "text": {
+                "en": "HTTP 429 after waiting for the Retry-After time.",
+                "de": "HTTP 429, nachdem die Retry-After-Zeit abgewartet wurde."
+              },
+              "why": {
+                "en": "The server tells you when to come back. Retrying earlier ignores its signal.",
+                "de": "Der Server sagt dir, wann du wiederkommen sollst. Früher zu wiederholen ignoriert sein Signal."
+              }
+            },
+            {
+              "id": "bad-request",
+              "correct": false,
+              "text": {
+                "en": "HTTP 400 for a malformed query.",
+                "de": "HTTP 400 bei einer fehlerhaften Abfrage."
+              },
+              "why": {
+                "en": "The same request fails the same way. Retrying only wastes budget.",
+                "de": "Dieselbe Anfrage scheitert genauso. Ein Retry verschwendet nur Budget."
+              }
+            },
+            {
+              "id": "forbidden",
+              "correct": false,
+              "text": {
+                "en": "HTTP 401 or 403.",
+                "de": "HTTP 401 oder 403."
+              },
+              "why": {
+                "en": "Credentials and permissions do not heal by waiting. Refresh the token once, then fail.",
+                "de": "Zugangsdaten und Rechte heilen nicht durch Warten. Token einmal erneuern, dann scheitern."
+              }
+            },
+            {
+              "id": "cancelled",
+              "correct": false,
+              "text": {
+                "en": "context.Canceled or an expired deadline.",
+                "de": "context.Canceled oder eine abgelaufene Deadline."
+              },
+              "why": {
+                "en": "The caller has given up. Another attempt serves nobody.",
+                "de": "Der Aufrufer hat aufgegeben. Ein weiterer Versuch nützt niemandem."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"Retries multiply across layers: three layers with three attempts each can send 27 calls to the database for one user request. So I put the retry policy into exactly one layer and let the others pass errors up. That layer retries only transient errors, such as timeouts, 503 and 429 with Retry-After, never 400, 401, 403 or a cancelled context. It waits with exponential backoff and full jitter, base 100 ms, capped at 5 s, so failed clients do not retry in lockstep. A retry budget of 10 percent limits the extra load to 1,100 requests per second at a base rate of 1,000. All attempts must fit into the caller's deadline. Because a timeout leaves it unknown whether the write happened, inserts carry an idempotency token, which makes the retry safe.\"",
+        "de": "„Retries multiplizieren sich über Schichten: Drei Schichten mit je drei Versuchen können für eine Nutzeranfrage 27 Aufrufe an die Datenbank schicken. Ich lege die Retry-Strategie deshalb in genau eine Schicht, die anderen reichen Fehler nach oben. Diese Schicht wiederholt nur vorübergehende Fehler wie Timeouts, 503 und 429 mit Retry-After, nie 400, 401, 403 oder einen abgebrochenen Context. Sie wartet mit exponentiellem Backoff und Full Jitter, Basis 100 ms, bei 5 s gedeckelt, damit gescheiterte Clients nicht im Gleichschritt wiederholen. Ein Retry-Budget von 10 Prozent begrenzt die Zusatzlast bei einer Basisrate von 1.000 auf 1.100 Anfragen pro Sekunde. Alle Versuche müssen in die Deadline des Aufrufers passen. Da ein Timeout offenlässt, ob der Schreibvorgang passiert ist, tragen Inserts ein Idempotenz-Token, das den Retry sicher macht.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: one retry owner",
+          "de": "Referenz: ein Retry-Besitzer"
+        },
+        "layers": [
+          [
+            "gateway"
+          ],
+          [
+            "service"
+          ],
+          [
+            "client"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "gateway",
+            "label": {
+              "en": "Gateway",
+              "de": "Gateway"
+            },
+            "note": {
+              "en": "1 attempt",
+              "de": "1 Versuch"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "service",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "1 attempt",
+              "de": "1 Versuch"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "client",
+            "label": {
+              "en": "DB client",
+              "de": "DB-Client"
+            },
+            "note": {
+              "en": "backoff, jitter, idempotency token",
+              "de": "Backoff, Jitter, Idempotenz-Token"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "about 1.1× load",
+              "de": "etwa 1,1× Last"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "gateway",
+            "to": "service",
+            "label": {
+              "en": "pass error up",
+              "de": "Fehler nach oben"
+            }
+          },
+          {
+            "from": "service",
+            "to": "client",
+            "label": {
+              "en": "pass error up",
+              "de": "Fehler nach oben"
+            }
+          },
+          {
+            "from": "client",
+            "to": "db",
+            "label": {
+              "en": "retries within the deadline",
+              "de": "Retries in der Deadline"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

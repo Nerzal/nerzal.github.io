@@ -1,0 +1,566 @@
+{
+  "id": "config-validation",
+  "track": "api-design",
+  "order": 18,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "When does your client find out that its config is wrong?",
+    "de": "Wann merkt dein Client, dass seine Konfiguration falsch ist?"
+  },
+  "description": {
+    "en": "Go interview exercise: move config validation from the first query into a new constructor that returns all problems with errors.Join, and weigh that against first-error-only and silent defaults.",
+    "de": "Go-Interviewübung: Config-Validierung vom ersten Query in einen neuen Konstruktor verlegen, der alle Probleme mit errors.Join zurückgibt, und das gegen Nur-erster-Fehler und stille Defaults abwägen."
+  },
+  "intro": {
+    "en": "A client accepts a Config and only checks it on the first query, one problem at a time. Operators deploy, wait for traffic, and fix one setting per rollout.",
+    "de": "Ein Client nimmt eine Config an und prüft sie erst beim ersten Query, ein Problem nach dem anderen. Betreiber deployen, warten auf Traffic und korrigieren pro Rollout eine Einstellung."
+  },
+  "godoc": [
+    "errors.Join",
+    "errors.Is"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes configuration mistakes hard to find. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Konfigurationsfehler schwer auffindbar macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "ctor",
+          "line": 24,
+          "acceptedLines": [
+            24
+          ],
+          "note": {
+            "en": "Finding 1: New accepts anything and cannot fail, so a bad Config is only discovered later.",
+            "de": "Fund 1: New akzeptiert alles und kann nicht fehlschlagen, eine falsche Config fällt erst später auf."
+          }
+        },
+        {
+          "id": "late",
+          "line": 27,
+          "acceptedLines": [
+            27
+          ],
+          "note": {
+            "en": "Finding 2: The checks live in Query, so the first request in production reports the mistake.",
+            "de": "Fund 2: Die Prüfungen stehen in Query, den Fehler meldet also erst der erste Request in Produktion."
+          }
+        },
+        {
+          "id": "first",
+          "line": 29,
+          "acceptedLines": [
+            29,
+            32,
+            35
+          ],
+          "note": {
+            "en": "Finding 3: Each check returns immediately, so three mistakes need three deployments.",
+            "de": "Fund 3: Jede Prüfung kehrt sofort zurück, drei Fehler brauchen also drei Deployments."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "ctor",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 24
+          },
+          "options": [
+            {
+              "id": "failfast",
+              "correct": true,
+              "text": {
+                "en": "A constructor is the one place that runs once at start-up, so a bad config can stop the deployment there.",
+                "de": "Ein Konstruktor ist die eine Stelle, die einmal beim Start läuft, eine falsche Config kann das Deployment dort stoppen."
+              },
+              "why": {
+                "en": "Orchestrators such as Kubernetes notice a failing start. A failing first query is noticed by users.",
+                "de": "Orchestratoren wie Kubernetes bemerken einen fehlschlagenden Start. Eine fehlschlagende erste Query bemerken Nutzer."
+              }
+            },
+            {
+              "id": "cannot",
+              "correct": true,
+              "text": {
+                "en": "func New(config Config) *Client has no error result, so it can only panic or stay silent.",
+                "de": "func New(config Config) *Client hat kein Fehlerergebnis, es kann also nur panicken oder schweigen."
+              },
+              "why": {
+                "en": "Adding a result changes the signature and breaks every caller, so a second constructor is needed.",
+                "de": "Ein zusätzliches Ergebnis ändert die Signatur und bricht jeden Aufrufer, es braucht also einen zweiten Konstruktor."
+              }
+            },
+            {
+              "id": "lazy",
+              "correct": false,
+              "text": {
+                "en": "Lazy validation is better because it keeps construction cheap.",
+                "de": "Lazy Validierung ist besser, weil sie die Konstruktion billig hält."
+              },
+              "why": {
+                "en": "Checking three fields costs nanoseconds. The cost of a late failure is an outage.",
+                "de": "Drei Felder zu prüfen kostet Nanosekunden. Die Kosten eines späten Fehlers ist ein Ausfall."
+              }
+            }
+          ]
+        },
+        {
+          "id": "late",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 27
+          },
+          "options": [
+            {
+              "id": "hot",
+              "correct": true,
+              "text": {
+                "en": "Validation runs on every query although it can only fail once.",
+                "de": "Die Validierung läuft bei jedem Query, obwohl sie nur einmal fehlschlagen kann."
+              },
+              "why": {
+                "en": "Moving it to the constructor removes the per-request cost as well.",
+                "de": "Sie in den Konstruktor zu verlegen, entfernt auch die Kosten pro Request."
+              }
+            },
+            {
+              "id": "feedback",
+              "correct": true,
+              "text": {
+                "en": "The mistake shows up far from where it was made, as an error from a query call.",
+                "de": "Der Fehler zeigt sich weit von der Stelle, an der er entstand, als Fehler eines Query-Aufrufs."
+              },
+              "why": {
+                "en": "That makes it hard to connect to the config change that caused it.",
+                "de": "Das erschwert den Bezug zur verursachenden Config-Änderung."
+              }
+            },
+            {
+              "id": "tests",
+              "correct": false,
+              "text": {
+                "en": "Tests catch it, so late validation is fine.",
+                "de": "Tests fangen es ab, späte Validierung ist also in Ordnung."
+              },
+              "why": {
+                "en": "Tests cover the configs the authors thought of, not the one in production.",
+                "de": "Tests decken die Configs ab, an die die Autoren dachten, nicht die in Produktion."
+              }
+            }
+          ]
+        },
+        {
+          "id": "first",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 29
+          },
+          "options": [
+            {
+              "id": "all",
+              "correct": true,
+              "text": {
+                "en": "Returning every problem lets the operator fix the whole config in one change.",
+                "de": "Alle Probleme zurückzugeben lässt den Betreiber die ganze Config in einer Änderung korrigieren."
+              },
+              "why": {
+                "en": "errors.Join returns an error whose Unwrap() []error yields all of them, and errors.Is finds each one.",
+                "de": "errors.Join gibt einen Fehler zurück, dessen Unwrap() []error alle liefert, und errors.Is findet jeden einzelnen."
+              }
+            },
+            {
+              "id": "is",
+              "correct": true,
+              "text": {
+                "en": "Callers keep matching with errors.Is(err, db.ErrNoAddr) on a joined error.",
+                "de": "Aufrufer matchen weiter mit errors.Is(err, db.ErrNoAddr) auf einem zusammengesetzten Fehler."
+              },
+              "why": {
+                "en": "Package errors, Join: the error wraps all non-nil arguments, and the message is their messages separated by newlines.",
+                "de": "Package errors, Join: Der Fehler wickelt alle Argumente ungleich nil ein, und die Meldung sind ihre Meldungen, durch Zeilenumbrüche getrennt."
+              }
+            },
+            {
+              "id": "one",
+              "correct": false,
+              "text": {
+                "en": "One error at a time keeps messages short, so it is friendlier.",
+                "de": "Ein Fehler nach dem anderen hält Meldungen kurz und ist freundlicher."
+              },
+              "why": {
+                "en": "A list of three short lines is shorter than three failed deployments.",
+                "de": "Eine Liste aus drei kurzen Zeilen ist kürzer als drei fehlgeschlagene Deployments."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Existing teams call New(config) and then Query. How do you report invalid configuration at start-up without breaking them?",
+        "de": "Bestehende Teams rufen New(config) und dann Query auf. Wie meldest du ungültige Konfiguration beim Start, ohne sie zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "open",
+          "valid": true,
+          "title": {
+            "en": "Add Open(config) (*Client, error) that returns all problems; deprecate New",
+            "de": "Open(config) (*Client, error) ergänzen, das alle Probleme zurückgibt; New deprecaten"
+          },
+          "file": "solution_open/client.go",
+          "explanation": {
+            "en": "Open validates once and joins every problem with errors.Join. A zero Timeout or MaxConns selects the default, negative values are errors, Addr is required. New keeps its signature and behaviour as a deprecated wrapper. Tests: all three sentinels found, valid config opens, v1 callers compile.",
+            "de": "Open validiert einmal und fügt jedes Problem mit errors.Join zusammen. Ein Timeout oder MaxConns von null wählt den Default, negative Werte sind Fehler, Addr ist Pflicht. New behält Signatur und Verhalten als deprecated Wrapper. Tests: alle drei Sentinels gefunden, gültige Config öffnet, v1-Aufrufer kompilieren."
+          }
+        },
+        {
+          "id": "first",
+          "valid": false,
+          "title": {
+            "en": "Same Open, but return the first problem only",
+            "de": "Dasselbe Open, aber nur das erste Problem zurückgeben"
+          },
+          "file": "solution_first/client.go",
+          "explanation": {
+            "en": "Failure moves to start-up, which helps. But a config with three mistakes still needs three deployments, because Open reports only ErrNoAddr. Verified: errors.Is finds one of three sentinels.",
+            "de": "Der Fehler wandert in den Start, das hilft. Aber eine Config mit drei Fehlern braucht weiter drei Deployments, weil Open nur ErrNoAddr meldet. Geprüft: errors.Is findet einen von drei Sentinels."
+          }
+        },
+        {
+          "id": "defaults",
+          "valid": false,
+          "title": {
+            "en": "Open never fails: replace invalid values with defaults",
+            "de": "Open schlägt nie fehl: ungültige Werte durch Defaults ersetzen"
+          },
+          "file": "solution_defaults/client.go",
+          "explanation": {
+            "en": "Nothing fails, so nothing is discovered: an empty Addr silently becomes localhost:5432 and a negative Timeout becomes 5s. Verified: Open returns no error for the invalid config.",
+            "de": "Nichts schlägt fehl, also fällt nichts auf: Eine leere Addr wird still zu localhost:5432 und ein negatives Timeout zu 5s. Geprüft: Open gibt für die ungültige Config keinen Fehler zurück."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "open": [
+          {
+            "id": "open",
+            "options": [
+              {
+                "id": "failfast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A bad config now fails at start-up, before the first request.",
+                  "de": "Eine falsche Config scheitert jetzt beim Start, vor dem ersten Request."
+                },
+                "why": {
+                  "en": "TestValidFlagsMatchValidation checks that Open returns an error for the invalid Config.",
+                  "de": "TestValidFlagsMatchValidation prüft, dass Open für die ungültige Config einen Fehler zurückgibt."
+                }
+              },
+              {
+                "id": "join",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "errors.Join reports every mistake in one error, and errors.Is finds each sentinel.",
+                  "de": "errors.Join meldet jeden Fehler in einem Fehler, und errors.Is findet jedes Sentinel."
+                },
+                "why": {
+                  "en": "TestJoinedErrorUnwrapsToEveryProblem checks that Unwrap() []error returns three errors. errors.Join exists since Go 1.20.",
+                  "de": "TestJoinedErrorUnwrapsToEveryProblem prüft, dass Unwrap() []error drei Fehler liefert. errors.Join gibt es seit Go 1.20."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "New stays as it was, so v1 callers compile and behave as before.",
+                  "de": "New bleibt, wie es war, v1-Aufrufer kompilieren und verhalten sich wie zuvor."
+                },
+                "why": {
+                  "en": "That includes the late error, which is exactly why the deprecation points to Open.",
+                  "de": "Das schließt den späten Fehler ein, weshalb die Deprecation auf Open verweist."
+                }
+              },
+              {
+                "id": "zero",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Zero means default, so a caller cannot ask for \"no timeout\" with 0. That needs a distinct value or a pointer.",
+                  "de": "Null bedeutet Default, ein Aufrufer kann mit 0 also nicht \"kein Timeout\" anfordern. Das braucht einen eigenen Wert oder einen Zeiger."
+                },
+                "why": {
+                  "en": "net.Dialer treats 0 as no timeout. Pick one meaning per field and document it.",
+                  "de": "net.Dialer behandelt 0 als kein Timeout. Wähle pro Feld eine Bedeutung und dokumentiere sie."
+                }
+              },
+              {
+                "id": "new",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "New can start returning an error in a minor version, because callers can ignore it.",
+                  "de": "New kann in einer Minor-Version beginnen, einen Fehler zurückzugeben, weil Aufrufer ihn ignorieren können."
+                },
+                "why": {
+                  "en": "A second result breaks `client := New(cfg)`: assignment mismatch. That is why Open is new.",
+                  "de": "Ein zweites Ergebnis bricht `client := New(cfg)`: assignment mismatch. Deshalb ist Open neu."
+                }
+              }
+            ]
+          }
+        ],
+        "first": [
+          {
+            "id": "first",
+            "options": [
+              {
+                "id": "failfast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The failure is at start-up, which already fixes the worst problem.",
+                  "de": "Der Fehler tritt beim Start auf, das behebt schon das schlimmste Problem."
+                },
+                "why": {
+                  "en": "Same Open signature as the valid solution.",
+                  "de": "Dieselbe Open-Signatur wie in der gültigen Lösung."
+                }
+              },
+              {
+                "id": "rollouts",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "An operator with three mistakes fixes one, redeploys, and meets the next.",
+                  "de": "Ein Betreiber mit drei Fehlern behebt einen, deployt neu und trifft auf den nächsten."
+                },
+                "why": {
+                  "en": "The test shows that only ErrNoAddr is found.",
+                  "de": "Der Test zeigt, dass nur ErrNoAddr gefunden wird."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Early returns are simple to read and match the usual error-handling style.",
+                  "de": "Frühe Returns sind einfach zu lesen und entsprechen dem üblichen Stil der Fehlerbehandlung."
+                },
+                "why": {
+                  "en": "Fine for validation of one value. For a config, collecting is the more useful behaviour.",
+                  "de": "Gut bei der Validierung eines Werts. Bei einer Config ist Sammeln das nützlichere Verhalten."
+                }
+              },
+              {
+                "id": "partial",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The caller cannot tell whether other problems exist.",
+                  "de": "Der Aufrufer kann nicht erkennen, ob weitere Probleme existieren."
+                },
+                "why": {
+                  "en": "It sees one sentinel and assumes the rest is fine.",
+                  "de": "Er sieht ein Sentinel und nimmt an, der Rest sei in Ordnung."
+                }
+              },
+              {
+                "id": "join",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "errors.Join adds no value, because a joined error hides the sentinels from errors.Is.",
+                  "de": "errors.Join bringt nichts, weil ein zusammengesetzter Fehler die Sentinels vor errors.Is versteckt."
+                },
+                "why": {
+                  "en": "errors.Is traverses all wrapped errors of a joined error.",
+                  "de": "errors.Is durchsucht alle eingewickelten Fehler eines zusammengesetzten Fehlers."
+                }
+              }
+            ]
+          }
+        ],
+        "defaults": [
+          {
+            "id": "defaults",
+            "options": [
+              {
+                "id": "silent",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "An empty Addr becomes localhost:5432 and the service talks to the wrong database, or none.",
+                  "de": "Eine leere Addr wird zu localhost:5432, und der Service spricht mit der falschen Datenbank oder gar keiner."
+                },
+                "why": {
+                  "en": "TestJoinedErrorUnwrapsToEveryProblem asserts that Open returns nil for the invalid config.",
+                  "de": "TestJoinedErrorUnwrapsToEveryProblem prüft, dass Open für die ungültige Config nil zurückgibt."
+                }
+              },
+              {
+                "id": "required",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A required field has no sensible default. A silent default turns a missing value into a production incident.",
+                  "de": "Ein Pflichtfeld hat keinen sinnvollen Default. Ein stiller Default macht einen fehlenden Wert zum Produktionsvorfall."
+                },
+                "why": {
+                  "en": "Defaults suit optional fields only.",
+                  "de": "Defaults passen nur zu optionalen Feldern."
+                }
+              },
+              {
+                "id": "optional",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Defaults are right for optional fields such as Timeout and MaxConns when they are zero.",
+                  "de": "Defaults sind bei optionalen Feldern wie Timeout und MaxConns richtig, wenn sie null sind."
+                },
+                "why": {
+                  "en": "The valid solution does the same for zero values, and rejects negative ones.",
+                  "de": "Die gültige Lösung macht dasselbe für Nullwerte und weist negative zurück."
+                }
+              },
+              {
+                "id": "support",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Support gets tickets that start with \"the client works but ...\".",
+                  "de": "Der Support bekommt Tickets, die mit \"der Client funktioniert, aber ...\" beginnen."
+                },
+                "why": {
+                  "en": "No error means nothing to search for in the logs.",
+                  "de": "Kein Fehler heißt: nichts, wonach man in den Logs suchen kann."
+                }
+              },
+              {
+                "id": "friendly",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is the most user-friendly option because nothing ever fails.",
+                  "de": "Es ist die nutzerfreundlichste Option, weil nie etwas fehlschlägt."
+                },
+                "why": {
+                  "en": "Never failing is not friendly when the result is wrong.",
+                  "de": "Nie zu scheitern ist nicht freundlich, wenn das Ergebnis falsch ist."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Configuration errors should surface when the program starts, and all at once. I would add Open(config) (*Client, error) that validates in the constructor and returns every problem joined with errors.Join, so errors.Is still matches each sentinel and the operator fixes everything in one rollout. The old New stays unchanged and is marked Deprecated, because changing its signature would break every caller. Optional fields use their zero value as the default, required fields such as Addr must be set, and negative values are errors. I would not return only the first problem and I would not replace invalid values silently with defaults.",
+        "de": "Konfigurationsfehler sollten beim Start und gesammelt auffallen. Ich würde Open(config) (*Client, error) ergänzen, das im Konstruktor validiert und jedes Problem mit errors.Join zusammengesetzt zurückgibt, sodass errors.Is weiter jedes Sentinel findet und der Betreiber alles in einem Rollout korrigiert. Das alte New bleibt unverändert und wird als Deprecated markiert, weil eine geänderte Signatur jeden Aufrufer bräche. Optionale Felder nutzen ihren Zero Value als Default, Pflichtfelder wie Addr müssen gesetzt sein, und negative Werte sind Fehler. Ich würde weder nur das erste Problem zurückgeben noch ungültige Werte still durch Defaults ersetzen."
+      }
+    }
+  ]
+}

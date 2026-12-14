@@ -1,0 +1,14 @@
+{
+  "Chunk": {
+    "title": "slices.Chunk",
+    "signature": "func Chunk[Slice ~[]E, E any](s Slice, n int) iter.Seq[Slice]",
+    "text": "Chunk returns an iterator over consecutive sub-slices of up to n elements of s. All but the last sub-slice will have size n. All sub-slices are clipped to have no capacity beyond the length. If s is empty, the sequence is empty: there is no empty slice in the sequence. Chunk panics if n is less than 1.",
+    "url": "https://pkg.go.dev/slices#Chunk"
+  },
+  "Load": {
+    "title": "atomic.(*Int64).Load",
+    "signature": "func (x *Int64) Load() int64",
+    "text": "Load atomically loads and returns the value stored in x.",
+    "url": "https://pkg.go.dev/sync/atomic#Int64.Load"
+  }
+}

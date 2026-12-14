@@ -1,0 +1,285 @@
+{
+  "id": "list-command",
+  "track": "profiling",
+  "order": 12,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you find the hot line inside a function with pprof -list?",
+    "de": "Wie findest du mit pprof -list die heiße Zeile in einer Funktion?"
+  },
+  "description": {
+    "en": "Go interview exercise: use go tool pprof -list to see time per source line, tell flat from cum on a line, and find the call that dominates a function.",
+    "de": "Go-Interviewübung: mit go tool pprof -list die Zeit pro Quelltextzeile sehen, flat und cum einer Zeile unterscheiden und den Aufruf finden, der eine Funktion dominiert."
+  },
+  "intro": {
+    "en": "go tool pprof -top told you that problem.CountMentions is hot. The function has only a few lines, and you want to know which one to change. You ran go tool pprof -list on it.",
+    "de": "go tool pprof -top hat dir gesagt, dass problem.CountMentions heiß ist. Die Funktion hat nur wenige Zeilen, und du willst wissen, welche du ändern sollst. Du hast go tool pprof -list darauf ausgeführt."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "hot-line",
+      "title": {
+        "en": "Find the hot line",
+        "de": "Die heiße Zeile finden"
+      },
+      "prompt": {
+        "en": "go tool pprof -list problem.CountMentions prints the source with the time per line. The left column is flat, the second column is cum. Mark the source line that costs the most time.",
+        "de": "go tool pprof -list problem.CountMentions gibt den Quelltext mit der Zeit pro Zeile aus. Die linke Spalte ist flat, die zweite Spalte ist cum. Markiere die Quelltextzeile, die die meiste Zeit kostet."
+      },
+      "file": "list.txt",
+      "findings": [
+        {
+          "id": "tolower",
+          "line": 8,
+          "acceptedLines": [
+            8
+          ],
+          "note": {
+            "en": "The call strings.ToLower(line) has cum 2.66s. It allocates a new lowercase string for every one of the 2000 log lines in every benchmark iteration.",
+            "de": "Der Aufruf strings.ToLower(line) hat cum 2,66 s. Er legt in jeder Benchmark-Iteration für jede der 2000 Logzeilen einen neuen String in Kleinbuchstaben an."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "mark-lines",
+      "id": "share",
+      "title": {
+        "en": "How big is the function?",
+        "de": "Wie groß ist die Funktion?"
+      },
+      "prompt": {
+        "en": "One line of the output tells you how much of the whole profile this function accounts for. Mark it.",
+        "de": "Eine Zeile der Ausgabe sagt dir, welchen Anteil am gesamten Profil diese Funktion hat. Markiere sie."
+      },
+      "file": "list.txt",
+      "findings": [
+        {
+          "id": "total",
+          "line": 3,
+          "acceptedLines": [
+            3,
+            2
+          ],
+          "note": {
+            "en": "CountMentions has cum 2.98s, which is 73.76% of the 4.04s Total. Optimising it can change at most that share of the run.",
+            "de": "CountMentions hat cum 2,98 s, das sind 73,76 % der 4,04 s Total. Eine Optimierung kann höchstens diesen Anteil des Laufs ändern."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "columns",
+      "title": {
+        "en": "Reading the two columns",
+        "de": "Die beiden Spalten lesen"
+      },
+      "prompt": {
+        "en": "Which statements about the line-level output are true?",
+        "de": "Welche Aussagen zur zeilenweisen Ausgabe stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "go tool pprof -list problem.CountMentions",
+            "de": "go tool pprof -list problem.CountMentions"
+          },
+          "columns": [
+            "line",
+            "source",
+            "flat",
+            "cum"
+          ],
+          "rows": [
+            [
+              "9",
+              "wanted := strings.ToLower(name)",
+              ".",
+              "."
+            ],
+            [
+              "11",
+              "lower := strings.ToLower(line)",
+              ".",
+              "2.66s"
+            ],
+            [
+              "12",
+              "if strings.Contains(lower, wanted) {",
+              ".",
+              "320ms"
+            ]
+          ],
+          "source": {
+            "en": "Total 4.04s, CountMentions cum 2.98s (73.76%). cpu.pprof from go test -bench with -cpuprofile, Go 1.27.4.",
+            "de": "Total 4,04 s, CountMentions cum 2,98 s (73,76 %). cpu.pprof aus go test -bench mit -cpuprofile, Go 1.27.4."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "columns",
+          "options": [
+            {
+              "id": "callee",
+              "correct": true,
+              "text": {
+                "en": "Line 11 shows flat . and cum 2.66s: the line itself does almost nothing, the time is spent in strings.ToLower, which it calls.",
+                "de": "Zeile 11 zeigt flat . und cum 2,66 s: Die Zeile selbst tut fast nichts, die Zeit steckt in strings.ToLower, das sie aufruft."
+              },
+              "why": {
+                "en": "Every line of CountMentions has an empty flat column. The function body only calls other functions, so all cost is cum.",
+                "de": "Jede Zeile von CountMentions hat eine leere flat-Spalte. Der Funktionskörper ruft nur andere Funktionen auf, also ist alles cum."
+              }
+            },
+            {
+              "id": "ratio",
+              "correct": true,
+              "text": {
+                "en": "The ToLower line (2.66s) costs about eight times the strings.Contains line (320ms).",
+                "de": "Die ToLower-Zeile (2,66 s) kostet etwa das Achtfache der strings.Contains-Zeile (320 ms)."
+              },
+              "why": {
+                "en": "2.66s divided by 0.32s is about 8.3. Searching is cheap here, creating the lowercase copy is not.",
+                "de": "2,66 s geteilt durch 0,32 s ergibt etwa 8,3. Das Suchen ist hier billig, die Kleinbuchstaben-Kopie nicht."
+              }
+            },
+            {
+              "id": "source",
+              "correct": true,
+              "text": {
+                "en": "pprof reads the source files from disk. If the files moved or changed since the profile, the line numbers can be wrong, so check the path in the ROUTINE line.",
+                "de": "pprof liest die Quelldateien von der Platte. Wurden die Dateien seit dem Profil verschoben oder geändert, können die Zeilennummern falsch sein, prüfe deshalb den Pfad in der ROUTINE-Zeile."
+              },
+              "why": {
+                "en": "The profile stores file names and line numbers, not source code. You can point pprof at another checkout with -source_path.",
+                "de": "Das Profil speichert Dateinamen und Zeilennummern, keinen Quelltext. Mit -source_path kannst du pprof auf einen anderen Checkout zeigen."
+              }
+            },
+            {
+              "id": "count",
+              "correct": false,
+              "text": {
+                "en": "The count++ line is free, so the loop could be removed.",
+                "de": "Die Zeile count++ ist kostenlos, also könnte man die Schleife entfernen."
+              },
+              "why": {
+                "en": "Lines without numbers only mean that no sample landed there. The loop is what calls ToLower and Contains for every line, so it stays.",
+                "de": "Zeilen ohne Zahl heißen nur, dass dort keine Messung landete. Die Schleife ruft ToLower und Contains für jede Zeile auf, sie bleibt."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "What do you change?",
+        "de": "Was änderst du?"
+      },
+      "prompt": {
+        "en": "The profile says the lowercase copy is the cost. Which change attacks it?",
+        "de": "Das Profil sagt, dass die Kleinbuchstaben-Kopie die Kosten verursacht. Welche Änderung greift dort an?"
+      },
+      "choices": [
+        {
+          "id": "nocopy",
+          "valid": true,
+          "title": {
+            "en": "Avoid a new lowercase string per line",
+            "de": "Keine neue Kleinbuchstaben-Kopie pro Zeile"
+          },
+          "body": {
+            "en": "Search case-insensitively without allocating a copy of each line, or lowercase the lines once when they are loaded.",
+            "de": "Case-insensitiv suchen, ohne eine Kopie jeder Zeile anzulegen, oder die Zeilen einmal beim Laden in Kleinbuchstaben umwandeln."
+          },
+          "explanation": {
+            "en": "This removes the 2.66s line. Measure again afterwards: with go test -benchmem you also see the allocations disappear.",
+            "de": "Das beseitigt die 2,66-s-Zeile. Miss danach erneut: Mit go test -benchmem siehst du auch die Allokationen verschwinden."
+          }
+        },
+        {
+          "id": "hoist",
+          "valid": false,
+          "title": {
+            "en": "Move strings.ToLower(name) out of the loop",
+            "de": "strings.ToLower(name) vor die Schleife ziehen"
+          },
+          "body": {
+            "en": "Compute the lowercase name once before the loop.",
+            "de": "Den kleingeschriebenen Namen einmal vor der Schleife berechnen."
+          },
+          "explanation": {
+            "en": "It is already outside the loop (line 9) and it has no cost in the listing. The hot line is ToLower(line).",
+            "de": "Das ist bereits so (Zeile 9) und hat im Listing keine Kosten. Die heiße Zeile ist ToLower(line)."
+          }
+        },
+        {
+          "id": "contains",
+          "valid": false,
+          "title": {
+            "en": "Replace strings.Contains with a hand-written search",
+            "de": "strings.Contains durch eine selbst geschriebene Suche ersetzen"
+          },
+          "body": {
+            "en": "Write a custom substring search loop.",
+            "de": "Eine eigene Schleife für die Teilstringsuche schreiben."
+          },
+          "explanation": {
+            "en": "That line costs 320ms, about 11% of the function. Even a free search would leave the 2.66s untouched.",
+            "de": "Diese Zeile kostet 320 ms, etwa 11 % der Funktion. Selbst eine kostenlose Suche ließe die 2,66 s unberührt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "From function to line",
+        "de": "Von der Funktion zur Zeile"
+      },
+      "modelAnswer": {
+        "en": "After -top names a hot function, go tool pprof -list <function> shows the source with flat and cum per line. Here the function covers 73.76% of the profile, and one line, strings.ToLower(line), carries 2.66s of its 2.98s. A line with an empty flat column and a high cum value only calls something expensive, so the fix is in that callee or in how often you call it.",
+        "de": "Nachdem -top eine heiße Funktion nennt, zeigt go tool pprof -list <Funktion> den Quelltext mit flat und cum pro Zeile. Hier deckt die Funktion 73,76 % des Profils ab, und eine Zeile, strings.ToLower(line), trägt 2,66 s ihrer 2,98 s. Eine Zeile mit leerer flat-Spalte und hohem cum-Wert ruft nur etwas Teures auf, der Fix liegt also in diesem Aufruf oder in der Häufigkeit des Aufrufs."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per line of CountMentions (seconds)",
+          "de": "Zeit pro Zeile von CountMentions (Sekunden)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "ToLower(line)",
+              "de": "ToLower(line)"
+            },
+            "value": 2.66,
+            "display": "2.66s",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Contains(...)",
+              "de": "Contains(...)"
+            },
+            "value": 0.32,
+            "display": "0.32s",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go tool pprof -list problem.CountMentions cpu.pprof",
+          "de": "go tool pprof -list problem.CountMentions cpu.pprof"
+        }
+      }
+    }
+  ]
+}

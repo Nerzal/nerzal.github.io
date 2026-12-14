@@ -1,0 +1,58 @@
+[
+  {
+    "name": "internal/poll.(*fdMutex).rwlock",
+    "flat": "89320.19 ms",
+    "flatPercent": "97.9%",
+    "cum": "89320.19 ms",
+    "cumPercent": "97.9%"
+  },
+  {
+    "name": "sync.(*Mutex).Lock",
+    "flat": "1390.44 ms",
+    "flatPercent": "1.5%",
+    "cum": "1390.44 ms",
+    "cumPercent": "1.5%"
+  },
+  {
+    "name": "runtime.gcMarkDone",
+    "flat": "311.56 ms",
+    "flatPercent": "0.3%",
+    "cum": "311.56 ms",
+    "cumPercent": "0.3%"
+  },
+  {
+    "name": "sync.(*WaitGroup).Wait",
+    "flat": "126.32 ms",
+    "flatPercent": "0.1%",
+    "cum": "126.32 ms",
+    "cumPercent": "0.1%"
+  },
+  {
+    "name": "runtime.chanrecv1",
+    "flat": "100.65 ms",
+    "flatPercent": "0.1%",
+    "cum": "100.65 ms",
+    "cumPercent": "0.1%"
+  },
+  {
+    "name": "runtime.gcStart",
+    "flat": "3.82 ms",
+    "flatPercent": "0.0%",
+    "cum": "3.84 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "problem.(*Cache).record",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "1390.44 ms",
+    "cumPercent": "1.5%"
+  },
+  {
+    "name": "os.(*File).WriteString",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "89320.19 ms",
+    "cumPercent": "97.9%"
+  }
+]

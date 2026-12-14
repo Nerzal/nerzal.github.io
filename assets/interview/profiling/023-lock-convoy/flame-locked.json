@@ -1,0 +1,184 @@
+{
+  "totalSeconds": 1.1,
+  "durationSeconds": 0.9,
+  "command": "pprof.StartCPUProfile around 16 goroutines x 20,000 PutLocked of 4 KiB",
+  "frames": [
+    {
+      "id": "023-lock-convoy-test-worker",
+      "name": "023-lock-convoy_test.worker",
+      "parent": null,
+      "seconds": 0.96,
+      "own": true
+    },
+    {
+      "id": "023-lock-convoy-test-lockedstore-put",
+      "name": "023-lock-convoy_test.lockedStore.put",
+      "parent": "023-lock-convoy-test-worker",
+      "seconds": 0.95,
+      "own": true
+    },
+    {
+      "id": "problem-store-putlocked",
+      "name": "problem.(*Store).PutLocked",
+      "parent": "023-lock-convoy-test-lockedstore-put",
+      "seconds": 0.95,
+      "own": true
+    },
+    {
+      "id": "crypto-sha256-sum256",
+      "name": "crypto/sha256.Sum256",
+      "parent": "problem-store-putlocked",
+      "seconds": 0.78,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-write",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "parent": "crypto-sha256-sum256",
+      "seconds": 0.75,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-block",
+      "name": "crypto/internal/fips140/sha256.block",
+      "parent": "crypto-internal-fips140-sha256-digest-write",
+      "seconds": 0.75,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-blockshani",
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "parent": "crypto-internal-fips140-sha256-block",
+      "seconds": 0.75,
+      "own": true
+    },
+    {
+      "id": "sync-mutex-unlock",
+      "name": "sync.(*Mutex).Unlock",
+      "parent": "problem-store-putlocked",
+      "seconds": 0.09,
+      "own": true
+    },
+    {
+      "id": "internal-sync-mutex-unlock",
+      "name": "internal/sync.(*Mutex).Unlock",
+      "parent": "sync-mutex-unlock",
+      "seconds": 0.09,
+      "own": false
+    },
+    {
+      "id": "internal-sync-mutex-unlockslow",
+      "name": "internal/sync.(*Mutex).unlockSlow",
+      "parent": "internal-sync-mutex-unlock",
+      "seconds": 0.09,
+      "own": false
+    },
+    {
+      "id": "internal-sync-runtime-semrelease",
+      "name": "internal/sync.runtime_Semrelease",
+      "parent": "internal-sync-mutex-unlockslow",
+      "seconds": 0.09,
+      "own": false
+    },
+    {
+      "id": "runtime-semrelease1",
+      "name": "runtime.semrelease1",
+      "parent": "internal-sync-runtime-semrelease",
+      "seconds": 0.08,
+      "own": false
+    },
+    {
+      "id": "sync-mutex-lock",
+      "name": "sync.(*Mutex).Lock",
+      "parent": "problem-store-putlocked",
+      "seconds": 0.07,
+      "own": true
+    },
+    {
+      "id": "internal-sync-mutex-lock",
+      "name": "internal/sync.(*Mutex).Lock",
+      "parent": "sync-mutex-lock",
+      "seconds": 0.07,
+      "own": false
+    },
+    {
+      "id": "internal-sync-mutex-lockslow",
+      "name": "internal/sync.(*Mutex).lockSlow",
+      "parent": "internal-sync-mutex-lock",
+      "seconds": 0.06,
+      "own": false
+    },
+    {
+      "id": "runtime-mcall",
+      "name": "runtime.mcall",
+      "parent": null,
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "runtime-park-m",
+      "name": "runtime.park_m",
+      "parent": "runtime-mcall",
+      "seconds": 0.09,
+      "own": false
+    },
+    {
+      "id": "runtime-schedule",
+      "name": "runtime.schedule",
+      "parent": "runtime-park-m",
+      "seconds": 0.08,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "flat": "0.78s",
+      "flatPercent": "70.9%",
+      "cum": "0.78s",
+      "cumPercent": "70.9%"
+    },
+    {
+      "name": "runtime.semawakeup",
+      "flat": "0.05s",
+      "flatPercent": "4.5%",
+      "cum": "0.05s",
+      "cumPercent": "4.5%"
+    },
+    {
+      "name": "runtime.procyieldAsm",
+      "flat": "0.04s",
+      "flatPercent": "3.6%",
+      "cum": "0.04s",
+      "cumPercent": "3.6%"
+    },
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.03s",
+      "flatPercent": "2.7%",
+      "cum": "0.03s",
+      "cumPercent": "2.7%"
+    },
+    {
+      "name": "runtime.(*semaRoot).dequeue",
+      "flat": "0.02s",
+      "flatPercent": "1.8%",
+      "cum": "0.02s",
+      "cumPercent": "1.8%"
+    },
+    {
+      "name": "runtime.semasleep",
+      "flat": "0.02s",
+      "flatPercent": "1.8%",
+      "cum": "0.02s",
+      "cumPercent": "1.8%"
+    },
+    {
+      "name": "problem.(*Store).PutLocked",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.95s",
+      "cumPercent": "86.4%"
+    }
+  ]
+}

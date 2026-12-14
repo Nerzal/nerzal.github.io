@@ -1,0 +1,38 @@
+{
+  "Contains": {
+    "title": "strings.Contains",
+    "signature": "func Contains(s, substr string) bool",
+    "text": "Contains reports whether substr is within s.",
+    "url": "https://pkg.go.dev/strings#Contains"
+  },
+  "CutPrefix": {
+    "title": "strings.CutPrefix",
+    "signature": "func CutPrefix(s, prefix string) (after string, found bool)",
+    "text": "CutPrefix returns s without the provided leading prefix string and reports whether it found the prefix. If s doesn't start with prefix, CutPrefix returns s, false. If prefix is the empty string, CutPrefix returns s, true.",
+    "url": "https://pkg.go.dev/strings#CutPrefix"
+  },
+  "HasPrefix": {
+    "title": "strings.HasPrefix",
+    "signature": "func HasPrefix(s, prefix string) bool",
+    "text": "HasPrefix reports whether the string s begins with prefix.",
+    "url": "https://pkg.go.dev/strings#HasPrefix"
+  },
+  "HasSuffix": {
+    "title": "strings.HasSuffix",
+    "signature": "func HasSuffix(s, suffix string) bool",
+    "text": "HasSuffix reports whether the string s ends with suffix.",
+    "url": "https://pkg.go.dev/strings#HasSuffix"
+  },
+  "MatchString": {
+    "title": "regexp.(*Regexp).MatchString",
+    "signature": "func (re *Regexp) MatchString(s string) bool",
+    "text": "MatchString reports whether the string s contains any match of the regular expression re.",
+    "url": "https://pkg.go.dev/regexp#Regexp.MatchString"
+  },
+  "MustCompile": {
+    "title": "regexp.MustCompile",
+    "signature": "func MustCompile(str string) *Regexp",
+    "text": "MustCompile is like Compile but panics if the expression cannot be parsed. It simplifies safe initialization of global variables holding compiled regular expressions.",
+    "url": "https://pkg.go.dev/regexp#MustCompile"
+  }
+}

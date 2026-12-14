@@ -1,0 +1,58 @@
+{
+  "burstMiB": 600,
+  "goos": "windows",
+  "scenario": "limited",
+  "snapshots": [
+    {
+      "phase": "steady",
+      "heapObjectsMiB": 100.52,
+      "heapFreeMiB": 0.16,
+      "heapReleasedMiB": 6.47,
+      "heapUnusedMiB": 0.51,
+      "runtimeTotalMiB": 113.77,
+      "heapGoalMiB": 201.4,
+      "residentMiB": 108.92
+    },
+    {
+      "phase": "peak",
+      "heapObjectsMiB": 700.55,
+      "heapFreeMiB": 0.19,
+      "heapReleasedMiB": 6.46,
+      "heapUnusedMiB": 0.5,
+      "runtimeTotalMiB": 714.28,
+      "heapGoalMiB": 811.45,
+      "residentMiB": 709.87
+    },
+    {
+      "phase": "after-gc",
+      "heapObjectsMiB": 100.54,
+      "heapFreeMiB": 600.17,
+      "heapReleasedMiB": 6.46,
+      "heapUnusedMiB": 0.51,
+      "runtimeTotalMiB": 714.28,
+      "heapGoalMiB": 201.43,
+      "residentMiB": 709.9
+    },
+    {
+      "phase": "after-limit-gc",
+      "heapObjectsMiB": 100.57,
+      "heapFreeMiB": 1.78,
+      "heapReleasedMiB": 604.75,
+      "heapUnusedMiB": 0.58,
+      "runtimeTotalMiB": 714.53,
+      "heapGoalMiB": 201.49,
+      "residentMiB": 112.53
+    },
+    {
+      "phase": "after-free-os-memory",
+      "heapObjectsMiB": 100.56,
+      "heapFreeMiB": 0,
+      "heapReleasedMiB": 606.56,
+      "heapUnusedMiB": 0.55,
+      "runtimeTotalMiB": 714.53,
+      "heapGoalMiB": 201.48,
+      "residentMiB": 110.84
+    }
+  ],
+  "steadyMiB": 100
+}

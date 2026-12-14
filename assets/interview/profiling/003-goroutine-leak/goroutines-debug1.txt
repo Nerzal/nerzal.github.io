@@ -1,0 +1,21 @@
+goroutine profile: total 22
+20 @ 0x7ff67287606a 0x7ff672804adc 0x7ff6728046d7 0x7ff67299dd29 0x7ff67287c8e1
+#	0x7ff67299dd28	nerzal.github.io/interview/profiling/003-goroutine-leak/problem.Fetch.func1+0x68	nerzal.github.io/interview/profiling/003-goroutine-leak/problem/problem.go:15
+
+1 @ 0x7ff6728335f1 0x7ff67287531d 0x7ff67298a051 0x7ff672989d25 0x7ff672986c89 0x7ff67299e3cd 0x7ff67299e069 0x7ff6728fba83 0x7ff67287c8e1
+#	0x7ff67298a050	runtime/pprof.writeRuntimeProfile+0xb0							runtime/pprof/pprof.go:848
+#	0x7ff672989d24	runtime/pprof.writeGoroutine+0x44							runtime/pprof/pprof.go:781
+#	0x7ff672986c88	runtime/pprof.(*Profile).WriteTo+0x148							runtime/pprof/pprof.go:405
+#	0x7ff67299e3cc	nerzal.github.io/interview/profiling/003-goroutine-leak_test.writeProfile+0x12c		nerzal.github.io/interview/profiling/003-goroutine-leak/leak_test.go:64
+#	0x7ff67299e068	nerzal.github.io/interview/profiling/003-goroutine-leak_test.TestFetchLeaks+0xe8	nerzal.github.io/interview/profiling/003-goroutine-leak/leak_test.go:46
+#	0x7ff6728fba82	testing.tRunner+0xc2									testing/testing.go:2195
+
+1 @ 0x7ff67287606a 0x7ff672805a0e 0x7ff672805552 0x7ff6728fbfd2 0x7ff672901577 0x7ff6728fba83 0x7ff6728fdfa5 0x7ff6728fcb6f 0x7ff67299e5bb 0x7ff67283f4fb 0x7ff67287c8e1
+#	0x7ff6728fbfd1	testing.(*T).Run+0x4d1		testing/testing.go:2268
+#	0x7ff672901576	testing.runTests.func1+0x36	testing/testing.go:2744
+#	0x7ff6728fba82	testing.tRunner+0xc2		testing/testing.go:2195
+#	0x7ff6728fdfa4	testing.runTests+0x504		testing/testing.go:2742
+#	0x7ff6728fcb6e	testing.(*M).Run+0x6ae		testing/testing.go:2602
+#	0x7ff67299e5ba	main.main+0x9a			_testmain.go:50
+#	0x7ff67283f4fa	runtime.main+0x3fa		runtime/proc.go:302
+

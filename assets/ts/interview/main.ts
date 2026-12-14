@@ -21,6 +21,7 @@ function main(): void {
     files: templateSourceFiles(article),
     docs: createDocPanel((readJson('iv-docs') ?? {}) as GoDocs, labels),
     profile: readJson('iv-profile') as FlameProfile | undefined,
+    assets: new Map([...article.querySelectorAll<HTMLElement>('[data-iv-asset]')].map((asset) => [asset.dataset['ivAsset'] ?? '', asset.dataset['url'] ?? ''])),
   });
 }
 

@@ -1,0 +1,8 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/016-alloc-objects
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkBuffers-24    	     176	   6829919 ns/op	        21.32 gc/op	67109047 B/op	      65 allocs/op
+BenchmarkTokens-24     	      93	  12717649 ns/op	         6.742 gc/op	16000112 B/op	 1000000 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/016-alloc-objects	2.408s

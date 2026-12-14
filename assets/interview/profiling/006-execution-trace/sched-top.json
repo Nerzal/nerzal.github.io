@@ -1,0 +1,72 @@
+[
+  {
+    "name": "runtime.asyncPreempt2",
+    "flat": "5074.12 ms",
+    "flatPercent": "33.7%",
+    "cum": "5074.12 ms",
+    "cumPercent": "33.7%"
+  },
+  {
+    "name": "runtime.traceLocker.stack",
+    "flat": "2853.99 ms",
+    "flatPercent": "18.9%",
+    "cum": "2853.99 ms",
+    "cumPercent": "18.9%"
+  },
+  {
+    "name": "runtime.systemstack_switch",
+    "flat": "2780.95 ms",
+    "flatPercent": "18.4%",
+    "cum": "2780.95 ms",
+    "cumPercent": "18.4%"
+  },
+  {
+    "name": "crypto/internal/fips140/sha256.block",
+    "flat": "2579.46 ms",
+    "flatPercent": "17.1%",
+    "cum": "2579.46 ms",
+    "cumPercent": "17.1%"
+  },
+  {
+    "name": "crypto/internal/fips140/sha256.(*Digest).Sum",
+    "flat": "583.13 ms",
+    "flatPercent": "3.9%",
+    "cum": "583.13 ms",
+    "cumPercent": "3.9%"
+  },
+  {
+    "name": "runtime.Gosched",
+    "flat": "214.92 ms",
+    "flatPercent": "1.4%",
+    "cum": "214.92 ms",
+    "cumPercent": "1.4%"
+  },
+  {
+    "name": "problem.Serve.func1",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "10353.47 ms",
+    "cumPercent": "68.7%"
+  },
+  {
+    "name": "problem.handle",
+    "flat": "155.39 ms",
+    "flatPercent": "1.0%",
+    "cum": "8609.21 ms",
+    "cumPercent": "57.1%"
+  },
+  {
+    "name": "runtime.gcAssistAlloc",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "1529.39 ms",
+    "cumPercent": "10.1%"
+  },
+  {
+    "name": "runtime.makeslice",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "1744.25 ms",
+    "cumPercent": "11.6%"
+  }
+]

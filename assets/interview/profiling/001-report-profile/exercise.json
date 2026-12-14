@@ -2,6 +2,7 @@
   "id": "report-profile",
   "track": "profiling",
   "order": 1,
+  "level": "intermediate",
   "goVersion": "1.27.4",
   "title": {
     "en": "Which pprof tool do you reach for, and which frame do you change?",
@@ -34,7 +35,10 @@
             {
               "id": "cpu-benchmark",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "Run the benchmark with go test -bench . -cpuprofile cpu.pprof and open it with go tool pprof.",
                 "de": "Den Benchmark mit go test -bench . -cpuprofile cpu.pprof laufen lassen und mit go tool pprof öffnen."
@@ -47,7 +51,10 @@
             {
               "id": "heap-alloc-space",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "Add -memprofile mem.pprof and look at the alloc_space view (-sample_index=alloc_space).",
                 "de": "Mit -memprofile mem.pprof ein Heap-Profil erzeugen und die Ansicht alloc_space ansehen (-sample_index=alloc_space)."
@@ -60,7 +67,10 @@
             {
               "id": "execution-trace",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "Record go test -trace trace.out and open go tool trace to see GC cycles over time.",
                 "de": "Mit go test -trace trace.out aufzeichnen und mit go tool trace die GC-Zyklen über die Zeit ansehen."
@@ -73,7 +83,10 @@
             {
               "id": "goroutine-profile",
               "correct": false,
-              "tag": { "en": "Problem", "de": "Problem" },
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
               "text": {
                 "en": "Take the goroutine profile first.",
                 "de": "Zuerst das Goroutine-Profil nehmen."
@@ -86,7 +99,10 @@
             {
               "id": "public-pprof",
               "correct": false,
-              "tag": { "en": "Problem", "de": "Problem" },
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
               "text": {
                 "en": "Import net/http/pprof and serve it on the public production port.",
                 "de": "net/http/pprof importieren und auf dem öffentlichen Produktionsport ausliefern."
@@ -99,7 +115,10 @@
             {
               "id": "wait-for-outage",
               "correct": false,
-              "tag": { "en": "Problem", "de": "Problem" },
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
               "text": {
                 "en": "Profile only once production falls over.",
                 "de": "Erst profilen, wenn die Produktion umkippt."
@@ -129,7 +148,9 @@
       "levers": [
         {
           "id": "regex",
-          "frames": ["regexp-mustcompile"],
+          "frames": [
+            "regexp-mustcompile"
+          ],
           "note": {
             "en": "The call site is regexp.MustCompile inside FormatUserReport: the pattern is compiled again for every user.",
             "de": "Die Aufrufstelle ist regexp.MustCompile in FormatUserReport: Das Pattern wird für jeden User neu kompiliert."
@@ -137,7 +158,9 @@
         },
         {
           "id": "concat",
-          "frames": ["runtime-concatstring2"],
+          "frames": [
+            "runtime-concatstring2"
+          ],
           "note": {
             "en": "runtime.concatstring2 below FormatUserReport is the += on the report string. It is narrow here, but its allocations feed the GC frames next to it.",
             "de": "runtime.concatstring2 unter FormatUserReport ist das += auf dem Report-String. Der Frame ist hier schmal, aber seine Allokationen füttern die GC-Frames daneben."
@@ -160,7 +183,9 @@
           }
         },
         {
-          "frames": ["problem-formatuserreport"],
+          "frames": [
+            "problem-formatuserreport"
+          ],
           "text": {
             "en": "Too broad: FormatUserReport is the whole function. Look for the calls inside it.",
             "de": "Zu breit: FormatUserReport ist die ganze Funktion. Suche die Aufrufe darin."
@@ -181,7 +206,9 @@
             "de": "Runtime-Arbeit auf anderen Threads. Du kannst sie weder aufrufen noch ändern. Du kannst nur den Code ändern, der sie verursacht."
           }
         }
-      ]
+      ],
+      "pprofGraph": "cpu.svg",
+      "pprofFile": "cpu.pprof"
     },
     {
       "type": "multi-select",
@@ -200,15 +227,47 @@
             "en": "alloc_space: bytes allocated",
             "de": "alloc_space: allokierte Bytes"
           },
-          "columns": ["function", "flat", "cum"],
+          "columns": [
+            "function",
+            "flat",
+            "cum"
+          ],
           "rows": [
-            ["problem.FormatUserReport", "69.7 %", "99.8 %"],
-            ["regexp/syntax.(*compiler).inst", "5.9 %", "5.9 %"],
-            ["regexp/syntax.(*parser).newRegexp", "5.0 %", "5.0 %"],
-            ["regexp.onePassCopy", "3.8 %", "3.8 %"],
-            ["regexp/syntax.appendRange", "2.4 %", "2.4 %"],
-            ["regexp.mergeRuneSets.func2", "2.0 %", "2.0 %"],
-            ["regexp.MustCompile", "0.0 %", "28.2 %"]
+            [
+              "problem.FormatUserReport",
+              "69.7 %",
+              "99.8 %"
+            ],
+            [
+              "regexp/syntax.(*compiler).inst",
+              "5.9 %",
+              "5.9 %"
+            ],
+            [
+              "regexp/syntax.(*parser).newRegexp",
+              "5.0 %",
+              "5.0 %"
+            ],
+            [
+              "regexp.onePassCopy",
+              "3.8 %",
+              "3.8 %"
+            ],
+            [
+              "regexp/syntax.appendRange",
+              "2.4 %",
+              "2.4 %"
+            ],
+            [
+              "regexp.mergeRuneSets.func2",
+              "2.0 %",
+              "2.0 %"
+            ],
+            [
+              "regexp.MustCompile",
+              "0.0 %",
+              "28.2 %"
+            ]
           ],
           "source": {
             "en": "mem.pprof, sample alloc_space, top 6 by flat plus regexp.MustCompile. Generated by go generate in profiling/001-report-profile.",
@@ -220,15 +279,47 @@
             "en": "alloc_objects: number of allocations",
             "de": "alloc_objects: Anzahl der Allokationen"
           },
-          "columns": ["function", "flat", "cum"],
+          "columns": [
+            "function",
+            "flat",
+            "cum"
+          ],
           "rows": [
-            ["regexp.mergeRuneSets.func2", "15.1 %", "15.1 %"],
-            ["regexp/syntax.appendRange", "14.4 %", "14.4 %"],
-            ["regexp/syntax.(*parser).newRegexp", "14.1 %", "14.1 %"],
-            ["regexp.makeOnePass.func1", "11.7 %", "26.8 %"],
-            ["regexp/syntax.(*compiler).inst", "7.6 %", "7.6 %"],
-            ["regexp/syntax.(*Regexp).Simplify", "6.3 %", "7.8 %"],
-            ["regexp.MustCompile", "0.0 %", "93.0 %"]
+            [
+              "regexp.mergeRuneSets.func2",
+              "15.1 %",
+              "15.1 %"
+            ],
+            [
+              "regexp/syntax.appendRange",
+              "14.4 %",
+              "14.4 %"
+            ],
+            [
+              "regexp/syntax.(*parser).newRegexp",
+              "14.1 %",
+              "14.1 %"
+            ],
+            [
+              "regexp.makeOnePass.func1",
+              "11.7 %",
+              "26.8 %"
+            ],
+            [
+              "regexp/syntax.(*compiler).inst",
+              "7.6 %",
+              "7.6 %"
+            ],
+            [
+              "regexp/syntax.(*Regexp).Simplify",
+              "6.3 %",
+              "7.8 %"
+            ],
+            [
+              "regexp.MustCompile",
+              "0.0 %",
+              "93.0 %"
+            ]
           ],
           "source": {
             "en": "mem.pprof, sample alloc_objects, top 6 by flat plus regexp.MustCompile. Generated by go generate in profiling/001-report-profile.",
@@ -247,7 +338,10 @@
             {
               "id": "flat-vs-cum",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "flat counts what a function does itself, cum includes everything it calls. regexp.MustCompile has 0.0 % flat but 28.2 % cum of the bytes.",
                 "de": "flat zählt, was eine Funktion selbst tut, cum schließt alles ein, was sie aufruft. regexp.MustCompile hat 0,0 % flat, aber 28,2 % cum der Bytes."
@@ -260,7 +354,10 @@
             {
               "id": "gc-workers",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "bgsweep and gcBgMarkWorker run on other threads, but they exist because FormatUserReport allocates: its cum is 99.8 % of the allocated bytes.",
                 "de": "bgsweep und gcBgMarkWorker laufen auf anderen Threads, existieren aber wegen der Allokationen von FormatUserReport: Dessen cum sind 99,8 % der allokierten Bytes."
@@ -273,7 +370,10 @@
             {
               "id": "unlock2-lever",
               "correct": false,
-              "tag": { "en": "Problem", "de": "Problem" },
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
               "text": {
                 "en": "runtime.unlock2 has the highest flat share, so it is the biggest lever.",
                 "de": "runtime.unlock2 hat den höchsten flat-Anteil, also ist es der größte Hebel."
@@ -286,7 +386,10 @@
             {
               "id": "over-100-percent",
               "correct": false,
-              "tag": { "en": "Problem", "de": "Problem" },
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
               "text": {
                 "en": "The profile has 5.34 s of samples in 4.11 s of runtime. More than 100 % means the profile is broken.",
                 "de": "Das Profil hat 5,34 s Samples in 4,11 s Laufzeit. Mehr als 100 % bedeutet, dass das Profil kaputt ist."
@@ -308,7 +411,10 @@
             {
               "id": "space-vs-objects",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "alloc_space shows what drives the GC: most bytes sit in FormatUserReport itself, the string +=. alloc_objects is dominated by the regexp compile (93.0 % cum).",
                 "de": "alloc_space zeigt, was den GC antreibt: Die meisten Bytes liegen in FormatUserReport selbst, dem String-+=. alloc_objects wird vom Regexp-Compile dominiert (93,0 % cum)."
@@ -321,7 +427,10 @@
             {
               "id": "cpu-share-vs-gain",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "The CPU profile makes the regexp look like the bigger lever (31.1 % cum vs 5.8 % for concatstring2), but the builder alone is faster than the hoisted regexp alone: 8.4 ms vs 10.7 ms.",
                 "de": "Das CPU-Profil lässt die Regexp wie den größeren Hebel aussehen (31,1 % cum gegenüber 5,8 % bei concatstring2), aber der Builder allein ist schneller als die ausgelagerte Regexp allein: 8,4 ms gegenüber 10,7 ms."
@@ -334,7 +443,10 @@
             {
               "id": "fix-both",
               "correct": true,
-              "tag": { "en": "Pro", "de": "Pro" },
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
               "text": {
                 "en": "Neither fix is enough alone: 14.6 ms before, 10.7 ms with the regexp hoisted, 8.4 ms with strings.Builder, 0.44 ms with both.",
                 "de": "Keine der beiden Korrekturen reicht allein: 14,6 ms vorher, 10,7 ms mit ausgelagerter Regexp, 8,4 ms mit strings.Builder, 0,44 ms mit beiden."
@@ -347,7 +459,10 @@
             {
               "id": "hoist-and-done",
               "correct": false,
-              "tag": { "en": "Problem", "de": "Problem" },
+              "tag": {
+                "en": "Problem",
+                "de": "Problem"
+              },
               "text": {
                 "en": "Hoist the regexp and ship it: it has the largest share in the CPU profile.",
                 "de": "Die Regexp auslagern und ausliefern: Sie hat den größten Anteil im CPU-Profil."
@@ -378,10 +493,42 @@
           "de": "Median-Zeit pro Aufruf, 1.001 User (ms)"
         },
         "rows": [
-          { "label": { "en": "Original", "de": "Original" }, "value": 14.64, "display": "14.6 ms", "good": false },
-          { "label": { "en": "Regexp hoisted only", "de": "Nur Regexp ausgelagert" }, "value": 10.68, "display": "10.7 ms", "good": false },
-          { "label": { "en": "strings.Builder only", "de": "Nur strings.Builder" }, "value": 8.41, "display": "8.4 ms", "good": false },
-          { "label": { "en": "Both fixed", "de": "Beides behoben" }, "value": 0.44, "display": "0.44 ms", "good": true }
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 14.64,
+            "display": "14.6 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Regexp hoisted only",
+              "de": "Nur Regexp ausgelagert"
+            },
+            "value": 10.68,
+            "display": "10.7 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "strings.Builder only",
+              "de": "Nur strings.Builder"
+            },
+            "value": 8.41,
+            "display": "8.4 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Both fixed",
+              "de": "Beides behoben"
+            },
+            "value": 0.44,
+            "display": "0.44 ms",
+            "good": true
+          }
         ],
         "source": {
           "en": "Go 1.27.4, windows/amd64, AMD Ryzen AI 9 HX 370. Median of three separate runs of go test -run='^$' -bench=. -benchmem -count=5 in profiling/001-report-profile (each run's median of five). Profiles: go test -run='^$' -bench='^BenchmarkProblem$' -benchtime=3s -cpuprofile=cpu.pprof -memprofile=mem.pprof, then go generate for flame.json and the heap tables.",

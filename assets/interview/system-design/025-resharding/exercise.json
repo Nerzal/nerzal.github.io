@@ -1,0 +1,1043 @@
+{
+  "id": "resharding",
+  "track": "system-design",
+  "order": 25,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Add a node without moving all the data",
+    "de": "Füge einen Knoten hinzu, ohne alle Daten zu verschieben"
+  },
+  "description": {
+    "en": "Go system design exercise: add an 11th node to a sharded analytical store and compare modulo hashing, a consistent hash ring with virtual nodes, rendezvous hashing and fixed partitions by the data they move, the transfer time and the balance they give.",
+    "de": "Go-System-Design-Übung: Füge einem geshardeten analytischen Speicher einen 11. Knoten hinzu und vergleiche Modulo-Hashing, Consistent-Hash-Ring mit virtuellen Knoten, Rendezvous-Hashing und feste Partitionen nach bewegten Daten, Transferzeit und erzielter Balance."
+  },
+  "intro": {
+    "en": "A Go client library routes rows to 10 storage nodes with hash(key) mod 10. The nodes hold 22,000 GB in total, 2,200 GB each, and are 85 percent full, so you must add an 11th node. Rebalancing may use at most 200 MB per second of network in total, because live queries share the links. The service must stay online and accept writes during the move.",
+    "de": "Eine Go-Client-Bibliothek routet Zeilen mit hash(key) mod 10 auf 10 Speicherknoten. Die Knoten halten zusammen 22.000 GB, je 2.200 GB, und sind zu 85 Prozent voll, du musst also einen 11. Knoten hinzufügen. Das Rebalancing darf insgesamt höchstens 200 MB pro Sekunde Netzwerk nutzen, weil Live-Abfragen die Leitungen mitbenutzen. Der Service muss online bleiben und während des Umzugs Schreibzugriffe annehmen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "skew",
+              "correct": true,
+              "text": {
+                "en": "Is the load per key even, or do a few keys carry most of the traffic?",
+                "de": "Ist die Last pro Key gleichmäßig, oder tragen wenige Keys den Großteil des Verkehrs?"
+              },
+              "why": {
+                "en": "Hashing balances the number of keys, not their popularity. Hot keys need their own answer.",
+                "de": "Hashing balanciert die Zahl der Keys, nicht ihre Beliebtheit. Heiße Keys brauchen eine eigene Antwort."
+              }
+            },
+            {
+              "id": "online",
+              "correct": true,
+              "text": {
+                "en": "Must writes continue while data moves, and can reads be briefly served from the old owner?",
+                "de": "Müssen Schreibzugriffe weiterlaufen, während Daten wandern, und dürfen Lesezugriffe kurz vom alten Besitzer kommen?"
+              },
+              "why": {
+                "en": "This decides whether you need dual routing and forwarding during the move.",
+                "de": "Das entscheidet, ob du während des Umzugs doppeltes Routing und Weiterleitung brauchst."
+              }
+            },
+            {
+              "id": "growth",
+              "correct": true,
+              "text": {
+                "en": "How often will the cluster change: once a year, or every week?",
+                "de": "Wie oft ändert sich der Cluster: einmal im Jahr oder jede Woche?"
+              },
+              "why": {
+                "en": "Frequent changes make the moved fraction per change the main cost.",
+                "de": "Häufige Änderungen machen den bewegten Anteil pro Änderung zum Hauptkostenfaktor."
+              }
+            },
+            {
+              "id": "clients",
+              "correct": true,
+              "text": {
+                "en": "How do many client versions learn the routing table?",
+                "de": "Wie lernen viele Client-Versionen die Routing-Tabelle?"
+              },
+              "why": {
+                "en": "Clients with stale routing hit the wrong node. Version the table and let nodes redirect.",
+                "de": "Clients mit veraltetem Routing treffen den falschen Knoten. Versioniere die Tabelle und lass Knoten umleiten."
+              }
+            },
+            {
+              "id": "hash",
+              "correct": false,
+              "text": {
+                "en": "Which hash function looks nicest in the code?",
+                "de": "Welche Hashfunktion sieht im Code am schönsten aus?"
+              },
+              "why": {
+                "en": "Any good 64-bit hash is fine. The routing scheme matters more.",
+                "de": "Jede gute 64-Bit-Hashfunktion genügt. Das Routing-Schema ist wichtiger."
+              }
+            },
+            {
+              "id": "rename",
+              "correct": false,
+              "text": {
+                "en": "Should the new node be called node-11 or node-k?",
+                "de": "Soll der neue Knoten node-11 oder node-k heißen?"
+              },
+              "why": {
+                "en": "A naming question.",
+                "de": "Eine Namensfrage."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "With hash(key) mod N, a key stays on its node only if hash mod 10 equals hash mod 11. What fraction of the 22,000 GB moves when N goes from 10 to 11?",
+        "de": "Mit hash(key) mod N bleibt ein Key nur auf seinem Knoten, wenn hash mod 10 gleich hash mod 11 ist. Welcher Anteil der 22.000 GB wandert, wenn N von 10 auf 11 steigt?"
+      },
+      "choices": [
+        {
+          "id": "most",
+          "valid": true,
+          "title": {
+            "en": "About 90.9 percent, 20,000 GB.",
+            "de": "Etwa 90,9 Prozent, 20.000 GB."
+          },
+          "body": {
+            "en": "moved = N / (N + 1) = 10 / 11 = 90.9 percent\n22,000 GB x 10 / 11 = 20,000 GB",
+            "de": "bewegt = N / (N + 1) = 10 / 11 = 90,9 Prozent\n22.000 GB x 10 / 11 = 20.000 GB"
+          },
+          "explanation": {
+            "en": "Correct. Only 1 of 11 keys keeps its node. At 200 MB per second, moving 20,000 GB takes 100,000 seconds, about 27.8 hours, and every node sends and receives data.",
+            "de": "Stimmt. Nur 1 von 11 Keys behält seinen Knoten. Bei 200 MB pro Sekunde dauert das Verschieben von 20.000 GB 100.000 Sekunden, etwa 27,8 Stunden, und jeder Knoten sendet und empfängt Daten."
+          }
+        },
+        {
+          "id": "ninth",
+          "valid": false,
+          "title": {
+            "en": "About 9.1 percent, 2,000 GB.",
+            "de": "Etwa 9,1 Prozent, 2.000 GB."
+          },
+          "body": {
+            "en": "This is the ideal minimum, 1 / 11.",
+            "de": "Das ist das ideale Minimum, 1 / 11."
+          },
+          "explanation": {
+            "en": "Only a scheme with stable ownership reaches this. Modulo reshuffles nearly everything.",
+            "de": "Nur ein Schema mit stabilem Besitz erreicht das. Modulo mischt fast alles neu."
+          }
+        },
+        {
+          "id": "half",
+          "valid": false,
+          "title": {
+            "en": "About 50 percent.",
+            "de": "Etwa 50 Prozent."
+          },
+          "body": {
+            "en": "This halves it by intuition.",
+            "de": "Das halbiert nach Gefühl."
+          },
+          "explanation": {
+            "en": "The remainders of two neighbouring moduli agree for only 1 key in 11.",
+            "de": "Die Reste zweier benachbarter Moduli stimmen nur bei 1 von 11 Keys überein."
+          }
+        },
+        {
+          "id": "all",
+          "valid": false,
+          "title": {
+            "en": "100 percent, every key moves.",
+            "de": "100 Prozent, jeder Key wandert."
+          },
+          "body": {
+            "en": "This rounds up.",
+            "de": "Das rundet auf."
+          },
+          "explanation": {
+            "en": "About 1 in 11 keys keeps its node by chance, so it is 90.9 percent, not 100.",
+            "de": "Etwa 1 von 11 Keys behält zufällig seinen Knoten, es sind also 90,9 Prozent, nicht 100."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which routing scheme do you propose?",
+        "de": "Welches Routing-Schema schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "partitions",
+          "valid": true,
+          "title": {
+            "en": "A fixed number of logical partitions mapped to nodes in a table.",
+            "de": "Eine feste Zahl logischer Partitionen, per Tabelle auf Knoten abgebildet."
+          },
+          "body": {
+            "en": "1,024 partitions: partition = hash(key) mod 1,024\ntable: partition -> node, versioned\nadd a node: move about 1,024 / 11 = 93 partitions",
+            "de": "1.024 Partitionen: Partition = hash(key) mod 1.024\nTabelle: Partition -> Knoten, versioniert\nKnoten hinzufügen: etwa 1.024 / 11 = 93 Partitionen bewegen"
+          },
+          "explanation": {
+            "en": "Valid. The key to partition mapping never changes, and only the table does. You control exactly which partitions move.",
+            "de": "Gültig. Die Abbildung von Key auf Partition ändert sich nie, nur die Tabelle. Du steuerst genau, welche Partitionen wandern."
+          },
+          "diagram": {
+            "title": {
+              "en": "Logical partitions with a table",
+              "de": "Logische Partitionen mit Tabelle"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "router",
+                "table"
+              ],
+              [
+                "nodes"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "router",
+                "label": {
+                  "en": "Router",
+                  "de": "Router"
+                },
+                "note": {
+                  "en": "hash(key) mod 1,024",
+                  "de": "hash(key) mod 1.024"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "table",
+                "label": {
+                  "en": "Partition table",
+                  "de": "Partitionstabelle"
+                },
+                "note": {
+                  "en": "versioned, partition to node",
+                  "de": "versioniert, Partition auf Node"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "nodes",
+                "label": {
+                  "en": "Nodes ×11",
+                  "de": "Nodes ×11"
+                },
+                "note": {
+                  "en": "adding one moves about 93 partitions",
+                  "de": "neuer Node bewegt etwa 93 Partitionen"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "router"
+              },
+              {
+                "from": "router",
+                "to": "table",
+                "label": {
+                  "en": "look up owner",
+                  "de": "Besitzer nachschlagen"
+                }
+              },
+              {
+                "from": "router",
+                "to": "nodes",
+                "label": {
+                  "en": "routed by table",
+                  "de": "nach Tabelle"
+                }
+              },
+              {
+                "from": "table",
+                "to": "nodes",
+                "label": {
+                  "en": "maps to",
+                  "de": "zeigt auf"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "ring",
+          "valid": true,
+          "title": {
+            "en": "A consistent hash ring with 256 virtual nodes per node.",
+            "de": "Ein Consistent-Hash-Ring mit 256 virtuellen Knoten pro Knoten."
+          },
+          "body": {
+            "en": "ring entries = 11 x 256 = 2,816\nowner = first entry clockwise from hash(key)",
+            "de": "Ring-Einträge = 11 x 256 = 2.816\nBesitzer = erster Eintrag im Uhrzeigersinn ab hash(key)"
+          },
+          "explanation": {
+            "en": "Valid. A new node takes small arcs from many neighbours, so about 1 / 11 of the data moves, from all nodes in parallel.",
+            "de": "Gültig. Ein neuer Knoten übernimmt kleine Bögen von vielen Nachbarn, es wandert also etwa 1 / 11 der Daten, parallel von allen Knoten."
+          },
+          "diagram": {
+            "title": {
+              "en": "Consistent hash ring",
+              "de": "Consistent-Hash-Ring"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "router"
+              ],
+              [
+                "nodes"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "router",
+                "label": {
+                  "en": "Router with ring",
+                  "de": "Router mit Ring"
+                },
+                "note": {
+                  "en": "2,816 entries, 256 per node",
+                  "de": "2.816 Einträge, 256 pro Node"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "nodes",
+                "label": {
+                  "en": "Nodes ×11",
+                  "de": "Nodes ×11"
+                },
+                "note": {
+                  "en": "about 1/11 of keys move",
+                  "de": "etwa 1/11 der Keys wandert"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "router"
+              },
+              {
+                "from": "router",
+                "to": "nodes",
+                "label": {
+                  "en": "first entry clockwise",
+                  "de": "erster Eintrag im Uhrzeiger"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "rendezvous",
+          "valid": true,
+          "title": {
+            "en": "Rendezvous hashing: the node with the highest hash(key, node) owns the key.",
+            "de": "Rendezvous-Hashing: Der Knoten mit dem höchsten hash(key, node) besitzt den Key."
+          },
+          "body": {
+            "en": "owner = argmax over nodes of hash(key, node)\ncost: 11 hashes per lookup",
+            "de": "Besitzer = argmax über Knoten von hash(key, node)\nKosten: 11 Hashes pro Abfrage"
+          },
+          "explanation": {
+            "en": "Valid. No ring and no table to distribute, and a new node only wins the keys for which it scores highest.",
+            "de": "Gültig. Kein Ring und keine Tabelle zu verteilen, und ein neuer Knoten gewinnt nur die Keys, für die er am höchsten punktet."
+          },
+          "diagram": {
+            "title": {
+              "en": "Rendezvous hashing",
+              "de": "Rendezvous-Hashing"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "router"
+              ],
+              [
+                "nodes"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "router",
+                "label": {
+                  "en": "Router",
+                  "de": "Router"
+                },
+                "note": {
+                  "en": "11 hashes per lookup",
+                  "de": "11 Hashes pro Lookup"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "nodes",
+                "label": {
+                  "en": "Nodes ×11",
+                  "de": "Nodes ×11"
+                },
+                "note": {
+                  "en": "about 1/11 of keys move",
+                  "de": "etwa 1/11 der Keys wandert"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "router"
+              },
+              {
+                "from": "router",
+                "to": "nodes",
+                "label": {
+                  "en": "highest hash(key, node)",
+                  "de": "höchster hash(key, node)"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "modulo",
+          "valid": false,
+          "title": {
+            "en": "Keep hash mod N and move the data during a maintenance window.",
+            "de": "hash mod N behalten und die Daten in einem Wartungsfenster verschieben."
+          },
+          "body": {
+            "en": "owner = hash(key) mod 11, after a stop",
+            "de": "Besitzer = hash(key) mod 11, nach einem Stopp"
+          },
+          "explanation": {
+            "en": "About 20,000 GB would move, and the transfer alone takes 27.8 hours. A window that long contradicts the requirement to stay online.",
+            "de": "Etwa 20.000 GB würden wandern, und allein der Transfer dauert 27,8 Stunden. Ein so langes Fenster widerspricht der Online-Anforderung."
+          },
+          "diagram": {
+            "title": {
+              "en": "Modulo hashing",
+              "de": "Modulo-Hashing"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "router"
+              ],
+              [
+                "nodes"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "router",
+                "label": {
+                  "en": "Router",
+                  "de": "Router"
+                },
+                "note": {
+                  "en": "owner = hash(key) mod 11",
+                  "de": "Besitzer = hash(key) mod 11"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "nodes",
+                "label": {
+                  "en": "Nodes ×11",
+                  "de": "Nodes ×11"
+                },
+                "note": {
+                  "en": "90.9% of data moves",
+                  "de": "90,9% der Daten wandern"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "router"
+              },
+              {
+                "from": "router",
+                "to": "nodes",
+                "label": {
+                  "en": "hash mod 11, after a stop",
+                  "de": "hash mod 11, nach Stopp"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the scheme you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Schema zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "partitions": [
+          {
+            "id": "partitions",
+            "options": [
+              {
+                "id": "move",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Adding the 11th node moves about 93 of 1,024 partitions, 9.1 percent or about 2,000 GB, which takes 10,000 seconds, about 2.8 hours, at 200 MB per second.",
+                  "de": "Der 11. Knoten verschiebt etwa 93 von 1.024 Partitionen, 9,1 Prozent oder etwa 2.000 GB, was bei 200 MB pro Sekunde 10.000 Sekunden dauert, etwa 2,8 Stunden."
+                },
+                "why": {
+                  "en": "Compare 27.8 hours for modulo.",
+                  "de": "Vergleiche 27,8 Stunden bei Modulo."
+                }
+              },
+              {
+                "id": "fixed",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The partition count is fixed at the start. Too few partitions limit the node count and make the balance coarse, and changing the count is a full reshard.",
+                  "de": "Die Partitionszahl liegt am Anfang fest. Zu wenige Partitionen begrenzen die Knotenzahl und machen die Balance grob, und die Zahl zu ändern ist ein vollständiger Reshard."
+                },
+                "why": {
+                  "en": "Pick a number well above the maximum node count, for example 100 partitions per expected node.",
+                  "de": "Wähle eine Zahl weit über der maximalen Knotenzahl, etwa 100 Partitionen pro erwartetem Knoten."
+                }
+              },
+              {
+                "id": "table",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A versioned table must reach every client, and clients with an old table need redirects from the nodes.",
+                  "de": "Eine versionierte Tabelle muss jeden Client erreichen, und Clients mit alter Tabelle brauchen Weiterleitungen der Knoten."
+                },
+                "why": {
+                  "en": "This is an operational cost the other schemes share.",
+                  "de": "Das sind Betriebskosten, die auch die anderen Schemata teilen."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The routing needs no shared state.",
+                  "de": "Das Routing braucht keinen gemeinsamen Zustand."
+                },
+                "why": {
+                  "en": "The partition table is shared state.",
+                  "de": "Die Partitionstabelle ist gemeinsamer Zustand."
+                }
+              }
+            ]
+          }
+        ],
+        "ring": [
+          {
+            "id": "ring",
+            "options": [
+              {
+                "id": "spread",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Only about 9.1 percent of the data moves, and it comes from all 10 nodes, so each sends about 200 GB and the 200 MB per second budget is used evenly.",
+                  "de": "Nur etwa 9,1 Prozent der Daten wandern, und sie kommen von allen 10 Knoten, jeder sendet also etwa 200 GB, und das Budget von 200 MB pro Sekunde wird gleichmäßig genutzt."
+                },
+                "why": {
+                  "en": "The new node receives all 2,000 GB, so its ingress is the limit.",
+                  "de": "Der neue Knoten empfängt alle 2.000 GB, sein Eingang ist also die Grenze."
+                }
+              },
+              {
+                "id": "balance",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Load balance depends on the number of virtual nodes. As a rule of thumb the relative deviation is about 1 / sqrt(V): 16 virtual nodes give about 25 percent, 256 give about 6 percent.",
+                  "de": "Die Lastbalance hängt von der Zahl virtueller Knoten ab. Als Faustregel liegt die relative Abweichung bei etwa 1 / sqrt(V): 16 virtuelle Knoten ergeben etwa 25 Prozent, 256 etwa 6 Prozent."
+                },
+                "why": {
+                  "en": "Measure the real spread instead of trusting the rule.",
+                  "de": "Miss die echte Streuung, statt der Regel zu trauen."
+                }
+              },
+              {
+                "id": "size",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The ring has 11 x 256 = 2,816 entries that every client must hold and search, and the ring must be rebuilt identically in every client.",
+                  "de": "Der Ring hat 11 x 256 = 2.816 Einträge, die jeder Client halten und durchsuchen muss, und der Ring muss in jedem Client identisch aufgebaut werden."
+                },
+                "why": {
+                  "en": "The size is small, the identical build is the risk.",
+                  "de": "Die Größe ist klein, der identische Aufbau ist das Risiko."
+                }
+              },
+              {
+                "id": "perfect",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One ring entry per node balances the load perfectly.",
+                  "de": "Ein Ringeintrag pro Knoten balanciert die Last perfekt."
+                },
+                "why": {
+                  "en": "One entry per node gives very uneven arcs, which is why virtual nodes exist.",
+                  "de": "Ein Eintrag pro Knoten ergibt sehr ungleiche Bögen, deshalb gibt es virtuelle Knoten."
+                }
+              }
+            ]
+          }
+        ],
+        "rendezvous": [
+          {
+            "id": "rendezvous",
+            "options": [
+              {
+                "id": "stateless",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no ring or table. The client needs only the node list.",
+                  "de": "Es braucht keinen Ring und keine Tabelle. Der Client braucht nur die Knotenliste."
+                },
+                "why": {
+                  "en": "The node list still has to be consistent across clients.",
+                  "de": "Die Knotenliste muss trotzdem über Clients hinweg konsistent sein."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Each lookup computes a hash for every node, 11 now and 100 at a larger scale, which matters for per-row routing and needs a cache or batching.",
+                  "de": "Jede Abfrage berechnet einen Hash für jeden Knoten, jetzt 11 und in größerem Maßstab 100, was beim Routing pro Zeile ins Gewicht fällt und Cache oder Batching braucht."
+                },
+                "why": {
+                  "en": "A ring needs a binary search over 2,816 entries, about 12 steps.",
+                  "de": "Ein Ring braucht eine binäre Suche über 2.816 Einträge, etwa 12 Schritte."
+                }
+              },
+              {
+                "id": "balance",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The balance is good without tuning, since every node competes for every key with an independent hash.",
+                  "de": "Die Balance ist ohne Tuning gut, da jeder Knoten für jeden Key mit einem unabhängigen Hash konkurriert."
+                },
+                "why": {
+                  "en": "This is a strength compared with a ring with few virtual nodes.",
+                  "de": "Das ist eine Stärke gegenüber einem Ring mit wenigen virtuellen Knoten."
+                }
+              },
+              {
+                "id": "control",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "You can choose exactly which keys move.",
+                  "de": "Du kannst genau wählen, welche Keys wandern."
+                },
+                "why": {
+                  "en": "The hash decides. Only the table scheme gives you that control.",
+                  "de": "Der Hash entscheidet. Diese Kontrolle gibt nur das Tabellenschema."
+                }
+              }
+            ]
+          }
+        ],
+        "modulo": [
+          {
+            "id": "modulo",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The routing is one line and needs no table.",
+                  "de": "Das Routing ist eine Zeile und braucht keine Tabelle."
+                },
+                "why": {
+                  "en": "The saving ends at the first cluster change.",
+                  "de": "Die Ersparnis endet bei der ersten Clusteränderung."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "90.9 percent of the data moves, 20,000 GB, for 100,000 seconds at 200 MB per second.",
+                  "de": "90,9 Prozent der Daten wandern, 20.000 GB, bei 200 MB pro Sekunde 100.000 Sekunden lang."
+                },
+                "why": {
+                  "en": "Both the old and the new copies must exist during the move, so the disks need extra space they do not have at 85 percent full.",
+                  "de": "Alte und neue Kopien müssen während des Umzugs gleichzeitig existieren, die Platten brauchen also Platz, den sie bei 85 Prozent Füllung nicht haben."
+                }
+              },
+              {
+                "id": "online",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It can stay online during the move.",
+                  "de": "Es kann während des Umzugs online bleiben."
+                },
+                "why": {
+                  "en": "Every key has two possible owners during the move, which needs the same dual routing as the other schemes, for almost all keys.",
+                  "de": "Jeder Key hat während des Umzugs zwei mögliche Besitzer, was dasselbe doppelte Routing braucht wie die anderen Schemata, nur für fast alle Keys."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the plan handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss der Plan behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "write",
+              "correct": true,
+              "text": {
+                "en": "A write arrives for a key that is just being copied.",
+                "de": "Ein Schreibzugriff trifft einen Key, der gerade kopiert wird."
+              },
+              "why": {
+                "en": "Write to the old and the new owner during the move, or forward on the old owner, and switch the read only after verification.",
+                "de": "Schreibe während des Umzugs zum alten und neuen Besitzer oder leite am alten Besitzer weiter, und schalte das Lesen erst nach Verifikation um."
+              }
+            },
+            {
+              "id": "stale",
+              "correct": true,
+              "text": {
+                "en": "A client with an old routing table sends a request to the wrong node.",
+                "de": "Ein Client mit alter Routing-Tabelle schickt eine Anfrage an den falschen Knoten."
+              },
+              "why": {
+                "en": "Version the table. The node answers with a redirect and the current version.",
+                "de": "Versioniere die Tabelle. Der Knoten antwortet mit einer Weiterleitung und der aktuellen Version."
+              }
+            },
+            {
+              "id": "bandwidth",
+              "correct": true,
+              "text": {
+                "en": "The rebalance saturates the network or the disks of the new node.",
+                "de": "Das Rebalancing sättigt Netzwerk oder Platten des neuen Knotens."
+              },
+              "why": {
+                "en": "Cap the transfer at 200 MB per second, and add the node in steps, so that the 2,000 GB flows over about 2.8 hours.",
+                "de": "Begrenze den Transfer auf 200 MB pro Sekunde, und füge den Knoten schrittweise hinzu, sodass die 2.000 GB über etwa 2,8 Stunden fließen."
+              }
+            },
+            {
+              "id": "hot",
+              "correct": true,
+              "text": {
+                "en": "One hot key keeps overloading its node after the move.",
+                "de": "Ein heißer Key überlastet seinen Knoten auch nach dem Umzug."
+              },
+              "why": {
+                "en": "Hashing spreads keys, not requests. Split the hot key, cache it, or give it a dedicated partition.",
+                "de": "Hashing verteilt Keys, nicht Anfragen. Teile den heißen Key, cache ihn oder gib ihm eine eigene Partition."
+              }
+            },
+            {
+              "id": "meta",
+              "correct": false,
+              "text": {
+                "en": "Because only the table changes, a rebalance is instant.",
+                "de": "Weil sich nur die Tabelle ändert, ist ein Rebalancing sofort fertig."
+              },
+              "why": {
+                "en": "The table points to data. The data still has to move before the switch.",
+                "de": "Die Tabelle zeigt auf Daten. Die Daten müssen vor dem Umschalten trotzdem wandern."
+              }
+            },
+            {
+              "id": "flap",
+              "correct": false,
+              "text": {
+                "en": "Removing a node and adding it back moves nothing with a ring.",
+                "de": "Einen Knoten zu entfernen und wieder hinzuzufügen verschiebt bei einem Ring nichts."
+              },
+              "why": {
+                "en": "Its data moves out and back unless you wait before you rebalance, so flapping nodes need a grace period.",
+                "de": "Seine Daten wandern hinaus und zurück, es sei denn, du wartest vor dem Rebalancing, flatternde Knoten brauchen also eine Karenzzeit."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "Modulo hashing is the wrong tool here. Going from 10 to 11 nodes moves 10 / 11 = 90.9 percent of the 22,000 GB, which is 20,000 GB, and at 200 MB per second that takes 100,000 seconds, about 27.8 hours, with both copies on disks that are 85 percent full. A scheme with stable ownership moves only 1 / 11 = 9.1 percent, 2,000 GB, in 10,000 seconds, about 2.8 hours. I would pick fixed logical partitions, for example 1,024, mapped to nodes by a versioned table, because I control which 93 partitions move and when. A consistent hash ring with 256 virtual nodes per node, 2,816 entries, is the alternative without a table, with an expected deviation of about 6 percent. Rendezvous hashing needs 11 hashes per lookup and no shared structure. During the move, writes go to the old and the new owner, nodes redirect clients with an old table version, the new owner is verified before reads switch, and the transfer is capped at 200 MB per second. Hot keys need their own answer, because no hashing scheme balances requests.",
+        "de": "Modulo-Hashing ist hier das falsche Werkzeug. Der Wechsel von 10 auf 11 Knoten verschiebt 10 / 11 = 90,9 Prozent der 22.000 GB, also 20.000 GB, und das dauert bei 200 MB pro Sekunde 100.000 Sekunden, etwa 27,8 Stunden, mit beiden Kopien auf Platten, die zu 85 Prozent voll sind. Ein Schema mit stabilem Besitz verschiebt nur 1 / 11 = 9,1 Prozent, 2.000 GB, in 10.000 Sekunden, etwa 2,8 Stunden. Ich würde feste logische Partitionen wählen, etwa 1.024, per versionierter Tabelle auf Knoten abgebildet, weil ich steuere, welche 93 Partitionen wann wandern. Ein Consistent-Hash-Ring mit 256 virtuellen Knoten pro Knoten, 2.816 Einträge, ist die Alternative ohne Tabelle, mit einer erwarteten Abweichung von etwa 6 Prozent. Rendezvous-Hashing braucht 11 Hashes pro Abfrage und keine gemeinsame Struktur. Während des Umzugs gehen Schreibzugriffe an alten und neuen Besitzer, Knoten leiten Clients mit alter Tabellenversion um, der neue Besitzer wird verifiziert, bevor das Lesen umschaltet, und der Transfer ist auf 200 MB pro Sekunde begrenzt. Heiße Keys brauchen eine eigene Antwort, denn kein Hash-Schema balanciert Anfragen."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: partitions and a table",
+          "de": "Referenz: Partitionen und Tabelle"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "router",
+            "table"
+          ],
+          [
+            "nodes"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "note": {
+              "en": "old table version is redirected",
+              "de": "alte Tabellenversion wird umgeleitet"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "router",
+            "label": {
+              "en": "Router",
+              "de": "Router"
+            },
+            "note": {
+              "en": "hash(key) mod 1,024",
+              "de": "hash(key) mod 1.024"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "table",
+            "label": {
+              "en": "Partition table",
+              "de": "Partitionstabelle"
+            },
+            "note": {
+              "en": "moves 93 partitions of 1,024",
+              "de": "bewegt 93 von 1.024 Partitionen"
+            },
+            "kind": "store"
+          },
+          {
+            "id": "nodes",
+            "label": {
+              "en": "Nodes ×11",
+              "de": "Nodes ×11"
+            },
+            "note": {
+              "en": "copy capped at 200 MB/s",
+              "de": "Kopie auf 200 MB/s begrenzt"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "router"
+          },
+          {
+            "from": "router",
+            "to": "table",
+            "label": {
+              "en": "look up owner",
+              "de": "Besitzer nachschlagen"
+            }
+          },
+          {
+            "from": "router",
+            "to": "nodes",
+            "label": {
+              "en": "routed by table",
+              "de": "nach Tabelle"
+            }
+          },
+          {
+            "from": "table",
+            "to": "nodes",
+            "label": {
+              "en": "maps to",
+              "de": "zeigt auf"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

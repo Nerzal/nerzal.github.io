@@ -1,0 +1,1102 @@
+{
+  "id": "backfill-at-scale",
+  "track": "system-design",
+  "order": 26,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Reprocess 90 days of history without hurting live ingestion",
+    "de": "Verarbeite 90 Tage Historie neu, ohne die Live-Ingestion zu stören"
+  },
+  "description": {
+    "en": "Go system design exercise: reprocess 18,000,000,000 historical rows next to live ingestion with throttling, separate resources, checkpoints and idempotent writes, and compute the duration from the spare write capacity.",
+    "de": "Go-System-Design-Übung: Verarbeite 18.000.000.000 historische Zeilen neben der Live-Ingestion neu, mit Throttling, getrennten Ressourcen, Checkpoints und idempotenten Schreibvorgängen, und berechne die Dauer aus der freien Schreibkapazität."
+  },
+  "intro": {
+    "en": "A bug in a Go enrichment step corrupted one column for the last 90 days. The history holds 200,000,000 rows per day, 18,000,000,000 rows in total, and must be reprocessed and rewritten. The analytical cluster can ingest 100,000 rows per second at most. Live ingestion uses 60,000 rows per second, and the on-call team wants 20 percent of the capacity kept free as headroom. Product wants the fixed data in a week.",
+    "de": "Ein Fehler in einem Go-Anreicherungsschritt hat eine Spalte der letzten 90 Tage beschädigt. Die Historie umfasst 200.000.000 Zeilen pro Tag, insgesamt 18.000.000.000 Zeilen, die neu verarbeitet und geschrieben werden müssen. Der Analytik-Cluster kann höchstens 100.000 Zeilen pro Sekunde aufnehmen. Die Live-Ingestion nutzt 60.000 Zeilen pro Sekunde, und das Bereitschaftsteam will 20 Prozent der Kapazität als Reserve freihalten. Das Produkt will die korrigierten Daten in einer Woche."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "idem",
+              "correct": true,
+              "text": {
+                "en": "Can a chunk be written twice without duplicates, for example by key or by replacing a partition?",
+                "de": "Kann ein Chunk zweimal geschrieben werden, ohne Duplikate, etwa über Schlüssel oder durch Ersetzen einer Partition?"
+              },
+              "why": {
+                "en": "A restart repeats work. Without idempotent writes every retry corrupts the data again.",
+                "de": "Ein Neustart wiederholt Arbeit. Ohne idempotente Schreibvorgänge verfälscht jeder Retry die Daten erneut."
+              }
+            },
+            {
+              "id": "order",
+              "correct": true,
+              "text": {
+                "en": "Does a corrected row have to replace the live row, and what wins when live data changes the same row?",
+                "de": "Muss eine korrigierte Zeile die Live-Zeile ersetzen, und was gewinnt, wenn Live-Daten dieselbe Zeile ändern?"
+              },
+              "why": {
+                "en": "Define precedence, for example by event time or version, before you write anything.",
+                "de": "Lege den Vorrang fest, etwa nach Ereigniszeit oder Version, bevor du etwas schreibst."
+              }
+            },
+            {
+              "id": "order2",
+              "correct": true,
+              "text": {
+                "en": "Which days matter most to users, and can the newest be fixed first?",
+                "de": "Welche Tage sind für Nutzer am wichtigsten, und kann man die neuesten zuerst korrigieren?"
+              },
+              "why": {
+                "en": "Processing newest first gives value early and lets you stop when the budget ends.",
+                "de": "Neueste zuerst zu verarbeiten bringt früh Nutzen und erlaubt, beim Ende des Budgets zu stoppen."
+              }
+            },
+            {
+              "id": "spare",
+              "correct": true,
+              "text": {
+                "en": "Can we add temporary capacity, or must everything run on the live cluster?",
+                "de": "Können wir temporäre Kapazität hinzufügen, oder muss alles auf dem Live-Cluster laufen?"
+              },
+              "why": {
+                "en": "A separate resource pool changes the whole calculation.",
+                "de": "Ein getrennter Ressourcenpool verändert die ganze Rechnung."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Should the backfill tool be a separate repository?",
+                "de": "Soll das Backfill-Werkzeug ein eigenes Repository bekommen?"
+              },
+              "why": {
+                "en": "Organisation does not change the data path.",
+                "de": "Organisation ändert den Datenpfad nicht."
+              }
+            },
+            {
+              "id": "log",
+              "correct": false,
+              "text": {
+                "en": "Which progress bar library should the tool use?",
+                "de": "Welche Fortschrittsbalken-Bibliothek soll das Werkzeug nutzen?"
+              },
+              "why": {
+                "en": "Cosmetics.",
+                "de": "Kosmetik."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Capacity is 100,000 rows per second with 20 percent headroom, and live ingestion takes 60,000. How long does the backfill of 18,000,000,000 rows take on the live cluster at the spare rate?",
+        "de": "Die Kapazität beträgt 100.000 Zeilen pro Sekunde mit 20 Prozent Reserve, die Live-Ingestion nimmt 60.000. Wie lange dauert der Backfill von 18.000.000.000 Zeilen auf dem Live-Cluster mit der freien Rate?"
+      },
+      "choices": [
+        {
+          "id": "ten",
+          "valid": true,
+          "title": {
+            "en": "About 250 hours, roughly 10.4 days.",
+            "de": "Etwa 250 Stunden, rund 10,4 Tage."
+          },
+          "body": {
+            "en": "usable = 100,000 x 80% = 80,000\nspare = 80,000 - 60,000 = 20,000 rows/s\n18,000,000,000 / 20,000 = 900,000 s = 250 h",
+            "de": "nutzbar = 100.000 x 80 % = 80.000\nfrei = 80.000 - 60.000 = 20.000 Zeilen/s\n18.000.000.000 / 20.000 = 900.000 s = 250 h"
+          },
+          "explanation": {
+            "en": "Correct. The one-week target of 168 hours is missed, because only 20,000 of 100,000 rows per second are really free. Your options are more capacity or a smaller scope.",
+            "de": "Stimmt. Das Wochenziel von 168 Stunden wird verfehlt, weil nur 20.000 von 100.000 Zeilen pro Sekunde wirklich frei sind. Deine Optionen sind mehr Kapazität oder ein kleinerer Umfang."
+          }
+        },
+        {
+          "id": "two",
+          "valid": false,
+          "title": {
+            "en": "About 125 hours, using 40,000 spare rows per second.",
+            "de": "Etwa 125 Stunden mit 40.000 freien Zeilen pro Sekunde."
+          },
+          "body": {
+            "en": "This ignores the headroom.",
+            "de": "Das ignoriert die Reserve."
+          },
+          "explanation": {
+            "en": "100,000 - 60,000 = 40,000 would spend the safety margin that on-call asked to keep.",
+            "de": "100.000 - 60.000 = 40.000 würde die Sicherheitsreserve aufbrauchen, die das Bereitschaftsteam behalten will."
+          }
+        },
+        {
+          "id": "day",
+          "valid": false,
+          "title": {
+            "en": "About 50 hours.",
+            "de": "Etwa 50 Stunden."
+          },
+          "body": {
+            "en": "This divides by the full 100,000.",
+            "de": "Das teilt durch volle 100.000."
+          },
+          "explanation": {
+            "en": "The backfill cannot use the capacity that live traffic holds.",
+            "de": "Der Backfill kann die Kapazität nicht nutzen, die der Live-Verkehr hält."
+          }
+        },
+        {
+          "id": "month",
+          "valid": false,
+          "title": {
+            "en": "About 3,000 hours.",
+            "de": "Etwa 3.000 Stunden."
+          },
+          "body": {
+            "en": "This uses 2,000 rows per second.",
+            "de": "Das nutzt 2.000 Zeilen pro Sekunde."
+          },
+          "explanation": {
+            "en": "A factor of ten is off. 18,000,000,000 / 20,000 is 900,000 s.",
+            "de": "Ein Faktor zehn daneben. 18.000.000.000 / 20.000 sind 900.000 s."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which backfill design do you propose?",
+        "de": "Welches Backfill-Design schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "hybrid",
+          "valid": true,
+          "title": {
+            "en": "Day-sized chunks, newest first, written idempotently with checkpoints, throttled on the live cluster, and a temporary pool for the bulk.",
+            "de": "Tages-Chunks, neueste zuerst, idempotent mit Checkpoints geschrieben, auf dem Live-Cluster gedrosselt, plus ein temporärer Pool für den Großteil."
+          },
+          "body": {
+            "en": "chunk = one day = 200,000,000 rows\ncheckpoint every 1,000,000 rows\nwrite = replace partition or upsert by key\nrate limit adapts to ingest lag and p99",
+            "de": "Chunk = ein Tag = 200.000.000 Zeilen\nCheckpoint alle 1.000.000 Zeilen\nSchreiben = Partition ersetzen oder Upsert per Schlüssel\nRate-Limit passt sich an Ingest-Lag und p99 an"
+          },
+          "explanation": {
+            "en": "Valid. It balances the speed against the risk. The next step weighs the cost.",
+            "de": "Gültig. Es balanciert Tempo und Risiko. Der nächste Schritt wägt die Kosten ab."
+          },
+          "diagram": {
+            "title": {
+              "en": "Chunks, checkpoints, temporary pool",
+              "de": "Chunks, Checkpoints, temporärer Pool"
+            },
+            "layers": [
+              [
+                "src"
+              ],
+              [
+                "job",
+                "pool"
+              ],
+              [
+                "live"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "src",
+                "label": {
+                  "en": "History source",
+                  "de": "Historien-Quelle"
+                },
+                "note": {
+                  "en": "18,000,000,000 rows",
+                  "de": "18.000.000.000 Zeilen"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "job",
+                "label": {
+                  "en": "Backfill job",
+                  "de": "Backfill-Job"
+                },
+                "note": {
+                  "en": "newest first, checkpoints",
+                  "de": "neueste zuerst, Checkpoints"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "pool",
+                "label": {
+                  "en": "Temporary pool",
+                  "de": "Temporärer Pool"
+                },
+                "note": {
+                  "en": "50,000 rows/s, staging partitions",
+                  "de": "50.000 Zeilen/s, Staging-Partitionen"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "live",
+                "label": {
+                  "en": "Live cluster",
+                  "de": "Live-Cluster"
+                },
+                "note": {
+                  "en": "20,000 rows/s left over",
+                  "de": "20.000 Zeilen/s übrig"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "src",
+                "to": "job",
+                "label": {
+                  "en": "day-sized chunks",
+                  "de": "Chunks pro Tag"
+                }
+              },
+              {
+                "from": "src",
+                "to": "pool",
+                "label": {
+                  "en": "bulk chunks",
+                  "de": "Bulk-Chunks"
+                }
+              },
+              {
+                "from": "job",
+                "to": "live",
+                "label": {
+                  "en": "throttled rest",
+                  "de": "gedrosselter Rest"
+                }
+              },
+              {
+                "from": "pool",
+                "to": "live",
+                "label": {
+                  "en": "swap after verify",
+                  "de": "Swap nach Prüfung"
+                }
+              },
+              {
+                "from": "live",
+                "to": "job",
+                "label": {
+                  "en": "ingest lag, p99",
+                  "de": "Ingest-Lag, p99"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "full",
+          "valid": true,
+          "title": {
+            "en": "Run at full speed on the live cluster at night and stop at dawn.",
+            "de": "Nachts mit voller Geschwindigkeit auf dem Live-Cluster laufen und morgens stoppen."
+          },
+          "body": {
+            "en": "night: live 20,000 rows/s, backfill up to 60,000 rows/s",
+            "de": "Nacht: live 20.000 Zeilen/s, Backfill bis 60.000 Zeilen/s"
+          },
+          "explanation": {
+            "en": "Valid when the load really drops at night. It uses idle capacity without new hardware.",
+            "de": "Gültig, wenn die Last nachts wirklich fällt. Es nutzt ungenutzte Kapazität ohne neue Hardware."
+          },
+          "diagram": {
+            "title": {
+              "en": "Full speed at night",
+              "de": "Volle Geschwindigkeit nachts"
+            },
+            "layers": [
+              [
+                "src"
+              ],
+              [
+                "mid"
+              ],
+              [
+                "live"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "src",
+                "label": {
+                  "en": "History source",
+                  "de": "Historien-Quelle"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "mid",
+                "label": {
+                  "en": "Backfill job",
+                  "de": "Backfill-Job"
+                },
+                "note": {
+                  "en": "up to 60,000 rows/s, stops at dawn",
+                  "de": "bis 60.000 Zeilen/s, Stopp morgens"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "live",
+                "label": {
+                  "en": "Live cluster",
+                  "de": "Live-Cluster"
+                },
+                "note": {
+                  "en": "live 20,000 rows/s at night",
+                  "de": "Live 20.000 Zeilen/s nachts"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "src",
+                "to": "mid",
+                "label": {
+                  "en": "reads",
+                  "de": "liest"
+                }
+              },
+              {
+                "from": "mid",
+                "to": "live",
+                "label": {
+                  "en": "shares the live cluster",
+                  "de": "teilt sich den Live-Cluster"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "dedicated",
+          "valid": true,
+          "title": {
+            "en": "Process on a separate pool, write to staging tables, and swap partitions into place.",
+            "de": "Auf einem getrennten Pool verarbeiten, in Staging-Tabellen schreiben und Partitionen einwechseln."
+          },
+          "body": {
+            "en": "pool: 50,000 rows/s of its own capacity\nswap: one metadata operation per day",
+            "de": "Pool: 50.000 Zeilen/s eigene Kapazität\nTausch: eine Metadaten-Operation pro Tag"
+          },
+          "explanation": {
+            "en": "Valid when the budget allows extra hardware. It takes load off live ingestion almost entirely.",
+            "de": "Gültig, wenn das Budget zusätzliche Hardware erlaubt. Es nimmt der Live-Ingestion fast die ganze Last."
+          },
+          "diagram": {
+            "title": {
+              "en": "Dedicated pool and partition swap",
+              "de": "Eigener Pool und Partitions-Swap"
+            },
+            "layers": [
+              [
+                "src"
+              ],
+              [
+                "pool"
+              ],
+              [
+                "staging"
+              ],
+              [
+                "live"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "src",
+                "label": {
+                  "en": "History source",
+                  "de": "Historien-Quelle"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "pool",
+                "label": {
+                  "en": "Separate pool",
+                  "de": "Separater Pool"
+                },
+                "note": {
+                  "en": "50,000 rows/s of its own capacity",
+                  "de": "50.000 Zeilen/s eigene Kapazität"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "staging",
+                "label": {
+                  "en": "Staging tables",
+                  "de": "Staging-Tabellen"
+                },
+                "note": {
+                  "en": "one day per partition",
+                  "de": "ein Tag pro Partition"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "live",
+                "label": {
+                  "en": "Live cluster",
+                  "de": "Live-Cluster"
+                },
+                "note": {
+                  "en": "untouched by the bulk work",
+                  "de": "von der Bulk-Arbeit unberührt"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "src",
+                "to": "pool"
+              },
+              {
+                "from": "pool",
+                "to": "staging",
+                "label": {
+                  "en": "writes",
+                  "de": "schreibt"
+                }
+              },
+              {
+                "from": "staging",
+                "to": "live",
+                "label": {
+                  "en": "swap partitions",
+                  "de": "Partitionen tauschen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "burst",
+          "valid": false,
+          "title": {
+            "en": "Start 50 parallel workers without a limit and finish within hours.",
+            "de": "50 parallele Worker ohne Limit starten und in Stunden fertig sein."
+          },
+          "body": {
+            "en": "for day := range days { go backfill(day) }",
+            "de": "for day := range days { go backfill(day) }"
+          },
+          "explanation": {
+            "en": "Writes beyond the capacity of 100,000 rows per second queue up behind live ingestion. Live data arrives late, and a failure leaves half-written days.",
+            "de": "Schreibvorgänge über der Kapazität von 100.000 Zeilen pro Sekunde stauen sich hinter der Live-Ingestion. Live-Daten kommen verspätet an, und ein Fehler hinterlässt halb geschriebene Tage."
+          },
+          "diagram": {
+            "title": {
+              "en": "50 parallel workers",
+              "de": "50 parallele Worker"
+            },
+            "layers": [
+              [
+                "src"
+              ],
+              [
+                "mid"
+              ],
+              [
+                "live"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "src",
+                "label": {
+                  "en": "History source",
+                  "de": "Historien-Quelle"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "mid",
+                "label": {
+                  "en": "Workers ×50",
+                  "de": "Worker ×50"
+                },
+                "note": {
+                  "en": "no limit, one per day",
+                  "de": "ohne Limit, einer pro Tag"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "live",
+                "label": {
+                  "en": "Live cluster",
+                  "de": "Live-Cluster"
+                },
+                "note": {
+                  "en": "writes beyond 100,000 rows/s queue",
+                  "de": "Writes über 100.000 Zeilen/s stauen sich"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "src",
+                "to": "mid",
+                "label": {
+                  "en": "reads",
+                  "de": "liest"
+                }
+              },
+              {
+                "from": "mid",
+                "to": "live",
+                "label": {
+                  "en": "no limit",
+                  "de": "ohne Limit"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "hybrid": [
+          {
+            "id": "hybrid",
+            "options": [
+              {
+                "id": "resume",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With a checkpoint every 1,000,000 rows, a crash at 20,000 rows per second loses at most 50 seconds of work instead of a 10,000-second chunk.",
+                  "de": "Mit einem Checkpoint alle 1.000.000 Zeilen verliert ein Absturz bei 20.000 Zeilen pro Sekunde höchstens 50 Sekunden Arbeit statt eines Chunks von 10.000 Sekunden."
+                },
+                "why": {
+                  "en": "Checkpoints cost writes. Choose the interval so that they stay below 1 percent of the work.",
+                  "de": "Checkpoints kosten Schreibvorgänge. Wähle das Intervall so, dass sie unter 1 Prozent der Arbeit bleiben."
+                }
+              },
+              {
+                "id": "order",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Newest first means the days that users query most are fixed in the first hours, and the job can stop at any day boundary.",
+                  "de": "Neueste zuerst heißt, die Tage, die Nutzer am meisten abfragen, sind in den ersten Stunden korrigiert, und der Job kann an jeder Tagesgrenze stoppen."
+                },
+                "why": {
+                  "en": "The oldest days may never be needed.",
+                  "de": "Die ältesten Tage werden vielleicht nie gebraucht."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "On the live cluster alone it needs 250 hours and misses the 168-hour target by 82 hours.",
+                  "de": "Allein auf dem Live-Cluster braucht es 250 Stunden und verfehlt das 168-Stunden-Ziel um 82 Stunden."
+                },
+                "why": {
+                  "en": "Add the temporary pool, or cut the scope, to hit the week.",
+                  "de": "Füge den temporären Pool hinzu oder reduziere den Umfang, um die Woche zu treffen."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Throttling guarantees that live ingestion never slows down.",
+                  "de": "Throttling garantiert, dass die Live-Ingestion nie langsamer wird."
+                },
+                "why": {
+                  "en": "It lowers the risk. Shared disks and caches can still be affected, so watch ingest lag and stop automatically.",
+                  "de": "Es senkt das Risiko. Gemeinsame Platten und Caches können trotzdem betroffen sein, beobachte also den Ingest-Lag und stoppe automatisch."
+                }
+              }
+            ]
+          }
+        ],
+        "full": [
+          {
+            "id": "full",
+            "options": [
+              {
+                "id": "idle",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It uses capacity that would idle anyway and needs no new hardware.",
+                  "de": "Es nutzt Kapazität, die sonst brachliegt, und braucht keine neue Hardware."
+                },
+                "why": {
+                  "en": "This holds only if night traffic really drops.",
+                  "de": "Das gilt nur, wenn der Nachtverkehr wirklich fällt."
+                }
+              },
+              {
+                "id": "window",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "At up to 60,000 spare rows per second for 8 hours a night, a night moves 1,728,000,000 rows, so the 18,000,000,000 rows need about 10.4 nights.",
+                  "de": "Bei bis zu 60.000 freien Zeilen pro Sekunde über 8 Stunden pro Nacht bewegt eine Nacht 1.728.000.000 Zeilen, die 18.000.000.000 Zeilen brauchen also etwa 10,4 Nächte."
+                },
+                "why": {
+                  "en": "That is not faster than the 10.4 days of the around-the-clock throttle.",
+                  "de": "Das ist nicht schneller als die 10,4 Tage mit durchgehender Drosselung."
+                }
+              },
+              {
+                "id": "wake",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Jobs that run until dawn and stop mid-chunk need checkpoints, otherwise every morning wastes work.",
+                  "de": "Jobs, die bis zum Morgen laufen und mitten im Chunk stoppen, brauchen Checkpoints, sonst geht jeden Morgen Arbeit verloren."
+                },
+                "why": {
+                  "en": "Stop at a checkpoint, not at the clock.",
+                  "de": "Stoppe an einem Checkpoint, nicht an der Uhr."
+                }
+              },
+              {
+                "id": "global",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It works for customers in every time zone.",
+                  "de": "Es funktioniert für Kunden in jeder Zeitzone."
+                },
+                "why": {
+                  "en": "Night in one region is the busy period in another.",
+                  "de": "Nacht in einer Region ist die Hauptzeit in einer anderen."
+                }
+              }
+            ]
+          }
+        ],
+        "dedicated": [
+          {
+            "id": "dedicated",
+            "options": [
+              {
+                "id": "isolation",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Live ingestion keeps its 60,000 rows per second and its headroom, and the backfill at 50,000 rows per second needs 360,000 seconds, 100 hours.",
+                  "de": "Die Live-Ingestion behält ihre 60.000 Zeilen pro Sekunde und ihre Reserve, und der Backfill mit 50.000 Zeilen pro Sekunde braucht 360.000 Sekunden, 100 Stunden."
+                },
+                "why": {
+                  "en": "That meets the 168-hour target with 68 hours to spare.",
+                  "de": "Das erreicht das 168-Stunden-Ziel mit 68 Stunden Puffer."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It costs temporary hardware, and the swap needs a safe procedure and a way to go back.",
+                  "de": "Es kostet temporäre Hardware, und der Tausch braucht ein sicheres Verfahren und einen Rückweg."
+                },
+                "why": {
+                  "en": "Keep the old partition until the new one is verified.",
+                  "de": "Behalte die alte Partition, bis die neue verifiziert ist."
+                }
+              },
+              {
+                "id": "gap",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Rows that live ingestion changed since the chunk was read must be reconciled before the swap.",
+                  "de": "Zeilen, die die Live-Ingestion seit dem Lesen des Chunks geändert hat, müssen vor dem Tausch abgeglichen werden."
+                },
+                "why": {
+                  "en": "Use a version or event time and replay the delta.",
+                  "de": "Nutze eine Version oder Ereigniszeit und spiele das Delta nach."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no extra checks, since staging data is separate.",
+                  "de": "Es braucht keine zusätzlichen Prüfungen, da die Staging-Daten getrennt sind."
+                },
+                "why": {
+                  "en": "Separate data still has to be verified against the source before it replaces live data.",
+                  "de": "Getrennte Daten müssen trotzdem gegen die Quelle verifiziert werden, bevor sie Live-Daten ersetzen."
+                }
+              }
+            ]
+          }
+        ],
+        "burst": [
+          {
+            "id": "burst",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "In the best case the data is finished within hours.",
+                  "de": "Im besten Fall sind die Daten in Stunden fertig."
+                },
+                "why": {
+                  "en": "Only if the cluster could absorb it, and it cannot.",
+                  "de": "Nur wenn der Cluster es aufnehmen könnte, und das kann er nicht."
+                }
+              },
+              {
+                "id": "lag",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The 100,000 rows per second limit is exceeded, so ingest lag grows and live data is late for everyone.",
+                  "de": "Das Limit von 100.000 Zeilen pro Sekunde wird überschritten, der Ingest-Lag wächst also, und Live-Daten kommen für alle zu spät."
+                },
+                "why": {
+                  "en": "A backfill that causes an incident costs more than the delay it saves.",
+                  "de": "Ein Backfill, der einen Vorfall auslöst, kostet mehr als die Verzögerung, die er spart."
+                }
+              },
+              {
+                "id": "resume",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A crash is harmless, because the job simply starts again.",
+                  "de": "Ein Absturz ist harmlos, weil der Job einfach neu startet."
+                },
+                "why": {
+                  "en": "Without checkpoints and idempotent writes it redoes everything and may duplicate rows.",
+                  "de": "Ohne Checkpoints und idempotente Schreibvorgänge macht er alles neu und dupliziert womöglich Zeilen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the plan handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss der Plan behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "dup",
+              "correct": true,
+              "text": {
+                "en": "A retried chunk writes its rows a second time.",
+                "de": "Ein wiederholter Chunk schreibt seine Zeilen ein zweites Mal."
+              },
+              "why": {
+                "en": "Make the write idempotent by key, or replace the whole partition.",
+                "de": "Mache den Schreibvorgang idempotent per Schlüssel, oder ersetze die ganze Partition."
+              }
+            },
+            {
+              "id": "race",
+              "correct": true,
+              "text": {
+                "en": "The backfill overwrites a live row that is newer than the one it read.",
+                "de": "Der Backfill überschreibt eine Live-Zeile, die neuer ist als die gelesene."
+              },
+              "why": {
+                "en": "Write only if the stored version is not newer than the source version.",
+                "de": "Schreibe nur, wenn die gespeicherte Version nicht neuer ist als die Quellversion."
+              }
+            },
+            {
+              "id": "lag",
+              "correct": true,
+              "text": {
+                "en": "Ingest lag or p99 latency rises while the backfill runs.",
+                "de": "Ingest-Lag oder p99-Latenz steigen, während der Backfill läuft."
+              },
+              "why": {
+                "en": "Feed the lag into the rate limiter, so the job slows down or pauses by itself.",
+                "de": "Führe den Lag in den Rate-Limiter, sodass der Job von selbst langsamer wird oder pausiert."
+              }
+            },
+            {
+              "id": "partial",
+              "correct": true,
+              "text": {
+                "en": "The job dies halfway through a day and leaves a mix of old and new rows.",
+                "de": "Der Job stirbt mitten in einem Tag und hinterlässt eine Mischung aus alten und neuen Zeilen."
+              },
+              "why": {
+                "en": "Write into a staging partition and swap it in after verification, so readers never see the mix.",
+                "de": "Schreibe in eine Staging-Partition und tausche sie nach der Verifikation ein, damit Leser die Mischung nie sehen."
+              }
+            },
+            {
+              "id": "all",
+              "correct": false,
+              "text": {
+                "en": "Since the bug is fixed, rerunning the history is risk free.",
+                "de": "Da der Fehler behoben ist, ist ein erneuter Lauf der Historie risikofrei."
+              },
+              "why": {
+                "en": "The rewrite itself can break data, and the source for old days may have changed or expired.",
+                "de": "Das Umschreiben selbst kann Daten zerstören, und die Quelle für alte Tage kann sich geändert haben oder abgelaufen sein."
+              }
+            },
+            {
+              "id": "more",
+              "correct": false,
+              "text": {
+                "en": "More workers always finish sooner.",
+                "de": "Mehr Worker sind immer früher fertig."
+              },
+              "why": {
+                "en": "Past the spare capacity of 20,000 rows per second, more workers only queue.",
+                "de": "Über der freien Kapazität von 20.000 Zeilen pro Sekunde reihen sich mehr Worker nur ein."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "The corrupted history is 90 days x 200,000,000 = 18,000,000,000 rows. Capacity is 100,000 rows per second, 20 percent is reserved, so 80,000 are usable and live ingestion takes 60,000, leaving 20,000 rows per second. On the live cluster that is 900,000 seconds, 250 hours, which misses the week of 168 hours. I therefore combine two things. A temporary pool processes chunks of one day at 50,000 rows per second, 100 hours in total, and writes to staging partitions that are swapped in after verification. The live cluster gets only the throttled rest. A rate limiter reads ingest lag and p99 latency and slows or pauses the job by itself. Work goes newest first with a checkpoint every 1,000,000 rows, so a crash costs 50 seconds instead of a 10,000-second chunk. Writes are idempotent by key or by partition, and a version check keeps the backfill from overwriting newer live rows.",
+        "de": "Die beschädigte Historie sind 90 Tage x 200.000.000 = 18.000.000.000 Zeilen. Die Kapazität beträgt 100.000 Zeilen pro Sekunde, 20 Prozent sind reserviert, also sind 80.000 nutzbar, und die Live-Ingestion nimmt 60.000, es bleiben 20.000 Zeilen pro Sekunde. Auf dem Live-Cluster sind das 900.000 Sekunden, 250 Stunden, und die Woche mit 168 Stunden wird verfehlt. Ich kombiniere deshalb zwei Dinge. Ein temporärer Pool verarbeitet Chunks von einem Tag mit 50.000 Zeilen pro Sekunde, insgesamt 100 Stunden, und schreibt in Staging-Partitionen, die nach der Verifikation eingetauscht werden. Der Live-Cluster bekommt nur den gedrosselten Rest. Ein Rate-Limiter liest Ingest-Lag und p99-Latenz und bremst oder pausiert den Job von selbst. Die Arbeit läuft neueste zuerst mit einem Checkpoint alle 1.000.000 Zeilen, ein Absturz kostet also 50 Sekunden statt eines Chunks von 10.000 Sekunden. Schreibvorgänge sind idempotent per Schlüssel oder Partition, und eine Versionsprüfung verhindert, dass der Backfill neuere Live-Zeilen überschreibt."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: pool plus throttled live",
+          "de": "Referenz: Pool plus gedrosselte Live-Last"
+        },
+        "layers": [
+          [
+            "src"
+          ],
+          [
+            "job",
+            "pool"
+          ],
+          [
+            "live"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "src",
+            "label": {
+              "en": "History source",
+              "de": "Historien-Quelle"
+            },
+            "note": {
+              "en": "18,000,000,000 rows",
+              "de": "18.000.000.000 Zeilen"
+            },
+            "kind": "store"
+          },
+          {
+            "id": "job",
+            "label": {
+              "en": "Backfill job",
+              "de": "Backfill-Job"
+            },
+            "note": {
+              "en": "rate limit follows lag and p99",
+              "de": "Rate Limit folgt Lag und p99"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "pool",
+            "label": {
+              "en": "Temporary pool",
+              "de": "Temporärer Pool"
+            },
+            "note": {
+              "en": "50,000 rows/s, staging partitions",
+              "de": "50.000 Zeilen/s, Staging-Partitionen"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "live",
+            "label": {
+              "en": "Live cluster",
+              "de": "Live-Cluster"
+            },
+            "note": {
+              "en": "60,000 rows/s live ingestion",
+              "de": "60.000 Zeilen/s Live-Ingestion"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "src",
+            "to": "job",
+            "label": {
+              "en": "day-sized chunks",
+              "de": "Chunks pro Tag"
+            }
+          },
+          {
+            "from": "src",
+            "to": "pool",
+            "label": {
+              "en": "bulk chunks",
+              "de": "Bulk-Chunks"
+            }
+          },
+          {
+            "from": "job",
+            "to": "live",
+            "label": {
+              "en": "throttled rest",
+              "de": "gedrosselter Rest"
+            }
+          },
+          {
+            "from": "pool",
+            "to": "live",
+            "label": {
+              "en": "swap after verify",
+              "de": "Swap nach Prüfung"
+            }
+          },
+          {
+            "from": "live",
+            "to": "job",
+            "label": {
+              "en": "ingest lag, p99",
+              "de": "Ingest-Lag, p99"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

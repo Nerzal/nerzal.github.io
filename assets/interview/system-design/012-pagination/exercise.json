@@ -1,0 +1,787 @@
+{
+  "id": "pagination",
+  "track": "system-design",
+  "order": 12,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Paginate a large table",
+    "de": "Paginiere eine große Tabelle"
+  },
+  "description": {
+    "en": "Go system design exercise: compare OFFSET and keyset pagination for a table with 1,000,000 rows, compute the rows read, and design a stable opaque cursor for an API.",
+    "de": "Go-System-Design-Übung: Vergleiche OFFSET- und Keyset-Pagination für eine Tabelle mit 1.000.000 Zeilen, berechne die gelesenen Zeilen und entwirf einen stabilen, opaken Cursor für eine API."
+  },
+  "intro": {
+    "en": "Your Go API lists events from a table with 1,000,000 rows, 1,000 rows per page, newest first. The first pages are fast, but a client that walks through all pages gets slower with every page. Design the pagination.",
+    "de": "Deine Go-API listet Events aus einer Tabelle mit 1.000.000 Zeilen, 1.000 Zeilen pro Seite, neueste zuerst. Die ersten Seiten sind schnell, aber ein Client, der alle Seiten durchläuft, wird mit jeder Seite langsamer. Entwirf die Pagination."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "sort",
+              "correct": true,
+              "text": {
+                "en": "Which column defines the order, and is it unique?",
+                "de": "Welche Spalte legt die Reihenfolge fest, und ist sie eindeutig?"
+              },
+              "why": {
+                "en": "Paging needs a total order. Without a unique tie-breaker, rows with equal values can be skipped or repeated.",
+                "de": "Pagination braucht eine totale Ordnung. Ohne eindeutigen Tie-Breaker können Zeilen mit gleichen Werten fehlen oder doppelt erscheinen."
+              }
+            },
+            {
+              "id": "jump",
+              "correct": true,
+              "text": {
+                "en": "Do users need to jump to page 500, or only go forward?",
+                "de": "Müssen Nutzer zu Seite 500 springen, oder nur vorwärts blättern?"
+              },
+              "why": {
+                "en": "Random page access favours OFFSET. Forward-only access allows keyset pagination.",
+                "de": "Wahlfreier Seitenzugriff spricht für OFFSET. Reines Vorwärtsblättern erlaubt Keyset-Pagination."
+              }
+            },
+            {
+              "id": "writes",
+              "correct": true,
+              "text": {
+                "en": "Are rows inserted or deleted while a client pages?",
+                "de": "Werden Zeilen eingefügt oder gelöscht, während ein Client blättert?"
+              },
+              "why": {
+                "en": "With OFFSET, an insert at the top shifts every later row by one. The next page repeats a row.",
+                "de": "Bei OFFSET verschiebt ein Insert oben jede spätere Zeile um eins. Die nächste Seite wiederholt eine Zeile."
+              }
+            },
+            {
+              "id": "css",
+              "correct": false,
+              "text": {
+                "en": "What should the pagination buttons look like?",
+                "de": "Wie sollen die Pagination-Buttons aussehen?"
+              },
+              "why": {
+                "en": "A frontend detail that does not change the query.",
+                "de": "Ein Frontend-Detail, das die Abfrage nicht ändert."
+              }
+            },
+            {
+              "id": "json",
+              "correct": false,
+              "text": {
+                "en": "Should the response use camelCase keys?",
+                "de": "Soll die Antwort camelCase-Schlüssel nutzen?"
+              },
+              "why": {
+                "en": "Naming does not affect the cost of the query.",
+                "de": "Benennung beeinflusst die Kosten der Abfrage nicht."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "A client exports all 1,000,000 rows with OFFSET, 1,000 rows per page. The database reads and discards the skipped rows. How many rows does it read in total?",
+        "de": "Ein Client exportiert alle 1.000.000 Zeilen mit OFFSET, 1.000 Zeilen pro Seite. Die Datenbank liest die übersprungenen Zeilen und verwirft sie. Wie viele Zeilen liest sie insgesamt?"
+      },
+      "choices": [
+        {
+          "id": "triangle",
+          "valid": true,
+          "title": {
+            "en": "500,500,000 rows, about 500 times the table size.",
+            "de": "500.500.000 Zeilen, etwa das 500-Fache der Tabellengröße."
+          },
+          "body": {
+            "en": "page n reads n x 1,000 rows\n1,000 + 2,000 + ... + 1,000,000\n= 1,000 x (1,000 x 1,001 / 2)",
+            "de": "Seite n liest n x 1.000 Zeilen\n1.000 + 2.000 + ... + 1.000.000\n= 1.000 x (1.000 x 1.001 / 2)"
+          },
+          "explanation": {
+            "en": "Correct. Each page reads all rows before it, so the total grows with the square of the page count.",
+            "de": "Stimmt. Jede Seite liest alle Zeilen davor, die Summe wächst also quadratisch mit der Seitenzahl."
+          }
+        },
+        {
+          "id": "once",
+          "valid": false,
+          "title": {
+            "en": "1,000,000 rows, each row is read once.",
+            "de": "1.000.000 Zeilen, jede Zeile wird einmal gelesen."
+          },
+          "body": {
+            "en": "This is the keyset result.",
+            "de": "Das ist das Ergebnis bei Keyset."
+          },
+          "explanation": {
+            "en": "OFFSET cannot skip rows without reading them. Skipped rows are read again for every page.",
+            "de": "OFFSET kann Zeilen nicht überspringen, ohne sie zu lesen. Übersprungene Zeilen werden für jede Seite erneut gelesen."
+          }
+        },
+        {
+          "id": "thousand",
+          "valid": false,
+          "title": {
+            "en": "1,000,000,000 rows.",
+            "de": "1.000.000.000 Zeilen."
+          },
+          "body": {
+            "en": "This assumes every page reads the whole table.",
+            "de": "Das nimmt an, dass jede Seite die ganze Tabelle liest."
+          },
+          "explanation": {
+            "en": "Page 1 reads 1,000 rows, not 1,000,000. On average a page reads half the table.",
+            "de": "Seite 1 liest 1.000 Zeilen, nicht 1.000.000. Im Mittel liest eine Seite die halbe Tabelle."
+          }
+        },
+        {
+          "id": "half",
+          "valid": false,
+          "title": {
+            "en": "500,000 rows.",
+            "de": "500.000 Zeilen."
+          },
+          "body": {
+            "en": "This is the average per page, not the total.",
+            "de": "Das ist der Durchschnitt pro Seite, nicht die Summe."
+          },
+          "explanation": {
+            "en": "There are 1,000 pages. The total is 1,000 times the average page.",
+            "de": "Es gibt 1.000 Seiten. Die Summe ist das 1.000-Fache einer durchschnittlichen Seite."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which pagination do you propose?",
+        "de": "Welche Pagination schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "keyset",
+          "valid": true,
+          "title": {
+            "en": "Keyset pagination on (created_at, id) with an opaque cursor.",
+            "de": "Keyset-Pagination auf (created_at, id) mit opakem Cursor."
+          },
+          "body": {
+            "en": "WHERE (created_at, id) < ($1, $2)\nORDER BY created_at DESC, id DESC LIMIT 1000\ncursor = base64(created_at, id)",
+            "de": "WHERE (created_at, id) < ($1, $2)\nORDER BY created_at DESC, id DESC LIMIT 1000\nCursor = base64(created_at, id)"
+          },
+          "explanation": {
+            "en": "Correct. Every page seeks to the last seen key and reads 1,000 rows. The unique id makes the order total.",
+            "de": "Stimmt. Jede Seite springt zum zuletzt gesehenen Schlüssel und liest 1.000 Zeilen. Die eindeutige id macht die Ordnung total."
+          },
+          "diagram": {
+            "title": {
+              "en": "Keyset on (created_at, id)",
+              "de": "Keyset auf (created_at, id)"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API",
+                  "de": "API"
+                },
+                "note": {
+                  "en": "page size capped at 1,000",
+                  "de": "Seitengröße auf 1.000 begrenzt"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "index on both columns",
+                  "de": "Index auf beiden Spalten"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "opaque cursor",
+                  "de": "opaker Cursor"
+                }
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "label": {
+                  "en": "WHERE key < cursor",
+                  "de": "WHERE key < cursor"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "offset",
+          "valid": false,
+          "title": {
+            "en": "OFFSET and LIMIT with a page number in the URL.",
+            "de": "OFFSET und LIMIT mit Seitennummer in der URL."
+          },
+          "body": {
+            "en": "LIMIT 1000 OFFSET (page - 1) x 1000",
+            "de": "LIMIT 1000 OFFSET (Seite - 1) x 1000"
+          },
+          "explanation": {
+            "en": "Fine for small tables and random page access. For deep pages the cost grows with the offset, and concurrent inserts shift the pages.",
+            "de": "Gut für kleine Tabellen und wahlfreien Seitenzugriff. Bei tiefen Seiten wächst der Aufwand mit dem Offset, und parallele Inserts verschieben die Seiten."
+          },
+          "diagram": {
+            "title": {
+              "en": "OFFSET and LIMIT",
+              "de": "OFFSET und LIMIT"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API",
+                  "de": "API"
+                },
+                "note": {
+                  "en": "page number in the URL",
+                  "de": "Seitennummer in der URL"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "page n reads n × 1,000 rows",
+                  "de": "Seite n liest n × 1.000 Zeilen"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "page n",
+                  "de": "Seite n"
+                }
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "label": {
+                  "en": "LIMIT 1,000 OFFSET ...",
+                  "de": "LIMIT 1.000 OFFSET ..."
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "timeonly",
+          "valid": false,
+          "title": {
+            "en": "Keyset on created_at alone.",
+            "de": "Keyset nur auf created_at."
+          },
+          "body": {
+            "en": "WHERE created_at < $1 ORDER BY created_at DESC LIMIT 1000",
+            "de": "WHERE created_at < $1 ORDER BY created_at DESC LIMIT 1000"
+          },
+          "explanation": {
+            "en": "Rows with the same timestamp at a page boundary are skipped. The order key must be unique, so add the id.",
+            "de": "Zeilen mit gleichem Zeitstempel an einer Seitengrenze werden übersprungen. Der Ordnungsschlüssel muss eindeutig sein, ergänze also die id."
+          },
+          "diagram": {
+            "title": {
+              "en": "Keyset on created_at only",
+              "de": "Keyset nur auf created_at"
+            },
+            "layers": [
+              [
+                "client"
+              ],
+              [
+                "api"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client",
+                  "de": "Client"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "API",
+                  "de": "API"
+                },
+                "note": {
+                  "en": "cursor holds only created_at",
+                  "de": "Cursor enthält nur created_at"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "equal timestamps are ambiguous",
+                  "de": "gleiche Zeitstempel uneindeutig"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "client",
+                "to": "api",
+                "label": {
+                  "en": "cursor = created_at",
+                  "de": "Cursor = created_at"
+                }
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "label": {
+                  "en": "WHERE created_at < cursor",
+                  "de": "WHERE created_at < cursor"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "keyset": [
+          {
+            "id": "keyset",
+            "options": [
+              {
+                "id": "flat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Every page costs 1,000 rows, so the full export reads 1,000,000 rows instead of 500,500,000.",
+                  "de": "Jede Seite kostet 1.000 Zeilen, der gesamte Export liest also 1.000.000 statt 500.500.000 Zeilen."
+                },
+                "why": {
+                  "en": "It needs an index on (created_at, id) to seek instead of scan.",
+                  "de": "Es braucht einen Index auf (created_at, id), um zu suchen statt zu scannen."
+                }
+              },
+              {
+                "id": "stable",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Inserts at the top do not shift later pages.",
+                  "de": "Inserts oben verschieben spätere Seiten nicht."
+                },
+                "why": {
+                  "en": "The cursor names a position in the data, not a row count.",
+                  "de": "Der Cursor benennt eine Position in den Daten, keine Zeilenanzahl."
+                }
+              },
+              {
+                "id": "jump",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Users can jump to page 500 directly.",
+                  "de": "Nutzer können direkt zu Seite 500 springen."
+                },
+                "why": {
+                  "en": "A cursor only leads to the next page. Jumping needs OFFSET or a separate index of page starts.",
+                  "de": "Ein Cursor führt nur zur nächsten Seite. Springen braucht OFFSET oder einen separaten Index der Seitenanfänge."
+                }
+              }
+            ]
+          }
+        ],
+        "offset": [
+          {
+            "id": "offset",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is simple and supports jumping to any page and showing a total page count.",
+                  "de": "Es ist einfach und erlaubt das Springen zu jeder Seite und die Anzeige der Seitenzahl."
+                },
+                "why": {
+                  "en": "That is why it fits small admin tables.",
+                  "de": "Deshalb passt es zu kleinen Admin-Tabellen."
+                }
+              },
+              {
+                "id": "deep",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Page 1,000 reads 1,000,000 rows to return 1,000.",
+                  "de": "Seite 1.000 liest 1.000.000 Zeilen, um 1.000 zurückzugeben."
+                },
+                "why": {
+                  "en": "The database cannot skip rows without reading them.",
+                  "de": "Die Datenbank kann Zeilen nicht überspringen, ohne sie zu lesen."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The cost per page stays constant.",
+                  "de": "Der Aufwand pro Seite bleibt konstant."
+                },
+                "why": {
+                  "en": "It grows linearly with the offset.",
+                  "de": "Er wächst linear mit dem Offset."
+                }
+              }
+            ]
+          }
+        ],
+        "timeonly": [
+          {
+            "id": "timeonly",
+            "options": [
+              {
+                "id": "cheap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It seeks like keyset, so the cost per page is flat.",
+                  "de": "Es sucht wie Keyset, der Aufwand pro Seite ist also konstant."
+                },
+                "why": {
+                  "en": "The cost is fine. The problem is correctness.",
+                  "de": "Der Aufwand passt. Das Problem ist die Korrektheit."
+                }
+              },
+              {
+                "id": "skip",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "If 3 rows share the timestamp at the boundary and the page ends after the first, the other 2 are never returned.",
+                  "de": "Teilen 3 Zeilen den Zeitstempel an der Grenze und die Seite endet nach der ersten, werden die anderen 2 nie geliefert."
+                },
+                "why": {
+                  "en": "The next query asks for strictly smaller timestamps.",
+                  "de": "Die nächste Abfrage fragt nach echt kleineren Zeitstempeln."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Timestamps are unique enough in practice.",
+                  "de": "Zeitstempel sind in der Praxis eindeutig genug."
+                },
+                "why": {
+                  "en": "Batch inserts regularly create identical timestamps.",
+                  "de": "Batch-Inserts erzeugen regelmäßig identische Zeitstempel."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which API design decisions are right? Select all that apply.",
+        "de": "Welche API-Entscheidungen sind richtig? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "opaque",
+              "correct": true,
+              "text": {
+                "en": "Return the cursor as an opaque string, for example base64 of the key.",
+                "de": "Gib den Cursor als opaken String zurück, zum Beispiel base64 des Schlüssels."
+              },
+              "why": {
+                "en": "Clients cannot build or edit it, so you can change its content later without breaking them.",
+                "de": "Clients können ihn weder bauen noch ändern, du kannst seinen Inhalt also später ändern, ohne sie zu brechen."
+              }
+            },
+            {
+              "id": "sign",
+              "correct": true,
+              "text": {
+                "en": "Sign or validate the cursor on the server.",
+                "de": "Signiere oder validiere den Cursor auf dem Server."
+              },
+              "why": {
+                "en": "A tampered cursor must produce a 400 error, not an arbitrary query.",
+                "de": "Ein manipulierter Cursor muss einen 400-Fehler liefern, keine beliebige Abfrage."
+              }
+            },
+            {
+              "id": "limit",
+              "correct": true,
+              "text": {
+                "en": "Cap the page size on the server, for example at 1,000.",
+                "de": "Begrenze die Seitengröße auf dem Server, zum Beispiel auf 1.000."
+              },
+              "why": {
+                "en": "A client sending limit=100000000 must not control your memory.",
+                "de": "Ein Client mit limit=100000000 darf deinen Speicher nicht steuern."
+              }
+            },
+            {
+              "id": "count",
+              "correct": false,
+              "text": {
+                "en": "Return the exact total row count on every page.",
+                "de": "Liefere auf jeder Seite die exakte Gesamtzahl der Zeilen."
+              },
+              "why": {
+                "en": "COUNT(*) scans the table on every request and defeats the point of keyset pagination.",
+                "de": "COUNT(*) scannt die Tabelle bei jeder Anfrage und macht den Vorteil von Keyset zunichte."
+              }
+            },
+            {
+              "id": "raw",
+              "correct": false,
+              "text": {
+                "en": "Expose the raw last id in the URL as a documented parameter.",
+                "de": "Gib die rohe letzte id als dokumentierten Parameter in der URL preis."
+              },
+              "why": {
+                "en": "Clients start to depend on its format, and you can never change the sort key.",
+                "de": "Clients hängen vom Format ab, und du kannst den Sortierschlüssel nie mehr ändern."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I would use keyset pagination on (created_at, id) with an index on both columns. The id makes the order total, so no row is skipped or repeated at a page boundary. The cursor is an opaque base64 string that encodes the last key; the server validates it and caps the page size at 1,000. With OFFSET, a full export of 1,000,000 rows at 1,000 per page reads 500,500,000 rows because page n reads n times 1,000 rows. Keyset reads each row once, 1,000,000 in total. OFFSET stays acceptable for small tables or when users must jump to an arbitrary page. I would avoid an exact total count and offer an estimate if the UI needs one.",
+        "de": "Ich würde Keyset-Pagination auf (created_at, id) mit einem Index auf beiden Spalten nutzen. Die id macht die Ordnung total, so wird an einer Seitengrenze keine Zeile übersprungen oder wiederholt. Der Cursor ist ein opaker base64-String mit dem letzten Schlüssel; der Server validiert ihn und begrenzt die Seitengröße auf 1.000. Mit OFFSET liest ein vollständiger Export von 1.000.000 Zeilen bei 1.000 pro Seite 500.500.000 Zeilen, weil Seite n das n-Fache von 1.000 Zeilen liest. Keyset liest jede Zeile einmal, insgesamt 1.000.000. OFFSET bleibt für kleine Tabellen oder beim Springen zu beliebigen Seiten akzeptabel. Eine exakte Gesamtzahl würde ich vermeiden und bei Bedarf eine Schätzung anbieten."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: keyset pagination",
+          "de": "Referenz: Keyset-Pagination"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "api"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Client",
+              "de": "Client"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "api",
+            "label": {
+              "en": "API",
+              "de": "API"
+            },
+            "note": {
+              "en": "validates cursor, caps at 1,000",
+              "de": "prüft Cursor, max. 1.000"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "each row read once",
+              "de": "jede Zeile einmal gelesen"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "api",
+            "label": {
+              "en": "opaque base64 cursor",
+              "de": "opaker Base64-Cursor"
+            }
+          },
+          {
+            "from": "api",
+            "to": "db",
+            "label": {
+              "en": "WHERE (created_at, id) < ...",
+              "de": "WHERE (created_at, id) < ..."
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

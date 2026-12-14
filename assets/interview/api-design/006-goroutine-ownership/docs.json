@@ -1,0 +1,14 @@
+{
+  "Do": {
+    "title": "sync.(*Once).Do",
+    "signature": "func (o *Once) Do(f func())",
+    "text": "Do calls the function f if and only if Do is being called for the first time for this instance of Once. In other words, given\n\n    var once Once",
+    "url": "https://pkg.go.dev/sync#Once.Do"
+  },
+  "NewTicker": {
+    "title": "time.NewTicker",
+    "signature": "func NewTicker(d Duration) *Ticker",
+    "text": "NewTicker returns a new Ticker containing a channel that will send the current time on the channel after each tick. The period of the ticks is specified by the duration argument. The ticker will adjust the time interval or drop ticks to make up for slow receivers. The duration d must be greater than zero; if not, NewTicker will panic.",
+    "url": "https://pkg.go.dev/time#NewTicker"
+  }
+}

@@ -1,0 +1,9 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/018-inlining-report
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkBefore-24    	  734068	      1647 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAfter-24     	  146682	      6880 ns/op	       0 B/op	       0 allocs/op
+BenchmarkFixed-24     	  884530	      1425 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/018-inlining-report	3.499s

@@ -1,0 +1,972 @@
+{
+  "id": "rate-limiting",
+  "track": "system-design",
+  "order": 4,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Rate-limit a multi-tenant query API",
+    "de": "Begrenze die Rate einer mandantenfähigen Abfrage-API"
+  },
+  "description": {
+    "en": "Go system design exercise: choose between token bucket, leaky bucket and fixed window for a multi-tenant query API in front of an analytical database, and design per-tenant limits, load shedding and 429 responses with Retry-After.",
+    "de": "Go-System-Design-Übung: Wähle zwischen Token Bucket, Leaky Bucket und Fixed Window für eine mandantenfähige Abfrage-API vor einer analytischen Datenbank und entwirf Limits pro Mandant, Load Shedding und 429-Antworten mit Retry-After."
+  },
+  "intro": {
+    "en": "A Go service exposes a query API in front of an analytical database. 50 tenants share it. Each tenant is promised 20 queries per second with bursts of 40, and the database behind the service sustains 600 queries per second. One noisy tenant must not slow down the others.",
+    "de": "Ein Go-Service stellt eine Abfrage-API vor einer analytischen Datenbank bereit. 50 Mandanten teilen sie sich. Jedem Mandanten sind 20 Abfragen pro Sekunde mit Bursts von 40 zugesichert, und die Datenbank dahinter schafft 600 Abfragen pro Sekunde. Ein lauter Mandant darf die anderen nicht ausbremsen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "key",
+              "correct": true,
+              "text": {
+                "en": "What identifies a tenant reliably: API key, token claim or network address?",
+                "de": "Was identifiziert einen Mandanten verlässlich: API-Key, Token-Claim oder Netzwerkadresse?"
+              },
+              "why": {
+                "en": "The limit is only as good as its key. A header the client can set freely is no key.",
+                "de": "Das Limit ist nur so gut wie sein Schlüssel. Ein Header, den der Client frei setzen kann, ist kein Schlüssel."
+              }
+            },
+            {
+              "id": "cost",
+              "correct": true,
+              "text": {
+                "en": "Do all queries cost the same, or does a scan cost more than a lookup?",
+                "de": "Kosten alle Abfragen gleich viel, oder kostet ein Scan mehr als ein Lookup?"
+              },
+              "why": {
+                "en": "If costs differ, a token should buy cost units instead of requests.",
+                "de": "Unterscheiden sich die Kosten, sollte ein Token Kosteneinheiten statt Anfragen kaufen."
+              }
+            },
+            {
+              "id": "burst",
+              "correct": true,
+              "text": {
+                "en": "Are bursts legitimate, for example a dashboard that fires 20 queries on load?",
+                "de": "Sind Bursts legitim, zum Beispiel ein Dashboard, das beim Laden 20 Abfragen feuert?"
+              },
+              "why": {
+                "en": "This decides the burst size and whether a fixed window is acceptable at all.",
+                "de": "Das bestimmt die Burst-Größe und ob ein Fixed Window überhaupt tragbar ist."
+              }
+            },
+            {
+              "id": "over",
+              "correct": true,
+              "text": {
+                "en": "What happens when all tenants use their full limit at the same time?",
+                "de": "Was passiert, wenn alle Mandanten gleichzeitig ihr volles Limit nutzen?"
+              },
+              "why": {
+                "en": "The promised total can exceed the real capacity. That needs a second mechanism besides per-tenant limits.",
+                "de": "Die zugesicherte Summe kann die echte Kapazität übersteigen. Das braucht neben den Mandanten-Limits einen zweiten Mechanismus."
+              }
+            },
+            {
+              "id": "algorithm-name",
+              "correct": false,
+              "text": {
+                "en": "Which algorithm has the nicest name?",
+                "de": "Welcher Algorithmus hat den schönsten Namen?"
+              },
+              "why": {
+                "en": "The choice follows from burst behaviour and cost, not from naming.",
+                "de": "Die Wahl folgt aus Burst-Verhalten und Kosten, nicht aus dem Namen."
+              }
+            },
+            {
+              "id": "language",
+              "correct": false,
+              "text": {
+                "en": "Should the limiter be written in Go or in the gateway's own scripting language?",
+                "de": "Soll der Limiter in Go oder in der Skriptsprache des Gateways entstehen?"
+              },
+              "why": {
+                "en": "Where to run it is a later question. The behaviour has to be settled first.",
+                "de": "Wo er läuft, ist eine spätere Frage. Zuerst muss das Verhalten feststehen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "oversubscription",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "All 50 tenants use their full limit of 20 queries per second at once. What share of the traffic must the service shed to protect the database?",
+        "de": "Alle 50 Mandanten nutzen gleichzeitig ihr volles Limit von 20 Abfragen pro Sekunde. Welchen Anteil des Verkehrs muss der Service verwerfen, um die Datenbank zu schützen?"
+      },
+      "choices": [
+        {
+          "id": "forty",
+          "valid": true,
+          "title": {
+            "en": "40 percent: 1,000 queries per second are promised, 600 are possible.",
+            "de": "40 Prozent: 1.000 Abfragen pro Sekunde sind zugesichert, 600 sind möglich."
+          },
+          "body": {
+            "en": "50 x 20 = 1,000 queries/s promised\n1,000 - 600 = 400 queries/s too many\n400 / 1,000 = 40 percent",
+            "de": "50 x 20 = 1.000 Abfragen/s zugesichert\n1.000 - 600 = 400 Abfragen/s zu viel\n400 / 1.000 = 40 Prozent"
+          },
+          "explanation": {
+            "en": "Correct. Per-tenant limits alone do not protect the database. The limits are oversubscribed by a factor of 1.67, so the service also needs global load shedding.",
+            "de": "Stimmt. Limits pro Mandant allein schützen die Datenbank nicht. Die Limits sind um den Faktor 1,67 überbucht, der Service braucht also zusätzlich globales Load Shedding."
+          }
+        },
+        {
+          "id": "sixty",
+          "valid": false,
+          "title": {
+            "en": "60 percent.",
+            "de": "60 Prozent."
+          },
+          "body": {
+            "en": "600 / 1,000 = 60 percent is the share that can be served, not the share that is shed.",
+            "de": "600 / 1.000 = 60 Prozent ist der Anteil, der bedient werden kann, nicht der verworfene."
+          },
+          "explanation": {
+            "en": "The question asks for the shed share, which is the complement: 40 percent.",
+            "de": "Gefragt ist der verworfene Anteil, also das Komplement: 40 Prozent."
+          }
+        },
+        {
+          "id": "zero",
+          "valid": false,
+          "title": {
+            "en": "Nothing, because every tenant stays within its own limit.",
+            "de": "Nichts, weil jeder Mandant in seinem eigenen Limit bleibt."
+          },
+          "body": {
+            "en": "Each tenant is compliant, so no limiter fires.",
+            "de": "Jeder Mandant hält sein Limit ein, also greift kein Limiter."
+          },
+          "explanation": {
+            "en": "Compliant tenants can still add up to more than the database sustains. 1,000 queries per second meet a capacity of 600.",
+            "de": "Regelkonforme Mandanten können zusammen mehr sein, als die Datenbank trägt. 1.000 Abfragen pro Sekunde treffen auf eine Kapazität von 600."
+          }
+        },
+        {
+          "id": "per-tenant",
+          "valid": false,
+          "title": {
+            "en": "12 queries per second per tenant is the fair share, so the limit should be 12.",
+            "de": "12 Abfragen pro Sekunde pro Mandant sind der faire Anteil, das Limit sollte also 12 sein."
+          },
+          "body": {
+            "en": "600 / 50 = 12 queries per second.",
+            "de": "600 / 50 = 12 Abfragen pro Sekunde."
+          },
+          "explanation": {
+            "en": "That is a valid policy, but it wastes capacity whenever most tenants are idle. Shedding only under real pressure uses the capacity better.",
+            "de": "Das ist eine gültige Strategie, verschenkt aber Kapazität, sobald die meisten Mandanten ruhen. Verwerfen nur unter echtem Druck nutzt die Kapazität besser."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "algorithm",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which limiting algorithm do you use per tenant?",
+        "de": "Welchen Limiting-Algorithmus nutzt du pro Mandant?"
+      },
+      "choices": [
+        {
+          "id": "token-bucket",
+          "valid": true,
+          "title": {
+            "en": "A token bucket per tenant: refill 20 per second, capacity 40.",
+            "de": "Ein Token Bucket pro Mandant: 20 pro Sekunde nachfüllen, Kapazität 40."
+          },
+          "body": {
+            "en": "allow: tokens > 0, then tokens--\nrefill: one token every 50 ms, at most 40\nempty: 429 with Retry-After",
+            "de": "erlauben: tokens > 0, dann tokens--\nNachfüllen: alle 50 ms ein Token, höchstens 40\nleer: 429 mit Retry-After"
+          },
+          "explanation": {
+            "en": "Correct. It allows the legitimate bursts of 40 and enforces the long-run rate of 20 per second. State is two numbers per tenant.",
+            "de": "Stimmt. Er erlaubt die legitimen Bursts von 40 und erzwingt die Dauerrate von 20 pro Sekunde. Der Zustand sind zwei Zahlen pro Mandant."
+          },
+          "diagram": {
+            "title": {
+              "en": "Token bucket per tenant",
+              "de": "Token-Bucket pro Tenant"
+            },
+            "layers": [
+              [
+                "tenants"
+              ],
+              [
+                "limiter"
+              ],
+              [
+                "api"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "tenants",
+                "label": {
+                  "en": "Tenants",
+                  "de": "Tenants"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "limiter",
+                "label": {
+                  "en": "Bucket per tenant",
+                  "de": "Bucket pro Tenant"
+                },
+                "note": {
+                  "en": "refill 20/s, capacity 40",
+                  "de": "Refill 20/s, Kapazität 40"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Query API",
+                  "de": "Query-API"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "tenants",
+                "to": "limiter"
+              },
+              {
+                "from": "limiter",
+                "to": "api",
+                "label": {
+                  "en": "allowed while tokens > 0",
+                  "de": "erlaubt, solange Tokens > 0"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "fixed-window",
+          "valid": false,
+          "title": {
+            "en": "A fixed window: count queries per tenant per calendar second, reject above 20.",
+            "de": "Ein Fixed Window: Abfragen pro Mandant und Kalendersekunde zählen, über 20 ablehnen."
+          },
+          "body": {
+            "en": "counter resets at every full second",
+            "de": "Zähler wird bei jeder vollen Sekunde zurückgesetzt"
+          },
+          "explanation": {
+            "en": "At a window boundary a tenant can send 20 at the end of one second and 20 at the start of the next. That is 40 in a few milliseconds, which is twice the promised rate.",
+            "de": "An der Fenstergrenze kann ein Mandant 20 am Ende einer Sekunde und 20 am Anfang der nächsten senden. Das sind 40 in wenigen Millisekunden, das Doppelte der zugesicherten Rate."
+          },
+          "diagram": {
+            "title": {
+              "en": "Fixed window per tenant",
+              "de": "Festes Fenster pro Tenant"
+            },
+            "layers": [
+              [
+                "tenants"
+              ],
+              [
+                "limiter"
+              ],
+              [
+                "api"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "tenants",
+                "label": {
+                  "en": "Tenants",
+                  "de": "Tenants"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "limiter",
+                "label": {
+                  "en": "Window per tenant",
+                  "de": "Fenster pro Tenant"
+                },
+                "note": {
+                  "en": "20 per calendar second",
+                  "de": "20 pro Kalendersekunde"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Query API",
+                  "de": "Query-API"
+                },
+                "note": {
+                  "en": "40 within a few ms at the boundary",
+                  "de": "40 in wenigen ms an der Grenze"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "tenants",
+                "to": "limiter"
+              },
+              {
+                "from": "limiter",
+                "to": "api",
+                "label": {
+                  "en": "20 + 20 across the boundary",
+                  "de": "20 + 20 über die Grenze"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "global",
+          "valid": false,
+          "title": {
+            "en": "One global limit of 600 queries per second for everybody.",
+            "de": "Ein globales Limit von 600 Abfragen pro Sekunde für alle."
+          },
+          "body": {
+            "en": "one counter, no tenant keys",
+            "de": "ein Zähler, keine Mandanten-Schlüssel"
+          },
+          "explanation": {
+            "en": "One noisy tenant consumes the whole 600 and every other tenant gets 429. That is the noisy-neighbour problem the brief forbids.",
+            "de": "Ein lauter Mandant verbraucht alle 600, und jeder andere Mandant bekommt 429. Das ist das Noisy-Neighbour-Problem, das die Vorgabe verbietet."
+          },
+          "diagram": {
+            "title": {
+              "en": "One global limit",
+              "de": "Ein globales Limit"
+            },
+            "layers": [
+              [
+                "tenants"
+              ],
+              [
+                "limiter"
+              ],
+              [
+                "api"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "tenants",
+                "label": {
+                  "en": "Tenants",
+                  "de": "Tenants"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "limiter",
+                "label": {
+                  "en": "One global counter",
+                  "de": "Ein globaler Zähler"
+                },
+                "note": {
+                  "en": "600 queries/s, no tenant key",
+                  "de": "600 Queries/s, ohne Tenant-Key"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "api",
+                "label": {
+                  "en": "Query API",
+                  "de": "Query-API"
+                },
+                "note": {
+                  "en": "one noisy tenant takes all",
+                  "de": "ein lauter Tenant nimmt alles"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "tenants",
+                "to": "limiter"
+              },
+              {
+                "from": "limiter",
+                "to": "api",
+                "label": {
+                  "en": "everyone shares 600/s",
+                  "de": "alle teilen sich 600/s"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "algorithm",
+      "groupsByChoice": {
+        "token-bucket": [
+          {
+            "id": "token-bucket",
+            "options": [
+              {
+                "id": "burst",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A tenant that was idle may use the full burst of 40 at once and then 20 per second: at most 40 + 20 x 10 = 240 queries in 10 seconds.",
+                  "de": "Ein ruhender Mandant darf den vollen Burst von 40 sofort nutzen und danach 20 pro Sekunde: höchstens 40 + 20 x 10 = 240 Abfragen in 10 Sekunden."
+                },
+                "why": {
+                  "en": "The burst is bounded by the capacity, so the limit stays predictable.",
+                  "de": "Der Burst ist durch die Kapazität begrenzt, das Limit bleibt also vorhersehbar."
+                }
+              },
+              {
+                "id": "retry-after",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The bucket knows when the next token arrives: 50 ms, which the API rounds up to Retry-After: 1, because the header carries whole seconds.",
+                  "de": "Der Bucket weiß, wann das nächste Token kommt: 50 ms, die die API auf Retry-After: 1 aufrundet, weil der Header ganze Sekunden trägt."
+                },
+                "why": {
+                  "en": "RFC 9110, section 10.2.3 defines Retry-After as an HTTP date or a number of seconds. RFC 6585 defines status 429.",
+                  "de": "RFC 9110, Abschnitt 10.2.3 definiert Retry-After als HTTP-Datum oder Anzahl Sekunden. RFC 6585 definiert den Status 429."
+                }
+              },
+              {
+                "id": "state",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The state is per tenant, so with many tenants the map needs eviction of idle entries and a lock or sharding.",
+                  "de": "Der Zustand liegt pro Mandant, bei vielen Mandanten braucht die Map das Entfernen ruhender Einträge und ein Lock oder Sharding."
+                },
+                "why": {
+                  "en": "An idle bucket is full again anyway, so dropping it loses nothing.",
+                  "de": "Ein ruhender Bucket ist ohnehin wieder voll, ihn zu löschen verliert nichts."
+                }
+              },
+              {
+                "id": "no-need-global",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "With token buckets the database is protected, no further mechanism is needed.",
+                  "de": "Mit Token Buckets ist die Datenbank geschützt, ein weiterer Mechanismus ist nicht nötig."
+                },
+                "why": {
+                  "en": "The buckets sum to 1,000 queries per second against a capacity of 600.",
+                  "de": "Die Buckets summieren sich auf 1.000 Abfragen pro Sekunde bei einer Kapazität von 600."
+                }
+              }
+            ]
+          }
+        ],
+        "fixed-window": [
+          {
+            "id": "fixed-window",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the simplest to implement: one counter and one timestamp per tenant.",
+                  "de": "Es ist am einfachsten umzusetzen: ein Zähler und ein Zeitstempel pro Mandant."
+                },
+                "why": {
+                  "en": "Cheap and easy to put into a shared store.",
+                  "de": "Billig und leicht in einen gemeinsamen Speicher zu legen."
+                }
+              },
+              {
+                "id": "boundary",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A burst across the window boundary lets 2 x 100 = 200 requests through within a short time, with a limit of 100 per window.",
+                  "de": "Ein Burst über die Fenstergrenze lässt 2 x 100 = 200 Anfragen in kurzer Zeit durch, bei einem Limit von 100 pro Fenster."
+                },
+                "why": {
+                  "en": "Twice the promised rate hits the database, and nothing in the algorithm notices.",
+                  "de": "Das Doppelte der zugesicherten Rate trifft die Datenbank, und der Algorithmus merkt es nicht."
+                }
+              },
+              {
+                "id": "accurate",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It enforces exactly 20 queries in any one-second interval.",
+                  "de": "Es erzwingt genau 20 Abfragen in jedem beliebigen Ein-Sekunden-Intervall."
+                },
+                "why": {
+                  "en": "Only the aligned calendar seconds are limited, not every sliding second.",
+                  "de": "Begrenzt sind nur die ausgerichteten Kalendersekunden, nicht jede gleitende Sekunde."
+                }
+              }
+            ]
+          }
+        ],
+        "global": [
+          {
+            "id": "global",
+            "options": [
+              {
+                "id": "cheap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One counter is the cheapest possible state.",
+                  "de": "Ein Zähler ist der billigste mögliche Zustand."
+                },
+                "why": {
+                  "en": "True, and it protects the database from the total load.",
+                  "de": "Stimmt, und es schützt die Datenbank vor der Gesamtlast."
+                }
+              },
+              {
+                "id": "neighbour",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "One tenant can starve the other 49.",
+                  "de": "Ein Mandant kann die anderen 49 aushungern."
+                },
+                "why": {
+                  "en": "The 12 queries per second fair share per tenant is not guaranteed. Fairness needs a per-tenant key.",
+                  "de": "Der faire Anteil von 12 Abfragen pro Sekunde pro Mandant ist nicht garantiert. Fairness braucht einen Mandanten-Schlüssel."
+                }
+              },
+              {
+                "id": "fair",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is fair, because every request counts the same.",
+                  "de": "Es ist fair, weil jede Anfrage gleich zählt."
+                },
+                "why": {
+                  "en": "Equal counting is not equal sharing. The tenant that sends the most requests gets the most capacity.",
+                  "de": "Gleich zählen heißt nicht gleich teilen. Der Mandant mit den meisten Anfragen bekommt die meiste Kapazität."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "db-guard",
+      "title": {
+        "en": "Protecting the database",
+        "de": "Datenbank schützen"
+      },
+      "prompt": {
+        "en": "All 50 tenants send their full 20 queries per second at once. Every tenant stays within its own limit. Which component keeps the database from being overrun? Tap it.",
+        "de": "Alle 50 Tenants schicken gleichzeitig ihre vollen 20 Queries pro Sekunde. Jeder Tenant bleibt in seinem Limit. Welche Komponente schützt die Datenbank vor der Überlast? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: bucket plus global shedding",
+          "de": "Referenz: Bucket plus globales Shedding"
+        },
+        "layers": [
+          [
+            "tenants"
+          ],
+          [
+            "bucket"
+          ],
+          [
+            "shed"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tenants",
+            "label": {
+              "en": "50 tenants",
+              "de": "50 Tenants"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "bucket",
+            "label": {
+              "en": "Bucket per tenant",
+              "de": "Bucket pro Tenant"
+            },
+            "note": {
+              "en": "20/s, capacity 40",
+              "de": "20/s, Kapazität 40"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "shed",
+            "label": {
+              "en": "Load shedding",
+              "de": "Load Shedding"
+            },
+            "note": {
+              "en": "sheds low priority first",
+              "de": "verwirft Niedrig-Prio zuerst"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "600 queries/s",
+              "de": "600 Queries/s"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "tenants",
+            "to": "bucket"
+          },
+          {
+            "from": "bucket",
+            "to": "shed",
+            "label": {
+              "en": "up to 1,000/s promised",
+              "de": "bis zu 1.000/s versprochen"
+            }
+          },
+          {
+            "from": "shed",
+            "to": "db",
+            "label": {
+              "en": "at most 600/s",
+              "de": "höchstens 600/s"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "shed",
+          "nodes": [
+            "shed"
+          ],
+          "note": {
+            "en": "The global load shedding. Per-tenant limits promise 1,000 queries per second against a capacity of 600, so only a limit on the total can protect the database.",
+            "de": "Das globale Load Shedding. Die Tenant-Limits versprechen 1.000 Queries pro Sekunde bei einer Kapazität von 600. Nur ein Limit auf die Summe schützt die Datenbank."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "bucket"
+          ],
+          "text": {
+            "en": "Every tenant is within its bucket, so no bucket ever rejects anything here.",
+            "de": "Jeder Tenant liegt in seinem Bucket, also lehnt hier kein Bucket etwas ab."
+          }
+        },
+        {
+          "nodes": [
+            "tenants"
+          ],
+          "text": {
+            "en": "The tenants are the source of the load. They are not the place to protect.",
+            "de": "Die Tenants sind die Quelle der Last, nicht der Ort für den Schutz."
+          }
+        },
+        {
+          "nodes": [
+            "db"
+          ],
+          "text": {
+            "en": "The database is what is endangered. It cannot refuse work gracefully by itself.",
+            "de": "Die Datenbank ist das, was gefährdet ist. Sie kann Arbeit nicht von selbst sauber ablehnen."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "The database is saturated. Select the measures that belong into the design.",
+        "de": "Die Datenbank ist ausgelastet. Markiere die Maßnahmen, die ins Design gehören."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "shed",
+              "correct": true,
+              "text": {
+                "en": "Shed load early, before the query reaches the database, based on in-flight queries or queue wait.",
+                "de": "Last früh verwerfen, bevor die Abfrage die Datenbank erreicht, anhand laufender Abfragen oder Wartezeit."
+              },
+              "why": {
+                "en": "Rejecting costs microseconds, executing a doomed query costs the full latency and a connection.",
+                "de": "Ablehnen kostet Mikrosekunden, eine aussichtslose Abfrage auszuführen kostet die volle Latenz und eine Verbindung."
+              }
+            },
+            {
+              "id": "status",
+              "correct": true,
+              "text": {
+                "en": "Answer with 429 and a Retry-After header for tenant limits and 503 for global overload.",
+                "de": "Mit 429 und Retry-After-Header bei Mandanten-Limits und mit 503 bei globaler Überlast antworten."
+              },
+              "why": {
+                "en": "Clients and their retry logic can tell the two cases apart and back off accordingly.",
+                "de": "Clients und ihre Retry-Logik können die beiden Fälle unterscheiden und entsprechend zurückweichen."
+              }
+            },
+            {
+              "id": "priority",
+              "correct": true,
+              "text": {
+                "en": "Shed low-priority traffic such as exports first, interactive dashboards last.",
+                "de": "Niedrig priorisierten Verkehr wie Exporte zuerst verwerfen, interaktive Dashboards zuletzt."
+              },
+              "why": {
+                "en": "Shedding evenly hurts the users who notice it most.",
+                "de": "Gleichmäßiges Verwerfen trifft die Nutzer, denen es am meisten auffällt."
+              }
+            },
+            {
+              "id": "metrics",
+              "correct": true,
+              "text": {
+                "en": "Count rejected requests per tenant and per reason.",
+                "de": "Abgelehnte Anfragen pro Mandant und Grund zählen."
+              },
+              "why": {
+                "en": "Without it nobody can tell a misbehaving tenant from an undersized limit.",
+                "de": "Ohne das kann niemand einen auffälligen Mandanten von einem zu kleinen Limit unterscheiden."
+              }
+            },
+            {
+              "id": "header-key",
+              "correct": false,
+              "text": {
+                "en": "Use the X-Forwarded-For header as the tenant key.",
+                "de": "Den Header X-Forwarded-For als Mandanten-Schlüssel nutzen."
+              },
+              "why": {
+                "en": "The client controls it. A noisy tenant just changes the value and gets a fresh bucket each time.",
+                "de": "Der Client kontrolliert ihn. Ein lauter Mandant ändert einfach den Wert und bekommt jedes Mal einen frischen Bucket."
+              }
+            },
+            {
+              "id": "silent",
+              "correct": false,
+              "text": {
+                "en": "Drop excess requests without a response.",
+                "de": "Überzählige Anfragen ohne Antwort verwerfen."
+              },
+              "why": {
+                "en": "The client waits until its timeout and then retries, which adds load. An explicit 429 lets it back off.",
+                "de": "Der Client wartet bis zum Timeout und wiederholt dann, was Last erzeugt. Ein explizites 429 lässt ihn zurückweichen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"Per tenant I use a token bucket: 20 tokens per second, capacity 40, so legitimate bursts pass and the long-run rate is enforced. A fixed window would let 200 requests through across a boundary when the limit is 100, and one global counter lets a single tenant starve the other 49. Token buckets alone do not protect the database, because 50 x 20 = 1,000 queries per second are promised against a capacity of 600, so I add global load shedding at 40 percent overload, low-priority traffic first. Rejections are 429 with Retry-After for tenant limits and 503 for overload. The tenant key comes from authentication, never from a client-controlled header, and I count rejections per tenant and reason.\"",
+        "de": "„Pro Mandant nutze ich einen Token Bucket: 20 Token pro Sekunde, Kapazität 40, damit legitime Bursts durchgehen und die Dauerrate erzwungen wird. Ein Fixed Window ließe bei einem Limit von 100 über eine Fenstergrenze 200 Anfragen durch, und ein globaler Zähler lässt einen einzelnen Mandanten die anderen 49 aushungern. Token Buckets allein schützen die Datenbank nicht, weil 50 x 20 = 1.000 Abfragen pro Sekunde zugesichert sind bei einer Kapazität von 600, also ergänze ich globales Load Shedding bei 40 Prozent Überlast, niedrig priorisierter Verkehr zuerst. Abgelehnt wird mit 429 und Retry-After bei Mandanten-Limits und mit 503 bei Überlast. Der Mandanten-Schlüssel kommt aus der Authentifizierung, nie aus einem vom Client kontrollierten Header, und ich zähle Ablehnungen pro Mandant und Grund.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: bucket plus global shedding",
+          "de": "Referenz: Bucket plus globales Shedding"
+        },
+        "layers": [
+          [
+            "tenants"
+          ],
+          [
+            "bucket"
+          ],
+          [
+            "shed"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tenants",
+            "label": {
+              "en": "50 tenants",
+              "de": "50 Tenants"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "bucket",
+            "label": {
+              "en": "Bucket per tenant",
+              "de": "Bucket pro Tenant"
+            },
+            "note": {
+              "en": "20/s, capacity 40",
+              "de": "20/s, Kapazität 40"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "shed",
+            "label": {
+              "en": "Load shedding",
+              "de": "Load Shedding"
+            },
+            "note": {
+              "en": "sheds low priority first",
+              "de": "verwirft Niedrig-Prio zuerst"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "600 queries/s",
+              "de": "600 Queries/s"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "tenants",
+            "to": "bucket"
+          },
+          {
+            "from": "bucket",
+            "to": "shed",
+            "label": {
+              "en": "up to 1,000/s promised",
+              "de": "bis zu 1.000/s versprochen"
+            }
+          },
+          {
+            "from": "shed",
+            "to": "db",
+            "label": {
+              "en": "at most 600/s",
+              "de": "höchstens 600/s"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

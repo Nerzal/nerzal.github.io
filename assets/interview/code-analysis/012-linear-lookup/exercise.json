@@ -1,0 +1,532 @@
+{
+  "id": "linear-lookup",
+  "track": "code-analysis",
+  "order": 12,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does this filter get slower with every extra known name?",
+    "de": "Warum wird dieser Filter mit jedem weiteren bekannten Namen langsamer?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace a slices.Contains scan inside a loop with a set lookup and compare the cost with measured numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: einen slices.Contains-Scan in einer Schleife durch einen Set-Lookup ersetzen und die Kosten mit gemessenen Zahlen aus Go 1.27.4 vergleichen."
+  },
+  "intro": {
+    "en": "The function keeps those of 2,000 candidate table names that appear in a list of 2,000 known names. Find the line that makes the work grow with both lists.",
+    "de": "Die Funktion behält von 2.000 Kandidaten-Tabellennamen die, die in einer Liste von 2.000 bekannten Namen vorkommen. Finde die Zeile, durch die die Arbeit mit beiden Listen wächst."
+  },
+  "godoc": [
+    "slices.Contains",
+    "slices.Sorted",
+    "slices.Values",
+    "slices.BinarySearch",
+    "builtin.make"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/known.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "scan",
+          "line": 8,
+          "acceptedLines": [
+            7,
+            8
+          ],
+          "note": {
+            "en": "Finding: slices.Contains walks the known list from the start for every candidate, so the work is candidates times known.",
+            "de": "Fund: slices.Contains läuft für jeden Kandidaten die Liste der bekannten Namen von vorn durch, die Arbeit ist also Kandidaten mal Bekannte."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "scan",
+          "codeLine": {
+            "file": "problem/known.go",
+            "line": 8
+          },
+          "options": [
+            {
+              "id": "quadratic",
+              "correct": true,
+              "text": {
+                "en": "Each call compares the candidate with up to len(known) strings, so 2,000 x 2,000 comparisons in the worst case.",
+                "de": "Jeder Aufruf vergleicht den Kandidaten mit bis zu len(known) Strings, im schlechtesten Fall also 2.000 x 2.000 Vergleiche."
+              },
+              "why": {
+                "en": "Measured: 4.51 ms per call with the scan, 0.07 ms with a map. Doubling both lists would roughly quadruple the scan.",
+                "de": "Gemessen: 4,51 ms pro Aufruf mit Scan, 0,07 ms mit Map. Verdoppelst du beide Listen, vervierfacht sich der Scan etwa."
+              }
+            },
+            {
+              "id": "lookup",
+              "correct": true,
+              "text": {
+                "en": "A map lookup takes about the same time for 20 or 20 million keys, because it hashes the key instead of scanning.",
+                "de": "Ein Map-Lookup braucht für 20 oder 20 Millionen Schlüssel etwa gleich lang, weil er den Schlüssel hasht, statt zu scannen."
+              },
+              "why": {
+                "en": "That is why the cost of building the set once pays off after a few lookups.",
+                "de": "Darum lohnt sich der Aufwand, das Set einmal zu bauen, nach wenigen Lookups."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": false,
+              "text": {
+                "en": "slices.Contains allocates a copy of the known list on every call.",
+                "de": "slices.Contains alloziert bei jedem Aufruf eine Kopie der Liste."
+              },
+              "why": {
+                "en": "It allocates nothing. The benchmark shows one allocation for the whole call, the result slice.",
+                "de": "Es alloziert nichts. Der Benchmark zeigt eine Allokation für den ganzen Aufruf, den Ergebnis-Slice."
+              }
+            },
+            {
+              "id": "compiler",
+              "correct": false,
+              "text": {
+                "en": "The compiler turns a Contains scan on a slice into a hash lookup.",
+                "de": "Der Compiler macht aus einem Contains-Scan über einen Slice einen Hash-Lookup."
+              },
+              "why": {
+                "en": "It does not. The slice stays unsorted and unindexed, so the only way is to compare element by element.",
+                "de": "Tut er nicht. Der Slice bleibt unsortiert und ohne Index, also bleibt nur der Vergleich Element für Element."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "set",
+          "valid": true,
+          "title": {
+            "en": "Build a map[string]struct{} once, then look up",
+            "de": "Einmal map[string]struct{} bauen, dann nachschlagen"
+          },
+          "file": "solution_set/known.go",
+          "explanation": {
+            "en": "One pass to build the set, one hash lookup per candidate. struct{} takes no space for the value.",
+            "de": "Ein Durchlauf für das Set, ein Hash-Lookup pro Kandidat. struct{} braucht keinen Platz für den Wert."
+          }
+        },
+        {
+          "id": "sorted",
+          "valid": true,
+          "title": {
+            "en": "Sort a copy once, then slices.BinarySearch",
+            "de": "Eine Kopie einmal sortieren, dann slices.BinarySearch"
+          },
+          "file": "solution_sorted/known.go",
+          "explanation": {
+            "en": "Sorting costs n log n once, each lookup then takes log n comparisons.",
+            "de": "Das Sortieren kostet einmal n log n, jeder Lookup braucht danach log n Vergleiche."
+          }
+        },
+        {
+          "id": "rebuild",
+          "valid": false,
+          "title": {
+            "en": "Build the set inside the loop for every candidate",
+            "de": "Das Set in der Schleife für jeden Kandidaten neu bauen"
+          },
+          "file": "solution_rebuild/known.go",
+          "explanation": {
+            "en": "Uses a map, but rebuilds it 2,000 times. The lookup is fast, the construction is far worse than the scan.",
+            "de": "Nutzt eine Map, baut sie aber 2.000 mal neu. Der Lookup ist schnell, der Aufbau ist weit schlimmer als der Scan."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "set": [
+          {
+            "id": "set",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Roughly constant cost per lookup.",
+                  "de": "Etwa konstante Kosten pro Lookup."
+                },
+                "why": {
+                  "en": "Measured: 0.07 ms against 4.51 ms, about 62 times faster.",
+                  "de": "Gemessen: 0,07 ms gegen 4,51 ms, etwa 62 mal schneller."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It needs extra memory for the set.",
+                  "de": "Es braucht zusätzlichen Speicher für das Set."
+                },
+                "why": {
+                  "en": "Measured: 142 KB per call instead of 33 KB, since the map and its keys are new.",
+                  "de": "Gemessen: 142 KB pro Aufruf statt 33 KB, denn Map und Schlüssel sind neu."
+                }
+              },
+              {
+                "id": "reuse",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "If the known list rarely changes, build the set once and keep it for many calls.",
+                  "de": "Ändert sich die Liste selten, baust du das Set einmal und nutzt es für viele Aufrufe."
+                },
+                "why": {
+                  "en": "Then the build cost disappears from the hot path. Keep it in sync when the list changes.",
+                  "de": "Dann verschwindet der Aufbau aus dem heißen Pfad. Halte es synchron, wenn sich die Liste ändert."
+                }
+              },
+              {
+                "id": "small",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "For a handful of known names, a plain scan can be as fast.",
+                  "de": "Bei wenigen bekannten Namen kann ein einfacher Scan genauso schnell sein."
+                },
+                "why": {
+                  "en": "Hashing has a fixed cost. Below a few dozen entries measure before you change anything.",
+                  "de": "Hashing hat feste Kosten. Unter ein paar Dutzend Einträgen solltest du messen, bevor du etwas änderst."
+                }
+              },
+              {
+                "id": "order",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The result order now follows the map's iteration order.",
+                  "de": "Die Reihenfolge des Ergebnisses folgt jetzt der Iterationsreihenfolge der Map."
+                },
+                "why": {
+                  "en": "The loop still walks the candidates slice. The map is only asked, never ranged over.",
+                  "de": "Die Schleife läuft weiter über den Kandidaten-Slice. Die Map wird nur befragt, nie durchlaufen."
+                }
+              },
+              {
+                "id": "concurrent",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Concurrent reads of the set need a mutex.",
+                  "de": "Gleichzeitiges Lesen des Sets braucht einen Mutex."
+                },
+                "why": {
+                  "en": "Concurrent reads of a map nobody writes to are safe. Only writes alongside reads need protection.",
+                  "de": "Gleichzeitiges Lesen einer Map, in die niemand schreibt, ist sicher. Nur Schreiben neben Lesen braucht Schutz."
+                }
+              }
+            ]
+          }
+        ],
+        "sorted": [
+          {
+            "id": "sorted",
+            "options": [
+              {
+                "id": "nomap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No hashing, and a sorted slice stays compact in memory.",
+                  "de": "Kein Hashing, und ein sortierter Slice bleibt kompakt im Speicher."
+                },
+                "why": {
+                  "en": "Measured: 134 KB per call, a little less than the map variant (142 KB).",
+                  "de": "Gemessen: 134 KB pro Aufruf, etwas weniger als bei der Map-Variante (142 KB)."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is slower than the map.",
+                  "de": "Es ist langsamer als die Map."
+                },
+                "why": {
+                  "en": "Measured: 0.30 ms against 0.07 ms. Sorting and the log n search cost more than hashing.",
+                  "de": "Gemessen: 0,30 ms gegen 0,07 ms. Sortieren und die Suche mit log n kosten mehr als Hashing."
+                }
+              },
+              {
+                "id": "copy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It sorts a copy, so the caller's list keeps its order.",
+                  "de": "Es sortiert eine Kopie, die Liste des Aufrufers behält ihre Reihenfolge."
+                },
+                "why": {
+                  "en": "slices.Sorted collects the values into a new slice. Sorting known in place would reorder the caller's data.",
+                  "de": "slices.Sorted sammelt die Werte in einen neuen Slice. In-place-Sortieren von known würde die Daten des Aufrufers umordnen."
+                }
+              },
+              {
+                "id": "still",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is still about 15 times faster than the original scan.",
+                  "de": "Es ist immer noch etwa 15 mal schneller als der ursprüngliche Scan."
+                },
+                "why": {
+                  "en": "Measured: 0.30 ms against 4.51 ms.",
+                  "de": "Gemessen: 0,30 ms gegen 4,51 ms."
+                }
+              },
+              {
+                "id": "unsorted",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "BinarySearch also works on an unsorted slice, just slower.",
+                  "de": "BinarySearch funktioniert auch auf einem unsortierten Slice, nur langsamer."
+                },
+                "why": {
+                  "en": "On unsorted input the result is undefined. The slice must be sorted in the order cmp expects.",
+                  "de": "Auf unsortierter Eingabe ist das Ergebnis undefiniert. Der Slice muss in der erwarteten Ordnung sortiert sein."
+                }
+              }
+            ]
+          }
+        ],
+        "rebuild": [
+          {
+            "id": "rebuild",
+            "options": [
+              {
+                "id": "worse",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is by far the slowest variant.",
+                  "de": "Es ist mit Abstand die langsamste Variante."
+                },
+                "why": {
+                  "en": "Measured: 112 ms against 4.51 ms for the original, about 25 times slower.",
+                  "de": "Gemessen: 112 ms gegen 4,51 ms beim Original, etwa 25 mal langsamer."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It allocates 218 MB per call.",
+                  "de": "Es alloziert 218 MB pro Aufruf."
+                },
+                "why": {
+                  "en": "Measured: 18,007 allocations, one map and its growth for each of the 2,000 candidates.",
+                  "de": "Gemessen: 18.007 Allokationen, eine Map samt Wachstum für jeden der 2.000 Kandidaten."
+                }
+              },
+              {
+                "id": "output",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The result is correct.",
+                  "de": "Das Ergebnis ist korrekt."
+                },
+                "why": {
+                  "en": "The test compares it with the original. Correctness hides how bad the cost is.",
+                  "de": "Der Test vergleicht es mit dem Original. Korrektheit verdeckt, wie schlecht die Kosten sind."
+                }
+              },
+              {
+                "id": "hoist",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Moving the set construction before the loop is the whole fix.",
+                  "de": "Den Aufbau des Sets vor die Schleife zu ziehen ist der ganze Fix."
+                },
+                "why": {
+                  "en": "That is exactly solution_set. The loop-invariant work belongs outside the loop.",
+                  "de": "Das ist genau solution_set. Schleifeninvariante Arbeit gehört vor die Schleife."
+                }
+              },
+              {
+                "id": "cache",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The compiler hoists the set construction out of the loop on its own.",
+                  "de": "Der Compiler zieht den Aufbau des Sets selbst vor die Schleife."
+                },
+                "why": {
+                  "en": "It cannot, since building a map has side effects on the heap. The numbers show the repeated cost.",
+                  "de": "Er kann es nicht, denn der Map-Aufbau hat Effekte auf dem Heap. Die Zahlen zeigen die wiederholten Kosten."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "A scan inside a loop multiplies the two sizes. Build a lookup structure once: a map[string]struct{} gives about constant cost per query, a sorted slice with slices.BinarySearch gives log n and less memory. Build it outside the loop, since rebuilding per candidate is far worse than the scan. For tiny lists measure first.",
+        "de": "Ein Scan in einer Schleife multipliziert beide Größen. Baue die Suchstruktur einmal: Eine map[string]struct{} liefert etwa konstante Kosten pro Abfrage, ein sortierter Slice mit slices.BinarySearch liefert log n und braucht weniger Speicher. Baue sie außerhalb der Schleife, denn pro Kandidat neu zu bauen ist weit schlimmer als der Scan. Bei winzigen Listen miss zuerst."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 2,000 candidates, 2,000 known names)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 2.000 Kandidaten, 2.000 bekannte Namen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Invalid: set rebuilt per candidate",
+              "de": "Nicht tragfähig: Set pro Kandidat neu gebaut"
+            },
+            "value": 112.5,
+            "display": "112.5 ms, 218 MB, 18,007 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Original: slices.Contains",
+              "de": "Original: slices.Contains"
+            },
+            "value": 4.51,
+            "display": "4.51 ms, 33 KB, 1 alloc",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: sorted copy + BinarySearch",
+              "de": "Lösung: sortierte Kopie + BinarySearch"
+            },
+            "value": 0.3,
+            "display": "0.30 ms (15x), 134 KB, 17 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: set built once",
+              "de": "Lösung: Set einmal gebaut"
+            },
+            "value": 0.07,
+            "display": "0.07 ms (62x), 142 KB, 10 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 2,000 candidates, 2,000 known names, half of the candidates known. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 2.000 Kandidaten, 2.000 bekannte Namen, die Hälfte der Kandidaten bekannt. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

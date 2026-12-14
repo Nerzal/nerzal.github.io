@@ -1,0 +1,571 @@
+{
+  "id": "lock-convoy",
+  "track": "profiling",
+  "order": 23,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "The mutex profile blames the lock, the CPU profile blames the hash: which do you fix first?",
+    "de": "Das Mutex-Profil beschuldigt das Lock, das CPU-Profil den Hash: Was behebst du zuerst?"
+  },
+  "description": {
+    "en": "Go interview exercise: reconcile a mutex profile and a CPU profile of the same convoy, use core utilisation as the tie-breaker and compare shrinking the critical section with sharding under uniform and hot keys.",
+    "de": "Go-Interviewübung: ein Mutex-Profil und ein CPU-Profil desselben Konvois zusammenbringen, die Kernauslastung als Entscheider nutzen und das Verkleinern des kritischen Abschnitts mit Sharding bei gleichverteilten und heißen Keys vergleichen."
+  },
+  "intro": {
+    "en": "A store computes a SHA-256 of every 4 KiB payload while holding its mutex. The CPU profile points at the hash, the mutex profile at the lock. You decide which signal explains the slowdown, which change comes first and what to check before you trust it.",
+    "de": "Ein Store berechnet ein SHA-256 über jede 4-KiB-Nutzlast, während er seinen Mutex hält. Das CPU-Profil zeigt auf den Hash, das Mutex-Profil auf das Lock. Du entscheidest, welches Signal die Verlangsamung erklärt, welche Änderung zuerst kommt und was du prüfst, bevor du ihr traust."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "read",
+      "title": {
+        "en": "Two profiles, two stories",
+        "de": "Zwei Profile, zwei Geschichten"
+      },
+      "prompt": {
+        "en": "A checksum store has 16 writer goroutines on 8 processors and is slow. The CPU profile says SHA-256 dominates. The mutex profile says everything is waiting on one lock. Which statements are true?",
+        "de": "Ein Checksummen-Store hat 16 schreibende Goroutinen auf 8 Prozessoren und ist langsam. Das CPU-Profil sagt, SHA-256 dominiert. Das Mutex-Profil sagt, alles wartet auf ein Lock. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "CPU profile, locked variant",
+            "de": "CPU-Profil, Variante locked"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "crypto/internal/fips140/sha256.blockSHANI",
+              "0.78s",
+              "70.9%",
+              "0.78s",
+              "70.9%"
+            ],
+            [
+              "runtime.semawakeup",
+              "0.05s",
+              "4.5%",
+              "0.05s",
+              "4.5%"
+            ],
+            [
+              "runtime.procyieldAsm",
+              "0.04s",
+              "3.6%",
+              "0.04s",
+              "3.6%"
+            ]
+          ],
+          "source": {
+            "en": "flame-locked.json: 16 goroutines x 20,000 PutLocked of 4 KiB, GOMAXPROCS 8, third run. 1.10 s of samples in a 0.90 s run. Go 1.27.4.",
+            "de": "flame-locked.json: 16 Goroutinen x 20.000 PutLocked à 4 KiB, GOMAXPROCS 8, dritter Lauf. 1,10 s Samples in einem 0,90 s langen Lauf. Go 1.27.4."
+          }
+        },
+        {
+          "title": {
+            "en": "Mutex profile, sample delay, locked variant",
+            "de": "Mutex-Profil, Sample delay, Variante locked"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "sync.(*Mutex).Unlock",
+              "13041.69 ms",
+              "100.0%",
+              "13041.77 ms",
+              "100.0%"
+            ],
+            [
+              "runtime.unlock",
+              "0.68 ms",
+              "0.0%",
+              "0.68 ms",
+              "0.0%"
+            ],
+            [
+              "023-lock-convoy_test.hammer.gowrap1",
+              "0.00 ms",
+              "0.0%",
+              "13041.69 ms",
+              "100.0%"
+            ]
+          ],
+          "source": {
+            "en": "mutex-locked-top.json: same run, runtime.SetMutexProfileFraction(1).",
+            "de": "mutex-locked-top.json: derselbe Lauf, runtime.SetMutexProfileFraction(1)."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "read",
+          "options": [
+            {
+              "id": "cores",
+              "correct": true,
+              "text": {
+                "en": "The CPU profile holds 1.10 s of samples in a 0.90 s run, so only about 1.2 of the 8 processors were busy. The hash is 70.9% flat, and almost all of that runs one goroutine at a time.",
+                "de": "Das CPU-Profil enthält 1,10 s Samples in einem 0,90 s langen Lauf, es waren also nur etwa 1,2 der 8 Prozessoren beschäftigt. Der Hash hat 70,9 % flat, und fast alles davon läuft jeweils in einer Goroutine."
+              },
+              "why": {
+                "en": "Samples divided by duration is the average number of busy cores. A profile that is 'CPU-bound' but uses 1.2 of 8 cores is serialised somewhere.",
+                "de": "Samples geteilt durch Dauer ist die mittlere Zahl beschäftigter Kerne. Ein Profil, das 'CPU-gebunden' ist, aber 1,2 von 8 Kernen nutzt, ist irgendwo serialisiert."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "sum",
+              "correct": true,
+              "text": {
+                "en": "The 13,041.69 ms of delay is summed over all waiting goroutines. In a run of about 0.9 s that is on average roughly 14 of the 16 goroutines queued on the lock.",
+                "de": "Die 13.041,69 ms Delay sind über alle wartenden Goroutinen summiert. In einem Lauf von etwa 0,9 s sind das im Mittel rund 14 der 16 Goroutinen, die am Lock anstehen."
+              },
+              "why": {
+                "en": "Delay is not wall time. Divide it by the run duration to get the average queue length.",
+                "de": "Delay ist nicht Wandzeit. Teile es durch die Laufdauer, dann bekommst du die mittlere Schlangenlänge."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "same",
+              "correct": true,
+              "text": {
+                "en": "Both profiles describe the same problem. The hash runs inside the lock, so the CPU work is the critical section, and the contention is the queue in front of it.",
+                "de": "Beide Profile beschreiben dasselbe Problem. Der Hash läuft im Lock, die CPU-Arbeit ist also der kritische Abschnitt, und die Contention ist die Schlange davor."
+              },
+              "why": {
+                "en": "PutLocked is 0.95 s of 0.96 s in the worker, and crypto/sha256.Sum256 sits inside it at 0.78 s. The frames Mutex.Unlock and Mutex.Lock add 0.09 s and 0.07 s of waiting and waking.",
+                "de": "PutLocked macht 0,95 s von 0,96 s im Worker aus, und crypto/sha256.Sum256 liegt darin mit 0,78 s. Die Frames Mutex.Unlock und Mutex.Lock kommen mit 0,09 s und 0,07 s für Warten und Aufwecken dazu."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "fasthash",
+              "correct": false,
+              "text": {
+                "en": "The hash is 70.9% of the CPU profile, so the fix is a faster hash implementation.",
+                "de": "Der Hash macht 70,9 % des CPU-Profils aus, der Fix ist also eine schnellere Hash-Implementierung."
+              },
+              "why": {
+                "en": "The frame is crypto/internal/fips140/sha256.blockSHANI, the hardware-accelerated block function, so there is little to win there. A cheaper hash would shorten the queue in proportion but leave the serialisation in place.",
+                "de": "Der Frame ist crypto/internal/fips140/sha256.blockSHANI, die hardwarebeschleunigte Blockfunktion, dort ist also wenig zu holen. Ein billigerer Hash würde die Schlange proportional verkürzen, die Serialisierung aber bestehen lassen."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "wall",
+              "correct": false,
+              "text": {
+                "en": "The 13 s of mutex delay means the run took about 13 seconds.",
+                "de": "Die 13 s Mutex-Delay bedeuten, dass der Lauf etwa 13 Sekunden dauerte."
+              },
+              "why": {
+                "en": "The wall time is 877 to 951 ms. Delay counts every waiting goroutine separately, so it can exceed the wall time many times over.",
+                "de": "Die Wandzeit liegt bei 877 bis 951 ms. Delay zählt jede wartende Goroutine einzeln, es kann die Wandzeit daher um ein Vielfaches übersteigen."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the first fix",
+        "de": "Den ersten Fix wählen"
+      },
+      "prompt": {
+        "en": "Which change do you make first?",
+        "de": "Welche Änderung machst du zuerst?"
+      },
+      "choices": [
+        {
+          "id": "outside",
+          "valid": true,
+          "title": {
+            "en": "Compute the hash before taking the lock",
+            "de": "Den Hash vor dem Lock berechnen"
+          },
+          "body": {
+            "en": "sum := sha256.Sum256(payload); then Lock, store the 32-byte result, Unlock (PutOutside).",
+            "de": "sum := sha256.Sum256(payload); dann Lock, das 32-Byte-Ergebnis speichern, Unlock (PutOutside)."
+          },
+          "explanation": {
+            "en": "The critical section shrinks to one map write, so the work can run on all processors. Wall time falls from 877-951 ms to 163-170 ms, and with one hot key it stays at 137-143 ms. The price: the hash is computed even if the write is later skipped, and two writers of the same key can finish in either order, so last-write-wins must be acceptable.",
+            "de": "Der kritische Abschnitt schrumpft auf einen Map-Schreibzugriff, die Arbeit läuft auf allen Prozessoren. Die Wandzeit sinkt von 877-951 ms auf 163-170 ms, und mit einem heißen Key bleibt sie bei 137-143 ms. Der Preis: Der Hash wird auch berechnet, wenn der Schreibzugriff später entfällt, und zwei Schreiber desselben Keys können in beliebiger Reihenfolge fertig werden, Last-write-wins muss also akzeptabel sein."
+          }
+        },
+        {
+          "id": "sharded",
+          "valid": false,
+          "title": {
+            "en": "Shard the lock into 16 shards",
+            "de": "Das Lock in 16 Shards aufteilen"
+          },
+          "body": {
+            "en": "Keep the hash under the lock, but spread keys over 16 mutexes.",
+            "de": "Den Hash im Lock lassen, aber die Keys auf 16 Mutexe verteilen."
+          },
+          "explanation": {
+            "en": "With uniform keys it is the fastest variant here, 131-146 ms. With one hot key every writer lands in the same shard and it is as slow as the original, 836-878 ms. Sharding fixes the symptom for a key distribution you may not have in production; shrinking the critical section does not depend on it.",
+            "de": "Mit gleichverteilten Keys ist es hier die schnellste Variante, 131-146 ms. Mit einem heißen Key landen alle Schreiber im selben Shard, und es ist so langsam wie das Original, 836-878 ms. Sharding behebt das Symptom für eine Key-Verteilung, die du in Produktion vielleicht nicht hast; einen kürzeren kritischen Abschnitt beeinflusst sie nicht."
+          }
+        },
+        {
+          "id": "hash",
+          "valid": false,
+          "title": {
+            "en": "Optimise the hash",
+            "de": "Den Hash optimieren"
+          },
+          "body": {
+            "en": "Switch to a cheaper checksum because SHA-256 is 70.9% of the CPU profile.",
+            "de": "Auf eine billigere Prüfsumme wechseln, weil SHA-256 70,9 % des CPU-Profils ausmacht."
+          },
+          "explanation": {
+            "en": "The hash already runs through the SHA-NI block function. A cheaper checksum shortens the queue by a constant factor and changes what the store guarantees. Moving the hash out of the lock gives a factor of about 5 on 8 processors without changing the algorithm.",
+            "de": "Der Hash läuft bereits über die SHA-NI-Blockfunktion. Eine billigere Prüfsumme verkürzt die Schlange um einen konstanten Faktor und ändert, was der Store garantiert. Den Hash aus dem Lock zu holen bringt auf 8 Prozessoren etwa Faktor 5, ohne den Algorithmus zu ändern."
+          }
+        },
+        {
+          "id": "fewer",
+          "valid": false,
+          "title": {
+            "en": "Run fewer goroutines",
+            "de": "Weniger Goroutinen starten"
+          },
+          "body": {
+            "en": "Limit the writers to 2 so fewer goroutines queue.",
+            "de": "Die Schreiber auf 2 begrenzen, damit weniger Goroutinen anstehen."
+          },
+          "explanation": {
+            "en": "The lock still serialises the work, so total time stays near the sum of all hashes. You would only move the queue from the mutex to your limiter.",
+            "de": "Das Lock serialisiert die Arbeit weiterhin, die Gesamtzeit bleibt also nahe der Summe aller Hashes. Du verschiebst die Schlange nur vom Mutex in deinen Limiter."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "verify",
+      "title": {
+        "en": "Verify the fix",
+        "de": "Den Fix prüfen"
+      },
+      "prompt": {
+        "en": "You profile the outside variant and run the timings for all three variants. Which conclusions hold?",
+        "de": "Du profilst die Variante outside und lässt die Zeiten aller drei Varianten laufen. Welche Schlüsse gelten?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Wall time of 16 x 20,000 puts, three runs each",
+            "de": "Wandzeit von 16 x 20.000 Puts, je drei Läufe"
+          },
+          "columns": [
+            "variant",
+            "uniform keys",
+            "one hot key"
+          ],
+          "rows": [
+            [
+              "locked (hash under one lock)",
+              "877 to 951 ms",
+              "831 to 899 ms"
+            ],
+            [
+              "outside (hash before the lock)",
+              "163 to 170 ms",
+              "137 to 143 ms"
+            ],
+            [
+              "sharded (hash under 1 of 16 locks)",
+              "131 to 146 ms",
+              "836 to 878 ms"
+            ]
+          ],
+          "source": {
+            "en": "run-locked.json, run-outside.json and run-sharded.json. GOMAXPROCS fixed to 8, so the numbers do not depend on the core count of the machine.",
+            "de": "run-locked.json, run-outside.json und run-sharded.json. GOMAXPROCS ist auf 8 festgelegt, die Zahlen hängen also nicht von der Kernzahl der Maschine ab."
+          }
+        },
+        {
+          "title": {
+            "en": "CPU profile, outside variant",
+            "de": "CPU-Profil, Variante outside"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "crypto/internal/fips140/sha256.blockSHANI",
+              "0.69s",
+              "69.0%",
+              "0.69s",
+              "69.0%"
+            ],
+            [
+              "runtime.mapassign_faststr",
+              "0.04s",
+              "4.0%",
+              "0.04s",
+              "4.0%"
+            ],
+            [
+              "runtime.osyield.func1",
+              "0.04s",
+              "4.0%",
+              "0.04s",
+              "4.0%"
+            ]
+          ],
+          "source": {
+            "en": "flame-outside.json: same workload with the hash before the lock. 1.00 s of samples in a 0.17 s run.",
+            "de": "flame-outside.json: dieselbe Last mit dem Hash vor dem Lock. 1,00 s Samples in einem 0,17 s langen Lauf."
+          }
+        },
+        {
+          "title": {
+            "en": "Mutex profile, outside variant",
+            "de": "Mutex-Profil, Variante outside"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "sync.(*Mutex).Unlock",
+              "731.66 ms",
+              "96.7%",
+              "742.31 ms",
+              "98.1%"
+            ],
+            [
+              "runtime.unlock",
+              "25.01 ms",
+              "3.3%",
+              "25.01 ms",
+              "3.3%"
+            ],
+            [
+              "runtime._LostContendedRuntimeLock",
+              "0.00 ms",
+              "0.0%",
+              "0.00 ms",
+              "0.0%"
+            ]
+          ],
+          "source": {
+            "en": "mutex-outside-top.json: same run.",
+            "de": "mutex-outside-top.json: derselbe Lauf."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "verify",
+          "options": [
+            {
+              "id": "share",
+              "correct": true,
+              "text": {
+                "en": "The hash is still 69.0% of the CPU profile after the fix, almost the same as the 70.9% before, while wall time dropped from 877-951 ms to 163-170 ms.",
+                "de": "Der Hash macht nach dem Fix weiterhin 69,0 % des CPU-Profils aus, fast wie vorher mit 70,9 %, während die Wandzeit von 877-951 ms auf 163-170 ms sank."
+              },
+              "why": {
+                "en": "A frame's share of a profile does not tell you how much faster the program gets. What changed is how many processors do that work at the same time: 1.00 s of samples in 0.17 s is about 5.9 busy cores, against 1.2 before.",
+                "de": "Der Anteil eines Frames am Profil sagt nicht, wie viel schneller das Programm wird. Geändert hat sich, wie viele Prozessoren die Arbeit gleichzeitig machen: 1,00 s Samples in 0,17 s sind etwa 5,9 beschäftigte Kerne, vorher 1,2."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "residual",
+              "correct": true,
+              "text": {
+                "en": "Mutex delay does not drop to zero: 742 ms remain in the outside variant, 5.7% of the 13,042 ms before.",
+                "de": "Die Mutex-Delay fällt nicht auf null: In der Variante outside bleiben 742 ms, 5,7 % der vorherigen 13.042 ms."
+              },
+              "why": {
+                "en": "16 goroutines still queue briefly on one map write. If that remained the top item in a production mutex profile, sharding would then be the second step, after the critical section is already small.",
+                "de": "16 Goroutinen stehen weiterhin kurz für einen Map-Schreibzugriff an. Bliebe das in einem Produktions-Mutex-Profil der größte Posten, wäre Sharding der zweite Schritt, nachdem der kritische Abschnitt bereits klein ist."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "skew",
+              "correct": true,
+              "text": {
+                "en": "The uniform-key benchmark flatters sharding. With one hot key, sharded takes 836-878 ms and outside 137-143 ms.",
+                "de": "Der Benchmark mit gleichverteilten Keys schmeichelt dem Sharding. Mit einem heißen Key braucht sharded 836-878 ms und outside 137-143 ms."
+              },
+              "why": {
+                "en": "Benchmarks only cover the key distribution you wrote into them. Check production key skew before choosing a design that depends on it.",
+                "de": "Benchmarks decken nur die Key-Verteilung ab, die du hineingeschrieben hast. Prüfe die Key-Verteilung in Produktion, bevor du ein Design wählst, das von ihr abhängt."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "best",
+              "correct": false,
+              "text": {
+                "en": "Sharded is the best design because it has the lowest wall time in the table.",
+                "de": "Sharded ist das beste Design, weil es die niedrigste Wandzeit in der Tabelle hat."
+              },
+              "why": {
+                "en": "It wins by about 35 ms with uniform keys and loses by about 740 ms with one hot key. A design with one failure mode this large needs a measured key distribution behind it.",
+                "de": "Es gewinnt mit gleichverteilten Keys um etwa 35 ms und verliert mit einem heißen Key um etwa 740 ms. Ein Design mit einem so großen Fehlermodus braucht eine gemessene Key-Verteilung."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "proof",
+              "correct": false,
+              "text": {
+                "en": "Because the hash share barely changed, the CPU profile could not have shown the problem.",
+                "de": "Weil sich der Hash-Anteil kaum geändert hat, hätte das CPU-Profil das Problem nicht zeigen können."
+              },
+              "why": {
+                "en": "It did show it, in the total: 1.10 s of samples in 0.90 s. The signal was core utilisation, not a frame percentage.",
+                "de": "Es hat es gezeigt, in der Summe: 1,10 s Samples in 0,90 s. Das Signal war die Kernauslastung, nicht ein Frame-Prozentsatz."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "CPU profile: sha256 block function at 70.9% flat, so the instinct is 'optimise the hash'. Mutex profile: 13,042 ms of delay, 100% at Unlock, about 14 of 16 goroutines queued on average. The tie-breaker is core use: 1.10 s of samples in 0.90 s is 1.2 of 8 processors, so the work is serialised and the hash is the critical section. I fix that first by hashing before the lock: wall time 877-951 ms down to 163-170 ms, mutex delay down to 742 ms, 5.9 busy cores. Sharding the lock is faster with uniform keys (131-146 ms) but collapses to 836-878 ms with one hot key, so it is a second step that needs the production key distribution. A cheaper hash would only shorten the queue. I verify with the same benchmark and a hot-key case, not with the percentage of a frame.",
+        "de": "CPU-Profil: SHA-256-Blockfunktion mit 70,9 % flat, der Reflex ist also 'den Hash optimieren'. Mutex-Profil: 13.042 ms Delay, 100 % am Unlock, im Mittel etwa 14 von 16 Goroutinen in der Schlange. Den Ausschlag gibt die Kernauslastung: 1,10 s Samples in 0,90 s sind 1,2 von 8 Prozessoren, die Arbeit ist also serialisiert, und der Hash ist der kritische Abschnitt. Das behebe ich zuerst, indem ich vor dem Lock hashe: Wandzeit von 877-951 ms auf 163-170 ms, Mutex-Delay auf 742 ms, 5,9 beschäftigte Kerne. Das Lock zu sharden ist mit gleichverteilten Keys schneller (131-146 ms), bricht aber mit einem heißen Key auf 836-878 ms ein, es ist also ein zweiter Schritt, der die Key-Verteilung aus Produktion braucht. Ein billigerer Hash würde die Schlange nur verkürzen. Ich verifiziere mit demselben Benchmark und einem Hot-Key-Fall, nicht mit dem Prozentsatz eines Frames."
+      },
+      "chart": {
+        "title": {
+          "en": "Median wall time, 16 x 20,000 puts (ms)",
+          "de": "Median-Wandzeit, 16 x 20.000 Puts (ms)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "locked, uniform keys",
+              "de": "locked, gleichverteilte Keys"
+            },
+            "value": 899.83,
+            "display": "900 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "outside, uniform keys",
+              "de": "outside, gleichverteilte Keys"
+            },
+            "value": 170.2,
+            "display": "170 ms",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "sharded, uniform keys",
+              "de": "sharded, gleichverteilte Keys"
+            },
+            "value": 135.01,
+            "display": "135 ms",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "locked, one hot key",
+              "de": "locked, ein heißer Key"
+            },
+            "value": 864.34,
+            "display": "864 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "outside, one hot key",
+              "de": "outside, ein heißer Key"
+            },
+            "value": 136.92,
+            "display": "137 ms",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "sharded, one hot key",
+              "de": "sharded, ein heißer Key"
+            },
+            "value": 875.69,
+            "display": "876 ms",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "run-*.json, median of three runs, GOMAXPROCS 8, Go 1.27.4.",
+          "de": "run-*.json, Median aus drei Läufen, GOMAXPROCS 8, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

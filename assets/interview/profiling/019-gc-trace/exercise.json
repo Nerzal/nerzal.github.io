@@ -1,0 +1,280 @@
+{
+  "id": "gc-trace",
+  "track": "profiling",
+  "order": 19,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you read GODEBUG=gctrace=1 and relate it to GOGC and the allocation rate?",
+    "de": "Wie liest du GODEBUG=gctrace=1 und setzt es mit GOGC und der Allokationsrate in Beziehung?"
+  },
+  "description": {
+    "en": "Go interview exercise: read real GODEBUG=gctrace=1 lines (heap goal, live heap, pause phases, GC CPU percent), relate the goal to GOGC and see how a lower allocation rate cuts the number of cycles from 18 to 3.",
+    "de": "Go-Interviewübung: echte GODEBUG=gctrace=1-Zeilen lesen (Heap-Ziel, lebender Heap, Pausenphasen, GC-CPU-Prozent), das Ziel mit GOGC in Beziehung setzen und sehen, wie eine niedrigere Allokationsrate die Zahl der Zyklen von 18 auf 3 senkt."
+  },
+  "intro": {
+    "en": "A service keeps a 32 MiB cache in memory and answers each request with a fresh 256 KiB buffer. You started it with GODEBUG=gctrace=1 and have three traces: the original, the same with GOGC=200, and a version that reuses one buffer.",
+    "de": "Ein Dienst hält einen 32-MiB-Cache im Speicher und beantwortet jeden Request mit einem frischen 256-KiB-Puffer. Du hast ihn mit GODEBUG=gctrace=1 gestartet und hast drei Traces: das Original, dasselbe mit GOGC=200 und eine Version, die einen Puffer wiederverwendet."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "trace",
+      "title": {
+        "en": "Read a gctrace line",
+        "de": "Eine gctrace-Zeile lesen"
+      },
+      "prompt": {
+        "en": "GODEBUG=gctrace=1 prints one line per garbage collection cycle. Mark a cycle in steady state, where the heap before the cycle is 64 MB and the live heap after it is 32 MB. Then mark the cycle that took the largest share of the program's CPU time so far (the percentage after the time).",
+        "de": "GODEBUG=gctrace=1 gibt pro Garbage-Collection-Zyklus eine Zeile aus. Markiere einen Zyklus im eingeschwungenen Zustand, bei dem der Heap vor dem Zyklus 64 MB groß ist und der lebende Heap danach 32 MB. Markiere dann den Zyklus mit dem größten Anteil an der bisherigen CPU-Zeit des Programms (die Prozentzahl hinter der Zeit)."
+      },
+      "file": "gctrace-alloc.txt",
+      "findings": [
+        {
+          "id": "steady",
+          "line": 5,
+          "acceptedLines": [
+            5,
+            6,
+            7,
+            8
+          ],
+          "note": {
+            "en": "gc 5: 64->64->32 MB, 66 MB goal. The heap grew to 64 MB, the cycle left 32 MB alive, which is the cache. Lines 5 to 8 repeat this pattern, every 30 to 40 ms.",
+            "de": "gc 5: 64->64->32 MB, 66 MB goal. Der Heap wuchs auf 64 MB, der Zyklus ließ 32 MB am Leben, das ist der Cache. Die Zeilen 5 bis 8 wiederholen dieses Muster, etwa alle 30 bis 40 ms."
+          }
+        },
+        {
+          "id": "percent",
+          "line": 2,
+          "acceptedLines": [
+            2
+          ],
+          "note": {
+            "en": "gc 2 shows 9%. The percentage is the share of CPU time spent in GC since the program started, so it is high early, while the program is only a few milliseconds old, and falls to 0% at the end.",
+            "de": "gc 2 zeigt 9 %. Die Prozentzahl ist der Anteil der CPU-Zeit im GC seit Programmstart. Sie ist früh hoch, weil das Programm erst wenige Millisekunden alt ist, und fällt am Ende auf 0 %."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "fields",
+      "title": {
+        "en": "What the fields tell you",
+        "de": "Was die Felder verraten"
+      },
+      "prompt": {
+        "en": "The same 2000 requests ran three times: new buffer per request, the same with GOGC=200, and one reused buffer. Which statements are true?",
+        "de": "Dieselben 2000 Requests liefen dreimal: neuer Puffer pro Request, dasselbe mit GOGC=200 und ein wiederverwendeter Puffer. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "The three runs",
+            "de": "Die drei Läufe"
+          },
+          "columns": [
+            "run",
+            "GC cycles",
+            "steady heap before->after",
+            "goal"
+          ],
+          "rows": [
+            [
+              "new buffer, GOGC=100",
+              "18",
+              "64->64->32 MB",
+              "66 MB"
+            ],
+            [
+              "new buffer, GOGC=200",
+              "9",
+              "96->97->33 MB",
+              "102 MB"
+            ],
+            [
+              "one reused buffer, GOGC=100",
+              "3",
+              "16->16->16 MB (start-up)",
+              "16 MB"
+            ]
+          ],
+          "source": {
+            "en": "GODEBUG=gctrace=1 on the same 2000 requests with a 32 MiB cache and 256 KiB per response, Go 1.27.4, 24 CPUs. Cycle counts varied by one between runs.",
+            "de": "GODEBUG=gctrace=1 bei denselben 2000 Requests mit 32-MiB-Cache und 256 KiB pro Antwort, Go 1.27.4, 24 CPUs. Die Zyklenzahlen schwankten zwischen Läufen um eins."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "fields",
+          "options": [
+            {
+              "id": "goal",
+              "correct": true,
+              "text": {
+                "en": "The heap goal follows the live heap. With GOGC=100 the goal is about twice the live heap: 32 MB live, 66 MB goal. With GOGC=200 it is about three times: 33 MB live, 102 MB goal.",
+                "de": "Das Heap-Ziel folgt dem lebenden Heap. Bei GOGC=100 liegt das Ziel beim Doppelten des lebenden Heaps: 32 MB lebend, 66 MB Ziel. Bei GOGC=200 beim Dreifachen: 33 MB lebend, 102 MB Ziel."
+              },
+              "why": {
+                "en": "The formula is live heap * (1 + GOGC/100), plus small contributions from stacks and globals. The runtime documentation of GOGC describes it.",
+                "de": "Die Formel lautet lebender Heap * (1 + GOGC/100), plus kleine Anteile von Stacks und Globals. Die Runtime-Dokumentation zu GOGC beschreibt sie."
+              }
+            },
+            {
+              "id": "rate",
+              "correct": true,
+              "text": {
+                "en": "A lower allocation rate means fewer cycles, not cheaper ones. The reuse run has 3 cycles, all during start-up while the cache fills (3, 8 and 16 MB). After that nothing triggers a cycle.",
+                "de": "Eine niedrigere Allokationsrate bedeutet weniger Zyklen, nicht billigere. Der Reuse-Lauf hat 3 Zyklen, alle beim Start, während sich der Cache füllt (3, 8 und 16 MB). Danach löst nichts mehr einen Zyklus aus."
+              },
+              "why": {
+                "en": "Each steady cycle in the first run still has to mark the same 32 MB of live data. The way to save work is to make fewer cycles.",
+                "de": "Jeder eingeschwungene Zyklus im ersten Lauf muss weiterhin dieselben 32 MB lebender Daten markieren. Arbeit spart man, indem man weniger Zyklen erzeugt."
+              }
+            },
+            {
+              "id": "gogc",
+              "correct": true,
+              "text": {
+                "en": "GOGC=200 halves the cycles (18 to 9) and buys that with memory: the heap before a cycle reaches 111 MB, against 64 to 78 MB with GOGC=100.",
+                "de": "GOGC=200 halbiert die Zyklen (18 auf 9) und erkauft das mit Speicher: Der Heap vor einem Zyklus erreicht 111 MB, gegen 64 bis 78 MB bei GOGC=100."
+              },
+              "why": {
+                "en": "More headroom between cycles is a trade of memory for GC frequency. If the process runs in a container with a memory limit, this trade can end in an OOM kill.",
+                "de": "Mehr Spielraum zwischen den Zyklen tauscht Speicher gegen GC-Häufigkeit. Läuft der Prozess in einem Container mit Speicherlimit, kann dieser Tausch in einem OOM-Kill enden."
+              }
+            },
+            {
+              "id": "pause",
+              "correct": false,
+              "text": {
+                "en": "The second number in 0.52+0.52+0 ms clock is the pause, because it is the biggest.",
+                "de": "Die zweite Zahl in 0.52+0.52+0 ms clock ist die Pause, weil sie die größte ist."
+              },
+              "why": {
+                "en": "The three numbers are stop-the-world sweep termination, concurrent mark and scan, and stop-the-world mark termination. The program keeps running during the middle one, so the pauses are the first and the third number.",
+                "de": "Die drei Zahlen sind: Stop-the-World-Sweep-Termination, nebenläufiges Mark und Scan und Stop-the-World-Mark-Termination. Das Programm läuft während der mittleren Zahl weiter, die Pausen sind also die erste und die dritte Zahl."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Which change do you try first?",
+        "de": "Welche Änderung probierst du zuerst?"
+      },
+      "prompt": {
+        "en": "GC shows up in your service's trace every 30 to 40 ms. The container has no spare memory. What do you try first?",
+        "de": "Der GC erscheint im Trace deines Dienstes alle 30 bis 40 ms. Der Container hat keinen freien Speicher. Was probierst du zuerst?"
+      },
+      "choices": [
+        {
+          "id": "reuse",
+          "valid": true,
+          "title": {
+            "en": "Reuse the response buffer",
+            "de": "Den Antwortpuffer wiederverwenden"
+          },
+          "body": {
+            "en": "Pass one buffer into each call and keep it between requests, e.g. with sync.Pool.",
+            "de": "Bei jedem Aufruf einen Puffer übergeben und zwischen Requests behalten, z. B. mit sync.Pool."
+          },
+          "explanation": {
+            "en": "Right. It removes the cause, the allocation rate: 18 cycles became 3, and the 3 that remain happen at start-up. Memory use does not grow.",
+            "de": "Richtig. Das beseitigt die Ursache, die Allokationsrate: Aus 18 Zyklen wurden 3, und die verbleibenden 3 passieren beim Start. Der Speicherverbrauch wächst nicht."
+          }
+        },
+        {
+          "id": "gogc",
+          "valid": false,
+          "title": {
+            "en": "Set GOGC=200",
+            "de": "GOGC=200 setzen"
+          },
+          "body": {
+            "en": "Let the heap grow twice as far before each cycle.",
+            "de": "Den Heap vor jedem Zyklus doppelt so weit wachsen lassen."
+          },
+          "explanation": {
+            "en": "It halves the cycles (18 to 9) but the heap before a cycle reaches 111 MB instead of 64 to 78 MB. With no spare memory that is the wrong trade.",
+            "de": "Es halbiert die Zyklen (18 auf 9), aber der Heap vor einem Zyklus erreicht 111 MB statt 64 bis 78 MB. Ohne freien Speicher ist das der falsche Tausch."
+          }
+        },
+        {
+          "id": "off",
+          "valid": false,
+          "title": {
+            "en": "Set GOGC=off",
+            "de": "GOGC=off setzen"
+          },
+          "body": {
+            "en": "Disable the collector.",
+            "de": "Den Collector abschalten."
+          },
+          "explanation": {
+            "en": "Each request would add 256 KiB that is never freed, so memory grows without bound until the process is killed.",
+            "de": "Jeder Request würde 256 KiB hinzufügen, die nie freigegeben werden, der Speicher wüchse ohne Grenze, bis der Prozess beendet wird."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Reading gctrace",
+        "de": "gctrace lesen"
+      },
+      "modelAnswer": {
+        "en": "A gctrace line has the cycle number, the time since start, the share of CPU spent in GC since start, three wall-clock phases (stop-the-world, concurrent, stop-the-world), and the heap as before->at end->live with the goal. The goal is the live heap times (1 + GOGC/100): 32 MB live gave a 66 MB goal at GOGC=100 and about 102 MB at GOGC=200. When the allocation rate drops, as with a reused buffer, the number of cycles drops (18 to 3). GOGC trades memory for fewer cycles (18 to 9), so with no spare memory fix the allocation rate first.",
+        "de": "Eine gctrace-Zeile enthält die Zyklusnummer, die Zeit seit dem Start, den Anteil der CPU-Zeit im GC seit dem Start, drei Wanduhr-Phasen (Stop-the-World, nebenläufig, Stop-the-World) und den Heap als vorher->am Ende->lebend mit dem Ziel. Das Ziel ist der lebende Heap mal (1 + GOGC/100): 32 MB lebend ergaben bei GOGC=100 ein Ziel von 66 MB und bei GOGC=200 etwa 102 MB. Sinkt die Allokationsrate, etwa durch einen wiederverwendeten Puffer, sinkt die Zahl der Zyklen (18 auf 3). GOGC tauscht Speicher gegen weniger Zyklen (18 auf 9), bei knappem Speicher behebst du also zuerst die Allokationsrate."
+      },
+      "chart": {
+        "title": {
+          "en": "GC cycles for 2000 requests",
+          "de": "GC-Zyklen für 2000 Requests"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "new buffer, GOGC=100",
+              "de": "neuer Puffer, GOGC=100"
+            },
+            "value": 18,
+            "display": "18",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "new buffer, GOGC=200",
+              "de": "neuer Puffer, GOGC=200"
+            },
+            "value": 9,
+            "display": "9",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "reused buffer, GOGC=100",
+              "de": "wiederverwendeter Puffer, GOGC=100"
+            },
+            "value": 3,
+            "display": "3",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "GODEBUG=gctrace=1, Go 1.27.4.",
+          "de": "GODEBUG=gctrace=1, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

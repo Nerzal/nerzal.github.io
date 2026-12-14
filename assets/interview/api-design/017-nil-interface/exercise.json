@@ -1,0 +1,521 @@
+{
+  "id": "nil-interface",
+  "track": "api-design",
+  "order": 17,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does a successful call return a non-nil error?",
+    "de": "Warum liefert ein erfolgreicher Aufruf einen Fehler ungleich nil?"
+  },
+  "description": {
+    "en": "Go interview exercise: fix a method that returns a typed nil pointer as error so that err != nil is true on success, and a nil slice that encodes as JSON null instead of an empty array.",
+    "de": "Go-Interviewübung: eine Methode reparieren, die einen typisierten nil-Zeiger als error zurückgibt, sodass err != nil bei Erfolg wahr ist, und einen nil-Slice, der als JSON null statt als leeres Array kodiert wird."
+  },
+  "intro": {
+    "en": "Users report that a successful Exec makes their error handling run, and that an empty result reaches the web front end as null instead of a list.",
+    "de": "Nutzer melden, dass ein erfolgreiches Exec ihre Fehlerbehandlung auslöst und dass ein leeres Ergebnis im Web-Frontend als null statt als Liste ankommt."
+  },
+  "godoc": [
+    "reflect.Value.IsNil",
+    "encoding/json.Marshal"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that causes a surprising nil. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die ein überraschendes nil verursacht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "typed",
+          "line": 13,
+          "acceptedLines": [
+            13,
+            17
+          ],
+          "note": {
+            "en": "Finding 1: err has the concrete type *QueryError. Returning it as error wraps a nil pointer in a non-nil interface.",
+            "de": "Fund 1: err hat den konkreten Typ *QueryError. Es als error zurückzugeben packt einen nil-Zeiger in ein Interface ungleich nil."
+          }
+        },
+        {
+          "id": "rows",
+          "line": 26,
+          "acceptedLines": [
+            26
+          ],
+          "note": {
+            "en": "Finding 2: A nil slice marshals to null. A client that loops over data.rows crashes on null, and [] is what the API contract promises.",
+            "de": "Fund 2: Ein nil-Slice wird zu null. Ein Client, der über data.rows iteriert, stürzt bei null ab, und [] ist das, was der API-Vertrag verspricht."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "typed",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 13
+          },
+          "options": [
+            {
+              "id": "pair",
+              "correct": true,
+              "text": {
+                "en": "An interface value is a pair of type and value. It is nil only when both are nil.",
+                "de": "Ein Interface-Wert ist ein Paar aus Typ und Wert. Er ist nur nil, wenn beides nil ist."
+              },
+              "why": {
+                "en": "Go FAQ \"Why is my nil error value not equal to nil?\": an interface holding a nil pointer is not a nil interface.",
+                "de": "Go-FAQ \"Why is my nil error value not equal to nil?\": Ein Interface mit einem nil-Zeiger ist kein nil-Interface."
+              }
+            },
+            {
+              "id": "success",
+              "correct": true,
+              "text": {
+                "en": "Every successful Exec returns an error that is != nil, so callers take their error path.",
+                "de": "Jedes erfolgreiche Exec gibt einen Fehler ungleich nil zurück, Aufrufer nehmen ihren Fehlerpfad."
+              },
+              "why": {
+                "en": "TestProblemSuccessLooksLikeFailure assigns the result to an error and compares it.",
+                "de": "TestProblemSuccessLooksLikeFailure weist das Ergebnis einem error zu und vergleicht."
+              }
+            },
+            {
+              "id": "panic",
+              "correct": true,
+              "text": {
+                "en": "Calling err.Error() on that value reaches a nil *QueryError and panics.",
+                "de": "err.Error() auf diesem Wert erreicht einen nil-*QueryError und panict."
+              },
+              "why": {
+                "en": "The test recovers the panic. Logging the error would crash a successful request.",
+                "de": "Der Test fängt das panic ab. Den Fehler zu loggen würde einen erfolgreichen Request abstürzen lassen."
+              }
+            },
+            {
+              "id": "vet",
+              "correct": false,
+              "text": {
+                "en": "go vet and the compiler warn about it, so it cannot reach production.",
+                "de": "go vet und der Compiler warnen davor, es kann also nicht in Produktion gelangen."
+              },
+              "why": {
+                "en": "The code is valid Go and vet reports nothing. Only a nil-ness test or a review catches it.",
+                "de": "Der Code ist gültiges Go und vet meldet nichts. Nur ein Nil-Test oder ein Review fängt es."
+              }
+            }
+          ]
+        },
+        {
+          "id": "rows",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 26
+          },
+          "options": [
+            {
+              "id": "null",
+              "correct": true,
+              "text": {
+                "en": "encoding/json encodes a nil slice as null and an empty non-nil slice as [].",
+                "de": "encoding/json kodiert einen nil-Slice als null und einen leeren Slice ungleich nil als []."
+              },
+              "why": {
+                "en": "The test asserts {\"rows\":null} for an empty result.",
+                "de": "Der Test prüft {\"rows\":null} bei einem leeren Ergebnis."
+              }
+            },
+            {
+              "id": "contract",
+              "correct": true,
+              "text": {
+                "en": "An API that promises a list must send a list, also when it is empty.",
+                "de": "Eine API, die eine Liste verspricht, muss eine Liste senden, auch wenn sie leer ist."
+              },
+              "why": {
+                "en": "Clients written in TypeScript or Java typically do not model null for a list field.",
+                "de": "Clients in TypeScript oder Java modellieren für ein Listenfeld meist kein null."
+              }
+            },
+            {
+              "id": "internal",
+              "correct": false,
+              "text": {
+                "en": "Inside Go, nil and empty slices behave differently for len, range and append.",
+                "de": "Innerhalb von Go verhalten sich nil- und leere Slices bei len, range und append unterschiedlich."
+              },
+              "why": {
+                "en": "They behave the same there. The difference shows at boundaries such as JSON and reflect.DeepEqual.",
+                "de": "Dort verhalten sie sich gleich. Der Unterschied zeigt sich an Grenzen wie JSON und reflect.DeepEqual."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Existing callers store Exec in a func(string) error and compare the result with nil. Which fix makes success mean nil without breaking them?",
+        "de": "Bestehende Aufrufer speichern Exec in einem func(string) error und vergleichen das Ergebnis mit nil. Welche Korrektur macht Erfolg zu nil, ohne sie zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "nil",
+          "valid": true,
+          "title": {
+            "en": "Return nil explicitly as error and initialise the slice",
+            "de": "nil explizit als error zurückgeben und den Slice initialisieren"
+          },
+          "file": "solution_nil/client.go",
+          "explanation": {
+            "en": "Exec returns an error value that is nil on success, never a typed pointer. Query uses rows := []string{}. The signature is unchanged. Tests: success is a nil error, empty result encodes as [], old func(string) error callers compile.",
+            "de": "Exec gibt bei Erfolg einen error-Wert nil zurück, nie einen typisierten Zeiger. Query nutzt rows := []string{}. Die Signatur bleibt gleich. Tests: Erfolg ist ein nil-Fehler, leeres Ergebnis wird zu [], alte func(string) error-Aufrufer kompilieren."
+          }
+        },
+        {
+          "id": "concrete",
+          "valid": false,
+          "title": {
+            "en": "Change Exec to return *QueryError",
+            "de": "Exec so ändern, dass es *QueryError zurückgibt"
+          },
+          "file": "solution_concrete/client.go",
+          "explanation": {
+            "en": "err != nil on the pointer works, but any caller that assigns the result to an error gets the same non-nil interface, and Exec no longer fits func(string) error. Verified by the type checker and a behaviour test.",
+            "de": "err != nil auf dem Zeiger funktioniert, aber jeder Aufrufer, der das Ergebnis einem error zuweist, bekommt dasselbe Interface ungleich nil, und Exec passt nicht mehr zu func(string) error. Per Typchecker und Verhaltenstest geprüft."
+          }
+        },
+        {
+          "id": "check",
+          "valid": false,
+          "title": {
+            "en": "Keep the return and add IsNil using reflect",
+            "de": "Den Rückgabewert behalten und IsNil mit reflect ergänzen"
+          },
+          "file": "solution_check/client.go",
+          "explanation": {
+            "en": "IsNil sees through the typed nil, but err != nil stays true on success. Every caller has to know about the helper, and every existing caller is still wrong.",
+            "de": "IsNil blickt durch das typisierte nil, aber err != nil bleibt bei Erfolg wahr. Jeder Aufrufer muss den Helfer kennen, und jeder bestehende Aufrufer liegt weiter falsch."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "nil": [
+          {
+            "id": "nil",
+            "options": [
+              {
+                "id": "rule",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Return the literal nil for no error, and return an error type from functions that return error.",
+                  "de": "Gib bei keinem Fehler das Literal nil zurück, und liefere aus Funktionen, die error zurückgeben, nur Fehlerwerte."
+                },
+                "why": {
+                  "en": "Never declare a variable of a concrete error type just to return it.",
+                  "de": "Deklariere keine Variable eines konkreten Fehlertyps, nur um sie zurückzugeben."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The signature is unchanged, so every caller compiles and the fix is invisible to them.",
+                  "de": "Die Signatur bleibt gleich, jeder Aufrufer kompiliert und die Korrektur ist für sie unsichtbar."
+                },
+                "why": {
+                  "en": "compat test: the consumer storing Exec in func(string) error still compiles.",
+                  "de": "Compat-Test: Der Aufrufer, der Exec in func(string) error speichert, kompiliert weiter."
+                }
+              },
+              {
+                "id": "json",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "rows := []string{} makes the empty result encode as [].",
+                  "de": "rows := []string{} lässt das leere Ergebnis als [] kodieren."
+                },
+                "why": {
+                  "en": "make([]string, 0) is equivalent. Both are non-nil with length zero.",
+                  "de": "make([]string, 0) ist gleichwertig. Beide sind nicht nil mit Länge null."
+                }
+              },
+              {
+                "id": "fix",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It is a behaviour change: callers who worked around the bug with their own nil check now see nil as intended, which is harmless but should be in the release notes.",
+                  "de": "Es ist eine Verhaltensänderung: Aufrufer, die den Bug mit eigener Nil-Prüfung umgangen haben, sehen jetzt nil wie vorgesehen, das ist harmlos, gehört aber in die Release-Notes."
+                },
+                "why": {
+                  "en": "Fixing a bug is still a visible change for people who depended on it.",
+                  "de": "Einen Bug zu beheben ist weiter eine sichtbare Änderung für alle, die sich darauf verlassen haben."
+                }
+              },
+              {
+                "id": "omitempty",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Adding omitempty to the JSON tag also sends [] for an empty slice.",
+                  "de": "omitempty am JSON-Tag sendet für einen leeren Slice ebenfalls []."
+                },
+                "why": {
+                  "en": "omitempty drops the field for nil and empty slices, so the key is missing entirely.",
+                  "de": "omitempty lässt das Feld bei nil- und leeren Slices weg, der Schlüssel fehlt dann ganz."
+                }
+              }
+            ]
+          }
+        ],
+        "concrete": [
+          {
+            "id": "concrete",
+            "options": [
+              {
+                "id": "assign",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "var err error = c.Exec(...) puts the nil pointer into an interface again and the trap is back.",
+                  "de": "var err error = c.Exec(...) packt den nil-Zeiger wieder in ein Interface, die Falle ist zurück."
+                },
+                "why": {
+                  "en": "TestConcreteReturnBreaksFuncVariablesAndKeepsTheTrap shows err == nil is false.",
+                  "de": "TestConcreteReturnBreaksFuncVariablesAndKeepsTheTrap zeigt, dass err == nil false ist."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Exec no longer matches func(string) error, so callers that store the method value stop compiling.",
+                  "de": "Exec passt nicht mehr zu func(string) error, Aufrufer, die den Method Value speichern, kompilieren nicht mehr."
+                },
+                "why": {
+                  "en": "Method types are part of the API.",
+                  "de": "Methodentypen gehören zur API."
+                }
+              },
+              {
+                "id": "convention",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Exported functions should return error, not a concrete error type, so that nil means no error.",
+                  "de": "Exportierte Funktionen sollten error statt eines konkreten Fehlertyps zurückgeben, damit nil keinen Fehler bedeutet."
+                },
+                "why": {
+                  "en": "The Go FAQ entry \"Why is my nil error value not equal to nil?\" recommends declaring the function result as error for this reason.",
+                  "de": "Die Go-FAQ \"Why is my nil error value not equal to nil?\" empfiehlt aus diesem Grund, das Funktionsergebnis als error zu deklarieren."
+                }
+              },
+              {
+                "id": "direct",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A caller that uses the result directly, with if err := c.Exec(...); err != nil, works.",
+                  "de": "Ein Aufrufer, der das Ergebnis direkt nutzt, mit if err := c.Exec(...); err != nil, funktioniert."
+                },
+                "why": {
+                  "en": "The pointer type of err is *QueryError there, and nil is nil.",
+                  "de": "Der Typ von err ist dort *QueryError, und nil ist nil."
+                }
+              },
+              {
+                "id": "access",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers get field access without a type assertion, so it is the better API.",
+                  "de": "Aufrufer bekommen Feldzugriff ohne Type Assertion, es ist also die bessere API."
+                },
+                "why": {
+                  "en": "They can use errors.As to get the pointer, and the interface stays free to carry other errors.",
+                  "de": "Sie können mit errors.As den Zeiger holen, und das Interface bleibt frei, andere Fehler zu tragen."
+                }
+              }
+            ]
+          }
+        ],
+        "check": [
+          {
+            "id": "check",
+            "options": [
+              {
+                "id": "callers",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every existing caller still writes err != nil and still gets the wrong answer.",
+                  "de": "Jeder bestehende Aufrufer schreibt weiter err != nil und bekommt weiter die falsche Antwort."
+                },
+                "why": {
+                  "en": "The helper only helps people who know about it.",
+                  "de": "Der Helfer hilft nur Leuten, die ihn kennen."
+                }
+              },
+              {
+                "id": "reflect",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A reflection check treats the symptom, and it also hides real bugs where a nil receiver is deliberately valid.",
+                  "de": "Eine Reflection-Prüfung behandelt das Symptom und versteckt auch echte Bugs, bei denen ein nil-Receiver bewusst gültig ist."
+                },
+                "why": {
+                  "en": "reflect.Value.IsNil panics for kinds that cannot be nil, so the helper has to check the kind first.",
+                  "de": "reflect.Value.IsNil panict bei Kinds, die nicht nil sein können, der Helfer muss also zuerst den Kind prüfen."
+                }
+              },
+              {
+                "id": "works",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "IsNil returns true for the typed nil.",
+                  "de": "IsNil gibt für das typisierte nil true zurück."
+                },
+                "why": {
+                  "en": "The test calls it on a successful Exec.",
+                  "de": "Der Test ruft es bei einem erfolgreichen Exec auf."
+                }
+              },
+              {
+                "id": "api",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It adds an exported function that exists only to work around a bug.",
+                  "de": "Es fügt eine exportierte Funktion hinzu, die nur einen Bug umgeht."
+                },
+                "why": {
+                  "en": "You would have to support it forever.",
+                  "de": "Du müsstest es für immer pflegen."
+                }
+              },
+              {
+                "id": "idiom",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It follows the Go idiom for nil checks on interfaces.",
+                  "de": "Es folgt dem Go-Idiom für Nil-Prüfungen auf Interfaces."
+                },
+                "why": {
+                  "en": "The idiom is err != nil, and the fix is to make that expression correct.",
+                  "de": "Das Idiom ist err != nil, und die Korrektur besteht darin, diesen Ausdruck korrekt zu machen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "A typed nil pointer in an error interface is not a nil error, because an interface is a type and value pair and is nil only when both are nil. The fix is at the source: return the literal nil on success, and never declare a variable of a concrete error type just to return it. Returning *QueryError or adding a reflect helper leaves callers wrong, and the first also breaks method values. For the JSON side, a nil slice encodes as null and a non-nil empty slice as [], so I initialise slices that cross an API boundary. A test assigns a successful Exec to an error and compares it with nil.",
+        "de": "Ein typisierter nil-Zeiger in einem error-Interface ist kein nil-Fehler, denn ein Interface ist ein Paar aus Typ und Wert und nur nil, wenn beides nil ist. Die Korrektur gehört an die Quelle: bei Erfolg das Literal nil zurückgeben und nie eine Variable eines konkreten Fehlertyps deklarieren, nur um sie zurückzugeben. *QueryError zurückzugeben oder einen reflect-Helfer zu ergänzen lässt Aufrufer falsch liegen, und Ersteres bricht zusätzlich Method Values. Auf der JSON-Seite wird ein nil-Slice zu null und ein leerer Slice ungleich nil zu [], deshalb initialisiere ich Slices, die eine API-Grenze überqueren. Ein Test weist ein erfolgreiches Exec einem error zu und vergleicht es mit nil."
+      }
+    }
+  ]
+}

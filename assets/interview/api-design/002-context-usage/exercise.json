@@ -1,0 +1,603 @@
+{
+  "id": "context-usage",
+  "track": "api-design",
+  "order": 2,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Does this store respect the caller's context?",
+    "de": "Beachtet dieser Store den Context des Aufrufers?"
+  },
+  "description": {
+    "en": "Go interview exercise: find context.Context misuse in a small database store and fix it without breaking existing callers, proven by a cancellation test.",
+    "de": "Go-Interviewübung: context.Context-Fehler in einem kleinen Datenbank-Store finden und ohne Bruch für bestehende Aufrufer beheben, mit einem Abbruch-Test als Beweis."
+  },
+  "intro": {
+    "en": "Your library is used in HTTP handlers that time out. Review how Store treats context.Context, then fix it.",
+    "de": "Deine Library läuft in HTTP-Handlern, die Timeouts haben. Prüfe, wie Store mit context.Context umgeht, und behebe es."
+  },
+  "godoc": [
+    "time.NewTimer",
+    "context.WithTimeout"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that misuses context.Context. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die context.Context falsch benutzt. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/store.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "field",
+          "line": 10,
+          "acceptedLines": [
+            10,
+            14,
+            19
+          ],
+          "note": {
+            "en": "Finding 1: a Context is stored in a struct. Its lifetime is now hidden from every caller.",
+            "de": "Fund 1: Ein Context steckt in einer Struct. Seine Lebensdauer ist für alle Aufrufer unsichtbar."
+          }
+        },
+        {
+          "id": "order",
+          "line": 18,
+          "acceptedLines": [
+            18
+          ],
+          "note": {
+            "en": "Finding 2: ctx is the last parameter and the per-call context is never used.",
+            "de": "Fund 2: ctx ist der letzte Parameter, und der Context des einzelnen Aufrufs wird nie benutzt."
+          }
+        },
+        {
+          "id": "cancel",
+          "line": 22,
+          "acceptedLines": [
+            22,
+            27
+          ],
+          "note": {
+            "en": "Finding 3: time.Sleep cannot be interrupted, and Refresh invents its own context from context.Background(), so the caller's cancellation never arrives.",
+            "de": "Fund 3: time.Sleep lässt sich nicht unterbrechen, und Refresh erzeugt seinen Context aus context.Background(). Der Abbruch des Aufrufers kommt nie an."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "field",
+          "codeLine": {
+            "file": "problem/store.go",
+            "line": 10
+          },
+          "options": [
+            {
+              "id": "lifetime",
+              "correct": true,
+              "text": {
+                "en": "One Store value serves many requests, but a stored context belongs to exactly one of them or to none.",
+                "de": "Ein Store-Wert bedient viele Requests, ein gespeicherter Context gehört aber zu genau einem oder zu keinem."
+              },
+              "why": {
+                "en": "The Go blog post \"Contexts and structs\" (https://go.dev/blog/context-and-structs) says: \"Contexts should not be stored inside a struct type, but instead passed to each function that needs it.\"",
+                "de": "Der Go-Blogpost \"Contexts and structs\" (https://go.dev/blog/context-and-structs) sagt: \"Contexts should not be stored inside a struct type, but instead passed to each function that needs it.\""
+              }
+            },
+            {
+              "id": "review",
+              "correct": true,
+              "text": {
+                "en": "Go Code Review Comments, section \"Contexts\", forbids it: \"Don't add a Context member to a struct type\".",
+                "de": "Go Code Review Comments, Abschnitt \"Contexts\", verbietet es: \"Don't add a Context member to a struct type\"."
+              },
+              "why": {
+                "en": "Reviewers and linters flag it for the same reason: cancellation should follow the call, not the object.",
+                "de": "Reviewer und Linter melden es aus demselben Grund: Abbruch soll dem Aufruf folgen, nicht dem Objekt."
+              }
+            },
+            {
+              "id": "deadline",
+              "correct": true,
+              "text": {
+                "en": "A deadline set per request cannot be applied, because Get can only see the constructor's context.",
+                "de": "Eine Deadline pro Request lässt sich nicht anwenden, weil Get nur den Context aus dem Konstruktor sieht."
+              },
+              "why": {
+                "en": "Each caller has its own timeout. Sharing one context across callers means one cancelled request can poison all later ones.",
+                "de": "Jeder Aufrufer hat sein eigenes Timeout. Ein gemeinsamer Context sorgt dafür, dass ein abgebrochener Request alle späteren vergiftet."
+              }
+            },
+            {
+              "id": "safe",
+              "correct": false,
+              "text": {
+                "en": "Storing the context is fine because it is immutable and therefore safe to share.",
+                "de": "Den Context zu speichern ist in Ordnung, weil er unveränderlich und damit sicher teilbar ist."
+              },
+              "why": {
+                "en": "Cancellation is bound to the wrong owner, however immutable the context is.",
+                "de": "Der Abbruch hängt am falschen Besitzer, egal wie unveränderlich der Context ist."
+              }
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "codeLine": {
+            "file": "problem/store.go",
+            "line": 18
+          },
+          "options": [
+            {
+              "id": "first",
+              "correct": true,
+              "text": {
+                "en": "By convention ctx is the first parameter and is named ctx, so readers and tools find it immediately.",
+                "de": "Per Konvention ist ctx der erste Parameter und heißt ctx, so finden Leser und Tools ihn sofort."
+              },
+              "why": {
+                "en": "Go Code Review Comments: \"Most functions that use a Context should accept it as their first parameter\".",
+                "de": "Go Code Review Comments: \"Most functions that use a Context should accept it as their first parameter\"."
+              }
+            },
+            {
+              "id": "unused",
+              "correct": true,
+              "text": {
+                "en": "The ctx parameter exists but is never read, so the signature promises cancellation that does not happen.",
+                "de": "Der Parameter ctx existiert, wird aber nie gelesen. Die Signatur verspricht einen Abbruch, der nicht stattfindet."
+              },
+              "why": {
+                "en": "The compiler accepts unused parameters, so only a cancellation test or review finds it.",
+                "de": "Der Compiler akzeptiert ungenutzte Parameter, nur ein Abbruch-Test oder Review findet es."
+              }
+            },
+            {
+              "id": "agents",
+              "correct": true,
+              "text": {
+                "en": "A consistent position lets AI coding agents and generated mocks predict the signature of every method.",
+                "de": "Eine einheitliche Position lässt KI-Coding-Agenten und generierte Mocks die Signatur jeder Methode vorhersagen."
+              },
+              "why": {
+                "en": "Pattern completion works best when the whole API follows the standard library convention (database/sql, net/http).",
+                "de": "Mustererkennung klappt am besten, wenn die ganze API der Konvention der Standardbibliothek folgt (database/sql, net/http)."
+              }
+            },
+            {
+              "id": "compiler",
+              "correct": false,
+              "text": {
+                "en": "The compiler rejects a context that is not the first parameter.",
+                "de": "Der Compiler lehnt einen Context ab, der nicht der erste Parameter ist."
+              },
+              "why": {
+                "en": "It does not. This is only a convention, enforced by review and linters such as revive.",
+                "de": "Tut er nicht. Es ist nur eine Konvention, durchgesetzt durch Review und Linter wie revive."
+              }
+            }
+          ]
+        },
+        {
+          "id": "cancel",
+          "codeLine": {
+            "file": "problem/store.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "sleep",
+              "correct": true,
+              "text": {
+                "en": "time.Sleep blocks for the full latency even when the request is long gone, so goroutines and connections stay busy.",
+                "de": "time.Sleep blockiert die volle Latenz, auch wenn der Request längst weg ist. Goroutinen und Verbindungen bleiben belegt."
+              },
+              "why": {
+                "en": "Waiting must be a select on the timer and ctx.Done(), the way net/http and database/sql wait.",
+                "de": "Warten muss ein select auf Timer und ctx.Done() sein, so wie es net/http und database/sql tun."
+              }
+            },
+            {
+              "id": "background",
+              "correct": true,
+              "text": {
+                "en": "context.Background() inside a library cuts the chain: the caller's deadline and cancellation never reach the work.",
+                "de": "context.Background() in einer Library trennt die Kette: Deadline und Abbruch des Aufrufers erreichen die Arbeit nie."
+              },
+              "why": {
+                "en": "Library code should derive from the context it was given. Only main, tests and top-level entry points create a root context.",
+                "de": "Library-Code soll vom übergebenen Context ableiten. Nur main, Tests und Einstiegspunkte erzeugen einen Root-Context."
+              }
+            },
+            {
+              "id": "err",
+              "correct": true,
+              "text": {
+                "en": "On cancellation Get should return ctx.Err(), so callers can match context.Canceled or context.DeadlineExceeded with errors.Is.",
+                "de": "Bei Abbruch soll Get ctx.Err() zurückgeben, damit Aufrufer context.Canceled oder context.DeadlineExceeded mit errors.Is erkennen."
+              },
+              "why": {
+                "en": "Both are documented sentinel values in package context.",
+                "de": "Beides sind dokumentierte Sentinel-Werte im Package context."
+              }
+            },
+            {
+              "id": "hide",
+              "correct": false,
+              "text": {
+                "en": "Hiding the timeout inside Refresh is friendlier because callers do not have to think about contexts.",
+                "de": "Das Timeout in Refresh zu verstecken ist freundlicher, weil Aufrufer nicht über Contexts nachdenken müssen."
+              },
+              "why": {
+                "en": "A hidden timeout cannot be tuned and surprises callers whose own deadline is shorter or longer.",
+                "de": "Ein verstecktes Timeout lässt sich nicht anpassen und überrascht Aufrufer, deren Deadline kürzer oder länger ist."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Existing teams call Get(key, ctx) and Refresh(key) today. Which fix gives cancellation without breaking them?",
+        "de": "Bestehende Teams rufen heute Get(key, ctx) und Refresh(key) auf. Welche Korrektur liefert Abbruch, ohne sie zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "methods",
+          "valid": true,
+          "title": {
+            "en": "Add GetContext and RefreshContext, deprecate the old methods",
+            "de": "GetContext und RefreshContext ergänzen, alte Methoden deprecaten"
+          },
+          "file": "solution_methods/store.go",
+          "explanation": {
+            "en": "New context-first methods sit beside the old ones, like QueryContext beside Query in database/sql. compat_test.go compiles the old consumer against it and cancels a Get that would take seconds.",
+            "de": "Neue Context-first-Methoden stehen neben den alten, wie QueryContext neben Query in database/sql. compat_test.go kompiliert den alten Consumer dagegen und bricht ein Get ab, das Sekunden dauern würde."
+          }
+        },
+        {
+          "id": "ctxfirst",
+          "valid": false,
+          "title": {
+            "en": "Change Get and Refresh to take ctx first",
+            "de": "Get und Refresh ändern, ctx zuerst"
+          },
+          "file": "solution_ctxfirst/store.go",
+          "explanation": {
+            "en": "The result is the idiomatic API, but Get(key, ctx) and NewStore(ctx, latency) no longer compile. That is a breaking change and belongs in a /v2 module.",
+            "de": "Das Ergebnis ist die idiomatische API, aber Get(key, ctx) und NewStore(ctx, latency) kompilieren nicht mehr. Das ist ein Breaking Change und gehört in ein /v2-Modul."
+          }
+        },
+        {
+          "id": "keepstruct",
+          "valid": false,
+          "title": {
+            "en": "Keep the signatures and select on the stored context",
+            "de": "Signaturen behalten und auf den gespeicherten Context warten"
+          },
+          "file": "solution_keepstruct/store.go",
+          "explanation": {
+            "en": "Old callers still compile, but the per-call ctx is still ignored. The test shows that cancelling it does not stop Get.",
+            "de": "Alte Aufrufer kompilieren weiter, aber der ctx des Aufrufs wird weiter ignoriert. Der Test zeigt, dass sein Abbruch Get nicht stoppt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "methods": [
+          {
+            "id": "methods",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Old code keeps compiling and the new methods are discoverable next to the old ones.",
+                  "de": "Alter Code kompiliert weiter, und die neuen Methoden sind neben den alten auffindbar."
+                },
+                "why": {
+                  "en": "The Go blog post \"Contexts and structs\" prefers this duplicate-method approach over the context in the struct when backward compatibility matters.",
+                  "de": "Der Go-Blogpost \"Contexts and structs\" bevorzugt diesen Ansatz mit doppelten Methoden gegenüber dem Context in der Struct, wenn Abwärtskompatibilität zählt."
+                }
+              },
+              {
+                "id": "precedent",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It matches database/sql: Query and QueryContext, Exec and ExecContext.",
+                  "de": "Es entspricht database/sql: Query und QueryContext, Exec und ExecContext."
+                },
+                "why": {
+                  "en": "Users and agents already know the naming pattern from the standard library.",
+                  "de": "Nutzer und Agenten kennen das Namensmuster aus der Standardbibliothek."
+                }
+              },
+              {
+                "id": "deprecated",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A \"// Deprecated:\" paragraph makes gopls and staticcheck point users to the new methods.",
+                  "de": "Ein \"// Deprecated:\"-Absatz lässt gopls und staticcheck Nutzer auf die neuen Methoden hinweisen."
+                },
+                "why": {
+                  "en": "The convention is documented in the Go Modules reference and understood by pkg.go.dev.",
+                  "de": "Die Konvention steht in der Go-Modules-Referenz und wird von pkg.go.dev verstanden."
+                }
+              },
+              {
+                "id": "surface",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The API surface doubles, and both variants have to be tested and documented until v2.",
+                  "de": "Die API-Oberfläche verdoppelt sich, beide Varianten müssen bis v2 getestet und dokumentiert werden."
+                },
+                "why": {
+                  "en": "This is the price of compatibility. The old wrappers can only go away in a major version.",
+                  "de": "Das ist der Preis der Kompatibilität. Die alten Wrapper verschwinden erst mit einer Major-Version."
+                }
+              },
+              {
+                "id": "legacy",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Dropping the stored field is safe: the deprecated Get can simply use context.Background().",
+                  "de": "Das gespeicherte Feld zu streichen ist sicher: Das deprecatete Get kann einfach context.Background() nehmen."
+                },
+                "why": {
+                  "en": "Dropping the check would change behaviour for callers who cancel the constructor context to shut the store down (see TestDeprecatedMethodsKeepWorking).",
+                  "de": "Den Check zu entfernen würde das Verhalten für Aufrufer ändern, die den Konstruktor-Context zum Herunterfahren abbrechen (siehe TestDeprecatedMethodsKeepWorking)."
+                }
+              }
+            ]
+          }
+        ],
+        "ctxfirst": [
+          {
+            "id": "ctxfirst",
+            "options": [
+              {
+                "id": "idiom",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The resulting API is exactly what the Go blog and Code Review Comments ask for.",
+                  "de": "Die entstehende API entspricht genau dem, was Go-Blog und Code Review Comments verlangen."
+                },
+                "why": {
+                  "en": "No context lives in the struct and every blocking method accepts ctx first.",
+                  "de": "Kein Context steckt in der Struct, und jede blockierende Methode nimmt ctx zuerst."
+                }
+              },
+              {
+                "id": "cancel",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Get stops within milliseconds on cancellation and returns ctx.Err().",
+                  "de": "Get stoppt bei Abbruch nach Millisekunden und gibt ctx.Err() zurück."
+                },
+                "why": {
+                  "en": "The select on timer and ctx.Done() is checked by TestValidFlagsMatchCompilerAndCancellation.",
+                  "de": "Das select auf Timer und ctx.Done() prüft TestValidFlagsMatchCompilerAndCancellation."
+                }
+              },
+              {
+                "id": "small",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The type has fewer fields and no hidden lifetime.",
+                  "de": "Der Typ hat weniger Felder und keine versteckte Lebensdauer."
+                },
+                "why": {
+                  "en": "Simpler to reason about and to test.",
+                  "de": "Einfacher zu verstehen und zu testen."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every caller of Get, Refresh and NewStore stops compiling.",
+                  "de": "Jeder Aufrufer von Get, Refresh und NewStore kompiliert nicht mehr."
+                },
+                "why": {
+                  "en": "compat_test.go compiles the old consumer against this package and gets errors. Only a new major version may do this.",
+                  "de": "compat_test.go kompiliert den alten Consumer gegen dieses Package und bekommt Fehler. Nur eine neue Major-Version darf das."
+                }
+              },
+              {
+                "id": "minor",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It is fine to ship this in a v1.x minor release because the compiler reports every call site.",
+                  "de": "Es ist in Ordnung, das in einem v1.x-Minor-Release zu liefern, weil der Compiler jede Aufrufstelle meldet."
+                },
+                "why": {
+                  "en": "Semantic versioning and the Go compatibility promise forbid it: users upgrading a minor version must not need code changes.",
+                  "de": "Semantic Versioning und das Go-Kompatibilitätsversprechen verbieten es: Wer ein Minor-Release einspielt, darf keinen Code ändern müssen."
+                }
+              }
+            ]
+          }
+        ],
+        "keepstruct": [
+          {
+            "id": "keepstruct",
+            "options": [
+              {
+                "id": "compile",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Nothing breaks at compile time.",
+                  "de": "Zur Compile-Zeit bricht nichts."
+                },
+                "why": {
+                  "en": "The old consumer compiles unchanged.",
+                  "de": "Der alte Consumer kompiliert unverändert."
+                }
+              },
+              {
+                "id": "nosleep",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Replacing time.Sleep with a timer select at least makes the wait interruptible.",
+                  "de": "time.Sleep durch ein Timer-select zu ersetzen macht das Warten immerhin unterbrechbar."
+                },
+                "why": {
+                  "en": "But only the stored context can interrupt it.",
+                  "de": "Aber nur der gespeicherte Context kann es unterbrechen."
+                }
+              },
+              {
+                "id": "perrequest",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A request that times out still occupies the store until the latency has elapsed.",
+                  "de": "Ein Request mit Timeout belegt den Store weiterhin, bis die Latenz abgelaufen ist."
+                },
+                "why": {
+                  "en": "The per-call ctx is still ignored. The test cancels it up front and Get still waits.",
+                  "de": "Der ctx des Aufrufs wird weiter ignoriert. Der Test bricht ihn vorab ab, und Get wartet trotzdem."
+                }
+              },
+              {
+                "id": "shutdown",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Cancelling the constructor context now fails every in-flight Get of every caller at once.",
+                  "de": "Den Konstruktor-Context abzubrechen scheitert jetzt für alle laufenden Gets aller Aufrufer gleichzeitig."
+                },
+                "why": {
+                  "en": "Lifetime and cancellation are still mixed up in one hidden field.",
+                  "de": "Lebensdauer und Abbruch sind weiter in einem versteckten Feld vermischt."
+                }
+              },
+              {
+                "id": "ok",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Compatibility is the only goal here, so this is the right trade.",
+                  "de": "Kompatibilität ist hier das einzige Ziel, also ist das der richtige Kompromiss."
+                },
+                "why": {
+                  "en": "Compatibility is necessary but not sufficient: the stated goal was cancellation, and the test shows it is not achieved.",
+                  "de": "Kompatibilität ist nötig, aber nicht hinreichend: Das Ziel war Abbruch, und der Test zeigt, dass es nicht erreicht wird."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I look for context misuse with three questions. Is a Context stored in a struct? Is it the first parameter of every blocking call? Does the work actually stop when it is cancelled? Here all three fail: Store keeps a context, Get takes ctx last and ignores it with time.Sleep, and Refresh starts from context.Background(). Go Code Review Comments and the Go blog post \"Contexts and structs\" both say to pass the context to each call. Because v1 users call Get(key, ctx), I would not change that signature. I would add GetContext(ctx, key) and RefreshContext(ctx, key), the way database/sql pairs Query and QueryContext, and keep the old methods as thin \"Deprecated:\" wrappers. The wait becomes a select on a timer and ctx.Done(), and the error is ctx.Err(), so callers use errors.Is with context.Canceled. A test that cancels a long call and measures the elapsed time proves it, and a compile check of the old consumer proves compatibility. Moving ctx first in place is the right final shape, but it needs a /v2 module.",
+        "de": "Ich prüfe Context-Missbrauch mit drei Fragen. Steckt ein Context in einer Struct? Ist er erster Parameter jedes blockierenden Aufrufs? Stoppt die Arbeit wirklich bei Abbruch? Hier scheitern alle drei: Store hält einen Context, Get nimmt ctx zuletzt und ignoriert ihn mit time.Sleep, und Refresh startet bei context.Background(). Go Code Review Comments und der Go-Blogpost \"Contexts and structs\" sagen beide, der Context gehört an jeden Aufruf. Weil v1-Nutzer Get(key, ctx) aufrufen, würde ich diese Signatur nicht ändern. Ich würde GetContext(ctx, key) und RefreshContext(ctx, key) ergänzen, so wie database/sql Query und QueryContext paart, und die alten Methoden als dünne \"Deprecated:\"-Wrapper behalten. Das Warten wird ein select auf Timer und ctx.Done(), der Fehler ist ctx.Err(), und Aufrufer prüfen mit errors.Is auf context.Canceled. Ein Test, der einen langen Aufruf abbricht und die Dauer misst, beweist es, und ein Compile-Check des alten Consumers beweist die Kompatibilität. ctx direkt nach vorn zu ziehen ist die richtige Endform, braucht aber ein /v2-Modul."
+      }
+    }
+  ]
+}

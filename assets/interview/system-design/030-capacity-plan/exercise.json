@@ -1,0 +1,1032 @@
+{
+  "id": "capacity-plan",
+  "track": "system-design",
+  "order": 30,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Plan capacity for ten times the traffic in six months",
+    "de": "Plane die Kapazität für zehnfachen Verkehr in sechs Monaten"
+  },
+  "description": {
+    "en": "Go system design exercise: plan a Go service and its analytical database for 10 times the traffic in 6 months from given metrics, find which resource saturates first, compute node counts and cost for staged growth against up-front provisioning, and design the load test.",
+    "de": "Go-System-Design-Übung: Plane einen Go-Service und seine analytische Datenbank für zehnfachen Verkehr in 6 Monaten aus gegebenen Metriken, finde die zuerst saturierende Ressource, berechne Knotenzahlen und Kosten für gestuftes Wachstum gegen Vorab-Bereitstellung und entwirf den Lasttest."
+  },
+  "intro": {
+    "en": "A Go API service serves 2,000 requests per second at peak on 8 instances. At peak, instance CPU is at 35 percent and each instance sends 40 MB/s of a 125 MB/s link. The service keeps 50 database connections per instance. The analytical database has 6 nodes at 50 percent CPU at peak, reads 1.2 GB/s of the 4 GB/s the cluster can read, and allows 1,000 connections. Sales expect 10 times the traffic in 6 months, growing at a constant percentage each month. Your target is to stay at or below 70 percent of every resource at peak. A new database node takes 28 days from order to serving traffic, and costs EUR 1,000 per month.",
+    "de": "Ein Go-API-Service bedient in der Spitze 2.000 Anfragen pro Sekunde auf 8 Instanzen. In der Spitze liegt die CPU der Instanzen bei 35 Prozent, und jede Instanz sendet 40 MB/s auf einer 125-MB/s-Leitung. Der Service hält 50 Datenbankverbindungen pro Instanz. Die analytische Datenbank hat 6 Knoten mit 50 Prozent CPU in der Spitze, liest 1,2 GB/s von den 4 GB/s, die der Cluster lesen kann, und erlaubt 1.000 Verbindungen. Der Vertrieb erwartet in 6 Monaten den zehnfachen Verkehr, mit konstantem prozentualem Wachstum pro Monat. Dein Ziel ist, in der Spitze bei jeder Ressource höchstens 70 Prozent zu nutzen. Ein neuer Datenbankknoten braucht 28 Tage von der Bestellung bis zum Betrieb und kostet 1.000 EUR pro Monat."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "linear",
+              "correct": true,
+              "text": {
+                "en": "Does each resource grow linearly with traffic, or are there knees, such as lock contention or cache misses?",
+                "de": "Wächst jede Ressource linear mit dem Verkehr, oder gibt es Knicke, etwa durch Lock-Konkurrenz oder Cache-Fehlzugriffe?"
+              },
+              "why": {
+                "en": "The whole plan multiplies current numbers by 10, which only holds for linear resources. The load test checks it.",
+                "de": "Der ganze Plan multipliziert aktuelle Zahlen mit 10, was nur für lineare Ressourcen gilt. Der Lasttest prüft es."
+              }
+            },
+            {
+              "id": "data",
+              "correct": true,
+              "text": {
+                "en": "Does the data volume grow too, or only the request rate?",
+                "de": "Wächst auch das Datenvolumen oder nur die Anfragerate?"
+              },
+              "why": {
+                "en": "More customers usually mean more data, so storage and scan cost grow as well.",
+                "de": "Mehr Kunden bedeuten meist mehr Daten, Speicher und Scankosten wachsen also mit."
+              }
+            },
+            {
+              "id": "shape",
+              "correct": true,
+              "text": {
+                "en": "Is the growth smooth, or does it come in launches and peaks?",
+                "de": "Ist das Wachstum gleichmäßig, oder kommt es in Launches und Spitzen?"
+              },
+              "why": {
+                "en": "Smooth growth allows staged purchases. A launch day needs headroom in advance.",
+                "de": "Gleichmäßiges Wachstum erlaubt gestufte Käufe. Ein Launch-Tag braucht vorab Reserve."
+              }
+            },
+            {
+              "id": "opt",
+              "correct": true,
+              "text": {
+                "en": "Can the cost per request go down, for example with caching or pre-aggregation?",
+                "de": "Kann der Aufwand pro Anfrage sinken, etwa durch Caching oder Voraggregation?"
+              },
+              "why": {
+                "en": "Cutting the work is often cheaper than buying hardware for it.",
+                "de": "Die Arbeit zu senken ist oft billiger, als Hardware dafür zu kaufen."
+              }
+            },
+            {
+              "id": "brand",
+              "correct": false,
+              "text": {
+                "en": "Which cloud provider logo looks best in the slides?",
+                "de": "Welches Cloud-Anbieter-Logo sieht in den Folien am besten aus?"
+              },
+              "why": {
+                "en": "Irrelevant.",
+                "de": "Irrelevant."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Should we rewrite the service in another language first?",
+                "de": "Sollen wir den Service zuerst in einer anderen Sprache neu schreiben?"
+              },
+              "why": {
+                "en": "A rewrite is not a capacity plan.",
+                "de": "Ein Rewrite ist kein Kapazitätsplan."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "With today's fleet and a target of 70 percent at peak, which resource saturates first, and at what multiple of today's traffic?",
+        "de": "Mit der heutigen Flotte und einem Ziel von 70 Prozent in der Spitze: Welche Ressource saturiert zuerst, und bei welchem Vielfachen des heutigen Verkehrs?"
+      },
+      "choices": [
+        {
+          "id": "dbcpu",
+          "valid": true,
+          "title": {
+            "en": "Database CPU, at 1.4 times today's traffic.",
+            "de": "Datenbank-CPU, beim 1,4-Fachen des heutigen Verkehrs."
+          },
+          "body": {
+            "en": "limit / current:\nDB CPU 70 / 50 = 1.4\napp CPU 70 / 35 = 2.0\nnetwork 87.5 / 40 = 2.19\ndisk reads 2.8 / 1.2 = 2.33",
+            "de": "Grenze / heute:\nDB-CPU 70 / 50 = 1,4\nApp-CPU 70 / 35 = 2,0\nNetzwerk 87,5 / 40 = 2,19\nPlattenlesen 2,8 / 1,2 = 2,33"
+          },
+          "explanation": {
+            "en": "Correct. The database CPU is the tightest resource, and the app, network and disks have between 2.0 and 2.33 times. At a constant monthly growth the 1.4 times arrive after 180 x log10(1.4) = about 26 days, and a node takes 28 days to deliver.",
+            "de": "Stimmt. Die Datenbank-CPU ist die engste Ressource, App, Netzwerk und Platten haben zwischen dem 2,0- und 2,33-Fachen. Bei konstantem monatlichem Wachstum ist das 1,4-Fache nach 180 x log10(1,4) = etwa 26 Tagen erreicht, und ein Knoten braucht 28 Tage Lieferzeit."
+          }
+        },
+        {
+          "id": "app",
+          "valid": false,
+          "title": {
+            "en": "App CPU, at 2.0 times today's traffic.",
+            "de": "App-CPU, beim 2,0-Fachen des heutigen Verkehrs."
+          },
+          "body": {
+            "en": "This is the second resource.",
+            "de": "Das ist die zweite Ressource."
+          },
+          "explanation": {
+            "en": "The database is already at 50 percent while the app is at 35 percent.",
+            "de": "Die Datenbank steht schon bei 50 Prozent, die App bei 35."
+          }
+        },
+        {
+          "id": "net",
+          "valid": false,
+          "title": {
+            "en": "Network, at 2.19 times.",
+            "de": "Netzwerk, beim 2,19-Fachen."
+          },
+          "body": {
+            "en": "This looks only at the link.",
+            "de": "Das betrachtet nur die Leitung."
+          },
+          "explanation": {
+            "en": "The link has 125 MB/s against 40 in use, which is generous.",
+            "de": "Die Leitung hat 125 MB/s bei 40 in Benutzung, das ist großzügig."
+          }
+        },
+        {
+          "id": "conn",
+          "valid": false,
+          "title": {
+            "en": "Connections, at 2.5 times, because 1,000 / 400.",
+            "de": "Verbindungen, beim 2,5-Fachen, weil 1.000 / 400."
+          },
+          "body": {
+            "en": "Connections do not grow with traffic on a fixed fleet.",
+            "de": "Verbindungen wachsen auf einer festen Flotte nicht mit dem Verkehr."
+          },
+          "explanation": {
+            "en": "They become the limit when you add instances, which is a side effect of scaling out the app.",
+            "de": "Sie werden zur Grenze, wenn du Instanzen hinzufügst, ein Nebeneffekt des Ausbaus der App."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which plan do you propose?",
+        "de": "Welchen Plan schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "staged",
+          "valid": true,
+          "title": {
+            "en": "Scale in monthly steps along the growth curve, ordering database nodes 28 days ahead.",
+            "de": "In monatlichen Schritten entlang der Wachstumskurve skalieren und Datenbankknoten 28 Tage vorab bestellen."
+          },
+          "body": {
+            "en": "month 6: 40 app instances + 43 DB nodes\nconnection pool per instance: 20\norder each step 28 days early",
+            "de": "Monat 6: 40 App-Instanzen + 43 DB-Knoten\nVerbindungspool pro Instanz: 20\njeden Schritt 28 Tage vorher bestellen"
+          },
+          "explanation": {
+            "en": "Valid. It pays for capacity when it is needed, and it relies on the forecast and on delivery time.",
+            "de": "Gültig. Es zahlt Kapazität erst, wenn sie gebraucht wird, und verlässt sich auf Prognose und Lieferzeit."
+          },
+          "diagram": {
+            "title": {
+              "en": "Staged growth",
+              "de": "Gestaffeltes Wachstum"
+            },
+            "layers": [
+              [
+                "users"
+              ],
+              [
+                "app"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "users",
+                "label": {
+                  "en": "Traffic",
+                  "de": "Traffic"
+                },
+                "note": {
+                  "en": "10× in 180 days",
+                  "de": "10× in 180 Tagen"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "app",
+                "label": {
+                  "en": "App instances",
+                  "de": "App-Instanzen"
+                },
+                "note": {
+                  "en": "40 by month 6",
+                  "de": "40 bis Monat 6"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "DB nodes",
+                  "de": "DB-Nodes"
+                },
+                "note": {
+                  "en": "43 by month 6, ordered 28 days early",
+                  "de": "43 bis Monat 6, 28 Tage vorab bestellt"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "users",
+                "to": "app"
+              },
+              {
+                "from": "app",
+                "to": "db",
+                "label": {
+                  "en": "20 connections per instance",
+                  "de": "20 Verbindungen pro Instanz"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "optimize",
+          "valid": true,
+          "title": {
+            "en": "Cut the database work by 40 percent with caching and pre-aggregation first, then scale in steps.",
+            "de": "Zuerst die Datenbankarbeit mit Caching und Voraggregation um 40 Prozent senken, dann in Schritten skalieren."
+          },
+          "body": {
+            "en": "DB work x 0.6 gives 26 nodes at month 6 instead of 43\nneeds engineering time before month 1 ends",
+            "de": "DB-Arbeit x 0,6 ergibt 26 Knoten in Monat 6 statt 43\nbraucht Entwicklungszeit vor Ende von Monat 1"
+          },
+          "explanation": {
+            "en": "Valid when the work can really be reduced. It saves hardware for months but costs engineering time and has its own risk.",
+            "de": "Gültig, wenn sich die Arbeit wirklich senken lässt. Es spart monatelang Hardware, kostet aber Entwicklungszeit und hat ein eigenes Risiko."
+          },
+          "diagram": {
+            "title": {
+              "en": "Cut database work first",
+              "de": "Datenbank-Arbeit zuerst senken"
+            },
+            "layers": [
+              [
+                "users"
+              ],
+              [
+                "app"
+              ],
+              [
+                "cache",
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "users",
+                "label": {
+                  "en": "Traffic",
+                  "de": "Traffic"
+                },
+                "note": {
+                  "en": "10× in 180 days",
+                  "de": "10× in 180 Tagen"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "app",
+                "label": {
+                  "en": "App instances",
+                  "de": "App-Instanzen"
+                },
+                "note": {
+                  "en": "scaled in steps",
+                  "de": "in Stufen skaliert"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Cache, pre-aggregation",
+                  "de": "Cache, Voraggregation"
+                },
+                "note": {
+                  "en": "takes 40 percent of the work",
+                  "de": "nimmt 40 Prozent der Arbeit ab"
+                },
+                "kind": "cache"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "DB nodes",
+                  "de": "DB-Nodes"
+                },
+                "note": {
+                  "en": "26 by month 6 instead of 43",
+                  "de": "26 bis Monat 6 statt 43"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "users",
+                "to": "app"
+              },
+              {
+                "from": "app",
+                "to": "cache",
+                "label": {
+                  "en": "hot reads",
+                  "de": "heiße Reads"
+                }
+              },
+              {
+                "from": "app",
+                "to": "db",
+                "label": {
+                  "en": "remaining queries",
+                  "de": "restliche Queries"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "upfront",
+          "valid": true,
+          "title": {
+            "en": "Provision for the full 10 times on day 1.",
+            "de": "Gleich am ersten Tag für das volle Zehnfache bereitstellen."
+          },
+          "body": {
+            "en": "43 DB nodes + 40 app instances now",
+            "de": "43 DB-Knoten + 40 App-Instanzen sofort"
+          },
+          "explanation": {
+            "en": "Valid when a miss is very expensive, for example before a launch. It is the safest and the most costly option.",
+            "de": "Gültig, wenn ein Verfehlen sehr teuer ist, etwa vor einem Launch. Es ist die sicherste und teuerste Option."
+          },
+          "diagram": {
+            "title": {
+              "en": "Everything on day 1",
+              "de": "Alles an Tag 1"
+            },
+            "layers": [
+              [
+                "users"
+              ],
+              [
+                "app"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "users",
+                "label": {
+                  "en": "Traffic",
+                  "de": "Traffic"
+                },
+                "note": {
+                  "en": "10× in 180 days",
+                  "de": "10× in 180 Tagen"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "app",
+                "label": {
+                  "en": "App instances",
+                  "de": "App-Instanzen"
+                },
+                "note": {
+                  "en": "40 now",
+                  "de": "40 sofort"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "DB nodes",
+                  "de": "DB-Nodes"
+                },
+                "note": {
+                  "en": "43 now",
+                  "de": "43 sofort"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "users",
+                "to": "app"
+              },
+              {
+                "from": "app",
+                "to": "db",
+                "label": {
+                  "en": "20 connections per instance",
+                  "de": "20 Verbindungen pro Instanz"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "reactive",
+          "valid": false,
+          "title": {
+            "en": "Add capacity when alerts fire.",
+            "de": "Kapazität hinzufügen, wenn Alarme auslösen."
+          },
+          "body": {
+            "en": "if dbCPU > 80% { orderNode() }",
+            "de": "if dbCPU > 80% { orderNode() }"
+          },
+          "explanation": {
+            "en": "An order takes 28 days, and the 70 percent mark arrives in about 26. The alert fires, and the cluster is saturated before the first new node serves a request.",
+            "de": "Eine Bestellung dauert 28 Tage, und die 70-Prozent-Marke kommt in etwa 26. Der Alarm löst aus, und der Cluster ist saturiert, bevor der erste neue Knoten eine Anfrage bedient."
+          },
+          "diagram": {
+            "title": {
+              "en": "Add capacity on alert",
+              "de": "Kapazität bei Alarm"
+            },
+            "layers": [
+              [
+                "users"
+              ],
+              [
+                "app"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "users",
+                "label": {
+                  "en": "Traffic",
+                  "de": "Traffic"
+                },
+                "note": {
+                  "en": "10× in 180 days",
+                  "de": "10× in 180 Tagen"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "app",
+                "label": {
+                  "en": "App instances",
+                  "de": "App-Instanzen"
+                },
+                "note": {
+                  "en": "added when alerts fire",
+                  "de": "bei Alarm ergänzt"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "DB nodes",
+                  "de": "DB-Nodes"
+                },
+                "note": {
+                  "en": "saturated before a node arrives",
+                  "de": "überlastet, bevor ein Node ankommt"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "users",
+                "to": "app"
+              },
+              {
+                "from": "app",
+                "to": "db",
+                "label": {
+                  "en": "alert at 80% CPU",
+                  "de": "Alarm bei 80% CPU"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the plan you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Plan zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "staged": [
+          {
+            "id": "staged",
+            "options": [
+              {
+                "id": "nodes",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "At 10 times, the database needs 6 x 0.5 x 10 / 0.7 = 43 nodes and the app 8 x 0.35 x 10 / 0.7 = 40 instances.",
+                  "de": "Beim Zehnfachen braucht die Datenbank 6 x 0,5 x 10 / 0,7 = 43 Knoten und die App 8 x 0,35 x 10 / 0,7 = 40 Instanzen."
+                },
+                "why": {
+                  "en": "Both round up, so check the exact value for each month.",
+                  "de": "Beide runden auf, prüfe also den genauen Wert für jeden Monat."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Over the 6 months, the extra database nodes sum to 88 node-months, EUR 88,000, against EUR 222,000 for 37 extra nodes from day 1.",
+                  "de": "Über die 6 Monate summieren sich die zusätzlichen Datenbankknoten auf 88 Knotenmonate, 88.000 EUR, gegen 222.000 EUR für 37 zusätzliche Knoten ab Tag 1."
+                },
+                "why": {
+                  "en": "That saves EUR 134,000, in exchange for the risk of a wrong forecast.",
+                  "de": "Das spart 134.000 EUR, im Tausch gegen das Risiko einer falschen Prognose."
+                }
+              },
+              {
+                "id": "conn",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "40 instances with 50 connections each need 2,000 connections against a limit of 1,000. The pool must shrink to 20 per instance (800 connections), or a connection pooler must sit in front.",
+                  "de": "40 Instanzen mit je 50 Verbindungen brauchen 2.000 Verbindungen bei einem Limit von 1.000. Der Pool muss auf 20 pro Instanz schrumpfen (800 Verbindungen), oder ein Connection-Pooler muss davor."
+                },
+                "why": {
+                  "en": "The connection limit is a cliff, not a slope.",
+                  "de": "Das Verbindungslimit ist eine Klippe, keine Schräge."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A correct forecast removes the risk of saturation.",
+                  "de": "Eine richtige Prognose beseitigt das Risiko einer Saturierung."
+                },
+                "why": {
+                  "en": "Delivery delays, a launch peak or non-linear scaling can still saturate the cluster, so keep headroom and re-forecast.",
+                  "de": "Lieferverzug, eine Launch-Spitze oder nicht lineare Skalierung können den Cluster trotzdem saturieren, halte also Reserve und prognostiziere neu."
+                }
+              },
+              {
+                "id": "lead",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Orders must be placed 28 days ahead, and the forecast has to be right a month early, while the growth rate is only an estimate.",
+                  "de": "Bestellungen müssen 28 Tage vorab erfolgen, und die Prognose muss einen Monat früher stimmen, während die Wachstumsrate nur eine Schätzung ist."
+                },
+                "why": {
+                  "en": "Re-forecast every month, and keep one spare node ordered.",
+                  "de": "Prognostiziere jeden Monat neu, und halte einen Ersatzknoten bestellt."
+                }
+              }
+            ]
+          }
+        ],
+        "optimize": [
+          {
+            "id": "optimize",
+            "options": [
+              {
+                "id": "saves",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A 40 percent cut brings the need from 43 to 26 database nodes, which is 17 nodes or EUR 17,000 per month at month 6.",
+                  "de": "Eine Senkung um 40 Prozent bringt den Bedarf von 43 auf 26 Datenbankknoten, das sind 17 Knoten oder 17.000 EUR pro Monat in Monat 6."
+                },
+                "why": {
+                  "en": "The saving recurs every month.",
+                  "de": "Die Ersparnis wiederholt sich jeden Monat."
+                }
+              },
+              {
+                "id": "time",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The work must be done before the first month ends, since the 1.4 times mark arrives after 26 days. Until then, you still order nodes.",
+                  "de": "Die Arbeit muss vor Ende des ersten Monats fertig sein, denn die 1,4-Fach-Marke kommt nach 26 Tagen. Bis dahin bestellst du trotzdem Knoten."
+                },
+                "why": {
+                  "en": "Order the next nodes now and cancel them if the optimisation lands.",
+                  "de": "Bestelle die nächsten Knoten jetzt und storniere sie, wenn die Optimierung eintrifft."
+                }
+              },
+              {
+                "id": "risk",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The 40 percent is a hypothesis. Caches add invalidation bugs and memory use, and the saving may be 20 percent.",
+                  "de": "Die 40 Prozent sind eine Hypothese. Caches bringen Invalidierungsfehler und Speicherbedarf, und die Ersparnis kann 20 Prozent sein."
+                },
+                "why": {
+                  "en": "Measure the effect in the load test before relying on it.",
+                  "de": "Miss den Effekt im Lasttest, bevor du dich darauf verlässt."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It removes the need to scale at all.",
+                  "de": "Es beseitigt die Notwendigkeit zu skalieren völlig."
+                },
+                "why": {
+                  "en": "26 nodes are still more than the 6 you have.",
+                  "de": "26 Knoten sind immer noch mehr als die 6, die du hast."
+                }
+              }
+            ]
+          }
+        ],
+        "upfront": [
+          {
+            "id": "upfront",
+            "options": [
+              {
+                "id": "safe",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No forecast error can saturate the cluster, and there is no purchase pressure for 6 months.",
+                  "de": "Kein Prognosefehler kann den Cluster saturieren, und es gibt 6 Monate keinen Beschaffungsdruck."
+                },
+                "why": {
+                  "en": "This is the lowest-risk option.",
+                  "de": "Das ist die Option mit dem geringsten Risiko."
+                }
+              },
+              {
+                "id": "waste",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "You pay 37 extra nodes for months while the traffic is still low, EUR 222,000 over 6 months, 2.5 times the staged EUR 88,000.",
+                  "de": "Du zahlst monatelang 37 zusätzliche Knoten, während der Verkehr noch niedrig ist, 222.000 EUR über 6 Monate, das 2,5-Fache der gestuften 88.000 EUR."
+                },
+                "why": {
+                  "en": "The idle capacity also hides inefficiencies that surface later.",
+                  "de": "Die ungenutzte Kapazität verbirgt auch Ineffizienzen, die später auftauchen."
+                }
+              },
+              {
+                "id": "wrong",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is safe even if the growth is 15 times.",
+                  "de": "Es ist auch sicher, wenn das Wachstum das 15-Fache beträgt."
+                },
+                "why": {
+                  "en": "It covers exactly 10 times at 70 percent. Beyond that the same problem returns.",
+                  "de": "Es deckt genau das Zehnfache bei 70 Prozent ab. Darüber kehrt dasselbe Problem zurück."
+                }
+              }
+            ]
+          }
+        ],
+        "reactive": [
+          {
+            "id": "reactive",
+            "options": [
+              {
+                "id": "cheap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "You never pay for capacity you do not use yet.",
+                  "de": "Du zahlst nie für Kapazität, die du noch nicht nutzt."
+                },
+                "why": {
+                  "en": "That holds only when delivery is instant.",
+                  "de": "Das gilt nur bei sofortiger Lieferung."
+                }
+              },
+              {
+                "id": "late",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The 70 percent mark comes after about 26 days and a node needs 28, so the cluster saturates before help arrives.",
+                  "de": "Die 70-Prozent-Marke kommt nach etwa 26 Tagen, und ein Knoten braucht 28, der Cluster saturiert also, bevor Hilfe eintrifft."
+                },
+                "why": {
+                  "en": "Latency rises sharply above 80 percent CPU and queries start to time out.",
+                  "de": "Die Latenz steigt über 80 Prozent CPU stark an, und Abfragen laufen in Timeouts."
+                }
+              },
+              {
+                "id": "auto",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Autoscaling solves it for the database as well.",
+                  "de": "Autoscaling löst es auch für die Datenbank."
+                },
+                "why": {
+                  "en": "A database node must load and rebalance data, which takes far longer than starting a stateless instance.",
+                  "de": "Ein Datenbankknoten muss Daten laden und rebalancieren, was viel länger dauert, als eine zustandslose Instanz zu starten."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which risks must the plan and the load test cover? Select all that apply.",
+        "de": "Welche Risiken müssen Plan und Lasttest abdecken? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "knee",
+              "correct": true,
+              "text": {
+                "en": "A resource scales worse than linear, for example lock contention or a hot partition.",
+                "de": "Eine Ressource skaliert schlechter als linear, etwa durch Lock-Konkurrenz oder eine heiße Partition."
+              },
+              "why": {
+                "en": "Test at 2, 4 and 8 times the load and look for the knee, instead of extrapolating from 1 times.",
+                "de": "Teste bei 2-, 4- und 8-facher Last und suche das Knie, statt aus dem 1-Fachen hochzurechnen."
+              }
+            },
+            {
+              "id": "dataset",
+              "correct": true,
+              "text": {
+                "en": "The test data is small and fits in memory, so the test looks better than reality.",
+                "de": "Die Testdaten sind klein und passen in den Speicher, der Test sieht also besser aus als die Realität."
+              },
+              "why": {
+                "en": "Use production-sized data, at the size expected in 6 months.",
+                "de": "Nutze Daten in Produktionsgröße, so groß, wie sie in 6 Monaten erwartet wird."
+              }
+            },
+            {
+              "id": "open",
+              "correct": true,
+              "text": {
+                "en": "The load generator waits for responses and hides overload (coordinated omission).",
+                "de": "Der Lastgenerator wartet auf Antworten und verbirgt Überlast (Coordinated Omission)."
+              },
+              "why": {
+                "en": "Send requests at a fixed rate, independent of response times, and record latency from the intended send time.",
+                "de": "Sende Anfragen mit fester Rate, unabhängig von Antwortzeiten, und messe die Latenz ab dem beabsichtigten Sendezeitpunkt."
+              }
+            },
+            {
+              "id": "dep",
+              "correct": true,
+              "text": {
+                "en": "A dependency, such as auth or a queue, saturates before the database.",
+                "de": "Eine Abhängigkeit, etwa Auth oder eine Queue, saturiert vor der Datenbank."
+              },
+              "why": {
+                "en": "Include every service on the request path in the plan.",
+                "de": "Nimm jeden Service auf dem Anfragepfad in den Plan auf."
+              }
+            },
+            {
+              "id": "retry",
+              "correct": true,
+              "text": {
+                "en": "Retries multiply the load at the point of saturation.",
+                "de": "Wiederholungen vervielfachen die Last am Sättigungspunkt."
+              },
+              "why": {
+                "en": "Cap retries with a budget, for example 10 percent of requests, and shed load before the cluster collapses.",
+                "de": "Begrenze Wiederholungen mit einem Budget, etwa 10 Prozent der Anfragen, und verwirf Last, bevor der Cluster kollabiert."
+              }
+            },
+            {
+              "id": "avg",
+              "correct": false,
+              "text": {
+                "en": "The average CPU over a day is the right input for the plan.",
+                "de": "Die durchschnittliche CPU über einen Tag ist die richtige Eingabe für den Plan."
+              },
+              "why": {
+                "en": "The peak sets the capacity. An average hides the hour that matters.",
+                "de": "Die Spitze bestimmt die Kapazität. Ein Durchschnitt verbirgt die Stunde, auf die es ankommt."
+              }
+            },
+            {
+              "id": "cloud",
+              "correct": false,
+              "text": {
+                "en": "In the cloud capacity is unlimited, so planning is unnecessary.",
+                "de": "In der Cloud ist Kapazität unbegrenzt, Planung ist also unnötig."
+              },
+              "why": {
+                "en": "Quotas, delivery times, connection limits and cost remain limits.",
+                "de": "Kontingente, Lieferzeiten, Verbindungslimits und Kosten bleiben Grenzen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "Today the database CPU is the tightest resource: with a target of 70 percent it saturates at 70 / 50 = 1.4 times the traffic, while the app CPU has 2.0, the network 2.19 and the disk reads 2.33 times. At a constant growth of 10 times in 180 days, 1.4 times arrive after about 26 days, and a node takes 28 days to deliver, so I order nodes now. At 10 times I need 6 x 0.5 x 10 / 0.7 = 43 database nodes and 8 x 0.35 x 10 / 0.7 = 40 app instances. The connection limit is a cliff: 40 instances with 50 connections need 2,000 against 1,000, so the pool shrinks to 20 per instance, or a pooler goes in front. Staged growth costs 88 node-months, EUR 88,000, in extra database nodes, against EUR 222,000 for provisioning 10 times on day 1. I would try a 40 percent cut of the database work first, which brings the need to 26 nodes, but I treat that as a hypothesis that the load test must confirm. The load test runs on production-sized data, with an open-loop generator at 2, 4 and 8 times the load to find the knee, covers every dependency, and limits retries with a budget.",
+        "de": "Heute ist die Datenbank-CPU die engste Ressource: Bei einem Ziel von 70 Prozent saturiert sie bei 70 / 50 = dem 1,4-Fachen des Verkehrs, während die App-CPU das 2,0-Fache hat, das Netzwerk das 2,19-Fache und das Plattenlesen das 2,33-Fache. Bei konstantem Wachstum auf das Zehnfache in 180 Tagen ist das 1,4-Fache nach etwa 26 Tagen erreicht, und ein Knoten braucht 28 Tage Lieferzeit, also bestelle ich jetzt Knoten. Beim Zehnfachen brauche ich 6 x 0,5 x 10 / 0,7 = 43 Datenbankknoten und 8 x 0,35 x 10 / 0,7 = 40 App-Instanzen. Das Verbindungslimit ist eine Klippe: 40 Instanzen mit je 50 Verbindungen brauchen 2.000 bei 1.000, also schrumpft der Pool auf 20 pro Instanz, oder ein Pooler kommt davor. Gestuftes Wachstum kostet 88 Knotenmonate, 88.000 EUR, an zusätzlichen Datenbankknoten, gegen 222.000 EUR für das Bereitstellen des Zehnfachen am ersten Tag. Ich würde zuerst eine Senkung der Datenbankarbeit um 40 Prozent versuchen, die den Bedarf auf 26 Knoten bringt, behandle das aber als Hypothese, die der Lasttest bestätigen muss. Der Lasttest läuft auf Daten in Produktionsgröße, mit einem Open-Loop-Generator bei 2-, 4- und 8-facher Last, um das Knie zu finden, deckt jede Abhängigkeit ab und begrenzt Wiederholungen mit einem Budget."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: order ahead",
+          "de": "Referenz: vorab bestellen"
+        },
+        "layers": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "label": {
+              "en": "Traffic",
+              "de": "Traffic"
+            },
+            "note": {
+              "en": "10× in 180 days",
+              "de": "10× in 180 Tagen"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "app",
+            "label": {
+              "en": "App instances",
+              "de": "App-Instanzen"
+            },
+            "note": {
+              "en": "40 at 10× load",
+              "de": "40 bei 10× Last"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "DB nodes",
+              "de": "DB-Nodes"
+            },
+            "note": {
+              "en": "43 at 10×, order 28 days early",
+              "de": "43 bei 10×, 28 Tage vorab"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db",
+            "label": {
+              "en": "pool shrinks to 20 each",
+              "de": "Pool schrumpft auf je 20"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

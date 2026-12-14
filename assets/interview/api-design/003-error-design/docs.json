@@ -1,0 +1,20 @@
+{
+  "As": {
+    "title": "errors.As",
+    "signature": "func As(err error, target any) bool",
+    "text": "As finds the first error in err's tree that matches target, and if one is found, sets target to that error value and returns true. Otherwise, it returns false.\n\nFor most uses, prefer AsType. As is equivalent to AsType but sets its target argument rather than returning the matching error and doesn't require its target argument to implement error.",
+    "url": "https://pkg.go.dev/errors#As"
+  },
+  "Errorf": {
+    "title": "fmt.Errorf",
+    "signature": "func Errorf(format string, a ...any) (err error)",
+    "text": "Errorf formats according to a format specifier and returns the string as a value that satisfies error.\n\nIf the format specifier includes a %w verb with an error operand, the returned error will implement an Unwrap method returning the operand. If there is more than one %w verb, the returned error will implement an Unwrap method returning a []error containing all the %w operands in the order they appear in the arguments. It is invalid to supply the %w verb with an operand that does not implement the error interface. The %w verb is otherwise a synonym for %v.",
+    "url": "https://pkg.go.dev/fmt#Errorf"
+  },
+  "Is": {
+    "title": "errors.Is",
+    "signature": "func Is(err, target error) bool",
+    "text": "Is reports whether any error in err's tree matches target. The target must be comparable.\n\nThe tree consists of err itself, followed by the errors obtained by repeatedly calling its Unwrap() error or Unwrap() []error method. When err wraps multiple errors, Is examines err followed by a depth-first traversal of its children.",
+    "url": "https://pkg.go.dev/errors#Is"
+  }
+}

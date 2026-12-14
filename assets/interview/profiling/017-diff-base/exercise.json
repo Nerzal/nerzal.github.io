@@ -1,0 +1,234 @@
+{
+  "id": "diff-base",
+  "track": "profiling",
+  "order": 17,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you compare two profiles with go tool pprof -diff_base?",
+    "de": "Wie vergleichst du zwei Profile mit go tool pprof -diff_base?"
+  },
+  "description": {
+    "en": "Go interview exercise: compare two heap profiles of the same function before and after a fix with go tool pprof -diff_base, read negative and positive values and state what the diff proves.",
+    "de": "Go-Interviewübung: zwei Heap-Profile derselben Funktion vor und nach einem Fix mit go tool pprof -diff_base vergleichen, negative und positive Werte lesen und sagen, was der Diff belegt."
+  },
+  "intro": {
+    "en": "You fixed a report builder and want to show what changed. You recorded a heap profile before and after the fix and ran pprof with -diff_base.",
+    "de": "Du hast einen Report-Builder korrigiert und willst zeigen, was sich geändert hat. Du hast vor und nach dem Fix ein Heap-Profil aufgenommen und pprof mit -diff_base ausgeführt."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "rows",
+      "title": {
+        "en": "Read the diff",
+        "de": "Den Diff lesen"
+      },
+      "prompt": {
+        "en": "This is go tool pprof -top -diff_base=before.pprof after.pprof for alloc_space. Mark the row with the largest change, and then the one row whose value went up.",
+        "de": "Das ist go tool pprof -top -diff_base=before.pprof after.pprof für alloc_space. Markiere die Zeile mit der größten Änderung und danach die eine Zeile, deren Wert gestiegen ist."
+      },
+      "file": "diff-space.txt",
+      "findings": [
+        {
+          "id": "biggest",
+          "line": 8,
+          "acceptedLines": [
+            8
+          ],
+          "note": {
+            "en": "problem.Report: flat -29446.27kB, 99.07% of the old profile. The fixed version allocates about 29.4 MB less in this function.",
+            "de": "problem.Report: flat -29446,27 kB, 99,07 % des alten Profils. Die korrigierte Version allokiert in dieser Funktion rund 29,4 MB weniger."
+          }
+        },
+        {
+          "id": "up",
+          "line": 9,
+          "acceptedLines": [
+            9
+          ],
+          "note": {
+            "en": "internal/bytealg.MakeNoZero went up by 32kB. That is the new report.Grow(len(names) * 16) call: 2000 records times 16 bytes.",
+            "de": "internal/bytealg.MakeNoZero ist um 32 kB gestiegen. Das ist der neue Aufruf report.Grow(len(names) * 16): 2000 Datensätze mal 16 Byte."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "reading",
+      "title": {
+        "en": "Signs and percentages",
+        "de": "Vorzeichen und Prozente"
+      },
+      "prompt": {
+        "en": "Which statements about -diff_base are true?",
+        "de": "Welche Aussagen zu -diff_base stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "go tool pprof -top, alloc_space",
+            "de": "go tool pprof -top, alloc_space"
+          },
+          "columns": [
+            "function",
+            "before flat",
+            "diff flat"
+          ],
+          "rows": [
+            [
+              "problem.Report",
+              "29491.18kB",
+              "-29446.27kB"
+            ],
+            [
+              "internal/bytealg.MakeNoZero",
+              "not listed",
+              "+32kB"
+            ],
+            [
+              "fmt.Sprintf",
+              "31.25kB",
+              "-31.25kB"
+            ]
+          ],
+          "source": {
+            "en": "go test -memprofilerate=1 -memprofile for the version before and after the fix (-tags fixed), then pprof -diff_base=before.pprof after.pprof, Go 1.27.4.",
+            "de": "go test -memprofilerate=1 -memprofile für die Version vor und nach dem Fix (-tags fixed), dann pprof -diff_base=before.pprof after.pprof, Go 1.27.4."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "reading",
+          "options": [
+            {
+              "id": "negative",
+              "correct": true,
+              "text": {
+                "en": "A negative value means the profile you pass as main argument (after.pprof) has less of that cost than the base. A positive value means more.",
+                "de": "Ein negativer Wert heißt, dass das Profil, das du als Hauptargument übergibst (after.pprof), weniger von diesem Aufwand hat als die Basis. Ein positiver Wert heißt mehr."
+              },
+              "why": {
+                "en": "Nearly every row is negative here because the fix removed a per-line string. MakeNoZero is positive because the pre-sized builder allocates once.",
+                "de": "Fast jede Zeile ist hier negativ, weil der Fix einen String pro Zeile entfernt hat. MakeNoZero ist positiv, weil der vorab dimensionierte Builder einmal allokiert."
+              }
+            },
+            {
+              "id": "percent",
+              "correct": true,
+              "text": {
+                "en": "With -diff_base the percentages use the old profile as denominator: -29474.84kB is 99.17% of the old total of 29721.87kB. With -base the denominator is a different number (29.25MB), so the percentages are not a share of the old profile.",
+                "de": "Mit -diff_base ist das alte Profil der Nenner der Prozente: -29474,84 kB sind 99,17 % der alten Summe von 29721,87 kB. Mit -base ist der Nenner eine andere Zahl (29,25 MB), die Prozente sind dann kein Anteil am alten Profil."
+              },
+              "why": {
+                "en": "The old total is the total of before-space.txt, 29721.87kB. That makes the percentages read as 'saved this share of what we allocated before'.",
+                "de": "Die alte Summe ist die Summe aus before-space.txt, 29721,87 kB. So lesen sich die Prozente als 'diesen Anteil von dem gespart, was vorher allokiert wurde'."
+              }
+            },
+            {
+              "id": "objects",
+              "correct": true,
+              "text": {
+                "en": "The same diff for alloc_objects shows fmt.Sprintf at -2000 flat, one string per record, and problem.Report at -2030.",
+                "de": "Derselbe Diff für alloc_objects zeigt fmt.Sprintf mit -2000 flat, ein String pro Datensatz, und problem.Report mit -2030."
+              },
+              "why": {
+                "en": "Both profiles ran 2000 records through Report. 2000 fewer Sprintf strings is exactly the per-line allocation that the fix removed.",
+                "de": "Beide Profile ließen 2000 Datensätze durch Report laufen. 2000 weniger Sprintf-Strings sind genau die Allokation pro Zeile, die der Fix entfernt hat."
+              }
+            },
+            {
+              "id": "speed",
+              "correct": false,
+              "text": {
+                "en": "-99.17% in alloc_space means the code is 99% faster.",
+                "de": "-99,17 % in alloc_space heißt, der Code ist zu 99 % schneller."
+              },
+              "why": {
+                "en": "The profile measures allocated bytes. Less allocation usually helps, but speed needs a benchmark: compare with benchstat.",
+                "de": "Das Profil misst allokierte Bytes. Weniger Allokation hilft meist, für Geschwindigkeit braucht es aber einen Benchmark: Vergleiche mit benchstat."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "quote",
+      "title": {
+        "en": "What do you tell the reviewer?",
+        "de": "Was sagst du dem Reviewer?"
+      },
+      "prompt": {
+        "en": "The reviewer asks what the change saves. Which sentence is backed by this diff?",
+        "de": "Der Reviewer fragt, was die Änderung spart. Welcher Satz ist durch diesen Diff gedeckt?"
+      },
+      "choices": [
+        {
+          "id": "bytes",
+          "valid": true,
+          "title": {
+            "en": "Allocated bytes in Report drop by about 29.4 MB for 2000 records",
+            "de": "Allokierte Bytes in Report sinken um etwa 29,4 MB bei 2000 Datensätzen"
+          },
+          "body": {
+            "en": "alloc_space flat -29446.27kB, alloc_objects -2030 flat, measured with -memprofilerate=1.",
+            "de": "alloc_space flat -29446,27 kB, alloc_objects -2030 flat, gemessen mit -memprofilerate=1."
+          },
+          "explanation": {
+            "en": "Right. It states what was measured, for which input and with which setting. Run a benchmark if you also want to claim a speed-up.",
+            "de": "Richtig. Der Satz nennt, was gemessen wurde, für welche Eingabe und mit welcher Einstellung. Willst du auch einen Geschwindigkeitsgewinn behaupten, lass einen Benchmark laufen."
+          }
+        },
+        {
+          "id": "faster",
+          "valid": false,
+          "title": {
+            "en": "The report function is 99% faster",
+            "de": "Die Report-Funktion ist 99 % schneller"
+          },
+          "body": {
+            "en": "Percent from the diff row.",
+            "de": "Prozentwert aus der Diff-Zeile."
+          },
+          "explanation": {
+            "en": "The 99.17% is a share of allocated bytes, not of time.",
+            "de": "Die 99,17 % sind ein Anteil allokierter Bytes, keiner Zeit."
+          }
+        },
+        {
+          "id": "nothing",
+          "valid": false,
+          "title": {
+            "en": "Nothing changed, because most rows show 0.1% or less",
+            "de": "Nichts hat sich geändert, weil die meisten Zeilen 0,1 % oder weniger zeigen"
+          },
+          "body": {
+            "en": "Read the small rows.",
+            "de": "Die kleinen Zeilen lesen."
+          },
+          "explanation": {
+            "en": "The small rows are noise around one big row. problem.Report alone is 99.07%.",
+            "de": "Die kleinen Zeilen sind Rauschen um eine große Zeile. problem.Report allein hat 99,07 %."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Compare profiles with a diff",
+        "de": "Profile mit einem Diff vergleichen"
+      },
+      "modelAnswer": {
+        "en": "Record the same workload before and after a change with the same settings, then run go tool pprof -top -diff_base=before.pprof after.pprof. Negative rows allocate less after the change, positive rows allocate more (here +32kB for the new Grow call). With -diff_base the percentages are relative to the old profile. Allocation diffs prove allocation savings, so quote them as such and measure speed separately.",
+        "de": "Nimm dieselbe Last vor und nach einer Änderung mit denselben Einstellungen auf und führe dann go tool pprof -top -diff_base=before.pprof after.pprof aus. Negative Zeilen allokieren nach der Änderung weniger, positive mehr (hier +32 kB für den neuen Grow-Aufruf). Mit -diff_base sind die Prozente relativ zum alten Profil. Allokations-Diffs belegen Allokationsersparnis, nenne sie auch so und miss die Geschwindigkeit getrennt."
+      }
+    }
+  ]
+}

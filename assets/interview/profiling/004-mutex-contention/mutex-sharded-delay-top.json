@@ -1,0 +1,51 @@
+[
+  {
+    "name": "sync.(*Mutex).Unlock",
+    "flat": "37.08 ms",
+    "flatPercent": "98.1%",
+    "cum": "37.08 ms",
+    "cumPercent": "98.1%"
+  },
+  {
+    "name": "runtime.unlock",
+    "flat": "0.73 ms",
+    "flatPercent": "1.9%",
+    "cum": "0.73 ms",
+    "cumPercent": "1.9%"
+  },
+  {
+    "name": "004-mutex-contention_test.hammer.func1",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "37.08 ms",
+    "cumPercent": "98.1%"
+  },
+  {
+    "name": "internal/sync.(*Mutex).Lock",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.00 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "internal/sync.(*Mutex).Unlock",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.00 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "internal/sync.(*Mutex).lockSlow",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.00 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "problem.(*ShardedCounters).Increment",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "37.08 ms",
+    "cumPercent": "98.1%"
+  }
+]

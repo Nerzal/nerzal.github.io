@@ -1,0 +1,564 @@
+{
+  "id": "injectable-clock",
+  "track": "api-design",
+  "order": 20,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you test retry logic that sleeps?",
+    "de": "Wie testest du Retry-Logik, die schläft?"
+  },
+  "description": {
+    "en": "Go interview exercise: make backoff and jitter testable by injecting sleep and jitter through options, or by testing unchanged code with testing/synctest, and weigh both against an exported global hook.",
+    "de": "Go-Interviewübung: Backoff und Jitter testbar machen, indem Sleep und Jitter per Option injiziert werden oder unveränderter Code mit testing/synctest getestet wird, und beides gegen einen exportierten globalen Hook abwägen."
+  },
+  "intro": {
+    "en": "A client retries a failing operation with exponential backoff and random jitter. A test for the failing path sleeps for real and asserts on a random duration.",
+    "de": "Ein Client wiederholt eine fehlschlagende Operation mit exponentiellem Backoff und zufälligem Jitter. Ein Test für den Fehlerpfad schläft echt und prüft eine zufällige Dauer."
+  },
+  "godoc": [
+    "testing/synctest.Test",
+    "time.Sleep"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes the retry path slow or unpredictable to test. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die den Retry-Pfad langsam oder unvorhersehbar zu testen macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "sleep",
+          "line": 22,
+          "acceptedLines": [
+            22
+          ],
+          "note": {
+            "en": "Finding 1: time.Sleep blocks the real clock. Three failures cost at least 700 ms, per call, per test.",
+            "de": "Fund 1: time.Sleep blockiert die echte Uhr. Drei Fehlschläge kosten mindestens 700 ms, pro Aufruf und pro Test."
+          }
+        },
+        {
+          "id": "random",
+          "line": 22,
+          "acceptedLines": [
+            22
+          ],
+          "note": {
+            "en": "Finding 2: The jitter is random, so a test cannot assert the exact delay and must settle for a range.",
+            "de": "Fund 2: Der Jitter ist zufällig, ein Test kann die genaue Verzögerung nicht prüfen und muss sich mit einem Bereich begnügen."
+          }
+        },
+        {
+          "id": "hidden",
+          "line": 14,
+          "acceptedLines": [
+            14
+          ],
+          "note": {
+            "en": "Finding 3: Time and randomness are hidden inputs of Do, so its signature gives no way to control them.",
+            "de": "Fund 3: Zeit und Zufall sind versteckte Eingaben von Do, seine Signatur bietet keinen Weg, sie zu steuern."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "sleep",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "slow",
+              "correct": true,
+              "text": {
+                "en": "The test suite pays the full backoff every time the failing path runs.",
+                "de": "Die Test-Suite zahlt jedes Mal den vollen Backoff, wenn der Fehlerpfad läuft."
+              },
+              "why": {
+                "en": "TestProblemSleepsForRealUnlessTimeIsFaked shows 700 ms or more of sleep for one failing call.",
+                "de": "TestProblemSleepsForRealUnlessTimeIsFaked zeigt 700 ms oder mehr Schlaf für einen fehlschlagenden Aufruf."
+              }
+            },
+            {
+              "id": "flaky",
+              "correct": true,
+              "text": {
+                "en": "Timing assertions on real sleeps fail on a loaded CI machine.",
+                "de": "Zeit-Assertions auf echten Sleeps scheitern auf einer ausgelasteten CI-Maschine."
+              },
+              "why": {
+                "en": "A test that asserts elapsed < 1s tests the machine.",
+                "de": "Ein Test mit elapsed < 1s testet die Maschine."
+              }
+            },
+            {
+              "id": "short",
+              "correct": false,
+              "text": {
+                "en": "Shortening the delays in the code for everyone is a fine way to speed up the tests.",
+                "de": "Die Verzögerungen im Code für alle zu verkürzen ist ein guter Weg, die Tests zu beschleunigen."
+              },
+              "why": {
+                "en": "That changes production behaviour to suit the tests.",
+                "de": "Das ändert das Produktionsverhalten, damit es zu den Tests passt."
+              }
+            }
+          ]
+        },
+        {
+          "id": "random",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "assert",
+              "correct": true,
+              "text": {
+                "en": "With random jitter a test can only check that the delay lies in [delay, 2*delay).",
+                "de": "Mit zufälligem Jitter kann ein Test nur prüfen, dass die Verzögerung in [delay, 2*delay) liegt."
+              },
+              "why": {
+                "en": "TestSynctestGivesOnlyARange asserts a range for that reason.",
+                "de": "TestSynctestGivesOnlyARange prüft deshalb einen Bereich."
+              }
+            },
+            {
+              "id": "seed",
+              "correct": false,
+              "text": {
+                "en": "math/rand/v2 has a global source that tests can seed, so the randomness is not a problem.",
+                "de": "math/rand/v2 hat eine globale Quelle, die Tests seeden können, die Zufälligkeit ist also kein Problem."
+              },
+              "why": {
+                "en": "The package-level functions of math/rand/v2 use a randomly seeded global source that cannot be seeded. You would need your own rand.Rand.",
+                "de": "Die Package-Funktionen von math/rand/v2 nutzen eine zufällig geseedete globale Quelle, die man nicht seeden kann. Man bräuchte ein eigenes rand.Rand."
+              }
+            },
+            {
+              "id": "inject",
+              "correct": true,
+              "text": {
+                "en": "Passing the jitter in as a function lets a test return a fixed value such as 0.",
+                "de": "Den Jitter als Funktion hineinzureichen lässt einen Test einen festen Wert wie 0 zurückgeben."
+              },
+              "why": {
+                "en": "The valid solution adds WithJitter for that.",
+                "de": "Die gültige Lösung ergänzt dafür WithJitter."
+              }
+            }
+          ]
+        },
+        {
+          "id": "hidden",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "inputs",
+              "correct": true,
+              "text": {
+                "en": "Hidden inputs such as the clock and the random source decide the result, so tests cannot control them.",
+                "de": "Versteckte Eingaben wie Uhr und Zufallsquelle bestimmen das Ergebnis, Tests können sie nicht steuern."
+              },
+              "why": {
+                "en": "Making them explicit, or isolating them as synctest does, are the two ways out.",
+                "de": "Sie explizit zu machen oder wie synctest zu isolieren sind die beiden Auswege."
+              }
+            },
+            {
+              "id": "users",
+              "correct": true,
+              "text": {
+                "en": "The same problem hits every user who tests code built on the client.",
+                "de": "Dasselbe Problem trifft jeden Nutzer, der Code auf Basis des Clients testet."
+              },
+              "why": {
+                "en": "A library that cannot be tested quickly gets mocked away, which hides integration bugs.",
+                "de": "Eine Library, die sich nicht schnell testen lässt, wird weggemockt, was Integrationsfehler versteckt."
+              }
+            },
+            {
+              "id": "fine",
+              "correct": false,
+              "text": {
+                "en": "Retry behaviour belongs in integration tests, so callers can wait.",
+                "de": "Retry-Verhalten gehört in Integrationstests, Aufrufer können also warten."
+              },
+              "why": {
+                "en": "Backoff arithmetic is exactly the kind of logic with off-by-one errors that deserves a fast unit test.",
+                "de": "Backoff-Arithmetik ist genau die Art Logik mit Off-by-one-Fehlern, die einen schnellen Unit-Test verdient."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Retry tests take over a second and sometimes fail on timing. How do you make them fast and reliable, without breaking db.New().Do(op)?",
+        "de": "Retry-Tests dauern über eine Sekunde und scheitern manchmal am Timing. Wie machst du sie schnell und zuverlässig, ohne db.New().Do(op) zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "clock",
+          "valid": true,
+          "title": {
+            "en": "Inject WithSleep and WithJitter through options",
+            "de": "WithSleep und WithJitter über Optionen injizieren"
+          },
+          "file": "solution_clock/client.go",
+          "explanation": {
+            "en": "New(options ...Option) defaults to time.Sleep and random jitter. A test passes a recorder and a zero jitter and asserts the exact delays [100ms, 200ms, 400ms] in microseconds. No exported variable. Calls to New() keep compiling.",
+            "de": "New(options ...Option) nutzt standardmäßig time.Sleep und zufälligen Jitter. Ein Test übergibt einen Recorder und Jitter 0 und prüft die exakten Verzögerungen [100ms, 200ms, 400ms] in Mikrosekunden. Keine exportierte Variable. Aufrufe von New() kompilieren weiter."
+          }
+        },
+        {
+          "id": "synctest",
+          "valid": true,
+          "title": {
+            "en": "Leave the library unchanged and test it inside testing/synctest",
+            "de": "Die Library unverändert lassen und sie in testing/synctest testen"
+          },
+          "file": "solution_synctest/client.go",
+          "explanation": {
+            "en": "The code is identical to the problem. synctest.Test runs the call in a bubble where time.Sleep uses a fake clock, so one failing call finishes in milliseconds. Jitter stays random, so assertions are ranges. Verified in retry_test.go.",
+            "de": "Der Code ist identisch mit dem Problem. synctest.Test führt den Aufruf in einer Bubble aus, in der time.Sleep eine Fake-Uhr nutzt, ein fehlschlagender Aufruf endet also in Millisekunden. Der Jitter bleibt zufällig, Assertions sind Bereiche. In retry_test.go geprüft."
+          }
+        },
+        {
+          "id": "global",
+          "valid": false,
+          "title": {
+            "en": "Export var Sleep = time.Sleep for tests to replace",
+            "de": "var Sleep = time.Sleep exportieren, damit Tests es ersetzen"
+          },
+          "file": "solution_global/client.go",
+          "explanation": {
+            "en": "Tests get fast, but the hook is process-wide. A recorder installed for one test also receives the retries of every other client in the binary, and every importer can reassign the variable.",
+            "de": "Tests werden schnell, aber der Hook gilt prozessweit. Ein für einen Test installierter Recorder erhält auch die Retries jedes anderen Clients im Binary, und jeder Importeur kann die Variable neu zuweisen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "clock": [
+          {
+            "id": "clock",
+            "options": [
+              {
+                "id": "exact",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A test can assert the exact schedule, [100ms, 200ms, 400ms], in a few microseconds.",
+                  "de": "Ein Test kann den exakten Ablauf prüfen, [100ms, 200ms, 400ms], in wenigen Mikrosekunden."
+                },
+                "why": {
+                  "en": "TestInjectedSleepGivesExactDelaysAndNoWaiting asserts the slice and the real time.",
+                  "de": "TestInjectedSleepGivesExactDelaysAndNoWaiting prüft den Slice und die echte Zeit."
+                }
+              },
+              {
+                "id": "users",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Users of the library inject the same functions in their own tests.",
+                  "de": "Nutzer der Library injizieren dieselben Funktionen in ihren eigenen Tests."
+                },
+                "why": {
+                  "en": "That is the main reason to prefer it for a widely used library.",
+                  "de": "Das ist der Hauptgrund, es für eine weit verbreitete Library zu bevorzugen."
+                }
+              },
+              {
+                "id": "surface",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Two options are added to the API for testing only, and you maintain them forever.",
+                  "de": "Zwei Optionen kommen nur für Tests zur API hinzu, und du pflegst sie für immer."
+                },
+                "why": {
+                  "en": "Exported identifiers are promises, even test hooks.",
+                  "de": "Exportierte Bezeichner sind Versprechen, auch Test-Hooks."
+                }
+              },
+              {
+                "id": "variadic",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "New becomes variadic, so a caller who stores it in a func() *Client variable stops compiling.",
+                  "de": "New wird variadisch, ein Aufrufer, der es in einer func() *Client-Variable speichert, kompiliert nicht mehr."
+                },
+                "why": {
+                  "en": "TestVariadicConstructorBreaksFunctionValues type-checks that case. Plain calls are unaffected.",
+                  "de": "TestVariadicConstructorBreaksFunctionValues prüft diesen Fall per Typcheck. Normale Aufrufe sind nicht betroffen."
+                }
+              },
+              {
+                "id": "sleepdoes",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "WithSleep also makes real time.Sleep unnecessary in production.",
+                  "de": "WithSleep macht auch das echte time.Sleep in Produktion überflüssig."
+                },
+                "why": {
+                  "en": "The default is still time.Sleep. The option exists for tests and special schedulers.",
+                  "de": "Der Default ist weiter time.Sleep. Die Option gibt es für Tests und besondere Scheduler."
+                }
+              }
+            ]
+          }
+        ],
+        "synctest": [
+          {
+            "id": "synctest",
+            "options": [
+              {
+                "id": "noapi",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "No API change at all, so there is nothing to maintain and nothing to break.",
+                  "de": "Keine API-Änderung, also nichts zu pflegen und nichts zu brechen."
+                },
+                "why": {
+                  "en": "The solution directory contains the problem code, byte for byte.",
+                  "de": "Das Lösungsverzeichnis enthält den Problem-Code, Byte für Byte."
+                }
+              },
+              {
+                "id": "fake",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Time only advances when every goroutine in the bubble is durably blocked, so a two-second sleep takes no real time.",
+                  "de": "Die Zeit schreitet nur voran, wenn jede Goroutine in der Bubble dauerhaft blockiert ist, ein Zwei-Sekunden-Sleep braucht also keine echte Zeit."
+                },
+                "why": {
+                  "en": "pkg.go.dev/testing/synctest: \"Time in a bubble only advances when every goroutine in the bubble is durably blocked.\" The clock starts at midnight UTC 2000-01-01.",
+                  "de": "pkg.go.dev/testing/synctest: \"Time in a bubble only advances when every goroutine in the bubble is durably blocked.\" Die Uhr startet um Mitternacht UTC am 2000-01-01."
+                }
+              },
+              {
+                "id": "range",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Random jitter stays random, so assertions are ranges, not exact values.",
+                  "de": "Der Jitter bleibt zufällig, Assertions sind Bereiche, keine exakten Werte."
+                },
+                "why": {
+                  "en": "TestSynctestGivesOnlyARange asserts [700ms, 1400ms).",
+                  "de": "TestSynctestGivesOnlyARange prüft [700ms, 1400ms)."
+                }
+              },
+              {
+                "id": "blocking",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Only durable blocking counts: channel operations, time.Sleep and similar. Mutexes and network I/O do not advance fake time.",
+                  "de": "Nur dauerhaftes Blockieren zählt: Channel-Operationen, time.Sleep und Ähnliches. Mutexe und Netzwerk-I/O lassen die Fake-Zeit nicht voranschreiten."
+                },
+                "why": {
+                  "en": "pkg.go.dev/testing/synctest: mutex locking and I/O such as network reads do not block durably. testing/synctest.Test was added in Go 1.25.",
+                  "de": "pkg.go.dev/testing/synctest: Mutex-Locking und I/O wie Netzwerk-Reads blockieren nicht dauerhaft. testing/synctest.Test kam in Go 1.25 hinzu."
+                }
+              },
+              {
+                "id": "users",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Library users get the same benefit automatically, even when their tests run outside a bubble.",
+                  "de": "Nutzer der Library bekommen denselben Vorteil automatisch, auch wenn ihre Tests außerhalb einer Bubble laufen."
+                },
+                "why": {
+                  "en": "They must wrap their own test in synctest.Test. Outside a bubble the real clock is used.",
+                  "de": "Sie müssen ihren Test selbst in synctest.Test einwickeln. Außerhalb einer Bubble gilt die echte Uhr."
+                }
+              }
+            ]
+          }
+        ],
+        "global": [
+          {
+            "id": "global",
+            "options": [
+              {
+                "id": "shared",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A recorder installed for one test also catches the retries of every other client in the process.",
+                  "de": "Ein für einen Test installierter Recorder fängt auch die Retries jedes anderen Clients im Prozess."
+                },
+                "why": {
+                  "en": "TestGlobalHookCapturesUnrelatedClients counts six delays from two clients.",
+                  "de": "TestGlobalHookCapturesUnrelatedClients zählt sechs Verzögerungen von zwei Clients."
+                }
+              },
+              {
+                "id": "parallel",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Tests that replace it cannot run in parallel, and a forgotten restore leaks into later tests.",
+                  "de": "Tests, die es ersetzen, können nicht parallel laufen, und eine vergessene Wiederherstellung sickert in spätere Tests."
+                },
+                "why": {
+                  "en": "Same family of problems as exported mutable variables in general.",
+                  "de": "Dieselbe Problemfamilie wie bei exportierten veränderbaren Variablen allgemein."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Tests are fast and the change is a single line.",
+                  "de": "Tests sind schnell und die Änderung ist eine einzige Zeile."
+                },
+                "why": {
+                  "en": "That is why it is common in application code. In a library it is the weakest option.",
+                  "de": "Deshalb ist es in Anwendungscode verbreitet. In einer Library ist es die schwächste Option."
+                }
+              },
+              {
+                "id": "api",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "An exported variable is a public, mutable API that every importer may change in production too.",
+                  "de": "Eine exportierte Variable ist eine öffentliche, veränderbare API, die jeder Importeur auch in Produktion ändern darf."
+                },
+                "why": {
+                  "en": "An unexported variable with a test-only setter in export_test.go avoids that but helps only the library's own tests.",
+                  "de": "Eine unexportierte Variable mit einem Test-Setter in export_test.go vermeidet das, hilft aber nur den eigenen Tests der Library."
+                }
+              },
+              {
+                "id": "jitter",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It also makes the jitter deterministic.",
+                  "de": "Es macht auch den Jitter deterministisch."
+                },
+                "why": {
+                  "en": "Only the sleep is replaced. rand.N still produces random values.",
+                  "de": "Nur der Sleep wird ersetzt. rand.N liefert weiter Zufallswerte."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Time and randomness are hidden inputs, so I make them controllable. For a library that other teams test against, I add options such as WithSleep and WithJitter with real defaults, which gives exact, instant tests and keeps New() calls compiling, at the cost of two exported options and a variadic constructor. testing/synctest, available since Go 1.25, is the alternative that needs no API change: inside a bubble the fake clock advances only when all goroutines are durably blocked, so sleeps cost nothing, but jitter stays random and mutexes or I/O do not move time. I avoid an exported global hook, because it is shared by every client in the process.",
+        "de": "Zeit und Zufall sind versteckte Eingaben, deshalb mache ich sie steuerbar. Für eine Library, gegen die andere Teams testen, ergänze ich Optionen wie WithSleep und WithJitter mit echten Defaults, das ergibt exakte, sofortige Tests und lässt New()-Aufrufe kompilieren, kostet aber zwei exportierte Optionen und einen variadischen Konstruktor. testing/synctest, seit Go 1.25 verfügbar, ist die Alternative ohne API-Änderung: In einer Bubble schreitet die Fake-Uhr nur voran, wenn alle Goroutinen dauerhaft blockiert sind, Sleeps kosten also nichts, aber der Jitter bleibt zufällig, und Mutexe oder I/O bewegen die Zeit nicht. Einen exportierten globalen Hook meide ich, weil ihn jeder Client im Prozess teilt."
+      }
+    }
+  ]
+}

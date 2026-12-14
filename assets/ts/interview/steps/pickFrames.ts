@@ -46,6 +46,7 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
   const profile = context.profile;
   if (profile === undefined) throw new Error(`step ${step.id}: profile ${step.profile} is not embedded`);
   const { labels } = context;
+  const unit = profile.unit ?? labels.seconds;
   const selected = new Set<string>();
   const triggers: HTMLButtonElement[] = [];
   const feedback = createFeedback(context);
@@ -65,8 +66,8 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
       type: 'button',
       class: `${className} ${frame.own ? 'iv-frame--own' : 'iv-frame--runtime'}`,
       'aria-pressed': 'false',
-      'aria-label': `${frame.name}, ${frame.seconds.toFixed(2)} ${labels.seconds} (${share})`,
-      title: `${frame.name}\n${frame.seconds.toFixed(2)} ${labels.seconds} (${share})`,
+      'aria-label': `${frame.name}, ${frame.seconds.toFixed(2)} ${unit} (${share})`,
+      title: `${frame.name}\n${frame.seconds.toFixed(2)} ${unit} (${share})`,
       'data-frame': frame.id,
     }, children);
     created.addEventListener('click', () => { toggle(frame.id); });
@@ -91,13 +92,14 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     bar.style.setProperty('--w', percent(item.frame.seconds, profile.totalSeconds));
     const row = element('li', { class: 'iv-flame-item' }, [frameButton(item.frame, 'iv-frame-row', [
       element('span', { class: 'iv-frame-name' }, [shortName(item.frame.name)]),
-      element('span', { class: 'iv-frame-seconds' }, [`${item.frame.seconds.toFixed(2)} ${labels.seconds}`]),
+      element('span', { class: 'iv-frame-seconds' }, [`${item.frame.seconds.toFixed(2)} ${unit}`]),
       bar,
     ])]);
     row.style.setProperty('--d', String(item.depth));
     return row;
   }));
 
+  const originalView = pprofOriginal(step, profile.command, context);
   const checkButton = button(labels.check, 'primary', () => { check(); });
   const revealButton = button(labels.reveal, 'secondary', () => { finish(true); });
   revealButton.hidden = true;
@@ -132,6 +134,7 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     }
     hintList.replaceChildren(...step.levers.map((lever) => element('li', {}, [context.text(lever.note)])));
     hintList.hidden = false;
+    originalView.hidden = originalView.childElementCount === 0;
     checkButton.hidden = true;
     revealButton.hidden = true;
     feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
@@ -149,9 +152,30 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     list,
     feedback.element,
     hintList,
+    originalView,
     actions(checkButton, revealButton),
   ]);
 };
+
+/** The real pprof call graph and the raw profile, revealed after the step so they do not give the answer away. */
+function pprofOriginal(step: PickFramesStep, command: string, context: StepContext): HTMLElement {
+  const graphUrl = step.pprofGraph === undefined ? undefined : context.assetUrl(step.pprofGraph);
+  const fileUrl = step.pprofFile === undefined ? undefined : context.assetUrl(step.pprofFile);
+  const fileName = step.pprofFile?.split('/').pop() ?? '';
+  const graph = graphUrl === undefined ? null : element('a', { href: graphUrl, target: '_blank', rel: 'noopener', class: 'iv-pprof-graph' }, [
+    element('img', { src: graphUrl, alt: context.labels.pprofGraphAlt, loading: 'lazy' }),
+  ]);
+  const download = fileUrl === undefined ? null : element('p', { class: 'iv-pprof-download' }, [
+    element('a', { href: fileUrl, download: fileName }, [format(context.labels.pprofDownload, { file: fileName })]),
+    element('code', {}, [`go tool pprof -http=:8080 ${fileName}`]),
+  ]);
+  const children = [graph, download].filter((child) => child !== null);
+  return element('figure', { class: 'iv-pprof-original', hidden: true }, children.length === 0 ? [] : [
+    element('figcaption', {}, [context.labels.pprofOriginal]),
+    element('p', { class: 'iv-source' }, [`$ ${command}`]),
+    ...children,
+  ]);
+}
 
 function topTable(profile: FlameProfile, context: StepContext): HTMLElement {
   const columns = ['flat', 'flat%', 'cum', 'cum%', ''];

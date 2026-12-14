@@ -1,0 +1,421 @@
+{
+  "id": "map-size-hint",
+  "track": "code-analysis",
+  "order": 11,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does this index build rehash its map again and again?",
+    "de": "Warum rehasht dieser Index seine Map immer wieder?"
+  },
+  "description": {
+    "en": "Go interview exercise: find the missing size hint when a map is filled with a known number of entries, and fix it with measured numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: den fehlenden Größen-Hinweis finden, wenn eine Map mit bekannter Eintragszahl gefüllt wird, und mit gemessenen Zahlen aus Go 1.27.4 beheben."
+  },
+  "intro": {
+    "en": "The function indexes 10,000 rows by ID. The number of entries is known before the first insert. Find the line that wastes work.",
+    "de": "Die Funktion indiziert 10.000 Zeilen nach ID. Die Zahl der Einträge steht vor dem ersten Insert fest. Finde die Zeile, die Arbeit verschwendet."
+  },
+  "godoc": [
+    "builtin.make",
+    "builtin.len",
+    "maps.Clone"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/index.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "hint",
+          "line": 9,
+          "acceptedLines": [
+            9,
+            11
+          ],
+          "note": {
+            "en": "Finding: the map starts without a size hint, so it grows and rehashes its buckets while it fills.",
+            "de": "Fund: Die Map startet ohne Größen-Hinweis und wächst samt Rehash ihrer Buckets, während sie sich füllt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "hint",
+          "codeLine": {
+            "file": "problem/index.go",
+            "line": 9
+          },
+          "options": [
+            {
+              "id": "rehash",
+              "correct": true,
+              "text": {
+                "en": "When the map gets too full, the runtime allocates a bigger table and moves every entry into it.",
+                "de": "Wird die Map zu voll, alloziert die Laufzeit eine größere Tabelle und verschiebt jeden Eintrag hinein."
+              },
+              "why": {
+                "en": "Measured: 79 allocations and 1.31 MB per call, against 33 allocations and 0.66 MB with a hint.",
+                "de": "Gemessen: 79 Allokationen und 1,31 MB pro Aufruf, mit Hinweis 33 Allokationen und 0,66 MB."
+              }
+            },
+            {
+              "id": "known",
+              "correct": true,
+              "text": {
+                "en": "The final size is len(rows) at most, so make(map[int64]Row, len(rows)) can reserve the space once.",
+                "de": "Die Endgröße ist höchstens len(rows), also kann make(map[int64]Row, len(rows)) den Platz einmal reservieren."
+              },
+              "why": {
+                "en": "A hint is only a capacity hint. It does not change the map's behavior or its length.",
+                "de": "Der Hinweis ist nur eine Kapazitätsangabe. Er ändert weder Verhalten noch Länge der Map."
+              }
+            },
+            {
+              "id": "len",
+              "correct": false,
+              "text": {
+                "en": "make(map, n) creates n empty entries, so len(index) starts at n.",
+                "de": "make(map, n) legt n leere Einträge an, also startet len(index) bei n."
+              },
+              "why": {
+                "en": "The length stays 0. The argument only reserves room for about n entries.",
+                "de": "Die Länge bleibt 0. Das Argument reserviert nur Platz für etwa n Einträge."
+              }
+            },
+            {
+              "id": "slice",
+              "correct": false,
+              "text": {
+                "en": "A map hint works like append: it is ignored until the map is full.",
+                "de": "Der Map-Hinweis wirkt wie bei append: Er wird ignoriert, bis die Map voll ist."
+              },
+              "why": {
+                "en": "The hint is used at creation. The runtime sizes the first table for it.",
+                "de": "Der Hinweis wird bei der Erzeugung genutzt. Die Laufzeit dimensioniert die erste Tabelle danach."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "hint",
+          "valid": true,
+          "title": {
+            "en": "make with len(rows) as size hint",
+            "de": "make mit len(rows) als Größen-Hinweis"
+          },
+          "file": "solution_hint/index.go",
+          "explanation": {
+            "en": "One table of the right size is allocated up front, and the loop never triggers growth.",
+            "de": "Eine Tabelle in passender Größe wird vorab alloziert, die Schleife löst kein Wachstum aus."
+          }
+        },
+        {
+          "id": "clone",
+          "valid": false,
+          "title": {
+            "en": "Build the map, then maps.Clone it",
+            "de": "Map bauen, dann mit maps.Clone klonen"
+          },
+          "file": "solution_clone/index.go",
+          "explanation": {
+            "en": "Clone allocates a right-sized copy, but only after the growing loop has already run. It adds work.",
+            "de": "Clone legt eine passend große Kopie an, aber erst nach der wachsenden Schleife. Es kommt Arbeit dazu."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "hint": [
+          {
+            "id": "hint",
+            "options": [
+              {
+                "id": "once",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The map is sized once, so growth steps disappear.",
+                  "de": "Die Map wird einmal dimensioniert, die Wachstumsschritte entfallen."
+                },
+                "why": {
+                  "en": "Measured: 0.35 ms against 0.82 ms, about 2.3 times faster.",
+                  "de": "Gemessen: 0,35 ms gegen 0,82 ms, etwa 2,3 mal schneller."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Allocated memory per call halves.",
+                  "de": "Der allokierte Speicher pro Aufruf halbiert sich."
+                },
+                "why": {
+                  "en": "Measured: 0.66 MB instead of 1.31 MB, 33 allocations instead of 79.",
+                  "de": "Gemessen: 0,66 MB statt 1,31 MB, 33 statt 79 Allokationen."
+                }
+              },
+              {
+                "id": "duplicates",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "With many duplicate IDs the map is larger than it needs to be.",
+                  "de": "Bei vielen doppelten IDs ist die Map größer als nötig."
+                },
+                "why": {
+                  "en": "The hint counts rows, not distinct keys. For heavily duplicated input you pay for room that stays empty.",
+                  "de": "Der Hinweis zählt Zeilen, nicht verschiedene Schlüssel. Bei stark duplizierter Eingabe bezahlst du Platz, der leer bleibt."
+                }
+              },
+              {
+                "id": "unknown",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It needs a known or estimated count. For a stream of unknown length there is nothing to pass.",
+                  "de": "Es braucht eine bekannte oder geschätzte Zahl. Bei einem Strom unbekannter Länge gibt es nichts zu übergeben."
+                },
+                "why": {
+                  "en": "An estimate is fine, since the map still grows if the guess is too small.",
+                  "de": "Eine Schätzung genügt, denn die Map wächst trotzdem, wenn sie zu klein war."
+                }
+              },
+              {
+                "id": "limit",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The map can never hold more than len(rows) entries now.",
+                  "de": "Die Map kann jetzt nie mehr als len(rows) Einträge aufnehmen."
+                },
+                "why": {
+                  "en": "The hint is not a limit. Inserting more entries still grows the map.",
+                  "de": "Der Hinweis ist keine Grenze. Weitere Einträge lassen die Map trotzdem wachsen."
+                }
+              },
+              {
+                "id": "order",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Iteration order of the map becomes stable.",
+                  "de": "Die Iterationsreihenfolge der Map wird stabil."
+                },
+                "why": {
+                  "en": "Map iteration order stays unspecified and is randomized. A hint changes none of that.",
+                  "de": "Die Iterationsreihenfolge bleibt unspezifiziert und zufällig. Ein Hinweis ändert daran nichts."
+                }
+              }
+            ]
+          }
+        ],
+        "clone": [
+          {
+            "id": "clone",
+            "options": [
+              {
+                "id": "late",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The size is only right after the work is done.",
+                  "de": "Die Größe stimmt erst, nachdem die Arbeit erledigt ist."
+                },
+                "why": {
+                  "en": "The growing loop runs exactly as in the original. Clone starts after it.",
+                  "de": "Die wachsende Schleife läuft genau wie im Original. Clone beginnt erst danach."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is slower than the original.",
+                  "de": "Es ist langsamer als das Original."
+                },
+                "why": {
+                  "en": "Measured: 1.13 ms against 0.82 ms.",
+                  "de": "Gemessen: 1,13 ms gegen 0,82 ms."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It allocates the most of all variants.",
+                  "de": "Es alloziert von allen Varianten am meisten."
+                },
+                "why": {
+                  "en": "Measured: 1.96 MB and 115 allocations per call, the original needs 1.31 MB and 79.",
+                  "de": "Gemessen: 1,96 MB und 115 Allokationen pro Aufruf, das Original braucht 1,31 MB und 79."
+                }
+              },
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The returned map is equal to the original's.",
+                  "de": "Die zurückgegebene Map ist gleich der des Originals."
+                },
+                "why": {
+                  "en": "The test compares all entries. Correct, but the cost makes it unusable.",
+                  "de": "Der Test vergleicht alle Einträge. Korrekt, aber die Kosten machen es unbrauchbar."
+                }
+              },
+              {
+                "id": "shrinks",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Clone trims the garbage of the first map before returning.",
+                  "de": "Clone räumt den Müll der ersten Map auf, bevor es zurückkehrt."
+                },
+                "why": {
+                  "en": "Clone copies the entries. The first map is garbage afterwards, and the collector still has to free it.",
+                  "de": "Clone kopiert die Einträge. Die erste Map ist danach Müll, den der Collector trotzdem freigeben muss."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Pass the known count to make: make(map[K]V, n). The runtime then allocates one right-sized table instead of growing and rehashing repeatedly. It is a hint, so an estimate is fine. Copying the map afterwards with maps.Clone does not help, because the growth has already happened.",
+        "de": "Gib die bekannte Zahl an make weiter: make(map[K]V, n). Die Laufzeit alloziert dann eine passend große Tabelle, statt wiederholt zu wachsen und zu rehashen. Es ist ein Hinweis, eine Schätzung genügt. Die Map danach mit maps.Clone zu kopieren hilft nicht, das Wachstum ist dann schon passiert."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 rows)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Zeilen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 0.82,
+            "display": "0.82 ms, 1.31 MB, 79 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: build, then maps.Clone",
+              "de": "Nicht tragfähig: bauen, dann maps.Clone"
+            },
+            "value": 1.13,
+            "display": "1.13 ms, 1.96 MB, 115 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: size hint",
+              "de": "Lösung: Größen-Hinweis"
+            },
+            "value": 0.35,
+            "display": "0.35 ms (2.3x), 0.66 MB, 33 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 10,000 rows with distinct IDs. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 10.000 Zeilen mit verschiedenen IDs. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

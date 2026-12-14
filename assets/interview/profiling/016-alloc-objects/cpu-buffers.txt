@@ -1,0 +1,15 @@
+File: 016-alloc-objects.test.exe
+Type: cpu
+Duration: 3.80s, Total samples = 6060ms (159.40%)
+Showing nodes accounting for 3560ms, 58.75% of 6060ms total
+Dropped 140 nodes (cum <= 30.30ms)
+Showing top 8 nodes out of 132
+      flat  flat%   sum%        cum   cum%
+    1110ms 18.32% 18.32%     1110ms 18.32%  runtime.memclrNoHeapPointers
+     540ms  8.91% 27.23%      680ms 11.22%  runtime.typePointers.next
+     460ms  7.59% 34.82%      550ms  9.08%  runtime.preemptM
+     440ms  7.26% 42.08%     1280ms 21.12%  runtime.scanObject
+     430ms  7.10% 49.17%      430ms  7.10%  runtime.semawakeup
+     300ms  4.95% 54.13%      300ms  4.95%  runtime.semasleep
+     170ms  2.81% 56.93%      170ms  2.81%  runtime.procyieldAsm
+     110ms  1.82% 58.75%      460ms  7.59%  runtime.lock2

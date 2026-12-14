@@ -1,0 +1,44 @@
+[
+  {
+    "name": "runtime.chanrecv1",
+    "flat": "2229.44 ms",
+    "flatPercent": "88.5%",
+    "cum": "2229.44 ms",
+    "cumPercent": "88.5%"
+  },
+  {
+    "name": "sync.(*WaitGroup).Wait",
+    "flat": "290.70 ms",
+    "flatPercent": "11.5%",
+    "cum": "290.70 ms",
+    "cumPercent": "11.5%"
+  },
+  {
+    "name": "028-cgo-or-blind-spots_test.TestGenerate",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "290.70 ms",
+    "cumPercent": "11.5%"
+  },
+  {
+    "name": "problem.CallDownstream",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "290.70 ms",
+    "cumPercent": "11.5%"
+  },
+  {
+    "name": "problem.CallDownstream.func1",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "2229.44 ms",
+    "cumPercent": "88.5%"
+  },
+  {
+    "name": "testing.(*T).Run.gowrap1",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "290.70 ms",
+    "cumPercent": "11.5%"
+  }
+]

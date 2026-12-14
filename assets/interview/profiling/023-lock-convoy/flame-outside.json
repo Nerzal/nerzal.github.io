@@ -1,0 +1,191 @@
+{
+  "totalSeconds": 1,
+  "durationSeconds": 0.17,
+  "command": "",
+  "frames": [
+    {
+      "id": "023-lock-convoy-test-worker",
+      "name": "023-lock-convoy_test.worker",
+      "parent": null,
+      "seconds": 0.92,
+      "own": true
+    },
+    {
+      "id": "023-lock-convoy-test-outsidestore-put",
+      "name": "023-lock-convoy_test.outsideStore.put",
+      "parent": "023-lock-convoy-test-worker",
+      "seconds": 0.91,
+      "own": true
+    },
+    {
+      "id": "problem-store-putoutside",
+      "name": "problem.(*Store).PutOutside",
+      "parent": "023-lock-convoy-test-outsidestore-put",
+      "seconds": 0.91,
+      "own": true
+    },
+    {
+      "id": "crypto-sha256-sum256",
+      "name": "crypto/sha256.Sum256",
+      "parent": "problem-store-putoutside",
+      "seconds": 0.69,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-write",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "parent": "crypto-sha256-sum256",
+      "seconds": 0.69,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-block",
+      "name": "crypto/internal/fips140/sha256.block",
+      "parent": "crypto-internal-fips140-sha256-digest-write",
+      "seconds": 0.69,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-blockshani",
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "parent": "crypto-internal-fips140-sha256-block",
+      "seconds": 0.69,
+      "own": true
+    },
+    {
+      "id": "sync-mutex-lock",
+      "name": "sync.(*Mutex).Lock",
+      "parent": "problem-store-putoutside",
+      "seconds": 0.1,
+      "own": true
+    },
+    {
+      "id": "internal-sync-mutex-lock",
+      "name": "internal/sync.(*Mutex).Lock",
+      "parent": "sync-mutex-lock",
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "internal-sync-mutex-lockslow",
+      "name": "internal/sync.(*Mutex).lockSlow",
+      "parent": "internal-sync-mutex-lock",
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "internal-sync-runtime-semacquiremutex",
+      "name": "internal/sync.runtime_SemacquireMutex",
+      "parent": "internal-sync-mutex-lockslow",
+      "seconds": 0.05,
+      "own": false
+    },
+    {
+      "id": "runtime-semacquire1",
+      "name": "runtime.semacquire1",
+      "parent": "internal-sync-runtime-semacquiremutex",
+      "seconds": 0.05,
+      "own": false
+    },
+    {
+      "id": "sync-mutex-unlock",
+      "name": "sync.(*Mutex).Unlock",
+      "parent": "problem-store-putoutside",
+      "seconds": 0.07,
+      "own": true
+    },
+    {
+      "id": "internal-sync-mutex-unlock",
+      "name": "internal/sync.(*Mutex).Unlock",
+      "parent": "sync-mutex-unlock",
+      "seconds": 0.07,
+      "own": false
+    },
+    {
+      "id": "internal-sync-mutex-unlockslow",
+      "name": "internal/sync.(*Mutex).unlockSlow",
+      "parent": "internal-sync-mutex-unlock",
+      "seconds": 0.07,
+      "own": false
+    },
+    {
+      "id": "internal-sync-runtime-semrelease",
+      "name": "internal/sync.runtime_Semrelease",
+      "parent": "internal-sync-mutex-unlockslow",
+      "seconds": 0.06,
+      "own": false
+    },
+    {
+      "id": "runtime-semrelease1",
+      "name": "runtime.semrelease1",
+      "parent": "internal-sync-runtime-semrelease",
+      "seconds": 0.06,
+      "own": false
+    },
+    {
+      "id": "runtime-mcall",
+      "name": "runtime.mcall",
+      "parent": null,
+      "seconds": 0.05,
+      "own": false
+    },
+    {
+      "id": "runtime-park-m",
+      "name": "runtime.park_m",
+      "parent": "runtime-mcall",
+      "seconds": 0.05,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "flat": "0.69s",
+      "flatPercent": "69.0%",
+      "cum": "0.69s",
+      "cumPercent": "69.0%"
+    },
+    {
+      "name": "runtime.mapassign_faststr",
+      "flat": "0.04s",
+      "flatPercent": "4.0%",
+      "cum": "0.04s",
+      "cumPercent": "4.0%"
+    },
+    {
+      "name": "runtime.osyield.func1",
+      "flat": "0.04s",
+      "flatPercent": "4.0%",
+      "cum": "0.04s",
+      "cumPercent": "4.0%"
+    },
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.03s",
+      "flatPercent": "3.0%",
+      "cum": "0.03s",
+      "cumPercent": "3.0%"
+    },
+    {
+      "name": "runtime.procyieldAsm",
+      "flat": "0.03s",
+      "flatPercent": "3.0%",
+      "cum": "0.03s",
+      "cumPercent": "3.0%"
+    },
+    {
+      "name": "runtime.semasleep",
+      "flat": "0.03s",
+      "flatPercent": "3.0%",
+      "cum": "0.03s",
+      "cumPercent": "3.0%"
+    },
+    {
+      "name": "problem.(*Store).PutOutside",
+      "flat": "0.01s",
+      "flatPercent": "1.0%",
+      "cum": "0.91s",
+      "cumPercent": "91.0%"
+    }
+  ]
+}

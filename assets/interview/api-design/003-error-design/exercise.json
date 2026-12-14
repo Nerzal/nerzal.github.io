@@ -1,0 +1,602 @@
+{
+  "id": "error-design",
+  "track": "api-design",
+  "order": 3,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Which errors is your client library promising?",
+    "de": "Welche Fehler verspricht deine Client-Library?"
+  },
+  "description": {
+    "en": "Go interview exercise: find three error-handling problems in a database client wrapper and design an error contract that hides the driver, proven by errors.Is and errors.As tests.",
+    "de": "Go-Interviewübung: drei Fehlerbehandlungs-Probleme in einem Datenbank-Client-Wrapper finden und einen Fehlervertrag entwerfen, der den Treiber verbirgt, belegt durch errors.Is- und errors.As-Tests."
+  },
+  "intro": {
+    "en": "Your client wraps a third-party driver. Whatever errors you return, users will write code against them. Review what this client returns today.",
+    "de": "Dein Client kapselt einen Drittanbieter-Treiber. Welche Fehler du auch zurückgibst, Nutzer schreiben Code dagegen. Prüfe, was dieser Client heute zurückgibt."
+  },
+  "godoc": [
+    "errors.Is",
+    "errors.As",
+    "fmt.Errorf"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line whose error handling will hurt callers. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, deren Fehlerbehandlung Aufrufern schadet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "leak",
+          "line": 17,
+          "acceptedLines": [
+            15,
+            17
+          ],
+          "note": {
+            "en": "Finding 1: the driver's error is returned as is, so *driver.Error becomes part of your API.",
+            "de": "Fund 1: Der Fehler des Treibers wird unverändert zurückgegeben, *driver.Error wird damit Teil deiner API."
+          }
+        },
+        {
+          "id": "verb",
+          "line": 24,
+          "acceptedLines": [
+            24
+          ],
+          "note": {
+            "en": "Finding 2: %v formats the cause into text but drops it from the error chain, so errors.Is and errors.As cannot see it.",
+            "de": "Fund 2: %v formatiert die Ursache zu Text, entfernt sie aber aus der Fehlerkette. errors.Is und errors.As sehen sie nicht."
+          }
+        },
+        {
+          "id": "string",
+          "line": 31,
+          "acceptedLines": [
+            31
+          ],
+          "note": {
+            "en": "Finding 3: every failure, including a timeout, is reported as the anonymous string \"key not found\".",
+            "de": "Fund 3: Jeder Fehler, auch ein Timeout, wird als anonymer String \"key not found\" gemeldet."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "leak",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 17
+          },
+          "options": [
+            {
+              "id": "api",
+              "correct": true,
+              "text": {
+                "en": "Callers can now write errors.As(err, &driverErr) and switch on driver.Code, so replacing or upgrading the driver breaks them.",
+                "de": "Aufrufer können jetzt errors.As(err, &driverErr) schreiben und auf driver.Code verzweigen. Treiberwechsel oder -Update bricht sie."
+              },
+              "why": {
+                "en": "The Go blog post \"Working with Errors in Go 1.13\" (https://go.dev/blog/go1.13-errors): \"wrapping an error makes that error part of your API.\" Returning it unwrapped exposes it just as much.",
+                "de": "Der Go-Blogpost \"Working with Errors in Go 1.13\" (https://go.dev/blog/go1.13-errors): \"wrapping an error makes that error part of your API.\" Ihn unverpackt zurückzugeben legt ihn genauso offen."
+              }
+            },
+            {
+              "id": "import",
+              "correct": true,
+              "text": {
+                "en": "Callers must import the driver package just to inspect errors, which adds a transitive dependency to their code.",
+                "de": "Aufrufer müssen das Treiber-Package importieren, nur um Fehler zu prüfen. Das fügt ihrem Code eine transitive Abhängigkeit hinzu."
+              },
+              "why": {
+                "en": "The library's go.mod and its users' imports now track the driver's major versions.",
+                "de": "Die go.mod der Library und die Imports der Nutzer folgen jetzt den Major-Versionen des Treibers."
+              }
+            },
+            {
+              "id": "context",
+              "correct": true,
+              "text": {
+                "en": "The caller gets no information about which operation or key failed.",
+                "de": "Der Aufrufer erfährt nicht, welche Operation oder welcher Key fehlschlug."
+              },
+              "why": {
+                "en": "Context belongs in the error. Adding it is the job of the library, not of every call site.",
+                "de": "Kontext gehört in den Fehler. Ihn zu ergänzen ist Aufgabe der Library, nicht jeder Aufrufstelle."
+              }
+            },
+            {
+              "id": "fine",
+              "correct": false,
+              "text": {
+                "en": "Passing the original error through is the safest choice because nothing is lost.",
+                "de": "Den Originalfehler durchzureichen ist am sichersten, weil nichts verloren geht."
+              },
+              "why": {
+                "en": "Nothing is lost for the first release, but the library commits to the driver's error type forever.",
+                "de": "Für das erste Release geht nichts verloren, aber die Library verpflichtet sich dauerhaft auf den Fehlertyp des Treibers."
+              }
+            }
+          ]
+        },
+        {
+          "id": "verb",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 24
+          },
+          "options": [
+            {
+              "id": "chain",
+              "correct": true,
+              "text": {
+                "en": "Only %w adds an Unwrap method, so errors.Is and errors.As can walk to the cause.",
+                "de": "Nur %w fügt eine Unwrap-Methode hinzu, damit errors.Is und errors.As bis zur Ursache laufen können."
+              },
+              "why": {
+                "en": "Go 1.13 blog post: \"In all other ways, %w is identical to %v.\" The text is the same, only inspection differs.",
+                "de": "Go-1.13-Blogpost: \"In all other ways, %w is identical to %v.\" Der Text ist gleich, nur die Prüfbarkeit unterscheidet sich."
+              }
+            },
+            {
+              "id": "silent",
+              "correct": true,
+              "text": {
+                "en": "Nothing fails at compile time: the message looks right and only a test with errors.Is notices.",
+                "de": "Zur Compile-Zeit schlägt nichts fehl: Die Meldung sieht richtig aus, nur ein Test mit errors.Is bemerkt es."
+              },
+              "why": {
+                "en": "go vet checks format strings but not whether you should have wrapped, so this needs a test.",
+                "de": "go vet prüft Format-Strings, aber nicht, ob du hättest wrappen sollen. Dafür braucht es einen Test."
+              }
+            },
+            {
+              "id": "choice",
+              "correct": true,
+              "text": {
+                "en": "Using %v is a valid choice when you do not want to expose the cause.",
+                "de": "%v zu benutzen ist legitim, wenn du die Ursache nicht offenlegen willst."
+              },
+              "why": {
+                "en": "The Go blog says: \"If you don't want to commit to supporting that error as part of your API in the future, you shouldn't wrap the error.\" The mistake here is doing it by accident.",
+                "de": "Der Go-Blog sagt: \"If you don't want to commit to supporting that error as part of your API in the future, you shouldn't wrap the error.\" Der Fehler hier ist, es versehentlich zu tun."
+              }
+            },
+            {
+              "id": "slower",
+              "correct": false,
+              "text": {
+                "en": "%w is slower than %v, so %v is better in hot paths.",
+                "de": "%w ist langsamer als %v, deshalb ist %v in Hot Paths besser."
+              },
+              "why": {
+                "en": "Both allocate the formatted error. The difference is negligible next to the network call that failed.",
+                "de": "Beide allokieren den formatierten Fehler. Der Unterschied ist neben dem fehlgeschlagenen Netzwerkaufruf vernachlässigbar."
+              }
+            }
+          ]
+        },
+        {
+          "id": "string",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 31
+          },
+          "options": [
+            {
+              "id": "match",
+              "correct": true,
+              "text": {
+                "en": "Callers can only compare the text, and any rewording breaks them.",
+                "de": "Aufrufer können nur den Text vergleichen, und jede Umformulierung bricht sie."
+              },
+              "why": {
+                "en": "A sentinel or typed error is matched with errors.Is or errors.As, independent of the message.",
+                "de": "Ein Sentinel- oder Typ-Fehler wird mit errors.Is oder errors.As unabhängig von der Meldung geprüft."
+              }
+            },
+            {
+              "id": "collapse",
+              "correct": true,
+              "text": {
+                "en": "A timeout is reported as \"not found\", so a caller may treat a healthy key as missing and write it again.",
+                "de": "Ein Timeout wird als \"not found\" gemeldet. Ein Aufrufer hält dann einen vorhandenen Key für fehlend und schreibt ihn neu."
+              },
+              "why": {
+                "en": "Retry logic needs to tell \"does not exist\" from \"try again\". The test shows Delete(\"slow\") returns \"key not found\".",
+                "de": "Retry-Logik muss \"existiert nicht\" von \"nochmal versuchen\" unterscheiden. Der Test zeigt, dass Delete(\"slow\") \"key not found\" liefert."
+              }
+            },
+            {
+              "id": "new",
+              "correct": true,
+              "text": {
+                "en": "errors.New at the call site creates a new, unmatchable value on every call.",
+                "de": "errors.New an der Aufrufstelle erzeugt bei jedem Aufruf einen neuen, nicht vergleichbaren Wert."
+              },
+              "why": {
+                "en": "Sentinels are package-level variables created once, so identity comparison works.",
+                "de": "Sentinels sind Package-Variablen, die einmal erzeugt werden, daher funktioniert der Identitätsvergleich."
+              }
+            },
+            {
+              "id": "lower",
+              "correct": false,
+              "text": {
+                "en": "The message should be capitalized so it reads like a sentence.",
+                "de": "Die Meldung sollte großgeschrieben werden, damit sie wie ein Satz klingt."
+              },
+              "why": {
+                "en": "Go Code Review Comments, \"Error Strings\": error strings should not be capitalized or end with punctuation, because they are usually embedded in longer messages.",
+                "de": "Go Code Review Comments, \"Error Strings\": Fehlertexte sollen nicht großgeschrieben werden und nicht mit Satzzeichen enden, weil sie meist in längere Meldungen eingebettet werden."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Design the error contract: callers must tell \"not found\" from \"timeout\", and the driver must stay replaceable. Which design works?",
+        "de": "Entwirf den Fehlervertrag: Aufrufer müssen \"nicht gefunden\" von \"Timeout\" unterscheiden, und der Treiber muss austauschbar bleiben. Welches Design funktioniert?"
+      },
+      "choices": [
+        {
+          "id": "sentinel",
+          "valid": true,
+          "title": {
+            "en": "Sentinel errors, driver translated and hidden",
+            "de": "Sentinel-Fehler, Treiber übersetzt und versteckt"
+          },
+          "file": "solution_sentinel/client.go",
+          "explanation": {
+            "en": "ErrNotFound and ErrTimeout are the contract. translate maps driver codes to them, and %w adds the operation. The test checks errors.Is and that *driver.Error is unreachable.",
+            "de": "ErrNotFound und ErrTimeout sind der Vertrag. translate bildet Treibercodes darauf ab, %w ergänzt die Operation. Der Test prüft errors.Is und dass *driver.Error nicht erreichbar ist."
+          }
+        },
+        {
+          "id": "typed",
+          "valid": true,
+          "title": {
+            "en": "Typed OpError wrapping the sentinels",
+            "de": "Typisierter OpError um die Sentinels"
+          },
+          "file": "solution_typed/client.go",
+          "explanation": {
+            "en": "OpError carries Op and Key and unwraps to a sentinel, so errors.Is and errors.As both work. The driver is still hidden.",
+            "de": "OpError trägt Op und Key und entpackt zu einem Sentinel, daher funktionieren errors.Is und errors.As. Der Treiber bleibt versteckt."
+          }
+        },
+        {
+          "id": "wrapdriver",
+          "valid": false,
+          "title": {
+            "en": "Wrap sentinel and driver error with two %w",
+            "de": "Sentinel und Treiberfehler mit zwei %w verpacken"
+          },
+          "file": "solution_wrapdriver/client.go",
+          "explanation": {
+            "en": "errors.Is(err, ErrNotFound) works, but the second %w keeps *driver.Error reachable with errors.As. The test proves the leak, so the driver stays part of the API.",
+            "de": "errors.Is(err, ErrNotFound) funktioniert, aber das zweite %w hält *driver.Error per errors.As erreichbar. Der Test belegt den Leak, der Treiber bleibt Teil der API."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "sentinel": [
+          {
+            "id": "sentinel",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Two exported variables are the entire contract, which is easy to document and to remember.",
+                  "de": "Zwei exportierte Variablen sind der ganze Vertrag, leicht zu dokumentieren und zu merken."
+                },
+                "why": {
+                  "en": "Standard library precedent: io.EOF, sql.ErrNoRows, os.ErrNotExist.",
+                  "de": "Vorbild in der Standardbibliothek: io.EOF, sql.ErrNoRows, os.ErrNotExist."
+                }
+              },
+              {
+                "id": "replace",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The driver can be replaced without touching caller code, because only translate knows its codes.",
+                  "de": "Der Treiber lässt sich ersetzen, ohne Aufrufer-Code anzufassen, weil nur translate seine Codes kennt."
+                },
+                "why": {
+                  "en": "translate is the single place that changes when the driver changes.",
+                  "de": "translate ist die einzige Stelle, die sich beim Treiberwechsel ändert."
+                }
+              },
+              {
+                "id": "text",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The message text is not part of the contract, so wording can change in a patch release.",
+                  "de": "Der Meldungstext gehört nicht zum Vertrag, die Formulierung darf sich also in einem Patch-Release ändern."
+                },
+                "why": {
+                  "en": "Document the sentinels as the contract and state that messages are not stable.",
+                  "de": "Dokumentiere die Sentinels als Vertrag und halte fest, dass Meldungen nicht stabil sind."
+                }
+              },
+              {
+                "id": "promise",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Every exported sentinel is a permanent promise: removing or renaming ErrTimeout breaks callers.",
+                  "de": "Jeder exportierte Sentinel ist ein dauerhaftes Versprechen: ErrTimeout zu entfernen oder umzubenennen bricht Aufrufer."
+                },
+                "why": {
+                  "en": "Add new sentinels only when callers need to act differently, and say which operations can return which.",
+                  "de": "Ergänze neue Sentinels nur, wenn Aufrufer anders reagieren müssen, und dokumentiere, welche Operation welche liefern kann."
+                }
+              },
+              {
+                "id": "fields",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers can read the failed key from a sentinel error.",
+                  "de": "Aufrufer können den fehlgeschlagenen Key aus einem Sentinel lesen."
+                },
+                "why": {
+                  "en": "A sentinel carries no fields. The key is only in the message text, which is not machine-readable.",
+                  "de": "Ein Sentinel trägt keine Felder. Der Key steht nur im Meldungstext, der nicht maschinenlesbar ist."
+                }
+              }
+            ]
+          }
+        ],
+        "typed": [
+          {
+            "id": "typed",
+            "options": [
+              {
+                "id": "both",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "errors.Is matches the sentinel and errors.As extracts Op and Key, from the same error value.",
+                  "de": "errors.Is trifft den Sentinel und errors.As liest Op und Key, aus demselben Fehlerwert."
+                },
+                "why": {
+                  "en": "TestTypedErrorCarriesContext checks both.",
+                  "de": "TestTypedErrorCarriesContext prüft beides."
+                }
+              },
+              {
+                "id": "structured",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers and loggers get structured fields instead of parsing text.",
+                  "de": "Aufrufer und Logger bekommen strukturierte Felder statt Text zu parsen."
+                },
+                "why": {
+                  "en": "This is the pattern of *fs.PathError and *net.OpError in the standard library.",
+                  "de": "Das ist das Muster von *fs.PathError und *net.OpError in der Standardbibliothek."
+                }
+              },
+              {
+                "id": "pointer",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers extract it with a pointer target: var opError *OpError; errors.As(err, &opError).",
+                  "de": "Aufrufer lesen ihn mit einem Zeiger-Ziel aus: var opError *OpError; errors.As(err, &opError)."
+                },
+                "why": {
+                  "en": "A wrong target type panics at run time, and go vet's errorsas check catches many of those mistakes.",
+                  "de": "Ein falscher Ziel-Typ löst zur Laufzeit eine Panic aus, und der errorsas-Check von go vet findet viele dieser Fehler."
+                }
+              },
+              {
+                "id": "surface",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The type, its three fields and the Unwrap method are API now. Adding a field is compatible, removing or retyping one is not.",
+                  "de": "Typ, drei Felder und die Unwrap-Methode sind jetzt API. Ein Feld hinzuzufügen ist kompatibel, eines zu entfernen oder umzutypen nicht."
+                },
+                "why": {
+                  "en": "Keep the type small and add fields only when needed. YAGNI applies doubly to exported fields.",
+                  "de": "Halte den Typ klein und ergänze Felder nur bei Bedarf. YAGNI gilt für exportierte Felder doppelt."
+                }
+              },
+              {
+                "id": "nosentinel",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "With OpError the sentinels are unnecessary, because callers can compare Err.Error() text.",
+                  "de": "Mit OpError sind die Sentinels überflüssig, weil Aufrufer den Text von Err.Error() vergleichen können."
+                },
+                "why": {
+                  "en": "That brings back text matching. The sentinels are what keeps the contract stable.",
+                  "de": "Das bringt den Textvergleich zurück. Die Sentinels halten den Vertrag stabil."
+                }
+              }
+            ]
+          }
+        ],
+        "wrapdriver": [
+          {
+            "id": "wrapdriver",
+            "options": [
+              {
+                "id": "detail",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Logs and debuggers see the driver's code and message, which helps with support tickets.",
+                  "de": "Logs und Debugger sehen Code und Meldung des Treibers, das hilft bei Support-Tickets."
+                },
+                "why": {
+                  "en": "The detail is in err.Error() either way, so wrapping is not required for that.",
+                  "de": "Das Detail steht in jedem Fall in err.Error(), dafür ist Wrapping nicht nötig."
+                }
+              },
+              {
+                "id": "is",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "errors.Is(err, ErrNotFound) works.",
+                  "de": "errors.Is(err, ErrNotFound) funktioniert."
+                },
+                "why": {
+                  "en": "Go 1.20 allows several %w verbs in one fmt.Errorf call.",
+                  "de": "Seit Go 1.20 sind mehrere %w-Verben in einem fmt.Errorf-Aufruf erlaubt."
+                }
+              },
+              {
+                "id": "leak",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "errors.As(err, &driverErr) also works, so callers will start to depend on the driver type.",
+                  "de": "errors.As(err, &driverErr) funktioniert auch, Aufrufer werden also anfangen, vom Treibertyp abzuhängen."
+                },
+                "why": {
+                  "en": "Go blog: \"Do not wrap an error when doing so would expose implementation details.\"",
+                  "de": "Go-Blog: \"Do not wrap an error when doing so would expose implementation details.\""
+                }
+              },
+              {
+                "id": "swap",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Replacing the driver later changes which errors callers can match, which is a breaking change that no compiler reports.",
+                  "de": "Den Treiber später zu ersetzen ändert, welche Fehler Aufrufer finden. Das ist ein Breaking Change, den kein Compiler meldet."
+                },
+                "why": {
+                  "en": "The error type is not in any signature, so it is easy to miss in review.",
+                  "de": "Der Fehlertyp steht in keiner Signatur und fällt im Review leicht durch."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is the best of both worlds: nothing is hidden and everything is matchable.",
+                  "de": "Es ist das Beste aus beiden Welten: nichts ist versteckt und alles ist prüfbar."
+                },
+                "why": {
+                  "en": "Hiding is the goal. What is matchable is a promise you must keep.",
+                  "de": "Verstecken ist das Ziel. Was prüfbar ist, ist ein Versprechen, das du halten musst."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Every error I return is API. Here the client leaks the driver's *driver.Error, loses the cause behind %v, and turns every failure into the string \"key not found\". Callers can only compare text, and a timeout looks like a missing key. I would define the contract on purpose: exported sentinels such as ErrNotFound and ErrTimeout, or a small typed error like OpError that wraps them and adds the operation and key. I translate driver errors in one function and wrap with %w, so errors.Is and errors.As work, but I do not wrap the driver error itself, because the Go 1.13 blog says wrapping makes an error part of your API. Messages are documented as unstable. Tests pin this down: errors.Is for each sentinel, and a check that errors.As to the driver type fails. Every sentinel and every exported field is a promise, so I keep both sets small.",
+        "de": "Jeder Fehler, den ich zurückgebe, ist API. Hier leakt der Client den *driver.Error des Treibers, verliert die Ursache hinter %v und macht aus jedem Fehler den String \"key not found\". Aufrufer können nur Text vergleichen, und ein Timeout sieht aus wie ein fehlender Key. Ich würde den Vertrag bewusst festlegen: exportierte Sentinels wie ErrNotFound und ErrTimeout oder einen kleinen typisierten Fehler wie OpError, der sie wrappt und Operation und Key ergänzt. Treiberfehler übersetze ich an einer Stelle und wrappe mit %w, damit errors.Is und errors.As funktionieren, aber den Treiberfehler selbst wrappe ich nicht, denn laut Go-1.13-Blog macht Wrapping einen Fehler zu einem Teil deiner API. Meldungen dokumentiere ich als instabil. Tests halten das fest: errors.Is für jeden Sentinel und eine Prüfung, dass errors.As auf den Treibertyp scheitert. Jeder Sentinel und jedes exportierte Feld ist ein Versprechen, deshalb halte ich beide Mengen klein."
+      }
+    }
+  ]
+}

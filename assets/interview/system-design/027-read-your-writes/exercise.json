@@ -1,0 +1,1267 @@
+{
+  "id": "read-your-writes",
+  "track": "system-design",
+  "order": 27,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Give users their own writes back from lagging replicas",
+    "de": "Gib Nutzern ihre eigenen Schreibvorgänge von hinterherhinkenden Replikas zurück"
+  },
+  "description": {
+    "en": "Go system design exercise: keep read-your-writes and monotonic reads for a Go client on replicas with a replication lag of up to 800 ms, and compare leader reads, a sticky window, session position tokens and synchronous replication by leader load and write latency.",
+    "de": "Go-System-Design-Übung: Halte Read-your-writes und monotone Lesezugriffe für einen Go-Client auf Replikas mit bis zu 800 ms Replikationslag, und vergleiche Leader-Reads, ein Sticky-Fenster, Session-Positions-Tokens und synchrone Replikation nach Leader-Last und Schreiblatenz."
+  },
+  "intro": {
+    "en": "A Go service writes metadata, such as saved dashboards, to a leader and reads from 3 replicas. The service gets 2,000 writes per second and 10,000 reads per second. Replication lag has a median of 50 ms and a p99 of 800 ms. Users report that a dashboard they just saved is missing when the page reloads, and sometimes a newer version appears and then an older one. The leader can serve at most 1,000 extra reads per second on top of its writes. 8 percent of all reads come from a user within 1 second after that user's own write.",
+    "de": "Ein Go-Service schreibt Metadaten, etwa gespeicherte Dashboards, auf einen Leader und liest von 3 Replikas. Der Service bekommt 2.000 Schreibvorgänge und 10.000 Lesezugriffe pro Sekunde. Der Replikationslag hat einen Median von 50 ms und ein p99 von 800 ms. Nutzer melden, dass ein gerade gespeichertes Dashboard beim Neuladen fehlt und manchmal erst eine neuere und dann eine ältere Version erscheint. Der Leader kann zusätzlich zu seinen Schreibvorgängen höchstens 1.000 weitere Lesezugriffe pro Sekunde bedienen. 8 Prozent aller Lesezugriffe kommen von einem Nutzer innerhalb von 1 Sekunde nach dessen eigenem Schreibvorgang."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "scope",
+              "correct": true,
+              "text": {
+                "en": "Which guarantee is needed: seeing my own writes, never going back in time, or seeing everyone's latest writes?",
+                "de": "Welche Garantie wird gebraucht: eigene Schreibvorgänge sehen, nie in der Zeit zurückgehen oder die neuesten Schreibvorgänge aller sehen?"
+              },
+              "why": {
+                "en": "These are three different guarantees with different costs. Most UIs need the first two for the session, not the third.",
+                "de": "Das sind drei verschiedene Garantien mit unterschiedlichen Kosten. Die meisten Oberflächen brauchen die ersten beiden für die Session, nicht die dritte."
+              }
+            },
+            {
+              "id": "ident",
+              "correct": true,
+              "text": {
+                "en": "Can the client carry a token, such as a log position, between requests, or are requests stateless?",
+                "de": "Kann der Client zwischen Anfragen ein Token tragen, etwa eine Log-Position, oder sind Anfragen zustandslos?"
+              },
+              "why": {
+                "en": "A token makes exact routing possible. Without one, only time-based rules remain.",
+                "de": "Ein Token macht exaktes Routing möglich. Ohne eines bleiben nur zeitbasierte Regeln."
+              }
+            },
+            {
+              "id": "wait",
+              "correct": true,
+              "text": {
+                "en": "How long may a read wait for a replica to catch up before we go to the leader?",
+                "de": "Wie lange darf ein Lesezugriff auf das Aufholen einer Replika warten, bevor wir zum Leader gehen?"
+              },
+              "why": {
+                "en": "A short wait of 50 ms often avoids a leader read at all.",
+                "de": "Ein kurzes Warten von 50 ms vermeidet oft den Leader-Read ganz."
+              }
+            },
+            {
+              "id": "sync",
+              "correct": true,
+              "text": {
+                "en": "What does the write path tolerate: higher latency, or lower availability?",
+                "de": "Was verträgt der Schreibpfad: höhere Latenz oder geringere Verfügbarkeit?"
+              },
+              "why": {
+                "en": "Synchronous replication buys consistency with exactly these two.",
+                "de": "Synchrone Replikation erkauft Konsistenz mit genau diesen beiden."
+              }
+            },
+            {
+              "id": "orm",
+              "correct": false,
+              "text": {
+                "en": "Which ORM maps the metadata to structs?",
+                "de": "Welches ORM bildet die Metadaten auf Structs ab?"
+              },
+              "why": {
+                "en": "Irrelevant to consistency.",
+                "de": "Für die Konsistenz irrelevant."
+              }
+            },
+            {
+              "id": "json",
+              "correct": false,
+              "text": {
+                "en": "Should the dashboard payload be compressed?",
+                "de": "Soll der Dashboard-Payload komprimiert werden?"
+              },
+              "why": {
+                "en": "Not related to lag.",
+                "de": "Hat nichts mit dem Lag zu tun."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "A replica stalls for 10 seconds while 2,000 writes per second keep arriving. Afterwards it applies 2,500 writes per second. How long does it need to catch up completely?",
+        "de": "Eine Replika steht 10 Sekunden still, während weiter 2.000 Schreibvorgänge pro Sekunde eintreffen. Danach wendet sie 2.500 Schreibvorgänge pro Sekunde an. Wie lange braucht sie, um komplett aufzuholen?"
+      },
+      "choices": [
+        {
+          "id": "forty",
+          "valid": true,
+          "title": {
+            "en": "40 seconds.",
+            "de": "40 Sekunden."
+          },
+          "body": {
+            "en": "backlog = 2,000 x 10 s = 20,000 writes\ncatch-up rate = 2,500 - 2,000 = 500 per second\ntime = 20,000 / 500 = 40 s",
+            "de": "Rückstand = 2.000 x 10 s = 20.000 Schreibvorgänge\nAufholrate = 2.500 - 2.000 = 500 pro Sekunde\nZeit = 20.000 / 500 = 40 s"
+          },
+          "explanation": {
+            "en": "Correct. During these 40 seconds this replica serves stale reads, far beyond the p99 of 800 ms. Lag is a distribution with a long tail, not a constant.",
+            "de": "Stimmt. In diesen 40 Sekunden liefert die Replika veraltete Daten, weit über dem p99 von 800 ms. Lag ist eine Verteilung mit langem Schwanz, keine Konstante."
+          }
+        },
+        {
+          "id": "eight",
+          "valid": false,
+          "title": {
+            "en": "8 seconds.",
+            "de": "8 Sekunden."
+          },
+          "body": {
+            "en": "This divides the backlog by 2,500.",
+            "de": "Das teilt den Rückstand durch 2.500."
+          },
+          "explanation": {
+            "en": "New writes keep arriving while the replica catches up, so only the surplus of 500 per second reduces the backlog.",
+            "de": "Neue Schreibvorgänge treffen weiter ein, während die Replika aufholt, nur der Überschuss von 500 pro Sekunde baut den Rückstand ab."
+          }
+        },
+        {
+          "id": "ten",
+          "valid": false,
+          "title": {
+            "en": "10 seconds, as long as the stall.",
+            "de": "10 Sekunden, so lang wie der Stillstand."
+          },
+          "body": {
+            "en": "This assumes the replica catches up at the pace it fell behind.",
+            "de": "Das nimmt an, dass die Replika im selben Tempo aufholt, wie sie zurückfiel."
+          },
+          "explanation": {
+            "en": "Catching up is slower than falling behind when the replica has little spare speed.",
+            "de": "Aufholen dauert länger als Zurückfallen, wenn die Replika wenig Tempo übrig hat."
+          }
+        },
+        {
+          "id": "never",
+          "valid": false,
+          "title": {
+            "en": "Never, because writes keep coming.",
+            "de": "Nie, weil weiter Schreibvorgänge eintreffen."
+          },
+          "body": {
+            "en": "This is true only if the apply rate does not exceed the write rate.",
+            "de": "Das stimmt nur, wenn die Anwenderate die Schreibrate nicht übersteigt."
+          },
+          "explanation": {
+            "en": "2,500 is above 2,000, so the backlog shrinks by 500 per second.",
+            "de": "2.500 liegt über 2.000, der Rückstand schrumpft also um 500 pro Sekunde."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which read strategy do you propose?",
+        "de": "Welche Lesestrategie schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "leader",
+          "valid": false,
+          "title": {
+            "en": "Read everything from the leader.",
+            "de": "Alles vom Leader lesen."
+          },
+          "body": {
+            "en": "10,000 reads per second all go to the leader.",
+            "de": "10.000 Lesezugriffe pro Sekunde gehen alle an den Leader."
+          },
+          "explanation": {
+            "en": "The leader can take 1,000 extra reads per second. 10,000 is ten times too much, and the replicas would sit idle.",
+            "de": "Der Leader verträgt 1.000 zusätzliche Lesezugriffe pro Sekunde. 10.000 sind das Zehnfache, und die Replikas liefen leer."
+          },
+          "diagram": {
+            "title": {
+              "en": "All reads from the leader",
+              "de": "Alle Reads vom Leader"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "leader",
+                "replicas"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "10,000 reads/s",
+                  "de": "10.000 Reads/s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "sends everything to the leader",
+                  "de": "schickt alles zum Leader"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "leader",
+                "label": {
+                  "en": "Leader",
+                  "de": "Leader"
+                },
+                "note": {
+                  "en": "1,000 spare reads/s",
+                  "de": "1.000 freie Reads/s"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "replicas",
+                "label": {
+                  "en": "Replicas ×3",
+                  "de": "Replicas ×3"
+                },
+                "note": {
+                  "en": "sit idle",
+                  "de": "bleiben untätig"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "svc"
+              },
+              {
+                "from": "svc",
+                "to": "leader",
+                "label": {
+                  "en": "10,000 reads/s",
+                  "de": "10.000 Reads/s"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "window",
+          "valid": true,
+          "title": {
+            "en": "Route a user's reads to the leader for 1 second after the user's own write.",
+            "de": "Die Lesezugriffe eines Nutzers 1 Sekunde nach dessen eigenem Schreibvorgang zum Leader leiten."
+          },
+          "body": {
+            "en": "after a write: sticky_until = now + 1 s\nReads before sticky_until go to the leader.",
+            "de": "nach einem Schreibvorgang: sticky_until = jetzt + 1 s\nLesezugriffe vor sticky_until gehen an den Leader."
+          },
+          "explanation": {
+            "en": "Valid when the client or a session store can remember the time. It needs no knowledge of replica state.",
+            "de": "Gültig, wenn Client oder Session-Speicher sich die Zeit merken können. Es braucht kein Wissen über den Replikazustand."
+          },
+          "diagram": {
+            "title": {
+              "en": "One second window after a write",
+              "de": "Eine Sekunde Fenster nach Write"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "leader",
+                "replicas"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "10,000 reads/s",
+                  "de": "10.000 Reads/s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "sticky for 1 s after a write",
+                  "de": "1 s sticky nach einem Write"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "leader",
+                "label": {
+                  "en": "Leader",
+                  "de": "Leader"
+                },
+                "note": {
+                  "en": "about 800 reads/s",
+                  "de": "etwa 800 Reads/s"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "replicas",
+                "label": {
+                  "en": "Replicas ×3",
+                  "de": "Replicas ×3"
+                },
+                "note": {
+                  "en": "may lag 40 s after a stall",
+                  "de": "bis zu 40 s Lag nach Stall"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "svc"
+              },
+              {
+                "from": "svc",
+                "to": "leader",
+                "label": {
+                  "en": "reads in the window",
+                  "de": "Reads im Fenster"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "replicas",
+                "label": {
+                  "en": "all other reads",
+                  "de": "alle anderen Reads"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "token",
+          "valid": true,
+          "title": {
+            "en": "Return the log position of the write as a token and let a replica serve the read only if it has applied that position.",
+            "de": "Die Log-Position des Schreibvorgangs als Token zurückgeben und eine Replika den Lesezugriff nur bedienen lassen, wenn sie diese Position angewendet hat."
+          },
+          "body": {
+            "en": "A write returns its log position as the token.\nread(token): replica.applied >= token ? serve : wait 50 ms, then leader",
+            "de": "Ein Schreibvorgang liefert seine Log-Position als Token.\nLesen(Token): Replika.angewendet >= Token ? bedienen : 50 ms warten, dann Leader"
+          },
+          "explanation": {
+            "en": "Valid when the client can carry a token. It is exact and sends only the necessary reads to the leader.",
+            "de": "Gültig, wenn der Client ein Token tragen kann. Es ist exakt und schickt nur die nötigen Lesezugriffe zum Leader."
+          },
+          "diagram": {
+            "title": {
+              "en": "Log position token",
+              "de": "Token mit Log-Position"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "leader",
+                "replicas"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "10,000 reads/s",
+                  "de": "10.000 Reads/s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "forwards the token",
+                  "de": "reicht das Token weiter"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "leader",
+                "label": {
+                  "en": "Leader",
+                  "de": "Leader"
+                },
+                "note": {
+                  "en": "write returns its log position",
+                  "de": "Write liefert Log-Position"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "replicas",
+                "label": {
+                  "en": "Replicas ×3",
+                  "de": "Replicas ×3"
+                },
+                "note": {
+                  "en": "serve if applied >= token",
+                  "de": "bedienen, wenn applied >= Token"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "svc"
+              },
+              {
+                "from": "svc",
+                "to": "replicas",
+                "label": {
+                  "en": "read(token)",
+                  "de": "read(token)"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "leader",
+                "label": {
+                  "en": "write, then fallback",
+                  "de": "Write, dann Fallback"
+                }
+              },
+              {
+                "from": "replicas",
+                "to": "leader",
+                "label": {
+                  "en": "wait 50 ms, then leader",
+                  "de": "50 ms warten, dann Leader"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "sync",
+          "valid": true,
+          "title": {
+            "en": "Replicate synchronously to all 3 replicas before a write returns.",
+            "de": "Vor der Rückgabe eines Schreibvorgangs synchron auf alle 3 Replikas replizieren."
+          },
+          "body": {
+            "en": "write returns after all replicas applied it",
+            "de": "Schreiben kehrt zurück, nachdem alle Replikas es angewendet haben"
+          },
+          "explanation": {
+            "en": "Valid when write latency and availability can be traded for simplicity. Every replica is then current for every read.",
+            "de": "Gültig, wenn Schreiblatenz und Verfügbarkeit gegen Einfachheit getauscht werden können. Jede Replika ist dann für jeden Lesezugriff aktuell."
+          },
+          "diagram": {
+            "title": {
+              "en": "Synchronous replication",
+              "de": "Synchrone Replikation"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "leader",
+                "replicas"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "10,000 reads/s",
+                  "de": "10.000 Reads/s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "waits for all replicas",
+                  "de": "wartet auf alle Replicas"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "leader",
+                "label": {
+                  "en": "Leader",
+                  "de": "Leader"
+                },
+                "note": {
+                  "en": "write returns after all 3 applied",
+                  "de": "Write kehrt nach allen 3 zurück"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "replicas",
+                "label": {
+                  "en": "Replicas ×3",
+                  "de": "Replicas ×3"
+                },
+                "note": {
+                  "en": "always current",
+                  "de": "immer aktuell"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "svc"
+              },
+              {
+                "from": "svc",
+                "to": "leader",
+                "label": {
+                  "en": "write",
+                  "de": "Write"
+                }
+              },
+              {
+                "from": "leader",
+                "to": "replicas",
+                "label": {
+                  "en": "sync to all 3",
+                  "de": "sync an alle 3"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the strategy you picked.",
+        "de": "Markiere alle Aussagen, die auf deine gewählte Strategie zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "leader": [
+          {
+            "id": "leader",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the simplest rule and has no stale reads.",
+                  "de": "Es ist die einfachste Regel und hat keine veralteten Lesezugriffe."
+                },
+                "why": {
+                  "en": "Simplicity is the only advantage.",
+                  "de": "Einfachheit ist der einzige Vorteil."
+                }
+              },
+              {
+                "id": "overload",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "10,000 reads per second against a spare capacity of 1,000 overload the leader tenfold, and writes slow down with it.",
+                  "de": "10.000 Lesezugriffe pro Sekunde bei einer freien Kapazität von 1.000 überlasten den Leader um das Zehnfache, und die Schreibvorgänge werden mit langsamer."
+                },
+                "why": {
+                  "en": "The replicas exist to absorb exactly this load.",
+                  "de": "Die Replikas existieren, um genau diese Last aufzufangen."
+                }
+              },
+              {
+                "id": "spof",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The leader becomes a single point of failure for reads as well.",
+                  "de": "Der Leader wird auch für Lesezugriffe zum Single Point of Failure."
+                },
+                "why": {
+                  "en": "A leader failover would then take down the read path too.",
+                  "de": "Ein Leader-Failover risse dann auch den Lesepfad mit."
+                }
+              },
+              {
+                "id": "scale",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It scales by adding replicas.",
+                  "de": "Es skaliert durch zusätzliche Replikas."
+                },
+                "why": {
+                  "en": "Replicas would not be used at all.",
+                  "de": "Replikas würden gar nicht genutzt."
+                }
+              }
+            ]
+          }
+        ],
+        "window": [
+          {
+            "id": "window",
+            "options": [
+              {
+                "id": "load",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "8 percent of 10,000 reads, 800 reads per second, go to the leader, which is within its spare capacity of 1,000 (80 percent of it).",
+                  "de": "8 Prozent von 10.000 Lesezugriffen, 800 pro Sekunde, gehen zum Leader und liegen damit in seiner freien Kapazität von 1.000 (80 Prozent davon)."
+                },
+                "why": {
+                  "en": "Little headroom remains, so a traffic peak overloads the leader.",
+                  "de": "Es bleibt wenig Luft, eine Lastspitze überlastet den Leader also."
+                }
+              },
+              {
+                "id": "tail",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A window of 1 second covers the p99 of 800 ms, but not a replica stall of 40 seconds. Those reads are stale despite the window.",
+                  "de": "Ein Fenster von 1 Sekunde deckt das p99 von 800 ms ab, aber keinen Replikastillstand von 40 Sekunden. Diese Lesezugriffe sind trotz des Fensters veraltet."
+                },
+                "why": {
+                  "en": "A window is a guess about lag, a token is a fact.",
+                  "de": "Ein Fenster ist eine Annahme über den Lag, ein Token ist eine Tatsache."
+                }
+              },
+              {
+                "id": "mono",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It also guarantees monotonic reads.",
+                  "de": "Es garantiert auch monotone Lesezugriffe."
+                },
+                "why": {
+                  "en": "After the window ends, reads may hit a replica that is behind the one before. Pinning a session to one replica or a token is needed for that.",
+                  "de": "Nach dem Fenster können Lesezugriffe eine Replika treffen, die hinter der vorherigen liegt. Dafür braucht es eine an eine Replika gebundene Session oder ein Token."
+                }
+              }
+            ]
+          }
+        ],
+        "token": [
+          {
+            "id": "token",
+            "options": [
+              {
+                "id": "exact",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Only reads for which the chosen replica is really behind go to the leader, which at roughly 10 percent of the 800 reads is 80 per second, 8 percent of its spare capacity.",
+                  "de": "Nur Lesezugriffe, bei denen die gewählte Replika wirklich hinterherhinkt, gehen zum Leader, bei etwa 10 Prozent der 800 Lesezugriffe sind das 80 pro Sekunde, 8 Prozent seiner freien Kapazität."
+                },
+                "why": {
+                  "en": "The 10 percent is an assumption. Measure the real share.",
+                  "de": "Die 10 Prozent sind eine Annahme. Miss den echten Anteil."
+                }
+              },
+              {
+                "id": "mono",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The client keeps the highest token it has seen, so a later read never returns older data, even on another replica.",
+                  "de": "Der Client behält das höchste Token, das er gesehen hat, ein späterer Lesezugriff liefert also nie ältere Daten, auch nicht von einer anderen Replika."
+                },
+                "why": {
+                  "en": "This gives monotonic reads for free.",
+                  "de": "Das gibt monotone Lesezugriffe gratis dazu."
+                }
+              },
+              {
+                "id": "api",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Clients and every hop in between must carry the token, and the replica must expose its applied position, so this is a protocol change.",
+                  "de": "Clients und jeder Zwischenschritt müssen das Token tragen, und die Replika muss ihre angewendete Position zeigen, es ist also eine Protokolländerung."
+                },
+                "why": {
+                  "en": "Make it optional so that old clients keep working.",
+                  "de": "Mache es optional, damit alte Clients weiter funktionieren."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no waiting at all.",
+                  "de": "Es braucht gar kein Warten."
+                },
+                "why": {
+                  "en": "A lagging replica makes the read wait up to 50 ms, or go to the leader.",
+                  "de": "Eine hinterherhinkende Replika lässt den Lesezugriff bis zu 50 ms warten oder zum Leader gehen."
+                }
+              }
+            ]
+          }
+        ],
+        "sync": [
+          {
+            "id": "sync",
+            "options": [
+              {
+                "id": "fresh",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Every replica is current, so any read from any replica sees every acknowledged write.",
+                  "de": "Jede Replika ist aktuell, jeder Lesezugriff von jeder Replika sieht also jeden bestätigten Schreibvorgang."
+                },
+                "why": {
+                  "en": "The client needs no token and no routing rules.",
+                  "de": "Der Client braucht kein Token und keine Routing-Regeln."
+                }
+              },
+              {
+                "id": "latency",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A write waits for the slowest replica, so the write latency follows the replication lag, up to 800 ms at p99 instead of a few milliseconds.",
+                  "de": "Ein Schreibvorgang wartet auf die langsamste Replika, die Schreiblatenz folgt also dem Replikationslag, bis zu 800 ms bei p99 statt weniger Millisekunden."
+                },
+                "why": {
+                  "en": "Writes are 2,000 per second, so a slow replica stalls a lot of them.",
+                  "de": "Es sind 2.000 Schreibvorgänge pro Sekunde, eine langsame Replika bremst also viele."
+                }
+              },
+              {
+                "id": "avail",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A replica that is down or stalled for 10 seconds blocks every write for those 10 seconds, so write availability drops with each replica.",
+                  "de": "Eine Replika, die 10 Sekunden ausfällt oder steht, blockiert in diesen 10 Sekunden jeden Schreibvorgang, die Schreibverfügbarkeit sinkt also mit jeder Replika."
+                },
+                "why": {
+                  "en": "Waiting for a quorum instead of all replicas softens this, but then a stale replica is possible again.",
+                  "de": "Auf ein Quorum statt auf alle Replikas zu warten mildert das, doch dann ist eine veraltete Replika wieder möglich."
+                }
+              },
+              {
+                "id": "cheap",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the cheapest way to get consistency.",
+                  "de": "Es ist der billigste Weg zu Konsistenz."
+                },
+                "why": {
+                  "en": "It costs write latency and availability on every single write.",
+                  "de": "Es kostet Schreiblatenz und Verfügbarkeit bei jedem einzelnen Schreibvorgang."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "token-holder",
+      "title": {
+        "en": "Who remembers the position",
+        "de": "Wer sich die Position merkt"
+      },
+      "prompt": {
+        "en": "A user reads from replica A, then a second read lands on replica B that is further behind. Which component keeps the highest token so reads never go back in time? Tap it.",
+        "de": "Ein Nutzer liest von Replica A, der nächste Read landet auf Replica B, die weiter zurückliegt. Welche Komponente merkt sich das höchste Token, damit Reads nie in der Zeit zurückgehen? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Log position token",
+          "de": "Token mit Log-Position"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "svc"
+          ],
+          [
+            "leader",
+            "replicas"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "note": {
+              "en": "10,000 reads/s",
+              "de": "10.000 Reads/s"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "svc",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "forwards the token",
+              "de": "reicht das Token weiter"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "leader",
+            "label": {
+              "en": "Leader",
+              "de": "Leader"
+            },
+            "note": {
+              "en": "write returns its log position",
+              "de": "Write liefert Log-Position"
+            },
+            "kind": "store"
+          },
+          {
+            "id": "replicas",
+            "label": {
+              "en": "Replicas ×3",
+              "de": "Replicas ×3"
+            },
+            "note": {
+              "en": "serve if applied >= token",
+              "de": "bedienen, wenn applied >= Token"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "svc"
+          },
+          {
+            "from": "svc",
+            "to": "replicas",
+            "label": {
+              "en": "read(token)",
+              "de": "read(token)"
+            }
+          },
+          {
+            "from": "svc",
+            "to": "leader",
+            "label": {
+              "en": "write, then fallback",
+              "de": "Write, dann Fallback"
+            }
+          },
+          {
+            "from": "replicas",
+            "to": "leader",
+            "label": {
+              "en": "wait 50 ms, then leader",
+              "de": "50 ms warten, dann Leader"
+            },
+            "dashed": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "clients",
+          "nodes": [
+            "clients"
+          ],
+          "note": {
+            "en": "The client. It keeps the highest token it has seen and sends it with every read, which gives monotonic reads across replicas.",
+            "de": "Der Client. Er merkt sich das höchste Token, das er gesehen hat, und schickt es mit jedem Read mit. Das ergibt monotone Reads über Replicas hinweg."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "replicas"
+          ],
+          "text": {
+            "en": "A replica knows what it applied, not what this user already saw.",
+            "de": "Eine Replica weiß, was sie angewendet hat, nicht was dieser Nutzer schon gesehen hat."
+          }
+        },
+        {
+          "nodes": [
+            "leader"
+          ],
+          "text": {
+            "en": "The leader is the fallback and holds no per-user read history.",
+            "de": "Der Leader ist der Fallback und hält keine Lese-Historie pro Nutzer."
+          }
+        },
+        {
+          "nodes": [
+            "svc"
+          ],
+          "text": {
+            "en": "The service only forwards the token it receives. It keeps no per-user state between requests.",
+            "de": "Der Service reicht nur das Token weiter, das er bekommt. Er hält keinen Zustand pro Nutzer zwischen Requests."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "stall",
+              "correct": true,
+              "text": {
+                "en": "A replica stalls and stays behind for 40 seconds.",
+                "de": "Eine Replika steht still und bleibt 40 Sekunden zurück."
+              },
+              "why": {
+                "en": "Detect lag from the applied position and take the replica out of rotation until it has caught up.",
+                "de": "Erkenne den Lag an der angewendeten Position und nimm die Replika aus der Rotation, bis sie aufgeholt hat."
+              }
+            },
+            {
+              "id": "switch",
+              "correct": true,
+              "text": {
+                "en": "The client is moved to another replica and sees an older version than before.",
+                "de": "Der Client wird auf eine andere Replika verlegt und sieht eine ältere Version als zuvor."
+              },
+              "why": {
+                "en": "Pin the session to a replica, or use a token so the second replica must be at least as new as the first.",
+                "de": "Binde die Session an eine Replika, oder nutze ein Token, damit die zweite Replika mindestens so neu sein muss wie die erste."
+              }
+            },
+            {
+              "id": "failover",
+              "correct": true,
+              "text": {
+                "en": "The leader fails over and the new leader is behind the last token.",
+                "de": "Der Leader wechselt, und der neue Leader liegt hinter dem letzten Token."
+              },
+              "why": {
+                "en": "With asynchronous replication, acknowledged writes can be lost. Tokens from the old leader must be handled, for example with an epoch.",
+                "de": "Bei asynchroner Replikation können bestätigte Schreibvorgänge verloren gehen. Tokens des alten Leaders müssen behandelt werden, etwa mit einer Epoche."
+              }
+            },
+            {
+              "id": "stampede",
+              "correct": true,
+              "text": {
+                "en": "A stalled replica sends all its reads to the leader at once.",
+                "de": "Eine stehende Replika schickt alle ihre Lesezugriffe auf einmal zum Leader."
+              },
+              "why": {
+                "en": "One third of 10,000 reads is about 3,333 per second, over three times the spare capacity of 1,000. Limit the fallback and shed or queue the rest.",
+                "de": "Ein Drittel von 10.000 Lesezugriffen sind etwa 3.333 pro Sekunde, mehr als das Dreifache der freien Kapazität von 1.000. Begrenze den Fallback und verwirf oder reihe den Rest ein."
+              }
+            },
+            {
+              "id": "clock",
+              "correct": false,
+              "text": {
+                "en": "Comparing wall-clock timestamps between client and leader is enough to order writes.",
+                "de": "Der Vergleich von Wanduhr-Zeitstempeln zwischen Client und Leader reicht, um Schreibvorgänge zu ordnen."
+              },
+              "why": {
+                "en": "Clocks drift and jump. Use log positions, which order writes by construction.",
+                "de": "Uhren driften und springen. Nutze Log-Positionen, die Schreibvorgänge konstruktionsbedingt ordnen."
+              }
+            },
+            {
+              "id": "cache",
+              "correct": false,
+              "text": {
+                "en": "A client-side cache removes the need for any of this.",
+                "de": "Ein clientseitiger Cache macht all das überflüssig."
+              },
+              "why": {
+                "en": "A cache after a write helps one client, but needs invalidation and does nothing for reads from another device.",
+                "de": "Ein Cache nach einem Schreibvorgang hilft einem Client, braucht aber Invalidierung und hilft nicht bei Lesezugriffen von einem anderen Gerät."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "There are three guarantees: reading my own writes, never going back in time, and seeing everyone's latest writes. The UI needs the first two per session. Reading everything from the leader fails the numbers: 10,000 reads per second against 1,000 spare. A time window of 1 second sends the 8 percent of reads after a write, 800 per second, to the leader, which is 80 percent of its spare capacity, but a window only guesses the lag, and a replica that stalls for 10 seconds needs 40 seconds to catch up at 2,500 against 2,000 writes per second, far beyond the p99 of 800 ms. I prefer a position token. A write returns its log position, a replica serves the read only if it has applied it, otherwise the read waits 50 ms and then goes to the leader, which at an assumed 10 percent is 80 reads per second. The client keeps the highest token, which gives monotonic reads across replicas. Synchronous replication is simpler, but write latency follows the 800 ms p99 and one stalled replica blocks all writes. I guard the fallback so that a stalled replica cannot send 3,333 reads per second to the leader, and I use an epoch in the token to survive a leader failover.",
+        "de": "Es gibt drei Garantien: die eigenen Schreibvorgänge lesen, nie in der Zeit zurückgehen und die neuesten Schreibvorgänge aller sehen. Die Oberfläche braucht die ersten beiden pro Session. Alles vom Leader zu lesen scheitert an den Zahlen: 10.000 Lesezugriffe pro Sekunde gegen 1.000 frei. Ein Zeitfenster von 1 Sekunde schickt die 8 Prozent der Lesezugriffe nach einem Schreibvorgang, 800 pro Sekunde, zum Leader, das sind 80 Prozent seiner freien Kapazität, aber ein Fenster rät den Lag nur, und eine Replika, die 10 Sekunden steht, braucht bei 2.500 gegen 2.000 Schreibvorgänge pro Sekunde 40 Sekunden zum Aufholen, weit über dem p99 von 800 ms. Ich bevorzuge ein Positions-Token. Ein Schreibvorgang gibt seine Log-Position zurück, eine Replika bedient den Lesezugriff nur, wenn sie sie angewendet hat, sonst wartet er 50 ms und geht dann zum Leader, bei angenommenen 10 Prozent sind das 80 Lesezugriffe pro Sekunde. Der Client behält das höchste Token, was monotone Lesezugriffe über Replikas hinweg ergibt. Synchrone Replikation ist einfacher, aber die Schreiblatenz folgt dem p99 von 800 ms, und eine stehende Replika blockiert alle Schreibvorgänge. Ich sichere den Fallback ab, damit eine stehende Replika nicht 3.333 Lesezugriffe pro Sekunde zum Leader schicken kann, und nutze eine Epoche im Token, um einen Leader-Failover zu überstehen."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: position token",
+          "de": "Referenz: Positions-Token"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "svc"
+          ],
+          [
+            "leader",
+            "replicas"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "note": {
+              "en": "keeps the highest token",
+              "de": "hält das höchste Token"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "svc",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "guards the fallback",
+              "de": "schützt den Fallback"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "leader",
+            "label": {
+              "en": "Leader",
+              "de": "Leader"
+            },
+            "note": {
+              "en": "epoch in the token",
+              "de": "Epoche im Token"
+            },
+            "kind": "store"
+          },
+          {
+            "id": "replicas",
+            "label": {
+              "en": "Replicas ×3",
+              "de": "Replicas ×3"
+            },
+            "note": {
+              "en": "about 80 reads/s fall back",
+              "de": "etwa 80 Reads/s Fallback"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "svc"
+          },
+          {
+            "from": "svc",
+            "to": "replicas",
+            "label": {
+              "en": "read(token)",
+              "de": "read(token)"
+            }
+          },
+          {
+            "from": "svc",
+            "to": "leader",
+            "label": {
+              "en": "write, then fallback",
+              "de": "Write, dann Fallback"
+            }
+          },
+          {
+            "from": "replicas",
+            "to": "leader",
+            "label": {
+              "en": "wait 50 ms, then leader",
+              "de": "50 ms warten, dann Leader"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

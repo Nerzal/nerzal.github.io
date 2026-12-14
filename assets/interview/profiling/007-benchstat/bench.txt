@@ -1,0 +1,66 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/007-benchstat
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkJoin/version=old-24         	   20716	     51959 ns/op	  191705 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   29505	     40550 ns/op	  191705 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   26679	     39005 ns/op	  191705 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   17900	     61031 ns/op	  191704 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   13812	    113404 ns/op	  191704 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   12577	     84898 ns/op	  191704 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   22766	     46486 ns/op	  191704 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   18356	     65383 ns/op	  191704 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   25600	     50352 ns/op	  191704 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   29661	     44270 ns/op	  191704 B/op	     200 allocs/op
+BenchmarkJoin/version=new-24         	  708824	      1781 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  903436	      2375 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  242572	      5046 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  453886	      2513 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  893136	      3052 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  256866	      3920 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  725254	      2058 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  633656	      1996 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  899779	      1882 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  761329	      1828 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  792099	      1997 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  654876	      1878 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  765936	      1989 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  632506	      1847 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  696955	      1748 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  819604	      1756 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  465441	      2292 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  739544	      1920 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  446940	      4495 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  571011	      2138 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1084 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1206453	       987.2 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1099 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1174 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1020 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1002 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1460 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	  844338	      1193 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1383 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1277 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  548463	      2072 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  579620	      2084 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  545451	      2121 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  568868	      2085 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  572392	      2078 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  575541	      2110 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  565368	      2144 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  548952	      2101 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  553377	      2125 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  589144	      2100 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  521079	      2131 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  558273	      2246 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  600915	      2165 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  573109	      2122 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  584413	      2085 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  588702	      2202 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  560239	      2104 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  571134	      2106 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  498230	      2280 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  520006	      2176 ns/op	      32 B/op	       1 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/007-benchstat	76.851s

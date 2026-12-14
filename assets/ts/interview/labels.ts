@@ -30,6 +30,13 @@ export interface Labels {
   readonly modelAnswer: string;
   readonly topTable: string;
   readonly flameLabel: string;
+  readonly diagramAsText: string;
+  readonly pprofOriginal: string;
+  readonly pprofGraphAlt: string;
+  readonly pprofDownload: string;
+  readonly nodesLabel: string;
+  readonly foundNodes: string;
+  readonly extraNodes: string;
   readonly seconds: string;
   readonly ownCode: string;
   readonly runtimeCode: string;
@@ -67,6 +74,13 @@ const english: Labels = {
   modelAnswer: 'How you could say it in the interview',
   topTable: 'pprof -top',
   flameLabel: 'CPU flame graph, select frames',
+  diagramAsText: 'Diagram as text',
+  pprofOriginal: 'Original pprof view',
+  pprofGraphAlt: 'Call graph from go tool pprof -svg, opens full size',
+  pprofDownload: 'Download {file} and open it in the pprof web UI:',
+  nodesLabel: 'Components, select the ones that answer the question',
+  foundNodes: 'Found {found} of {total}.',
+  extraNodes: '{count} selected component(s) are not part of the answer.',
   seconds: 's',
   ownCode: 'your code and the libraries it calls',
   runtimeCode: 'Go runtime',
@@ -104,6 +118,13 @@ const german: Labels = {
   modelAnswer: 'So könntest du es im Interview sagen',
   topTable: 'pprof -top',
   flameLabel: 'CPU-Flame-Graph, Frames auswählen',
+  diagramAsText: 'Diagramm als Text',
+  pprofOriginal: 'Originale pprof-Ansicht',
+  pprofGraphAlt: 'Aufrufgraph aus go tool pprof -svg, öffnet in voller Größe',
+  pprofDownload: '{file} herunterladen und in der pprof-Weboberfläche öffnen:',
+  nodesLabel: 'Komponenten, wähle die passenden aus',
+  foundNodes: '{found} von {total} gefunden.',
+  extraNodes: '{count} gewählte Komponente(n) gehören nicht zur Antwort.',
   seconds: 's',
   ownCode: 'dein Code und die Bibliotheken, die er aufruft',
   runtimeCode: 'Go-Runtime',

@@ -1,0 +1,10 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/014-benchmark-pitfalls
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkMixUnused-24              	       1	       600.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMixLoop-24                	       1	       100.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargestSetupInside-24     	       1	     32400 ns/op	   81920 B/op	       1 allocs/op
+BenchmarkLargestSetupOutside-24    	       1	      9400 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/014-benchmark-pitfalls	0.018s

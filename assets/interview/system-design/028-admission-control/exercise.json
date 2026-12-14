@@ -1,0 +1,1126 @@
+{
+  "id": "admission-control",
+  "track": "system-design",
+  "order": 28,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Protect an analytical cluster from expensive queries",
+    "de": "Schütze einen Analytik-Cluster vor teuren Abfragen"
+  },
+  "description": {
+    "en": "Go system design exercise: protect a 32-core analytical cluster from bursts of expensive ad-hoc queries with cost estimation, concurrency limits per query class, queue timeouts and a choice between rejection and degradation, and compute the CPU share and queue wait in a burst.",
+    "de": "Go-System-Design-Übung: Schütze einen Analytik-Cluster mit 32 Kernen vor Wellen teurer Ad-hoc-Abfragen mit Kostenschätzung, Parallelitätslimits pro Abfrageklasse, Queue-Timeouts und der Wahl zwischen Ablehnen und Degradieren, und berechne CPU-Anteil und Wartezeit in einer Welle."
+  },
+  "intro": {
+    "en": "Your Go gateway sends queries to an analytical cluster with 32 cores. Dashboards issue 300 interactive queries per second that cost 40 ms of CPU each, so they need 12 cores. Analysts also run ad-hoc queries. A heavy one costs 20 CPU-seconds and runs on 8 cores for 2.5 seconds if the cluster is idle. Sometimes 10 of them arrive within one second, for example when a notebook is re-run, and the dashboards slow down.",
+    "de": "Dein Go-Gateway schickt Abfragen an einen Analytik-Cluster mit 32 Kernen. Dashboards stellen 300 interaktive Abfragen pro Sekunde, die je 40 ms CPU kosten und damit 12 Kerne brauchen. Analysten führen außerdem Ad-hoc-Abfragen aus. Eine schwere kostet 20 CPU-Sekunden und läuft auf 8 Kernen 2,5 Sekunden lang, wenn der Cluster leer ist. Manchmal treffen 10 davon innerhalb einer Sekunde ein, etwa wenn ein Notebook neu läuft, und die Dashboards werden langsam."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "slo",
+              "correct": true,
+              "text": {
+                "en": "Which queries have a latency objective, and which may wait or fail?",
+                "de": "Welche Abfragen haben ein Latenzziel, und welche dürfen warten oder scheitern?"
+              },
+              "why": {
+                "en": "The objective decides which class is protected. Dashboards usually have one, notebooks usually do not.",
+                "de": "Das Ziel bestimmt, welche Klasse geschützt wird. Dashboards haben meist eines, Notebooks meist nicht."
+              }
+            },
+            {
+              "id": "cost",
+              "correct": true,
+              "text": {
+                "en": "Can the cost of a query be estimated before it runs, and how wrong is the estimate?",
+                "de": "Lässt sich der Preis einer Abfrage vor der Ausführung schätzen, und wie falsch liegt die Schätzung?"
+              },
+              "why": {
+                "en": "Admission needs a number up front. A bad estimator puts a heavy query into the light class.",
+                "de": "Zulassung braucht vorab eine Zahl. Ein schlechter Schätzer steckt eine schwere Abfrage in die leichte Klasse."
+              }
+            },
+            {
+              "id": "degrade",
+              "correct": true,
+              "text": {
+                "en": "Can a heavy query return a sampled, cached or partial result instead of failing?",
+                "de": "Kann eine schwere Abfrage ein gesampeltes, gecachtes oder partielles Ergebnis liefern, statt zu scheitern?"
+              },
+              "why": {
+                "en": "Degrading keeps users working. Mark such results clearly so nobody mistakes them for exact numbers.",
+                "de": "Degradieren hält Nutzer arbeitsfähig. Kennzeichne solche Ergebnisse klar, damit niemand sie für exakte Zahlen hält."
+              }
+            },
+            {
+              "id": "retry",
+              "correct": true,
+              "text": {
+                "en": "How do clients react to a rejection: wait, retry at once, or give up?",
+                "de": "Wie reagieren Clients auf eine Ablehnung: warten, sofort wiederholen oder aufgeben?"
+              },
+              "why": {
+                "en": "Immediate retries turn a rejection into more load.",
+                "de": "Sofortige Wiederholungen machen aus einer Ablehnung mehr Last."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Should the gateway be written with channels or with a mutex?",
+                "de": "Soll das Gateway mit Channels oder mit einem Mutex geschrieben werden?"
+              },
+              "why": {
+                "en": "Implementation choice. The policy decides first.",
+                "de": "Implementierungswahl. Zuerst entscheidet die Richtlinie."
+              }
+            },
+            {
+              "id": "ui",
+              "correct": false,
+              "text": {
+                "en": "Which colour should the error banner have?",
+                "de": "Welche Farbe soll das Fehlerbanner haben?"
+              },
+              "why": {
+                "en": "Not relevant.",
+                "de": "Nicht relevant."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "10 heavy queries start at once with no admission control. Each wants 8 cores, so 80 cores compete with the dashboards, which want 12, on 32 cores. With fair sharing by demand, how many cores do the dashboards get, and how much slower are they?",
+        "de": "10 schwere Abfragen starten gleichzeitig ohne Zulassungssteuerung. Jede will 8 Kerne, also konkurrieren 80 Kerne mit den Dashboards, die 12 wollen, um 32 Kerne. Wie viele Kerne bekommen die Dashboards bei fairer Aufteilung nach Bedarf, und um wie viel langsamer sind sie?"
+      },
+      "choices": [
+        {
+          "id": "four",
+          "valid": true,
+          "title": {
+            "en": "About 4 cores, so about 3 times slower.",
+            "de": "Etwa 4 Kerne, also etwa 3-mal langsamer."
+          },
+          "body": {
+            "en": "share = 32 x 12 / (12 + 80) = 4.17 cores\nslowdown = 12 / 4.17 = 2.9",
+            "de": "Anteil = 32 x 12 / (12 + 80) = 4,17 Kerne\nVerlangsamung = 12 / 4,17 = 2,9"
+          },
+          "explanation": {
+            "en": "Correct. Dashboards that took 40 ms of CPU now need about 3 times as long to get it, and this holds as long as the burst runs. Fair sharing treats a heavy query like a light one, so many heavy ones win.",
+            "de": "Stimmt. Dashboards, die 40 ms CPU brauchten, brauchen nun etwa 3-mal so lang dafür, und das gilt, solange die Welle läuft. Faires Teilen behandelt eine schwere Abfrage wie eine leichte, also gewinnen viele schwere."
+          }
+        },
+        {
+          "id": "twelve",
+          "valid": false,
+          "title": {
+            "en": "12 cores, because 32 is more than 12.",
+            "de": "12 Kerne, weil 32 mehr als 12 ist."
+          },
+          "body": {
+            "en": "This ignores the heavy queries.",
+            "de": "Das ignoriert die schweren Abfragen."
+          },
+          "explanation": {
+            "en": "The total demand is 92 cores on 32, so nobody gets all they want.",
+            "de": "Der Gesamtbedarf liegt bei 92 Kernen auf 32, niemand bekommt alles, was er will."
+          }
+        },
+        {
+          "id": "sixteen",
+          "valid": false,
+          "title": {
+            "en": "16 cores, half of the cluster.",
+            "de": "16 Kerne, die Hälfte des Clusters."
+          },
+          "body": {
+            "en": "This assumes a fair split by class.",
+            "de": "Das nimmt eine faire Aufteilung nach Klasse an."
+          },
+          "explanation": {
+            "en": "Without classes the scheduler splits by demand, not by class.",
+            "de": "Ohne Klassen teilt der Scheduler nach Bedarf, nicht nach Klasse."
+          }
+        },
+        {
+          "id": "one",
+          "valid": false,
+          "title": {
+            "en": "1 core, the dashboards starve.",
+            "de": "1 Kern, die Dashboards verhungern."
+          },
+          "body": {
+            "en": "This overstates the effect.",
+            "de": "Das übertreibt den Effekt."
+          },
+          "explanation": {
+            "en": "They are slowed down by about 3 times, not starved completely.",
+            "de": "Sie werden um etwa das Dreifache gebremst, nicht komplett ausgehungert."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which admission design do you propose?",
+        "de": "Welches Zulassungsdesign schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "classes",
+          "valid": true,
+          "title": {
+            "en": "Classify by estimated cost, give each class its own concurrency limit and a queue timeout, and reject the rest with a retry hint.",
+            "de": "Nach geschätzten Kosten klassifizieren, jeder Klasse ein eigenes Parallelitätslimit und ein Queue-Timeout geben und den Rest mit Retry-Hinweis ablehnen."
+          },
+          "body": {
+            "en": "heavy: estimated cost >= 5 CPU-s\nheavy limit: 2 running, queue timeout 4 s\nlight: reserved 16 cores, no queue limit needed at 300/s\noverflow: 429 with Retry-After",
+            "de": "schwer: geschätzte Kosten >= 5 CPU-s\nLimit schwer: 2 laufend, Queue-Timeout 4 s\nleicht: 16 Kerne reserviert, keine Queue-Grenze bei 300/s nötig\nÜberlauf: 429 mit Retry-After"
+          },
+          "explanation": {
+            "en": "Valid. It protects the dashboards by construction and makes the overflow explicit.",
+            "de": "Gültig. Es schützt die Dashboards konstruktionsbedingt und macht den Überlauf explizit."
+          },
+          "diagram": {
+            "title": {
+              "en": "Cost classes with limits",
+              "de": "Kostenklassen mit Limits"
+            },
+            "layers": [
+              [
+                "dash",
+                "ana"
+              ],
+              [
+                "adm"
+              ],
+              [
+                "light",
+                "heavy"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "dash",
+                "label": {
+                  "en": "Dashboards",
+                  "de": "Dashboards"
+                },
+                "note": {
+                  "en": "300 queries/s, 12 cores",
+                  "de": "300 Queries/s, 12 Cores"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "ana",
+                "label": {
+                  "en": "Analysts",
+                  "de": "Analysten"
+                },
+                "note": {
+                  "en": "10 heavy queries, 80 cores",
+                  "de": "10 schwere Queries, 80 Cores"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "adm",
+                "label": {
+                  "en": "Admission control",
+                  "de": "Admission Control"
+                },
+                "note": {
+                  "en": "classifies by estimated cost",
+                  "de": "klassifiziert nach geschätzten Kosten"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "light",
+                "label": {
+                  "en": "Light class",
+                  "de": "Leichte Klasse"
+                },
+                "note": {
+                  "en": "16 cores reserved",
+                  "de": "16 Cores reserviert"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "heavy",
+                "label": {
+                  "en": "Heavy class",
+                  "de": "Schwere Klasse"
+                },
+                "note": {
+                  "en": "2 running, queue timeout 4 s",
+                  "de": "2 laufend, Queue-Timeout 4 s"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "dash",
+                "to": "adm"
+              },
+              {
+                "from": "ana",
+                "to": "adm"
+              },
+              {
+                "from": "adm",
+                "to": "light",
+                "label": {
+                  "en": "light queries",
+                  "de": "leichte Queries"
+                }
+              },
+              {
+                "from": "adm",
+                "to": "heavy",
+                "label": {
+                  "en": "heavy queries",
+                  "de": "schwere Queries"
+                }
+              },
+              {
+                "from": "adm",
+                "to": "ana",
+                "label": {
+                  "en": "429 Retry-After",
+                  "de": "429 Retry-After"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "degrade",
+          "valid": true,
+          "title": {
+            "en": "Admit heavy queries under load, but run them on a sample or serve a cached result.",
+            "de": "Schwere Abfragen unter Last zulassen, sie aber auf einem Sample laufen lassen oder ein gecachtes Ergebnis liefern."
+          },
+          "body": {
+            "en": "Under load, heavy queries run on a 10 percent sample or hit the cache, marked approximate.",
+            "de": "Unter Last laufen schwere Queries auf einem 10-Prozent-Sample oder treffen den Cache, als ungefähr markiert."
+          },
+          "explanation": {
+            "en": "Valid when approximate answers are useful. Analysts keep working, at the price of exactness.",
+            "de": "Gültig, wenn ungefähre Antworten nützlich sind. Analysten arbeiten weiter, zum Preis der Exaktheit."
+          },
+          "diagram": {
+            "title": {
+              "en": "Degrade heavy queries",
+              "de": "Schwere Queries abschwächen"
+            },
+            "layers": [
+              [
+                "dash",
+                "ana"
+              ],
+              [
+                "adm"
+              ],
+              [
+                "full",
+                "approx"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "dash",
+                "label": {
+                  "en": "Dashboards",
+                  "de": "Dashboards"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "ana",
+                "label": {
+                  "en": "Analysts",
+                  "de": "Analysten"
+                },
+                "note": {
+                  "en": "get marked approximate answers",
+                  "de": "bekommen markierte Näherungswerte"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "adm",
+                "label": {
+                  "en": "Admission control",
+                  "de": "Admission Control"
+                },
+                "note": {
+                  "en": "under load, degrade heavy",
+                  "de": "unter Last schwere abschwächen"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "full",
+                "label": {
+                  "en": "Full cluster",
+                  "de": "Voller Cluster"
+                },
+                "note": {
+                  "en": "exact queries",
+                  "de": "exakte Queries"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "approx",
+                "label": {
+                  "en": "Sample or cache",
+                  "de": "Sample oder Cache"
+                },
+                "note": {
+                  "en": "10 percent sample or cache hit",
+                  "de": "10-Prozent-Sample oder Cache-Treffer"
+                },
+                "kind": "cache"
+              }
+            ],
+            "edges": [
+              {
+                "from": "dash",
+                "to": "adm"
+              },
+              {
+                "from": "ana",
+                "to": "adm"
+              },
+              {
+                "from": "adm",
+                "to": "full",
+                "label": {
+                  "en": "light queries",
+                  "de": "leichte Queries"
+                }
+              },
+              {
+                "from": "adm",
+                "to": "approx",
+                "label": {
+                  "en": "heavy queries",
+                  "de": "schwere Queries"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "global",
+          "valid": false,
+          "title": {
+            "en": "One global limit of 8 concurrent queries in a single FIFO queue.",
+            "de": "Ein globales Limit von 8 gleichzeitigen Abfragen in einer einzigen FIFO-Queue."
+          },
+          "body": {
+            "en": "semaphore(8) around every query",
+            "de": "Semaphor(8) um jede Abfrage"
+          },
+          "explanation": {
+            "en": "The burst of heavy queries fills all 8 slots for 2.5 seconds, and the 300 dashboard queries per second queue behind them, about 750 queries per burst.",
+            "de": "Die Welle schwerer Abfragen füllt alle 8 Plätze für 2,5 Sekunden, und die 300 Dashboard-Abfragen pro Sekunde stauen sich dahinter, etwa 750 Abfragen pro Welle."
+          },
+          "diagram": {
+            "title": {
+              "en": "One global limit of 8",
+              "de": "Ein globales Limit von 8"
+            },
+            "layers": [
+              [
+                "dash",
+                "ana"
+              ],
+              [
+                "sem"
+              ],
+              [
+                "cluster"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "dash",
+                "label": {
+                  "en": "Dashboards",
+                  "de": "Dashboards"
+                },
+                "note": {
+                  "en": "300 queries/s wait behind",
+                  "de": "300 Queries/s warten dahinter"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "ana",
+                "label": {
+                  "en": "Analysts",
+                  "de": "Analysten"
+                },
+                "note": {
+                  "en": "burst fills all 8 slots",
+                  "de": "Burst füllt alle 8 Slots"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "sem",
+                "label": {
+                  "en": "FIFO, 8 slots",
+                  "de": "FIFO, 8 Slots"
+                },
+                "note": {
+                  "en": "one queue for everybody",
+                  "de": "eine Queue für alle"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "cluster",
+                "label": {
+                  "en": "Cluster",
+                  "de": "Cluster"
+                },
+                "note": {
+                  "en": "32 cores",
+                  "de": "32 Cores"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "dash",
+                "to": "sem"
+              },
+              {
+                "from": "ana",
+                "to": "sem"
+              },
+              {
+                "from": "sem",
+                "to": "cluster"
+              }
+            ]
+          }
+        },
+        {
+          "id": "timeout",
+          "valid": false,
+          "title": {
+            "en": "Only a per-query timeout of 30 seconds.",
+            "de": "Nur ein Timeout von 30 Sekunden pro Abfrage."
+          },
+          "body": {
+            "en": "ctx, cancel := context.WithTimeout(ctx, 30*time.Second)",
+            "de": "ctx, cancel := context.WithTimeout(ctx, 30*time.Second)"
+          },
+          "explanation": {
+            "en": "Even under contention a heavy query takes about 12 seconds, so a timeout of 30 seconds never fires and does not protect anything.",
+            "de": "Selbst unter Konkurrenz braucht eine schwere Abfrage etwa 12 Sekunden, ein Timeout von 30 Sekunden löst also nie aus und schützt nichts."
+          },
+          "diagram": {
+            "title": {
+              "en": "Per-query timeout of 30 s",
+              "de": "Timeout von 30 s pro Query"
+            },
+            "layers": [
+              [
+                "dash",
+                "ana"
+              ],
+              [
+                "cluster"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "dash",
+                "label": {
+                  "en": "Dashboards",
+                  "de": "Dashboards"
+                },
+                "note": {
+                  "en": "about 3 times slower",
+                  "de": "etwa 3-mal langsamer"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "ana",
+                "label": {
+                  "en": "Analysts",
+                  "de": "Analysten"
+                },
+                "note": {
+                  "en": "heavy query takes about 12 s",
+                  "de": "schwere Query braucht etwa 12 s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "cluster",
+                "label": {
+                  "en": "Cluster",
+                  "de": "Cluster"
+                },
+                "note": {
+                  "en": "32 cores, no admission",
+                  "de": "32 Cores, keine Admission"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "dash",
+                "to": "cluster",
+                "label": {
+                  "en": "everything admitted",
+                  "de": "alles zugelassen"
+                }
+              },
+              {
+                "from": "ana",
+                "to": "cluster",
+                "label": {
+                  "en": "timeout 30 s never fires",
+                  "de": "Timeout 30 s greift nie"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "classes": [
+          {
+            "id": "classes",
+            "options": [
+              {
+                "id": "protect",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "At most 2 heavy queries run, using 16 cores at most, so at least 16 cores stay free for the 12 the dashboards need.",
+                  "de": "Es laufen höchstens 2 schwere Abfragen mit höchstens 16 Kernen, mindestens 16 Kerne bleiben also frei für die 12, die Dashboards brauchen."
+                },
+                "why": {
+                  "en": "The dashboards keep 4 cores of headroom.",
+                  "de": "Die Dashboards behalten 4 Kerne Reserve."
+                }
+              },
+              {
+                "id": "reject",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "10 heavy queries finish in groups of 2, one group per 2.5 seconds. With a queue timeout of 4 seconds, 4 run and 6 are rejected, 60 percent of the burst.",
+                  "de": "10 schwere Abfragen laufen in Gruppen zu 2, eine Gruppe je 2,5 Sekunden. Mit einem Queue-Timeout von 4 Sekunden laufen 4, und 6 werden abgelehnt, 60 Prozent der Welle."
+                },
+                "why": {
+                  "en": "Without the timeout the last query would wait 10 seconds and then run for a client that has long gone.",
+                  "de": "Ohne Timeout würde die letzte Abfrage 10 Sekunden warten und dann für einen Client laufen, der längst weg ist."
+                }
+              },
+              {
+                "id": "estimate",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A query estimated at 4 CPU-seconds that really costs 20 slips into the light class, 5 times over, and bypasses the limit.",
+                  "de": "Eine Abfrage, die auf 4 CPU-Sekunden geschätzt wird und wirklich 20 kostet, rutscht fünffach daneben in die leichte Klasse und umgeht das Limit."
+                },
+                "why": {
+                  "en": "Add a runtime guard that reclassifies or cancels a query that exceeds 3 times its estimate.",
+                  "de": "Ergänze eine Laufzeitprüfung, die eine Abfrage umklassifiziert oder abbricht, wenn sie das Dreifache ihrer Schätzung überschreitet."
+                }
+              },
+              {
+                "id": "fair",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Nobody is ever rejected.",
+                  "de": "Niemand wird je abgelehnt."
+                },
+                "why": {
+                  "en": "Rejection is the explicit price of the protection.",
+                  "de": "Ablehnung ist der explizite Preis für den Schutz."
+                }
+              }
+            ]
+          }
+        ],
+        "degrade": [
+          {
+            "id": "degrade",
+            "options": [
+              {
+                "id": "useful",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Analysts get an answer instead of an error, and a 10 percent sample costs about a tenth of the CPU, 2 CPU-seconds instead of 20.",
+                  "de": "Analysten bekommen eine Antwort statt eines Fehlers, und ein 10-Prozent-Sample kostet etwa ein Zehntel der CPU, 2 CPU-Sekunden statt 20."
+                },
+                "why": {
+                  "en": "Ten degraded queries cost 20 CPU-seconds, as much as one full query.",
+                  "de": "Zehn degradierte Abfragen kosten 20 CPU-Sekunden, so viel wie eine volle Abfrage."
+                }
+              },
+              {
+                "id": "wrong",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Sampled numbers are wrong in the tails. Someone may copy an approximate figure into a report, so the result must carry a visible marker and an error bound.",
+                  "de": "Gesampelte Zahlen sind an den Rändern falsch. Jemand kopiert womöglich eine ungefähre Zahl in einen Bericht, das Ergebnis muss also eine sichtbare Markierung und eine Fehlergrenze tragen."
+                },
+                "why": {
+                  "en": "Some queries, such as exact counts for billing, must never degrade.",
+                  "de": "Manche Abfragen, etwa exakte Zählungen für die Abrechnung, dürfen nie degradieren."
+                }
+              },
+              {
+                "id": "still",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It still admits all 10 queries, so with the sample they use 20 CPU-seconds in total. Without a hard limit a bigger burst of 100 still overloads the cluster.",
+                  "de": "Es lässt weiter alle 10 Abfragen zu, mit dem Sample brauchen sie insgesamt 20 CPU-Sekunden. Ohne hartes Limit überlastet eine größere Welle von 100 den Cluster trotzdem."
+                },
+                "why": {
+                  "en": "Combine degradation with a concurrency limit.",
+                  "de": "Kombiniere Degradierung mit einem Parallelitätslimit."
+                }
+              },
+              {
+                "id": "exact",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The results stay exact.",
+                  "de": "Die Ergebnisse bleiben exakt."
+                },
+                "why": {
+                  "en": "The point of this design is that they do not.",
+                  "de": "Der Sinn dieses Designs ist, dass sie es nicht tun."
+                }
+              }
+            ]
+          }
+        ],
+        "global": [
+          {
+            "id": "global",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One semaphore is easy to build and to explain.",
+                  "de": "Ein Semaphor ist leicht zu bauen und zu erklären."
+                },
+                "why": {
+                  "en": "The simplicity does not survive mixed workloads.",
+                  "de": "Die Einfachheit überlebt gemischte Lasten nicht."
+                }
+              },
+              {
+                "id": "block",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Heavy queries hold all 8 slots for 2.5 seconds, and in that time 300 x 2.5 = 750 dashboard queries wait.",
+                  "de": "Schwere Abfragen halten alle 8 Plätze 2,5 Sekunden lang, und in dieser Zeit warten 300 x 2,5 = 750 Dashboard-Abfragen."
+                },
+                "why": {
+                  "en": "The limit needs classes to protect the light queries.",
+                  "de": "Das Limit braucht Klassen, um die leichten Abfragen zu schützen."
+                }
+              },
+              {
+                "id": "fifo",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "FIFO ordering is fair to everybody.",
+                  "de": "FIFO-Reihenfolge ist für alle fair."
+                },
+                "why": {
+                  "en": "Fair order means a cheap query waits as long as an expensive one.",
+                  "de": "Faire Reihenfolge heißt, eine billige Abfrage wartet so lange wie eine teure."
+                }
+              }
+            ]
+          }
+        ],
+        "timeout": [
+          {
+            "id": "timeout",
+            "options": [
+              {
+                "id": "nothing",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no estimator and no classes.",
+                  "de": "Es braucht keinen Schätzer und keine Klassen."
+                },
+                "why": {
+                  "en": "It also does nothing in a burst.",
+                  "de": "Es tut in einer Welle auch nichts."
+                }
+              },
+              {
+                "id": "late",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Under contention a heavy query takes about 12 seconds. A timeout of 30 seconds kills nothing, and a timeout of 5 seconds kills the work after it has already used CPU.",
+                  "de": "Unter Konkurrenz braucht eine schwere Abfrage etwa 12 Sekunden. Ein Timeout von 30 Sekunden bricht nichts ab, und ein Timeout von 5 Sekunden bricht die Arbeit ab, nachdem sie schon CPU verbraucht hat."
+                },
+                "why": {
+                  "en": "A timeout limits the damage per query, not the number of concurrent queries.",
+                  "de": "Ein Timeout begrenzt den Schaden pro Abfrage, nicht die Zahl gleichzeitiger Abfragen."
+                }
+              },
+              {
+                "id": "protect",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It protects the dashboards.",
+                  "de": "Es schützt die Dashboards."
+                },
+                "why": {
+                  "en": "The dashboards still see the 3 times slowdown.",
+                  "de": "Die Dashboards sehen weiter die dreifache Verlangsamung."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "storm",
+              "correct": true,
+              "text": {
+                "en": "Rejected clients retry immediately and turn 6 rejections into a flood.",
+                "de": "Abgelehnte Clients wiederholen sofort und machen aus 6 Ablehnungen eine Flut."
+              },
+              "why": {
+                "en": "Answer 429 with Retry-After, and make clients wait with exponential backoff and jitter.",
+                "de": "Antworte mit 429 und Retry-After, und lass Clients mit exponentiellem Backoff und Jitter warten."
+              }
+            },
+            {
+              "id": "zombie",
+              "correct": true,
+              "text": {
+                "en": "A client disconnects, but its queued or running query goes on.",
+                "de": "Ein Client trennt die Verbindung, aber seine wartende oder laufende Abfrage geht weiter."
+              },
+              "why": {
+                "en": "Propagate the context cancellation into the queue and to the cluster, so abandoned work stops.",
+                "de": "Gib die Context-Abbruchsignale an die Queue und den Cluster weiter, damit verlassene Arbeit stoppt."
+              }
+            },
+            {
+              "id": "misclass",
+              "correct": true,
+              "text": {
+                "en": "The cost estimate is far too low for a query with a skewed filter.",
+                "de": "Die Kostenschätzung ist für eine Abfrage mit schiefem Filter viel zu niedrig."
+              },
+              "why": {
+                "en": "Watch the actual CPU of running queries and move or cancel the ones that exceed 3 times the estimate.",
+                "de": "Beobachte die tatsächliche CPU laufender Abfragen und verschiebe oder breche die ab, die das Dreifache der Schätzung überschreiten."
+              }
+            },
+            {
+              "id": "starve",
+              "correct": true,
+              "text": {
+                "en": "Heavy queries wait forever behind a steady stream of light ones.",
+                "de": "Schwere Abfragen warten ewig hinter einem stetigen Strom leichter."
+              },
+              "why": {
+                "en": "Give the heavy class a guaranteed minimum, such as 1 slot, so it always makes progress.",
+                "de": "Gib der schweren Klasse ein garantiertes Minimum, etwa 1 Platz, damit sie immer vorankommt."
+              }
+            },
+            {
+              "id": "static",
+              "correct": false,
+              "text": {
+                "en": "Static limits stay right as the data and the cluster grow.",
+                "de": "Statische Limits bleiben richtig, wenn Daten und Cluster wachsen."
+              },
+              "why": {
+                "en": "Costs and capacity change. Review the limits with each capacity change, or adapt them to observed latency.",
+                "de": "Kosten und Kapazität ändern sich. Prüfe die Limits bei jeder Kapazitätsänderung, oder passe sie an die beobachtete Latenz an."
+              }
+            },
+            {
+              "id": "cpu",
+              "correct": false,
+              "text": {
+                "en": "CPU is the only resource that needs admission control.",
+                "de": "CPU ist die einzige Ressource, die Zulassungssteuerung braucht."
+              },
+              "why": {
+                "en": "Memory for joins and aggregations, disk reads and network can saturate first. Admit on the scarcest resource per query.",
+                "de": "Speicher für Joins und Aggregationen, Plattenzugriffe und Netzwerk können zuerst saturieren. Lasse nach der knappsten Ressource pro Abfrage zu."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "The problem is mixing two classes in one pool. With no admission control, 10 heavy queries want 80 cores next to the dashboards' 12, so on 32 cores the dashboards get about 4 and are about 3 times slower. I classify queries by estimated cost, for example 5 CPU-seconds or more is heavy, and give heavy queries a limit of 2 concurrent queries, at most 16 cores, so 16 stay free for the 12 the dashboards need. Heavy queries wait in a queue with a timeout of 4 seconds. In a burst of 10, groups of 2 start every 2.5 seconds, so 4 run, 6 are rejected with 429 and Retry-After, and clients back off with jitter. For analysts who need an answer, I offer a marked sample, which costs about a tenth of the CPU, as a degraded option. Because estimates are wrong, a runtime guard reclassifies or cancels queries that exceed 3 times their estimate, and the heavy class keeps at least 1 slot so it does not starve. Disconnects cancel queued and running work.",
+        "de": "Das Problem ist die Mischung zweier Klassen in einem Pool. Ohne Zulassungssteuerung wollen 10 schwere Abfragen 80 Kerne neben den 12 der Dashboards, auf 32 Kernen bekommen die Dashboards also etwa 4 und sind etwa 3-mal langsamer. Ich klassifiziere Abfragen nach geschätzten Kosten, zum Beispiel ab 5 CPU-Sekunden schwer, und gebe schweren Abfragen ein Limit von 2 gleichzeitigen Abfragen, höchstens 16 Kerne, sodass 16 für die 12 der Dashboards frei bleiben. Schwere Abfragen warten in einer Queue mit einem Timeout von 4 Sekunden. In einer Welle von 10 starten alle 2,5 Sekunden Gruppen zu 2, also laufen 4, 6 werden mit 429 und Retry-After abgelehnt, und Clients weichen mit Jitter zurück. Für Analysten, die eine Antwort brauchen, biete ich als degradierte Option ein markiertes Sample an, das etwa ein Zehntel der CPU kostet. Weil Schätzungen falsch liegen, stuft eine Laufzeitprüfung Abfragen um oder bricht sie ab, die das Dreifache ihrer Schätzung überschreiten, und die schwere Klasse behält mindestens 1 Platz, damit sie nicht verhungert. Verbindungsabbrüche stoppen wartende und laufende Arbeit."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: classes and reserve",
+          "de": "Referenz: Klassen und Reserve"
+        },
+        "layers": [
+          [
+            "dash",
+            "ana"
+          ],
+          [
+            "adm"
+          ],
+          [
+            "light",
+            "heavy"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dash",
+            "label": {
+              "en": "Dashboards",
+              "de": "Dashboards"
+            },
+            "note": {
+              "en": "300 queries/s, 12 cores",
+              "de": "300 Queries/s, 12 Cores"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "ana",
+            "label": {
+              "en": "Analysts",
+              "de": "Analysten"
+            },
+            "note": {
+              "en": "10 heavy queries, 80 cores",
+              "de": "10 schwere Queries, 80 Cores"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "adm",
+            "label": {
+              "en": "Admission control",
+              "de": "Admission Control"
+            },
+            "note": {
+              "en": "guard cancels over 3× estimate",
+              "de": "Guard bricht bei über 3× Schätzung ab"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "light",
+            "label": {
+              "en": "Light class",
+              "de": "Leichte Klasse"
+            },
+            "note": {
+              "en": "16 cores free for dashboards",
+              "de": "16 Cores frei für Dashboards"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "heavy",
+            "label": {
+              "en": "Heavy class",
+              "de": "Schwere Klasse"
+            },
+            "note": {
+              "en": "at most 16 cores, keeps 1 slot",
+              "de": "höchstens 16 Cores, behält 1 Slot"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dash",
+            "to": "adm"
+          },
+          {
+            "from": "ana",
+            "to": "adm"
+          },
+          {
+            "from": "adm",
+            "to": "light",
+            "label": {
+              "en": "light queries",
+              "de": "leichte Queries"
+            }
+          },
+          {
+            "from": "adm",
+            "to": "heavy",
+            "label": {
+              "en": "heavy queries",
+              "de": "schwere Queries"
+            }
+          },
+          {
+            "from": "adm",
+            "to": "ana",
+            "label": {
+              "en": "429 Retry-After",
+              "de": "429 Retry-After"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

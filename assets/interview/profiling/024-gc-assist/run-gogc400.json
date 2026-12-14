@@ -1,0 +1,33 @@
+{
+  "gomaxprocs": 4,
+  "liveHeapNodes": 3000000,
+  "requestsEach": 3000,
+  "runs": [
+    {
+      "wallMilliseconds": 3040.95,
+      "requestP50Microseconds": 96,
+      "requestP99Microseconds": 15416,
+      "gcCycles": 5,
+      "gcAssistCPUSeconds": 0.14,
+      "totalMemoryMiB": 1892.16
+    },
+    {
+      "wallMilliseconds": 1877.23,
+      "requestP50Microseconds": 84,
+      "requestP99Microseconds": 4756,
+      "gcCycles": 3,
+      "gcAssistCPUSeconds": 0.07,
+      "totalMemoryMiB": 2198.63
+    },
+    {
+      "wallMilliseconds": 2735.99,
+      "requestP50Microseconds": 85,
+      "requestP99Microseconds": 18693,
+      "gcCycles": 3,
+      "gcAssistCPUSeconds": 0.1,
+      "totalMemoryMiB": 2826.95
+    }
+  ],
+  "variant": "gogc400",
+  "workers": 16
+}

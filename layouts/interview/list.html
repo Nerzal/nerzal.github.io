@@ -1,4 +1,4 @@
-{{- /* Interview overview (all tracks) and track pages (one track). */ -}}
+{{- /* Interview overview (all tracks with counts per level) and track pages (exercises grouped by level). */ -}}
 {{ define "head" }}
 {{ partial "head-additions.html" . }}
 {{ partial "interview-style.html" . }}
@@ -6,7 +6,7 @@
 
 {{ define "main" }}
 {{ $isOverview := .Parent.IsHome }}
-{{ $tracks := cond $isOverview .Sections (slice .) }}
+{{ $levels := slice "beginner" "intermediate" "expert" }}
 <div class="iv">
   <div class="iv-wrap">
     {{ if not $isOverview }}
@@ -18,26 +18,45 @@
       <h1 class="iv-title">{{ .Title }}</h1>
       {{ with .Content }}<div class="iv-intro">{{ . }}</div>{{ end }}
     </header>
+    {{ if $isOverview }}
     <ul class="iv-tracks">
-      {{ range $tracks.ByWeight }}
+      {{ range .Sections.ByWeight }}
+      {{ $track := . }}
       <li>
-        {{ if $isOverview }}
         <h2 class="iv-track-title"><a href="{{ .RelPermalink }}" class="link">{{ .Title }}</a></h2>
         {{ with .Description }}<p class="iv-track-text">{{ . }}</p>{{ end }}
-        {{ end }}
-        <ul class="iv-exercises">
-          {{ range .RegularPages.ByWeight }}
-          <li>
-            <a href="{{ .RelPermalink }}" class="iv-exercise-link">
-              <span class="iv-exercise-title">{{ .Title }}</span>
-              {{ with .Description }}<span class="iv-exercise-meta">{{ . }}</span>{{ end }}
-            </a>
-          </li>
+        <ul class="iv-level-counts">
+          {{ range $levels }}
+          {{ $count := len (where $track.RegularPages "Params.level" .) }}
+          {{ if $count }}
+          <li><a href="{{ $track.RelPermalink }}#{{ . }}" class="iv-level-chip iv-level--{{ . }}">{{ i18n (printf "interviewLevel_%s" .) }} · {{ i18n "interviewExerciseCount" $count }}</a></li>
+          {{ end }}
           {{ end }}
         </ul>
       </li>
       {{ end }}
     </ul>
+    {{ else }}
+    {{ $pages := .RegularPages.ByWeight }}
+    {{ range $levels }}
+    {{ $inLevel := where $pages "Params.level" . }}
+    {{ if $inLevel }}
+    <section class="iv-level-section" aria-labelledby="{{ . }}">
+      <h2 class="iv-track-title" id="{{ . }}">{{ i18n (printf "interviewLevel_%s" .) }}</h2>
+      <ul class="iv-exercises">
+        {{ range $inLevel }}
+        <li>
+          <a href="{{ .RelPermalink }}" class="iv-exercise-link">
+            <span class="iv-exercise-title">{{ .Title }}</span>
+            {{ with .Description }}<span class="iv-exercise-meta">{{ . }}</span>{{ end }}
+          </a>
+        </li>
+        {{ end }}
+      </ul>
+    </section>
+    {{ end }}
+    {{ end }}
+    {{ end }}
   </div>
 </div>
 {{ end }}

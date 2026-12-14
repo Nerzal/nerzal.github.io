@@ -1,0 +1,14 @@
+{
+  "Examples": {
+    "title": "doc.Examples",
+    "signature": "func Examples(testFiles ...*ast.File) []*Example",
+    "text": "Examples returns the examples found in testFiles, sorted by Name field. The Order fields record the order in which the examples were encountered. The Suffix field is not populated when Examples is called directly, it is only populated by NewFromFiles for examples it finds in _test.go files.",
+    "url": "https://pkg.go.dev/go/doc#Examples"
+  },
+  "Is": {
+    "title": "errors.Is",
+    "signature": "func Is(err, target error) bool",
+    "text": "Is reports whether any error in err's tree matches target. The target must be comparable.\n\nThe tree consists of err itself, followed by the errors obtained by repeatedly calling its Unwrap() error or Unwrap() []error method. When err wraps multiple errors, Is examines err followed by a depth-first traversal of its children.",
+    "url": "https://pkg.go.dev/errors#Is"
+  }
+}

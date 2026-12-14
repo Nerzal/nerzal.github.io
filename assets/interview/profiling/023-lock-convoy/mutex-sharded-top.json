@@ -1,0 +1,51 @@
+[
+  {
+    "name": "sync.(*Mutex).Unlock",
+    "flat": "789.77 ms",
+    "flatPercent": "99.9%",
+    "cum": "789.98 ms",
+    "cumPercent": "100.0%"
+  },
+  {
+    "name": "runtime.unlock",
+    "flat": "0.37 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.37 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "runtime._LostContendedRuntimeLock",
+    "flat": "0.05 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.05 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "023-lock-convoy_test.hammer.gowrap1",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "789.77 ms",
+    "cumPercent": "99.9%"
+  },
+  {
+    "name": "023-lock-convoy_test.shardedStore.put",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "789.99 ms",
+    "cumPercent": "100.0%"
+  },
+  {
+    "name": "023-lock-convoy_test.worker",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "789.99 ms",
+    "cumPercent": "100.0%"
+  },
+  {
+    "name": "problem.(*ShardedStore).PutLocked",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "789.99 ms",
+    "cumPercent": "100.0%"
+  }
+]

@@ -1,0 +1,14 @@
+problem/escape.go:10:6: can inline LastEvent
+problem/escape.go:19:6: can inline Boxed
+problem/escape.go:28:6: can inline NewCounter
+problem/escape.go:30:9: can inline NewCounter.func1
+problem/escape.go:37:6: can inline Staging
+problem/escape.go:10:16: codes does not escape
+problem/escape.go:11:6: moved to heap: last
+problem/escape.go:19:12: codes does not escape
+problem/escape.go:20:15: make([]any, 0, len(codes)) escapes to heap
+problem/escape.go:22:25: code escapes to heap
+problem/escape.go:22:17: append escapes to heap
+problem/escape.go:29:2: moved to heap: count
+problem/escape.go:30:9: func literal escapes to heap
+problem/escape.go:38:16: make([]byte, 131072) escapes to heap

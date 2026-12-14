@@ -1,0 +1,74 @@
+{
+  "gomaxprocs": 4,
+  "requestsPerWorker": 40000,
+  "runs": [
+    {
+      "meanMicroseconds": 32.89,
+      "p50Microseconds": 20,
+      "p90Microseconds": 22.2,
+      "p99Microseconds": 254.5,
+      "p999Microseconds": 2091.9,
+      "maxMicroseconds": 3717.8,
+      "requestsAtOrAboveP99": {
+        "requests": 1207,
+        "heavyPathOnly": 624,
+        "lockStallOnly": 438,
+        "both": 105,
+        "neither": 40
+      },
+      "requestsAtOrAboveP999": {
+        "requests": 121,
+        "heavyPathOnly": 0,
+        "lockStallOnly": 31,
+        "both": 89,
+        "neither": 1
+      }
+    },
+    {
+      "meanMicroseconds": 31.81,
+      "p50Microseconds": 20.4,
+      "p90Microseconds": 21.4,
+      "p99Microseconds": 250.7,
+      "p999Microseconds": 2078,
+      "maxMicroseconds": 2366.2,
+      "requestsAtOrAboveP99": {
+        "requests": 1226,
+        "heavyPathOnly": 695,
+        "lockStallOnly": 417,
+        "both": 106,
+        "neither": 8
+      },
+      "requestsAtOrAboveP999": {
+        "requests": 121,
+        "heavyPathOnly": 0,
+        "lockStallOnly": 32,
+        "both": 89,
+        "neither": 0
+      }
+    },
+    {
+      "meanMicroseconds": 32.48,
+      "p50Microseconds": 21.1,
+      "p90Microseconds": 21.7,
+      "p99Microseconds": 251.1,
+      "p999Microseconds": 2085.2,
+      "maxMicroseconds": 3351.4,
+      "requestsAtOrAboveP99": {
+        "requests": 1218,
+        "heavyPathOnly": 682,
+        "lockStallOnly": 429,
+        "both": 99,
+        "neither": 8
+      },
+      "requestsAtOrAboveP999": {
+        "requests": 121,
+        "heavyPathOnly": 0,
+        "lockStallOnly": 38,
+        "both": 83,
+        "neither": 0
+      }
+    }
+  ],
+  "variant": "baseline",
+  "workers": 3
+}

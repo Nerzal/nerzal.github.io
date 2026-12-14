@@ -1,0 +1,14 @@
+{
+  "All": {
+    "title": "slices.All",
+    "signature": "func All[Slice ~[]E, E any](s Slice) iter.Seq2[int, E]",
+    "text": "All returns an iterator over index-value pairs in the slice in the usual order.",
+    "url": "https://pkg.go.dev/slices#All"
+  },
+  "Values": {
+    "title": "slices.Values",
+    "signature": "func Values[Slice ~[]E, E any](s Slice) iter.Seq[E]",
+    "text": "Values returns an iterator that yields the slice elements in order.",
+    "url": "https://pkg.go.dev/slices#Values"
+  }
+}

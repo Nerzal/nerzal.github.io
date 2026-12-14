@@ -1,0 +1,556 @@
+{
+  "id": "scheduler-latency",
+  "track": "profiling",
+  "order": 25,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Request p99 is 175 ms but the CPU profile looks fine: where is the time?",
+    "de": "Request-p99 liegt bei 175 ms, aber das CPU-Profil sieht gut aus: Wo ist die Zeit?"
+  },
+  "description": {
+    "en": "Go interview exercise: find scheduling delay caused by a goroutine storm with runtime/metrics and go tool trace -pprof=sched, then bound the concurrency and check the trade-off in batch time.",
+    "de": "Go-Interviewübung: Scheduling-Delay durch einen Goroutinen-Sturm mit runtime/metrics und go tool trace -pprof=sched finden, dann die Nebenläufigkeit begrenzen und den Kompromiss bei der Batch-Zeit prüfen."
+  },
+  "intro": {
+    "en": "A batch job starts one goroutine per item on the same four processors that serve latency-sensitive requests. The CPU profile shows only the batch work. You use the scheduler's own measurements to find the queue, choose a bound and check what it costs.",
+    "de": "Ein Batch-Job startet pro Element eine Goroutine auf denselben vier Prozessoren, die latenzkritische Requests bedienen. Das CPU-Profil zeigt nur die Batch-Arbeit. Du nutzt die eigenen Messwerte des Schedulers, um die Queue zu finden, wählst eine Grenze und prüfst, was sie kostet."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "read",
+      "title": {
+        "en": "CPU profile versus trace",
+        "de": "CPU-Profil gegen Trace"
+      },
+      "prompt": {
+        "en": "A request path shares 4 processors with a batch job that starts one goroutine per item. Request p99 is about 175 ms, yet the CPU profile has no frame that looks wrong. Which statements are true?",
+        "de": "Ein Request-Pfad teilt sich 4 Prozessoren mit einem Batch-Job, der pro Element eine Goroutine startet. Die Request-p99 liegt bei etwa 175 ms, doch das CPU-Profil hat keinen Frame, der falsch aussieht. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "CPU profile, unbounded run",
+            "de": "CPU-Profil, Lauf unbounded"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "problem.Crunch",
+              "0.80s",
+              "51.9%",
+              "0.93s",
+              "60.4%"
+            ],
+            [
+              "runtime.semawakeup",
+              "0.24s",
+              "15.6%",
+              "0.24s",
+              "15.6%"
+            ],
+            [
+              "hash/crc32.ieeeCLMUL",
+              "0.08s",
+              "5.2%",
+              "0.08s",
+              "5.2%"
+            ]
+          ],
+          "source": {
+            "en": "flame-cpu.json: the whole 1.50 s run, 1.54 s of samples. The storm itself lasts about 0.26 s.",
+            "de": "flame-cpu.json: der gesamte Lauf von 1,50 s, 1,54 s Samples. Der Sturm selbst dauert etwa 0,26 s."
+          }
+        },
+        {
+          "title": {
+            "en": "go tool trace -pprof=sched, sample delay",
+            "de": "go tool trace -pprof=sched, Sample delay"
+          },
+          "columns": [
+            "function",
+            "delay (cum)",
+            "share of 24.5 s"
+          ],
+          "rows": [
+            [
+              "problem.BatchUnbounded.func1",
+              "22,608 ms",
+              "92.3%"
+            ],
+            [
+              "problem.Crunch",
+              "22,455 ms",
+              "91.6%"
+            ],
+            [
+              "runtime.asyncPreempt2",
+              "15,532 ms",
+              "63.4%"
+            ],
+            [
+              "problem.HandleRequest",
+              "0.04 ms",
+              "0.0%"
+            ]
+          ],
+          "source": {
+            "en": "sched.pprof from the third unbounded run, recorded with runtime/trace and the CPU profile on. Delay is summed over all goroutines.",
+            "de": "sched.pprof aus dem dritten Lauf unbounded, aufgenommen mit runtime/trace und eingeschaltetem CPU-Profil. Das Delay ist über alle Goroutinen summiert."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "read",
+          "options": [
+            {
+              "id": "noframe",
+              "correct": true,
+              "text": {
+                "en": "The CPU profile only shows work that ran: problem.Crunch is 60.4% cumulative and is exactly the batch work. A request that waits in the run queue consumes no CPU and leaves no sample, so the profile has no frame for the waiting.",
+                "de": "Das CPU-Profil zeigt nur Arbeit, die gelaufen ist: problem.Crunch macht 60,4 % kumulativ aus und ist genau die Batch-Arbeit. Ein Request, der in der Run-Queue wartet, verbraucht keine CPU und hinterlässt kein Sample, das Profil hat also keinen Frame für das Warten."
+              },
+              "why": {
+                "en": "The profile covers the whole 1.50 s run while the storm lasts about 0.26 s, so the average load looks modest (1.54 s of samples). The signal sits in a time window the aggregate hides.",
+                "de": "Das Profil deckt den gesamten Lauf von 1,50 s ab, der Sturm dauert aber nur etwa 0,26 s, die mittlere Last wirkt also moderat (1,54 s Samples). Das Signal liegt in einem Zeitfenster, das der Aggregatwert versteckt."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "tail",
+              "correct": true,
+              "text": {
+                "en": "Request p50 stays at 64 to 76 µs while p99 is 114.5 to 183.8 ms (idle: 0.35 to 0.38 ms). Only the roughly 17% of requests that arrive inside the storm wait.",
+                "de": "Die Request-p50 bleibt bei 64 bis 76 µs, während die p99 bei 114,5 bis 183,8 ms liegt (idle: 0,35 bis 0,38 ms). Nur die etwa 17 % der Requests, die während des Sturms eintreffen, warten."
+              },
+              "why": {
+                "en": "A median or mean dashboard would show nothing wrong. Percentiles show it, and so does the runtime's own scheduling-latency histogram: p99 bucket 41.9 to 201.3 ms against 0.0001 ms for the bounded variants.",
+                "de": "Ein Median- oder Mittelwert-Dashboard würde nichts Auffälliges zeigen. Perzentile zeigen es, ebenso das Scheduling-Latenz-Histogramm der Runtime: p99-Bucket 41,9 bis 201,3 ms gegenüber 0,0001 ms bei den begrenzten Varianten."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "crowd",
+              "correct": true,
+              "text": {
+                "en": "The scheduling-delay profile names the crowd, not the victims: 92.3% of the delay sits under problem.BatchUnbounded.func1, and problem.HandleRequest has 0.04 ms.",
+                "de": "Das Scheduling-Delay-Profil nennt die Menge, nicht die Opfer: 92,3 % des Delays liegen unter problem.BatchUnbounded.func1, und problem.HandleRequest hat 0,04 ms."
+              },
+              "why": {
+                "en": "Delay is attributed to the stack where a goroutine was waiting to run again, mostly runtime.asyncPreempt2 (63.4%): 4,000 batch goroutines waiting behind each other. The fix is the number of goroutines in the queue, not the function Crunch.",
+                "de": "Das Delay wird dem Stack zugeordnet, an dem eine Goroutine auf erneutes Laufen wartete, überwiegend runtime.asyncPreempt2 (63,4 %): 4.000 Batch-Goroutinen, die hintereinander warten. Der Fix ist die Zahl der Goroutinen in der Queue, nicht die Funktion Crunch."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "optimise",
+              "correct": false,
+              "text": {
+                "en": "problem.Crunch is the top frame, so optimising it removes the latency.",
+                "de": "problem.Crunch ist der oberste Frame, ihn zu optimieren beseitigt also die Latenz."
+              },
+              "why": {
+                "en": "A faster Crunch shortens the storm but does not change that 4,000 runnable goroutines queue on 4 processors while it lasts. The bounded variants run the same 4,000 Crunch calls.",
+                "de": "Ein schnelleres Crunch verkürzt den Sturm, ändert aber nicht, dass 4.000 lauffähige Goroutinen auf 4 Prozessoren anstehen, solange er dauert. Die begrenzten Varianten führen dieselben 4.000 Crunch-Aufrufe aus."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "p50",
+              "correct": false,
+              "text": {
+                "en": "Request p50 is unchanged at about 70 µs, so users do not notice.",
+                "de": "Die Request-p50 bleibt bei etwa 70 µs unverändert, Nutzer merken also nichts."
+              },
+              "why": {
+                "en": "About one request in six arrives during the storm and waits well over 100 ms. Those users notice, and a p50 cannot show them.",
+                "de": "Etwa jeder sechste Request trifft während des Sturms ein und wartet weit über 100 ms. Diese Nutzer merken es, und eine p50 kann sie nicht zeigen."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "pick-frames",
+      "id": "levers",
+      "title": {
+        "en": "Pick the frame",
+        "de": "Den Frame wählen"
+      },
+      "prompt": {
+        "en": "This is the scheduling-delay profile as a flame graph (values in milliseconds, summed over goroutines). Pick the frame where you change something in your own code.",
+        "de": "Das ist das Scheduling-Delay-Profil als Flame Graph (Werte in Millisekunden, über Goroutinen summiert). Wähle den Frame, an dem du in deinem eigenen Code etwas änderst."
+      },
+      "profile": "flame-sched.json",
+      "levers": [
+        {
+          "id": "fanout",
+          "frames": [
+            "problem-batchunbounded-func1"
+          ],
+          "note": {
+            "en": "The goroutine that BatchUnbounded starts for every item. 4,000 of them queue in front of the request goroutines. A fixed number of workers pulling from a channel replaces them.",
+            "de": "Die Goroutine, die BatchUnbounded für jedes Element startet. 4.000 davon stehen vor den Request-Goroutinen an. Eine feste Zahl Worker, die aus einem Channel ziehen, ersetzt sie."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "frames": [
+            "problem-crunch",
+            "hash-crc32-checksumieee"
+          ],
+          "text": {
+            "en": "The work itself. The bounded variants do exactly the same Crunch calls; what changes is how many are runnable at once.",
+            "de": "Die Arbeit selbst. Die begrenzten Varianten machen genau dieselben Crunch-Aufrufe; geändert wird, wie viele gleichzeitig lauffähig sind."
+          }
+        },
+        {
+          "frames": [
+            "runtime-asyncpreempt",
+            "runtime-asyncpreempt2"
+          ],
+          "text": {
+            "en": "Where the goroutines waited, but that is the runtime preempting long-running goroutines. You cannot edit it, and it only shows how long the queue was.",
+            "de": "Wo die Goroutinen warteten, aber das ist die Runtime, die lang laufende Goroutinen unterbricht. Du kannst sie nicht ändern, und sie zeigt nur, wie lang die Queue war."
+          }
+        },
+        {
+          "frames": [
+            "runtime-makeslice",
+            "runtime-mallocgc",
+            "runtime-deductassistcredit",
+            "runtime-gcassistalloc",
+            "runtime-gcmarkdone",
+            "runtime-gcwakeallassists",
+            "runtime-injectglist",
+            "runtime-tracelocker-gounpark",
+            "runtime-tracelocker-stack",
+            "runtime-mallocgclarge",
+            "runtime-gctrigger-test",
+            "runtime-gcbgmarkworker",
+            "runtime-systemstack-switch"
+          ],
+          "text": {
+            "en": "Runtime allocation and GC work, partly the cost of tracing. Not where the fix is.",
+            "de": "Runtime-Allokation und GC-Arbeit, teils die Kosten des Tracings. Nicht die Stelle des Fixes."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2,
+      "pprofGraph": "sched.svg",
+      "pprofFile": "sched.pprof"
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the fix",
+        "de": "Den Fix wählen"
+      },
+      "prompt": {
+        "en": "How do you bound the batch job?",
+        "de": "Wie begrenzt du den Batch-Job?"
+      },
+      "choices": [
+        {
+          "id": "gomaxprocs",
+          "valid": true,
+          "title": {
+            "en": "A worker pool sized to GOMAXPROCS",
+            "de": "Ein Worker-Pool in der Größe von GOMAXPROCS"
+          },
+          "body": {
+            "en": "BatchBounded(items, runtime.GOMAXPROCS(0)): workers receive items from an unbuffered channel.",
+            "de": "BatchBounded(items, runtime.GOMAXPROCS(0)): Worker erhalten Elemente über einen ungepufferten Channel."
+          },
+          "explanation": {
+            "en": "Batch time stays the same (240-270 ms against 244-267 ms) and request p99 returns to 0.33-0.40 ms, the idle level of 0.35-0.38 ms. The waiting moved from the scheduler to the producer, which now blocks on the channel; a real job needs a bounded queue or backpressure there. Size it from GOMAXPROCS, not from a constant: the 4 here is the fixed test value.",
+            "de": "Die Batch-Zeit bleibt gleich (240-270 ms gegenüber 244-267 ms) und die Request-p99 kehrt auf 0,33-0,40 ms zurück, das Idle-Niveau von 0,35-0,38 ms. Das Warten wanderte vom Scheduler zum Producer, der nun am Channel blockiert; ein echter Job braucht dort eine begrenzte Queue oder Backpressure. Richte die Größe nach GOMAXPROCS, nicht nach einer Konstante: Die 4 ist hier der feste Testwert."
+          }
+        },
+        {
+          "id": "half",
+          "valid": false,
+          "title": {
+            "en": "Use only half the processors: 2 workers",
+            "de": "Nur die Hälfte der Prozessoren nutzen: 2 Worker"
+          },
+          "body": {
+            "en": "Leave two processors free for requests.",
+            "de": "Zwei Prozessoren für Requests frei lassen."
+          },
+          "explanation": {
+            "en": "Request p99 is 0.37-0.48 ms, no better than with 4 workers, while the batch takes 406-466 ms, about 1.8 times longer. Reserve capacity only if requests need work that the 4-worker run did not show; here it just slows the batch.",
+            "de": "Die Request-p99 liegt bei 0,37-0,48 ms, nicht besser als mit 4 Workern, während der Batch 406-466 ms braucht, etwa 1,8-mal länger. Reserviere Kapazität nur, wenn Requests Arbeit brauchen, die der Lauf mit 4 Workern nicht zeigte; hier verlangsamt es nur den Batch."
+          }
+        },
+        {
+          "id": "optimise",
+          "valid": false,
+          "title": {
+            "en": "Make Crunch cheaper",
+            "de": "Crunch billiger machen"
+          },
+          "body": {
+            "en": "Cut the work per item so the storm ends sooner.",
+            "de": "Die Arbeit pro Element senken, damit der Sturm früher endet."
+          },
+          "explanation": {
+            "en": "It shortens the window but does not remove it. With 4,000 runnable goroutines on 4 processors the queue is still 1,000 items deep per processor while it lasts.",
+            "de": "Es verkürzt das Fenster, beseitigt es aber nicht. Mit 4.000 lauffähigen Goroutinen auf 4 Prozessoren ist die Queue, solange der Sturm dauert, weiter 1.000 Elemente pro Prozessor tief."
+          }
+        },
+        {
+          "id": "gomax",
+          "valid": false,
+          "title": {
+            "en": "Raise GOMAXPROCS",
+            "de": "GOMAXPROCS erhöhen"
+          },
+          "body": {
+            "en": "Give the scheduler more processors.",
+            "de": "Dem Scheduler mehr Prozessoren geben."
+          },
+          "explanation": {
+            "en": "It only helps if idle cores exist. The fixed 4 here is a test setting, in a container with a CPU quota more Ps than cores would add context switches without capacity. It does not reduce the 4,000 runnable goroutines either.",
+            "de": "Es hilft nur, wenn freie Kerne existieren. Die feste 4 ist hier eine Testeinstellung, in einem Container mit CPU-Quota würden mehr Ps als Kerne Kontextwechsel ohne Kapazität bringen. Die 4.000 lauffähigen Goroutinen verringert es auch nicht."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "verify",
+      "title": {
+        "en": "Verify",
+        "de": "Prüfen"
+      },
+      "prompt": {
+        "en": "You ran all four variants three times. Which conclusions hold?",
+        "de": "Du hast alle vier Varianten dreimal laufen lassen. Welche Schlüsse gelten?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "1,500 requests at 1 per ms, three runs per variant",
+            "de": "1.500 Requests mit 1 pro ms, drei Läufe je Variante"
+          },
+          "columns": [
+            "variant",
+            "request p50 µs",
+            "request p99 ms",
+            "sched latency p99 ms",
+            "batch ms"
+          ],
+          "rows": [
+            [
+              "no batch job",
+              "23 to 32",
+              "0.35 to 0.38",
+              "0.0001",
+              "-"
+            ],
+            [
+              "batch: 4,000 goroutines",
+              "64 to 76",
+              "114.53 to 183.84",
+              "41.94 to 201.3",
+              "244 to 267"
+            ],
+            [
+              "batch: 4 workers (= GOMAXPROCS)",
+              "19 to 23",
+              "0.33 to 0.40",
+              "0.0001",
+              "240 to 270"
+            ],
+            [
+              "batch: 2 workers",
+              "19 to 29",
+              "0.36 to 0.48",
+              "0.0001",
+              "406 to 466"
+            ]
+          ],
+          "source": {
+            "en": "run-<variant>.json. GOMAXPROCS 4. Request latency is measured from the intended arrival time. sched latency p99 is the upper bound of the runtime/metrics histogram bucket for the run. Go 1.27.4.",
+            "de": "run-<variant>.json. GOMAXPROCS 4. Die Request-Latenz wird ab der geplanten Ankunftszeit gemessen. sched latency p99 ist die obere Grenze des runtime/metrics-Histogramm-Buckets für den Lauf. Go 1.27.4."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "verify",
+          "options": [
+            {
+              "id": "same",
+              "correct": true,
+              "text": {
+                "en": "Bounding to 4 workers costs nothing in batch time here: 240-270 ms against 244-267 ms unbounded.",
+                "de": "Das Begrenzen auf 4 Worker kostet hier keine Batch-Zeit: 240-270 ms gegenüber 244-267 ms unbounded."
+              },
+              "why": {
+                "en": "The work is CPU-bound, so more goroutines than processors add no throughput, only queueing. For work that waits on I/O, the right bound is a different number.",
+                "de": "Die Arbeit ist CPU-gebunden, mehr Goroutinen als Prozessoren bringen also keinen Durchsatz, nur Warteschlangen. Bei Arbeit, die auf I/O wartet, ist die richtige Grenze eine andere Zahl."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "scope",
+              "correct": true,
+              "text": {
+                "en": "The result is for this workload: 1 ms CPU items, requests of a few microseconds, 4 processors. Requests that need milliseconds of CPU would compete with the 4 workers and need a re-measurement or reserved capacity.",
+                "de": "Das Ergebnis gilt für diese Last: CPU-Elemente von 1 ms, Requests von wenigen Mikrosekunden, 4 Prozessoren. Requests, die Millisekunden CPU brauchen, würden mit den 4 Workern konkurrieren und brauchen eine neue Messung oder reservierte Kapazität."
+              },
+              "why": {
+                "en": "The workers2 variant is the test for that decision: it reserved half the processors and gained nothing for these requests. With heavier requests the answer may differ.",
+                "de": "Die Variante workers2 ist der Test für diese Entscheidung: Sie reservierte die Hälfte der Prozessoren und brachte diesen Requests nichts. Mit schwereren Requests kann die Antwort anders ausfallen."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "queue",
+              "correct": true,
+              "text": {
+                "en": "The 4,000 items still exist. They now wait in your code, in front of the channel, where you can bound, prioritise, time out or reject them.",
+                "de": "Die 4.000 Elemente gibt es weiterhin. Sie warten nun in deinem Code vor dem Channel, wo du sie begrenzen, priorisieren, mit Timeout versehen oder abweisen kannst."
+              },
+              "why": {
+                "en": "The scheduler's run queue has no such controls. Moving the wait to a queue you own is the point of the change.",
+                "de": "Die Run-Queue des Schedulers bietet solche Steuerung nicht. Das Warten in eine Queue zu verlegen, die dir gehört, ist der Zweck der Änderung."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "trace",
+              "correct": false,
+              "text": {
+                "en": "The numbers prove tracing is cheap, because the traced run had the same p99 range as the untraced ones.",
+                "de": "Die Zahlen beweisen, dass Tracing billig ist, weil der getracete Lauf denselben p99-Bereich hatte wie die ungetraceten."
+              },
+              "why": {
+                "en": "The traced run is one of three, its p99 of 174.6 ms sits inside the 114.5-183.8 ms range, and with a storm this size the spread between runs is larger than any tracing effect we could separate. Trace overhead was not measured here.",
+                "de": "Der getracete Lauf ist einer von dreien, seine p99 von 174,6 ms liegt im Bereich 114,5-183,8 ms, und bei einem Sturm dieser Größe ist die Streuung zwischen den Läufen größer als jeder Tracing-Effekt, den wir trennen könnten. Der Trace-Overhead wurde hier nicht gemessen."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "smaller",
+              "correct": false,
+              "text": {
+                "en": "workers2 is the safest choice because it leaves capacity free.",
+                "de": "workers2 ist die sicherste Wahl, weil es Kapazität frei lässt."
+              },
+              "why": {
+                "en": "It leaves capacity free that these requests did not need, and it makes the batch 1.8 times slower. Safe is what the measurement supports.",
+                "de": "Es lässt Kapazität frei, die diese Requests nicht brauchten, und macht den Batch 1,8-mal langsamer. Sicher ist, was die Messung stützt."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Request p99 of about 175 ms with a p50 of 70 µs and a CPU profile that shows only Crunch at 60.4%: the CPU profile cannot show queueing, because a runnable goroutine uses no CPU. I look at what the scheduler saw. The runtime's scheduling-latency histogram has a p99 bucket of 41.9-201.3 ms, and go tool trace -pprof=sched puts 92.3% of the delay under the 4,000 batch goroutines and 0.04 ms under HandleRequest: a crowd of runnable goroutines on 4 processors, during a storm of about 0.26 s that hits one request in six. I bound the fan-out to GOMAXPROCS workers: batch time unchanged (240-270 ms), request p99 back at 0.33-0.40 ms, idle level. Two workers gained nothing and made the batch 1.8 times slower. The waiting moves into my queue, which needs a bound and backpressure. I'd re-measure with heavier requests before trusting this for them.",
+        "de": "Request-p99 von etwa 175 ms bei einer p50 von 70 µs und einem CPU-Profil, das nur Crunch mit 60,4 % zeigt: Das CPU-Profil kann Queueing nicht zeigen, weil eine lauffähige Goroutine keine CPU verbraucht. Ich schaue, was der Scheduler sah. Das Scheduling-Latenz-Histogramm der Runtime hat einen p99-Bucket von 41,9-201,3 ms, und go tool trace -pprof=sched legt 92,3 % des Delays unter die 4.000 Batch-Goroutinen und 0,04 ms unter HandleRequest: eine Menge lauffähiger Goroutinen auf 4 Prozessoren, während eines Sturms von etwa 0,26 s, der jeden sechsten Request trifft. Ich begrenze den Fan-out auf GOMAXPROCS Worker: Batch-Zeit unverändert (240-270 ms), Request-p99 zurück bei 0,33-0,40 ms, dem Idle-Niveau. Zwei Worker brachten nichts und machten den Batch 1,8-mal langsamer. Das Warten wandert in meine Queue, die eine Grenze und Backpressure braucht. Mit schwereren Requests würde ich neu messen, bevor ich dem traue."
+      },
+      "chart": {
+        "title": {
+          "en": "Median request p99 over three runs (ms)",
+          "de": "Median der Request-p99 über drei Läufe (ms)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "No batch job",
+              "de": "Kein Batch-Job"
+            },
+            "value": 0.355,
+            "display": "0.36 ms",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "4,000 goroutines",
+              "de": "4.000 Goroutinen"
+            },
+            "value": 174.591,
+            "display": "174.6 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "4 workers",
+              "de": "4 Worker"
+            },
+            "value": 0.34,
+            "display": "0.34 ms",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "2 workers",
+              "de": "2 Worker"
+            },
+            "value": 0.435,
+            "display": "0.44 ms",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "run-<variant>.json, median of three runs, GOMAXPROCS 4, Go 1.27.4.",
+          "de": "run-<variant>.json, Median aus drei Läufen, GOMAXPROCS 4, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

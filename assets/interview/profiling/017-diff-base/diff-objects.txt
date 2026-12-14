@@ -1,0 +1,13 @@
+File: 017-diff-base.test.exe
+Type: alloc_objects
+Active filters:
+   focus=problem
+Showing nodes accounting for -4063, 42.64% of 9528 total
+Showing top 6 nodes out of 22
+      flat  flat%   sum%        cum   cum%
+     -2030 21.31% 21.31%      -4062 42.63%  nerzal.github.io/interview/profiling/017-diff-base/problem.Report
+     -2000 20.99% 42.30%      -2033 21.34%  fmt.Sprintf
+       -18  0.19% 42.49%        -18  0.19%  sync.(*Pool).pinSlow
+        -6 0.063% 42.55%         -6 0.063%  fmt.(*buffer).writeString (inline)
+        -6 0.063% 42.61%         -6 0.063%  fmt.init.func1
+        -3 0.031% 42.64%         -3 0.031%  fmt.(*buffer).write

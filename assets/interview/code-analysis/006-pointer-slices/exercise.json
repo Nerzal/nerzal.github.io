@@ -1,0 +1,616 @@
+{
+  "id": "pointer-slices",
+  "track": "code-analysis",
+  "order": 6,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What does a slice of pointers cost the garbage collector?",
+    "de": "Was kostet ein Slice aus Pointern den Garbage Collector?"
+  },
+  "description": {
+    "en": "Go interview exercise: compare []*Event with []Event and an arena-style backing array for load time, iteration and garbage collection cost, with measured numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: []*Event mit []Event und einem Arena-artigen Backing-Array vergleichen, bei Ladezeit, Iteration und Garbage-Collection-Kosten, mit gemessenen Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "A client keeps 500,000 events in memory and sums some of them. Find what the allocator and the garbage collector have to deal with.",
+    "de": "Ein Client hält 500.000 Events im Speicher und summiert einen Teil davon. Finde, womit sich Allocator und Garbage Collector herumschlagen müssen."
+  },
+  "godoc": [
+    "builtin.make",
+    "builtin.append",
+    "runtime.GC",
+    "runtime.KeepAlive"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/events.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "object",
+          "line": 20,
+          "acceptedLines": [
+            20
+          ],
+          "note": {
+            "en": "Finding 1: every event is its own heap object. 500,000 events mean 500,000 allocations.",
+            "de": "Fund 1: Jedes Event ist ein eigenes Heap-Objekt. 500.000 Events bedeuten 500.000 Allokationen."
+          }
+        },
+        {
+          "id": "pointers",
+          "line": 17,
+          "acceptedLines": [
+            17,
+            18,
+            25
+          ],
+          "note": {
+            "en": "Finding 2: the slice type []*Event gives the garbage collector 500,000 pointers to scan and follow.",
+            "de": "Fund 2: Der Slice-Typ []*Event gibt dem Garbage Collector 500.000 Pointer zum Scannen und Verfolgen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "object",
+          "codeLine": {
+            "file": "problem/events.go",
+            "line": 20
+          },
+          "options": [
+            {
+              "id": "alloc",
+              "correct": true,
+              "text": {
+                "en": "Each &Event{…} is a separate small heap object, so the allocator runs once per event.",
+                "de": "Jedes &Event{…} ist ein eigenes kleines Heap-Objekt, der Allocator läuft also einmal pro Event."
+              },
+              "why": {
+                "en": "Measured: 500,001 allocations and 7.0 ms per load, against 1 allocation and 1.4 ms for a value slice.",
+                "de": "Gemessen: 500.001 Allokationen und 7,0 ms pro Laden, gegen 1 Allokation und 1,4 ms bei einem Value-Slice."
+              }
+            },
+            {
+              "id": "escape",
+              "correct": true,
+              "text": {
+                "en": "The pointer ends up in the returned slice, so escape analysis has to put the event on the heap.",
+                "de": "Der Pointer landet im zurückgegebenen Slice, die Escape-Analyse muss das Event also auf den Heap legen."
+              },
+              "why": {
+                "en": "A local variable would not change that. See the stack-variable fix below.",
+                "de": "Eine lokale Variable ändert daran nichts. Siehe die Stack-Variable-Lösung unten."
+              }
+            },
+            {
+              "id": "stack",
+              "correct": false,
+              "text": {
+                "en": "A struct literal with & is allocated on the stack in Go.",
+                "de": "Ein Struct-Literal mit & wird in Go auf dem Stack angelegt."
+              },
+              "why": {
+                "en": "Only if the pointer does not leave the function. Here it is stored in a returned slice.",
+                "de": "Nur wenn der Pointer die Funktion nicht verlässt. Hier wird er in einem zurückgegebenen Slice gespeichert."
+              }
+            },
+            {
+              "id": "cheap",
+              "correct": false,
+              "text": {
+                "en": "Small objects are practically free, because the allocator is a bump pointer.",
+                "de": "Kleine Objekte sind praktisch gratis, weil der Allocator nur einen Zeiger hochzählt."
+              },
+              "why": {
+                "en": "Go's allocator is fast, but 500,000 calls still cost 7 ms here, and each object has to be swept and scanned later.",
+                "de": "Der Go-Allocator ist schnell, aber 500.000 Aufrufe kosten hier trotzdem 7 ms, und jedes Objekt muss später gesweept und gescannt werden."
+              }
+            }
+          ]
+        },
+        {
+          "id": "pointers",
+          "codeLine": {
+            "file": "problem/events.go",
+            "line": 17
+          },
+          "options": [
+            {
+              "id": "scan",
+              "correct": true,
+              "text": {
+                "en": "The garbage collector has to visit every pointer in []*Event and mark its target.",
+                "de": "Der Garbage Collector muss jeden Pointer in []*Event besuchen und sein Ziel markieren."
+              },
+              "why": {
+                "en": "Measured: one forced GC with 500,000 live events takes 2.9 ms, against 0.2 ms for []Event.",
+                "de": "Gemessen: Ein erzwungener GC mit 500.000 lebenden Events dauert 2,9 ms, bei []Event 0,2 ms."
+              }
+            },
+            {
+              "id": "noscan",
+              "correct": true,
+              "text": {
+                "en": "[]Event with pointer-free fields is not scanned at all, so it adds almost nothing to a GC cycle.",
+                "de": "[]Event mit pointerfreien Feldern wird gar nicht gescannt und kostet einen GC-Zyklus fast nichts."
+              },
+              "why": {
+                "en": "The 16 MB are the same size, but the collector skips memory that cannot contain pointers.",
+                "de": "Die 16 MB sind gleich groß, aber der Collector überspringt Speicher, der keine Pointer enthalten kann."
+              }
+            },
+            {
+              "id": "bytes-only",
+              "correct": false,
+              "text": {
+                "en": "GC cost depends only on the number of bytes, not on pointers.",
+                "de": "Die GC-Kosten hängen nur von der Zahl der Bytes ab, nicht von Pointern."
+              },
+              "why": {
+                "en": "Both variants hold the same 16 MB of events, and the GC time differs by a factor of 14.",
+                "de": "Beide Varianten halten dieselben 16 MB Events, die GC-Zeit unterscheidet sich um den Faktor 14."
+              }
+            },
+            {
+              "id": "copy",
+              "correct": false,
+              "text": {
+                "en": "Iterating pointers is faster because only 8 bytes move per element.",
+                "de": "Über Pointer zu iterieren ist schneller, weil pro Element nur 8 Byte bewegt werden."
+              },
+              "why": {
+                "en": "Measured the other way round: summing []Event takes 374 µs, summing []*Event 480 µs. The difference is small, because the events were allocated in sequence and sit close together.",
+                "de": "Umgekehrt gemessen: []Event summiert in 374 µs, []*Event in 480 µs. Der Unterschied ist klein, weil die Events nacheinander alloziert wurden und dicht beieinander liegen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "values",
+          "valid": true,
+          "title": {
+            "en": "Value slice []Event",
+            "de": "Value-Slice []Event"
+          },
+          "file": "solution_values/events.go",
+          "explanation": {
+            "en": "One allocation, no pointers for the collector to follow.",
+            "de": "Eine Allokation, keine Pointer, denen der Collector folgen müsste."
+          }
+        },
+        {
+          "id": "arena",
+          "valid": true,
+          "title": {
+            "en": "Keep []*Event, but point into one backing array",
+            "de": "[]*Event behalten, aber in ein Backing-Array zeigen"
+          },
+          "file": "solution_arena/events.go",
+          "explanation": {
+            "en": "Keeps the API. Cuts the allocations to two, but not the pointers.",
+            "de": "Behält die API. Reduziert die Allokationen auf zwei, aber nicht die Pointer."
+          }
+        },
+        {
+          "id": "stackvar",
+          "valid": false,
+          "title": {
+            "en": "Declare a local Event variable and append its address",
+            "de": "Lokale Event-Variable deklarieren und ihre Adresse anhängen"
+          },
+          "file": "solution_stackvar/events.go",
+          "explanation": {
+            "en": "Looks like it avoids new, but changes nothing for the allocator.",
+            "de": "Sieht aus, als würde es new vermeiden, ändert für den Allocator aber nichts."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "values": [
+          {
+            "id": "values",
+            "options": [
+              {
+                "id": "load",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Loading needs one allocation instead of 500,001.",
+                  "de": "Das Laden braucht eine Allokation statt 500.001."
+                },
+                "why": {
+                  "en": "Measured: 1.4 ms against 7.0 ms, 16 MB against 20 MB per load.",
+                  "de": "Gemessen: 1,4 ms gegen 7,0 ms, 16 MB gegen 20 MB pro Laden."
+                }
+              },
+              {
+                "id": "gc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A GC cycle with live events gets about 14 times cheaper.",
+                  "de": "Ein GC-Zyklus mit lebenden Events wird etwa 14 mal billiger."
+                },
+                "why": {
+                  "en": "Measured: 0.21 ms against 2.9 ms, because the slice contains no pointers.",
+                  "de": "Gemessen: 0,21 ms gegen 2,9 ms, weil der Slice keine Pointer enthält."
+                }
+              },
+              {
+                "id": "iterate",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Iterating is a bit faster, but only by about a quarter.",
+                  "de": "Das Iterieren ist etwas schneller, aber nur um etwa ein Viertel."
+                },
+                "why": {
+                  "en": "Measured: 374 µs against 480 µs. Do not promise more than that.",
+                  "de": "Gemessen: 374 µs gegen 480 µs. Mehr sollte man nicht versprechen."
+                }
+              },
+              {
+                "id": "fields",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The GC advantage disappears as soon as Event gets a string or pointer field.",
+                  "de": "Der GC-Vorteil verschwindet, sobald Event ein String- oder Pointer-Feld bekommt."
+                },
+                "why": {
+                  "en": "Then the slice has to be scanned again. The factor 14 belongs to pointer-free fields.",
+                  "de": "Dann muss der Slice wieder gescannt werden. Der Faktor 14 gehört zu pointerfreien Feldern."
+                }
+              },
+              {
+                "id": "stale",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Pointers into the slice go stale when append reallocates it.",
+                  "de": "Pointer in den Slice werden ungültig, wenn append ihn neu alloziert."
+                },
+                "why": {
+                  "en": "They keep pointing into the old array, which stays alive. Take addresses only of a fixed-size slice.",
+                  "de": "Sie zeigen weiter ins alte Array, das am Leben bleibt. Adressen nur von einem Slice fester Größe nehmen."
+                }
+              },
+              {
+                "id": "range-copy",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Looping over values copies every event, so it is slower.",
+                  "de": "Die Schleife über Werte kopiert jedes Event, deshalb ist sie langsamer."
+                },
+                "why": {
+                  "en": "The code indexes the slice, and measured it is faster than the pointer loop.",
+                  "de": "Der Code indexiert den Slice, und gemessen ist er schneller als die Pointer-Schleife."
+                }
+              }
+            ]
+          }
+        ],
+        "arena": [
+          {
+            "id": "arena",
+            "options": [
+              {
+                "id": "api",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Callers keep their []*Event, so no API change.",
+                  "de": "Aufrufer behalten ihr []*Event, die API ändert sich nicht."
+                },
+                "why": {
+                  "en": "That makes it the smallest step for a large code base.",
+                  "de": "Das ist der kleinste Schritt für eine große Codebasis."
+                }
+              },
+              {
+                "id": "load",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Loading drops to two allocations and is about 3.8 times faster.",
+                  "de": "Das Laden sinkt auf zwei Allokationen und ist etwa 3,8 mal schneller."
+                },
+                "why": {
+                  "en": "Measured: 1.87 ms against 7.03 ms.",
+                  "de": "Gemessen: 1,87 ms gegen 7,03 ms."
+                }
+              },
+              {
+                "id": "gc-same",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The GC cycle stays as expensive as before.",
+                  "de": "Der GC-Zyklus bleibt so teuer wie vorher."
+                },
+                "why": {
+                  "en": "Measured: 2.89 ms against 2.93 ms. The []*Event slice still holds 500,000 pointers to scan.",
+                  "de": "Gemessen: 2,89 ms gegen 2,93 ms. Der []*Event-Slice enthält weiter 500.000 Pointer zum Scannen."
+                }
+              },
+              {
+                "id": "lifetime",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "One surviving pointer keeps the whole backing array alive.",
+                  "de": "Ein überlebender Pointer hält das ganze Backing-Array am Leben."
+                },
+                "why": {
+                  "en": "Single events cannot be freed on their own any more.",
+                  "de": "Einzelne Events lassen sich nicht mehr für sich freigeben."
+                }
+              },
+              {
+                "id": "noscan-array",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The pointers target noscan memory, so the collector skips them.",
+                  "de": "Die Pointer zeigen auf noscan-Speicher, der Collector überspringt sie also."
+                },
+                "why": {
+                  "en": "The backing array is noscan, but the pointer slice itself is scanned. The GC number proves it.",
+                  "de": "Das Backing-Array ist noscan, aber der Pointer-Slice selbst wird gescannt. Die GC-Zahl beweist es."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Allocating two slices makes loading slower than the original.",
+                  "de": "Zwei Slices zu allozieren macht das Laden langsamer als das Original."
+                },
+                "why": {
+                  "en": "Measured: faster than the original by a factor of 3.8.",
+                  "de": "Gemessen: um den Faktor 3,8 schneller als das Original."
+                }
+              }
+            ]
+          }
+        ],
+        "stackvar": [
+          {
+            "id": "stackvar",
+            "options": [
+              {
+                "id": "escape",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The variable escapes, because its address is stored in the returned slice.",
+                  "de": "Die Variable entkommt, weil ihre Adresse im zurückgegebenen Slice gespeichert wird."
+                },
+                "why": {
+                  "en": "Escape analysis moves it to the heap, event by event.",
+                  "de": "Die Escape-Analyse legt sie Event für Event auf den Heap."
+                }
+              },
+              {
+                "id": "same-allocs",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The allocation count stays at 500,001.",
+                  "de": "Die Allokationszahl bleibt bei 500.001."
+                },
+                "why": {
+                  "en": "Measured: identical to the original. -gcflags=-m would show the moves to heap.",
+                  "de": "Gemessen: identisch mit dem Original. -gcflags=-m würde die Verschiebungen auf den Heap zeigen."
+                }
+              },
+              {
+                "id": "gc-same",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The GC cycle costs just as much as before.",
+                  "de": "Der GC-Zyklus kostet genauso viel wie vorher."
+                },
+                "why": {
+                  "en": "Measured: 3.03 ms against 2.93 ms.",
+                  "de": "Gemessen: 3,03 ms gegen 2,93 ms."
+                }
+              },
+              {
+                "id": "shared",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "All events share one variable, so they would all look the same.",
+                  "de": "Alle Events teilen sich eine Variable, sie würden also alle gleich aussehen."
+                },
+                "why": {
+                  "en": "event is declared inside the loop body, so each iteration has its own variable. The result is correct, only not cheaper.",
+                  "de": "event ist im Schleifenkörper deklariert, jeder Durchlauf hat also eine eigene Variable. Das Ergebnis stimmt, es wird nur nicht billiger."
+                }
+              },
+              {
+                "id": "fix",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Local variables live on the stack, so it fixes the allocation problem.",
+                  "de": "Lokale Variablen liegen auf dem Stack, es löst also das Allokationsproblem."
+                },
+                "why": {
+                  "en": "Only if they do not escape. Taking the address and storing it makes them escape.",
+                  "de": "Nur wenn sie nicht entkommen. Die Adresse zu nehmen und zu speichern lässt sie entkommen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "A slice of small pointers costs three times: one allocation per object, a pointer to follow per element, and a GC cycle that has to scan them all. For pointer-free data, []Event is the better type (load 4.9x, GC cycle 14x, iteration 1.3x here). A shared backing array saves allocations but not the scanning. Judge by measurement: the iteration gain is small, the GC gain is large, and both depend on the field types.",
+        "de": "Ein Slice aus kleinen Pointern kostet dreifach: eine Allokation pro Objekt, einen Pointer pro Element, dem man folgen muss, und einen GC-Zyklus, der alle scannen muss. Für pointerfreie Daten ist []Event der bessere Typ (Laden 4,9x, GC-Zyklus 14x, Iteration 1,3x). Ein gemeinsames Backing-Array spart Allokationen, aber nicht das Scannen. Nach Messung entscheiden: Der Iterationsgewinn ist klein, der GC-Gewinn groß, und beides hängt von den Feldtypen ab."
+      },
+      "chart": {
+        "title": {
+          "en": "Time to load 500,000 events (median of 3 runs)",
+          "de": "Zeit zum Laden von 500.000 Events (Median aus 3 Läufen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Invalid: local variable + &",
+              "de": "Nicht tragfähig: lokale Variable + &"
+            },
+            "value": 7.61,
+            "display": "7.61 ms, 500,001 allocs, GC cycle 3.03 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Original []*Event",
+              "de": "Original []*Event"
+            },
+            "value": 7.03,
+            "display": "7.03 ms, 500,001 allocs, GC cycle 2.93 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: shared backing array",
+              "de": "Lösung: gemeinsames Backing-Array"
+            },
+            "value": 1.87,
+            "display": "1.87 ms (3.8x), 2 allocs, GC cycle 2.89 ms",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: []Event",
+              "de": "Lösung: []Event"
+            },
+            "value": 1.43,
+            "display": "1.43 ms (4.9x), 1 alloc, GC cycle 0.21 ms (14x)",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, 500,000 events of 32 bytes, Go 1.27.4, windows/amd64, 24 threads. GC numbers come from BenchmarkGCWithLiveEvents: one forced runtime.GC() while the events stay alive. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 500.000 Events à 32 Byte, Go 1.27.4, windows/amd64, 24 Threads. Die GC-Zahlen stammen aus BenchmarkGCWithLiveEvents: ein erzwungenes runtime.GC(), während die Events am Leben bleiben. Absolute Zeiten schwanken mit der Last."
+        }
+      }
+    }
+  ]
+}

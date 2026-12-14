@@ -1,0 +1,10 @@
+File: 015-memprofilerate.test.exe
+Type: alloc_objects
+Active filters:
+   focus=problem
+Showing nodes accounting for 3270, 24.82% of 13177 total
+      flat  flat%   sum%        cum   cum%
+      3075 23.34% 23.34%       3075 23.34%  nerzal.github.io/interview/profiling/015-memprofilerate/problem.Medium (inline)
+       195  1.48% 24.82%        195  1.48%  nerzal.github.io/interview/profiling/015-memprofilerate/problem.Big (inline)
+         0     0% 24.82%       3270 24.82%  nerzal.github.io/interview/profiling/015-memprofilerate_test.TestWorkload
+         0     0% 24.82%       3270 24.82%  testing.tRunner

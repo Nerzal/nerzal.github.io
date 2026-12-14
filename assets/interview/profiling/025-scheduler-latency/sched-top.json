@@ -1,0 +1,65 @@
+[
+  {
+    "name": "runtime.asyncPreempt2",
+    "flat": "15532.32 ms",
+    "flatPercent": "63.4%",
+    "cum": "15532.32 ms",
+    "cumPercent": "63.4%"
+  },
+  {
+    "name": "hash/crc32.ChecksumIEEE",
+    "flat": "4577.87 ms",
+    "flatPercent": "18.7%",
+    "cum": "4577.87 ms",
+    "cumPercent": "18.7%"
+  },
+  {
+    "name": "runtime.traceLocker.stack",
+    "flat": "1330.13 ms",
+    "flatPercent": "5.4%",
+    "cum": "1330.13 ms",
+    "cumPercent": "5.4%"
+  },
+  {
+    "name": "runtime.systemstack_switch",
+    "flat": "995.44 ms",
+    "flatPercent": "4.1%",
+    "cum": "995.44 ms",
+    "cumPercent": "4.1%"
+  },
+  {
+    "name": "runtime.gcTrigger.test",
+    "flat": "557.23 ms",
+    "flatPercent": "2.3%",
+    "cum": "557.23 ms",
+    "cumPercent": "2.3%"
+  },
+  {
+    "name": "runtime.Gosched",
+    "flat": "493.87 ms",
+    "flatPercent": "2.0%",
+    "cum": "493.87 ms",
+    "cumPercent": "2.0%"
+  },
+  {
+    "name": "problem.BatchUnbounded.func1",
+    "flat": "152.77 ms",
+    "flatPercent": "0.6%",
+    "cum": "22608.02 ms",
+    "cumPercent": "92.3%"
+  },
+  {
+    "name": "problem.Crunch",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "22455.25 ms",
+    "cumPercent": "91.6%"
+  },
+  {
+    "name": "problem.HandleRequest",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.04 ms",
+    "cumPercent": "0.0%"
+  }
+]

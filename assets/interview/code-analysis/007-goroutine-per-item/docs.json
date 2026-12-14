@@ -1,0 +1,38 @@
+{
+  "ChecksumIEEE": {
+    "title": "crc32.ChecksumIEEE",
+    "signature": "func ChecksumIEEE(data []byte) uint32",
+    "text": "ChecksumIEEE returns the CRC-32 checksum of data using the IEEE polynomial.",
+    "url": "https://pkg.go.dev/hash/crc32#ChecksumIEEE"
+  },
+  "GOMAXPROCS": {
+    "title": "runtime.GOMAXPROCS",
+    "signature": "func GOMAXPROCS(n int) int",
+    "text": "GOMAXPROCS sets the maximum number of CPUs that can be executing simultaneously and returns the previous setting. If n \u003c 1, it does not change the current setting.\n\n# Default",
+    "url": "https://pkg.go.dev/runtime#GOMAXPROCS"
+  },
+  "Go": {
+    "title": "sync.(*WaitGroup).Go",
+    "signature": "func (wg *WaitGroup) Go(f func())",
+    "text": "Go calls f in a new goroutine and adds that task to the WaitGroup. When f returns, the task is removed from the WaitGroup.\n\nThe function f must not panic.",
+    "url": "https://pkg.go.dev/sync#WaitGroup.Go"
+  },
+  "Wait": {
+    "title": "sync.(*WaitGroup).Wait",
+    "signature": "func (wg *WaitGroup) Wait()",
+    "text": "Wait blocks until the WaitGroup task counter is zero.",
+    "url": "https://pkg.go.dev/sync#WaitGroup.Wait"
+  },
+  "make": {
+    "title": "make (builtin)",
+    "signature": "func make(t Type, size ...IntegerType) Type",
+    "text": "The make built-in function allocates and initializes an object of type slice, map, or chan (only). Like new, the first argument is a type, not a value. Unlike new, make's return type is the same as the type of its argument, not a pointer to it. The specification of the result depends on the type:",
+    "url": "https://pkg.go.dev/builtin#make"
+  },
+  "min": {
+    "title": "min (builtin)",
+    "signature": "func min[T cmp.Ordered](x T, y ...T) T",
+    "text": "The min built-in function returns the smallest value of a fixed number of arguments of cmp.Ordered types. There must be at least one argument. If T is a floating-point type and any of the arguments are NaNs, min will return NaN.",
+    "url": "https://pkg.go.dev/builtin#min"
+  }
+}

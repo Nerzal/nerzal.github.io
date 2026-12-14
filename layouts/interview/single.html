@@ -23,6 +23,7 @@
       {{ with .Parent }}<a href="{{ .RelPermalink }}" class="post-breadcrumb-link">← {{ .Title }}</a>{{ end }}
     </nav>
     <header class="iv-header">
+      <p class="iv-meta"><span class="iv-level-chip iv-level--{{ $exercise.level }}">{{ i18n (printf "interviewLevel_%s" $exercise.level) }}</span></p>
       <h1 class="iv-title">{{ index $exercise.title $lang }}</h1>
       <p class="iv-intro">{{ index $exercise.intro $lang }}</p>
     </header>
@@ -40,6 +41,10 @@
   {{ range $exercise.steps }}{{ with .profile }}
   <script type="application/json" id="iv-profile" data-path="{{ . }}">{{ (resources.Get (printf "%s/%s" $folder .)).Content | safeJS }}</script>
   {{ end }}{{ end }}
+  {{/* Original pprof outputs (Graphviz SVG, raw .pprof) are published as files, not inlined: the SVG carries pprof's own script. */}}
+  {{ range $exercise.steps }}{{ range slice .pprofGraph .pprofFile }}{{ with . }}
+  <template data-iv-asset="{{ . }}" data-url="{{ (resources.Get (printf "%s/%s" $folder .)).RelPermalink }}"></template>
+  {{ end }}{{ end }}{{ end }}
   {{ with resources.Get (printf "%s/docs.json" $folder) }}
   <script type="application/json" id="iv-docs">{{ .Content | safeJS }}</script>
   {{ end }}

@@ -1,0 +1,578 @@
+{
+  "id": "generics-columns",
+  "track": "api-design",
+  "order": 7,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Should this column API use generics?",
+    "de": "Soll diese Column-API Generics benutzen?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace a runtime-checked Append(any) column with a generic, constrained TypedColumn without breaking v1 users, and decide where an interface is still needed.",
+    "de": "Go-Interviewübung: eine zur Laufzeit geprüfte Append(any)-Spalte durch eine generische, eingeschränkte TypedColumn ersetzen, ohne v1-Nutzer zu brechen, und entscheiden, wo weiter ein Interface nötig ist."
+  },
+  "intro": {
+    "en": "Your client lets users build columns for batch inserts. Wrong value types only surface at run time. Decide whether generics fix that and how to roll them out.",
+    "de": "Dein Client lässt Nutzer Spalten für Batch-Inserts bauen. Falsche Werttypen fallen erst zur Laufzeit auf. Entscheide, ob Generics das lösen und wie du sie einführst."
+  },
+  "godoc": [
+    "fmt.Errorf",
+    "strings.Join"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line where the API pushes type errors to run time. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, an der die API Typfehler auf die Laufzeit verschiebt. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/column.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "kind",
+          "line": 8,
+          "acceptedLines": [
+            8,
+            12,
+            15
+          ],
+          "note": {
+            "en": "Finding 1: the element type is a string (\"int64\"), so the compiler knows nothing about it, and an unknown kind is silently accepted.",
+            "de": "Fund 1: Der Elementtyp ist ein String (\"int64\"), der Compiler weiß also nichts davon, und eine unbekannte Kind wird still akzeptiert."
+          }
+        },
+        {
+          "id": "any",
+          "line": 14,
+          "acceptedLines": [
+            14
+          ],
+          "note": {
+            "en": "Finding 2: Append(v any) accepts everything, so a wrong type is an error value at run time instead of a compile error.",
+            "de": "Fund 2: Append(v any) akzeptiert alles, ein falscher Typ ist ein Fehlerwert zur Laufzeit statt eines Compile-Fehlers."
+          }
+        },
+        {
+          "id": "row",
+          "line": 29,
+          "acceptedLines": [
+            29
+          ],
+          "note": {
+            "en": "Finding 3: Row returns any, so every reader needs a type assertion that can panic.",
+            "de": "Fund 3: Row gibt any zurück, jeder Leser braucht eine Type Assertion, die paniken kann."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "kind",
+          "codeLine": {
+            "file": "problem/column.go",
+            "line": 8
+          },
+          "options": [
+            {
+              "id": "magic",
+              "correct": true,
+              "text": {
+                "en": "A misspelt kind such as \"int32\" or \"strng\" falls through the switch and disables all checks without any error.",
+                "de": "Eine falsch geschriebene Kind wie \"int32\" oder \"strng\" fällt durch den switch und schaltet alle Prüfungen ohne Fehler ab."
+              },
+              "why": {
+                "en": "TestLegacyColumnStillChecksAtRuntimeOnly shows an unknown kind accepts a struct{}.",
+                "de": "TestLegacyColumnStillChecksAtRuntimeOnly zeigt, dass eine unbekannte Kind ein struct{} akzeptiert."
+              }
+            },
+            {
+              "id": "discover",
+              "correct": true,
+              "text": {
+                "en": "Neither godoc nor an AI coding agent can tell which kinds exist, because the set lives only in a comment and a switch.",
+                "de": "Weder godoc noch ein KI-Coding-Agent erkennen, welche Kinds es gibt, weil die Menge nur in einem Kommentar und einem switch steht."
+              },
+              "why": {
+                "en": "A constraint such as ~int64 | ~float64 | ~string is part of the signature and appears in completion.",
+                "de": "Eine Constraint wie ~int64 | ~float64 | ~string ist Teil der Signatur und erscheint in der Vervollständigung."
+              }
+            },
+            {
+              "id": "const",
+              "correct": false,
+              "text": {
+                "en": "Replacing the string with string constants removes the problem.",
+                "de": "Den String durch String-Konstanten zu ersetzen löst das Problem."
+              },
+              "why": {
+                "en": "Untyped string constants still accept any string, so the compiler checks nothing new.",
+                "de": "Untypisierte String-Konstanten akzeptieren weiter jeden String, der Compiler prüft also nichts Neues."
+              }
+            }
+          ]
+        },
+        {
+          "id": "any",
+          "codeLine": {
+            "file": "problem/column.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "late",
+              "correct": true,
+              "text": {
+                "en": "The mistake is found when the code runs with that data, possibly in production, instead of when it is built.",
+                "de": "Der Fehler fällt auf, wenn der Code mit diesen Daten läuft, womöglich in Produktion, statt beim Build."
+              },
+              "why": {
+                "en": "TestTypedColumnCatchesMistakesAtCompileTime shows the generic version rejects Append(\"x\") on an int64 column at compile time.",
+                "de": "TestTypedColumnCatchesMistakesAtCompileTime zeigt, dass die generische Version Append(\"x\") auf einer int64-Spalte beim Kompilieren ablehnt."
+              }
+            },
+            {
+              "id": "untyped",
+              "correct": true,
+              "text": {
+                "en": "Calling Append(1) passes an untyped constant that becomes int, not int64, and fails the check.",
+                "de": "Append(1) übergibt eine untypisierte Konstante, die zu int wird, nicht zu int64, und scheitert an der Prüfung."
+              },
+              "why": {
+                "en": "With T = int64 the constant 1 converts to int64 automatically.",
+                "de": "Mit T = int64 wird die Konstante 1 automatisch zu int64."
+              }
+            },
+            {
+              "id": "cost",
+              "correct": true,
+              "text": {
+                "en": "Each value is boxed into an interface and checked with a type assertion, which costs allocations in bulk inserts.",
+                "de": "Jeder Wert wird in ein Interface verpackt und per Type Assertion geprüft, was bei Bulk-Inserts Allokationen kostet."
+              },
+              "why": {
+                "en": "Measure before you claim a number. The structural cost is real, a []int64 needs no boxing at all.",
+                "de": "Miss, bevor du eine Zahl behauptest. Die strukturellen Kosten sind real, ein []int64 braucht gar kein Boxing."
+              }
+            },
+            {
+              "id": "tested",
+              "correct": false,
+              "text": {
+                "en": "Runtime checks are enough because the error is returned and tests cover it.",
+                "de": "Laufzeitprüfungen reichen, weil der Fehler zurückgegeben wird und Tests ihn abdecken."
+              },
+              "why": {
+                "en": "Tests cover the cases someone thought of. The compiler covers every call site.",
+                "de": "Tests decken die Fälle ab, an die jemand gedacht hat. Der Compiler deckt jede Aufrufstelle ab."
+              }
+            }
+          ]
+        },
+        {
+          "id": "row",
+          "codeLine": {
+            "file": "problem/column.go",
+            "line": 29
+          },
+          "options": [
+            {
+              "id": "assert",
+              "correct": true,
+              "text": {
+                "en": "Every reader writes row.(int64) and gets a panic if the column was not what they expected.",
+                "de": "Jeder Leser schreibt row.(int64) und bekommt eine Panic, wenn die Spalte nicht das war, was er erwartet hat."
+              },
+              "why": {
+                "en": "A generic Row(i) T returns the right type with no assertion.",
+                "de": "Ein generisches Row(i) T liefert den richtigen Typ ohne Assertion."
+              }
+            },
+            {
+              "id": "hint",
+              "correct": true,
+              "text": {
+                "en": "Completion and documentation show any, so neither humans nor agents learn what to expect.",
+                "de": "Vervollständigung und Dokumentation zeigen any, Menschen und Agenten erfahren also nicht, was sie erwarten können."
+              },
+              "why": {
+                "en": "The return type is the cheapest documentation there is.",
+                "de": "Der Rückgabetyp ist die billigste Dokumentation, die es gibt."
+              }
+            },
+            {
+              "id": "bounds",
+              "correct": false,
+              "text": {
+                "en": "Row also needs a bounds check to be safe, which is the same problem as the type.",
+                "de": "Row braucht außerdem eine Bounds-Prüfung, um sicher zu sein, das ist dasselbe Problem wie der Typ."
+              },
+              "why": {
+                "en": "Bounds are a separate question. An index out of range is an ordinary programming error, as with any slice.",
+                "de": "Bounds sind eine getrennte Frage. Ein Index außerhalb des Bereichs ist ein gewöhnlicher Programmierfehler, wie bei jedem Slice."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "v1 users call NewColumn(\"id\", \"int64\") and Append(int64(1)). Which design adds type safety without breaking them?",
+        "de": "v1-Nutzer rufen NewColumn(\"id\", \"int64\") und Append(int64(1)) auf. Welches Design ergänzt Typsicherheit, ohne sie zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "generic",
+          "valid": true,
+          "title": {
+            "en": "Add TypedColumn[T Value] and a Described interface, keep Column",
+            "de": "TypedColumn[T Value] und ein Described-Interface ergänzen, Column behalten"
+          },
+          "file": "solution_generic/column.go",
+          "explanation": {
+            "en": "A new generic type with a constraint sits beside the deprecated Column, and a small Described interface lets tables hold mixed column types. compat_test.go checks that old code compiles and chan int is rejected.",
+            "de": "Ein neuer generischer Typ mit Constraint steht neben dem deprecateten Column, und ein kleines Described-Interface lässt Tabellen gemischte Spaltentypen halten. compat_test.go prüft, dass alter Code kompiliert und chan int abgelehnt wird."
+          }
+        },
+        {
+          "id": "replace",
+          "valid": false,
+          "title": {
+            "en": "Make Column itself generic",
+            "de": "Column selbst generisch machen"
+          },
+          "file": "solution_replace/column.go",
+          "explanation": {
+            "en": "The result is tidy, but Column is no longer a type on its own: *Column in a v1 signature and NewColumn(\"id\", \"int64\") do not compile. That is a breaking change.",
+            "de": "Das Ergebnis ist aufgeräumt, aber Column ist kein eigener Typ mehr: *Column in einer v1-Signatur und NewColumn(\"id\", \"int64\") kompilieren nicht. Das ist ein Breaking Change."
+          }
+        },
+        {
+          "id": "any",
+          "valid": false,
+          "title": {
+            "en": "TypedColumn[T any] with no constraint",
+            "de": "TypedColumn[T any] ohne Constraint"
+          },
+          "file": "solution_any/column.go",
+          "explanation": {
+            "en": "Old code compiles and wrong value types are caught, but TypedColumn[chan int] is accepted too. The encoder can only fail at run time for such types, which is the old problem again.",
+            "de": "Alter Code kompiliert und falsche Werttypen werden erkannt, aber auch TypedColumn[chan int] wird akzeptiert. Der Encoder kann bei solchen Typen nur zur Laufzeit scheitern, das alte Problem kehrt zurück."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "generic": [
+          {
+            "id": "generic",
+            "options": [
+              {
+                "id": "safe",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Append(\"x\") on a TypedColumn[int64] does not compile, and Row returns int64 directly.",
+                  "de": "Append(\"x\") auf einer TypedColumn[int64] kompiliert nicht, und Row gibt direkt int64 zurück."
+                },
+                "why": {
+                  "en": "The compiler checks every call site, which a runtime check cannot.",
+                  "de": "Der Compiler prüft jede Aufrufstelle, was eine Laufzeitprüfung nicht kann."
+                }
+              },
+              {
+                "id": "constraint",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The Value constraint lists the supported types in the signature, and ~ admits named types like type UserID int64.",
+                  "de": "Die Value-Constraint listet die unterstützten Typen in der Signatur, und ~ lässt benannte Typen wie type UserID int64 zu."
+                },
+                "why": {
+                  "en": "The Go specification defines ~T as the set of all types whose underlying type is T (go.dev/ref/spec, \"Type constraints\").",
+                  "de": "Die Go-Spezifikation definiert ~T als die Menge aller Typen, deren zugrunde liegender Typ T ist (go.dev/ref/spec, \"Type constraints\")."
+                }
+              },
+              {
+                "id": "interface",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Mixed columns still need an interface: TypedColumn[int64] and TypedColumn[string] are unrelated types, so a table holds them as Described.",
+                  "de": "Gemischte Spalten brauchen weiter ein Interface: TypedColumn[int64] und TypedColumn[string] sind unverwandte Typen, eine Tabelle hält sie als Described."
+                },
+                "why": {
+                  "en": "Generics help where the element type is known at compile time. Interfaces help where behaviour is shared across types.",
+                  "de": "Generics helfen, wo der Elementtyp zur Compile-Zeit bekannt ist. Interfaces helfen, wo Verhalten über Typen geteilt wird."
+                }
+              },
+              {
+                "id": "both",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Two APIs live side by side until v2, with documentation that says which to prefer.",
+                  "de": "Zwei APIs existieren bis v2 nebeneinander, mit Dokumentation, die sagt, welche zu bevorzugen ist."
+                },
+                "why": {
+                  "en": "The Deprecated: comments make gopls and pkg.go.dev point to the new type.",
+                  "de": "Die Deprecated:-Kommentare lassen gopls und pkg.go.dev auf den neuen Typ zeigen."
+                }
+              },
+              {
+                "id": "dynamic",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "TypedColumn also fits columns whose type is only known at run time, for example read from a schema.",
+                  "de": "TypedColumn passt auch für Spalten, deren Typ erst zur Laufzeit bekannt ist, etwa aus einem Schema."
+                },
+                "why": {
+                  "en": "No: T must be a compile-time type. Schema-driven code needs the dynamic Column or an interface, which is why Column stays.",
+                  "de": "Nein: T muss ein Typ zur Compile-Zeit sein. Schemagetriebener Code braucht die dynamische Column oder ein Interface, deshalb bleibt Column."
+                }
+              }
+            ]
+          }
+        ],
+        "replace": [
+          {
+            "id": "replace",
+            "options": [
+              {
+                "id": "clean",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "There is one column type, fully typed, and no deprecated leftovers.",
+                  "de": "Es gibt einen Spaltentyp, voll typisiert, und keine deprecateten Reste."
+                },
+                "why": {
+                  "en": "It is the shape you would give a v2.",
+                  "de": "So würdest du ein v2 gestalten."
+                }
+              },
+              {
+                "id": "constraint",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The Value constraint rejects chan int at compile time.",
+                  "de": "Die Value-Constraint lehnt chan int beim Kompilieren ab."
+                },
+                "why": {
+                  "en": "TestValidFlagsMatchCompiler checks it.",
+                  "de": "TestValidFlagsMatchCompiler prüft es."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Column without a type argument is no longer a type, so every v1 declaration of *Column fails.",
+                  "de": "Column ohne Typargument ist kein Typ mehr, jede v1-Deklaration von *Column scheitert."
+                },
+                "why": {
+                  "en": "Making a type generic changes its identity. \"add, don't change or remove\" (go.dev/blog/module-compatibility).",
+                  "de": "Einen Typ generisch zu machen ändert seine Identität. \"add, don't change or remove\" (go.dev/blog/module-compatibility)."
+                }
+              },
+              {
+                "id": "dynamic",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Code that builds columns from a runtime schema loses its only entry point, because T must be known at compile time.",
+                  "de": "Code, der Spalten aus einem Laufzeit-Schema baut, verliert seinen einzigen Einstiegspunkt, weil T zur Compile-Zeit bekannt sein muss."
+                },
+                "why": {
+                  "en": "Keep a dynamic path for such cases.",
+                  "de": "Behalte für solche Fälle einen dynamischen Weg."
+                }
+              },
+              {
+                "id": "minor",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Because the compiler lists every error, this is fine for a minor release.",
+                  "de": "Weil der Compiler jeden Fehler auflistet, ist das für ein Minor-Release in Ordnung."
+                },
+                "why": {
+                  "en": "Users should not have to change code for a minor upgrade. Ship it in /v2.",
+                  "de": "Nutzer sollen für ein Minor-Update keinen Code ändern müssen. Liefere es in /v2."
+                }
+              }
+            ]
+          }
+        ],
+        "any": [
+          {
+            "id": "any",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Old code compiles, and wrong value types on a typed column are rejected.",
+                  "de": "Alter Code kompiliert, und falsche Werttypen auf einer typisierten Spalte werden abgelehnt."
+                },
+                "why": {
+                  "en": "T = int64 still pins Append to int64.",
+                  "de": "T = int64 legt Append weiter auf int64 fest."
+                }
+              },
+              {
+                "id": "any",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "TypedColumn[func()] or [chan int] compiles. The encoder can only return an error or panic when it meets them.",
+                  "de": "TypedColumn[func()] oder [chan int] kompiliert. Der Encoder kann bei ihnen nur einen Fehler zurückgeben oder paniken."
+                },
+                "why": {
+                  "en": "This moves the unsupported-type check back to run time, which is what generics were supposed to avoid.",
+                  "de": "Das verschiebt die Prüfung auf nicht unterstützte Typen zurück zur Laufzeit, was Generics eigentlich vermeiden sollten."
+                }
+              },
+              {
+                "id": "docs",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The signature no longer says which types are allowed, so docs and agents are back to guessing.",
+                  "de": "Die Signatur sagt nicht mehr, welche Typen erlaubt sind, Docs und Agenten raten wieder."
+                },
+                "why": {
+                  "en": "The constraint is the documentation.",
+                  "de": "Die Constraint ist die Dokumentation."
+                }
+              },
+              {
+                "id": "later",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Tightening any to Value later breaks every user who instantiated an unsupported type, so start with the constraint.",
+                  "de": "any später auf Value zu verengen bricht jeden Nutzer, der einen nicht unterstützten Typ instanziiert hat, starte also mit der Constraint."
+                },
+                "why": {
+                  "en": "Loosening a constraint is compatible, tightening is not.",
+                  "de": "Eine Constraint zu lockern ist kompatibel, sie zu verengen nicht."
+                }
+              },
+              {
+                "id": "flex",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "any is better because it lets users add their own column types without library changes.",
+                  "de": "any ist besser, weil Nutzer eigene Spaltentypen ohne Library-Änderung ergänzen können."
+                },
+                "why": {
+                  "en": "The encoder still has to know how to write each type, so extension needs an interface method, not an open type parameter.",
+                  "de": "Der Encoder muss trotzdem wissen, wie er jeden Typ schreibt, Erweiterung braucht also eine Interface-Methode, keinen offenen Typparameter."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Generics fit this API where the element type is known at compile time: TypedColumn[T Value] turns Append(v any) with its error value into a compile-time check and Row into a typed result. The constraint ~int64 | ~float64 | ~string lists what the encoder can write, so chan int is rejected before anything runs. I would not make the existing Column generic, because a generic type is a different type and v1 code using *Column and NewColumn(\"id\", \"int64\") stops compiling. I add TypedColumn next to it and deprecate Column, as go.dev/blog/module-compatibility advises: add, do not change. Generics do not replace interfaces. TypedColumn[int64] and TypedColumn[string] are unrelated types, so a table holds them through a small Described interface with Name and Len. A compat test compiles old consumers, a wrong-type call and chan int against each candidate.",
+        "de": "Generics passen zu dieser API, wo der Elementtyp zur Compile-Zeit bekannt ist: TypedColumn[T Value] macht aus Append(v any) mit Fehlerwert eine Prüfung zur Compile-Zeit und aus Row ein typisiertes Ergebnis. Die Constraint ~int64 | ~float64 | ~string listet, was der Encoder schreiben kann, chan int wird also abgelehnt, bevor etwas läuft. Die bestehende Column würde ich nicht generisch machen, denn ein generischer Typ ist ein anderer Typ, und v1-Code mit *Column und NewColumn(\"id\", \"int64\") kompiliert nicht mehr. Ich ergänze TypedColumn daneben und deprecate Column, wie go.dev/blog/module-compatibility rät: hinzufügen, nicht ändern. Generics ersetzen keine Interfaces. TypedColumn[int64] und TypedColumn[string] sind unverwandte Typen, eine Tabelle hält sie deshalb über ein kleines Described-Interface mit Name und Len. Ein Compat-Test kompiliert alte Consumer, einen Aufruf mit falschem Typ und chan int gegen jeden Kandidaten."
+      }
+    }
+  ]
+}

@@ -1,0 +1,890 @@
+{
+  "id": "config-and-secrets",
+  "track": "system-design",
+  "order": 17,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Handle configuration and secrets in a Go service",
+    "de": "Gehe mit Konfiguration und Secrets in einem Go-Service um"
+  },
+  "description": {
+    "en": "Go system design exercise: load configuration from environment, flags and files, rotate a database credential without downtime, keep secrets out of logs and fail fast on missing configuration.",
+    "de": "Go-System-Design-Übung: Lade Konfiguration aus Umgebung, Flags und Dateien, rotiere ein Datenbank-Credential ohne Ausfall, halte Secrets aus den Logs und brich bei fehlender Konfiguration früh ab."
+  },
+  "intro": {
+    "en": "A Go service runs in 20 pods and connects to the analytical database with a password. Security wants the password rotated every 90 days without downtime. A rolling restart replaces one pod every 30 seconds. Design how the service gets its configuration and its secret.",
+    "de": "Ein Go-Service läuft in 20 Pods und verbindet sich mit einem Passwort zur analytischen Datenbank. Die Security will das Passwort alle 90 Tage ohne Ausfall rotieren. Ein Rolling Restart ersetzt alle 30 Sekunden einen Pod. Entwirf, wie der Service seine Konfiguration und sein Secret bekommt."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "overlap",
+              "correct": true,
+              "text": {
+                "en": "Can the database accept the old and the new password at the same time?",
+                "de": "Kann die Datenbank das alte und das neue Passwort gleichzeitig akzeptieren?"
+              },
+              "why": {
+                "en": "Rotation without downtime needs an overlap in which both are valid.",
+                "de": "Rotation ohne Ausfall braucht eine Überlappung, in der beide gültig sind."
+              }
+            },
+            {
+              "id": "reload",
+              "correct": true,
+              "text": {
+                "en": "Must the service pick up a new secret without a restart?",
+                "de": "Muss der Service ein neues Secret ohne Neustart übernehmen?"
+              },
+              "why": {
+                "en": "Reloading removes the restart window completely, but needs code that swaps the connection settings safely.",
+                "de": "Neuladen beseitigt das Neustart-Fenster ganz, braucht aber Code, der die Verbindungseinstellungen sicher austauscht."
+              }
+            },
+            {
+              "id": "leak",
+              "correct": true,
+              "text": {
+                "en": "Where can the secret leak: logs, error messages, process list, crash dumps?",
+                "de": "Wo kann das Secret abfließen: Logs, Fehlermeldungen, Prozessliste, Crash-Dumps?"
+              },
+              "why": {
+                "en": "Each place needs its own rule. A secret in a command-line flag shows up in the process list.",
+                "de": "Jede Stelle braucht eine eigene Regel. Ein Secret in einem Kommandozeilen-Flag erscheint in der Prozessliste."
+              }
+            },
+            {
+              "id": "format",
+              "correct": false,
+              "text": {
+                "en": "Should the config file be YAML or TOML?",
+                "de": "Soll die Konfigurationsdatei YAML oder TOML sein?"
+              },
+              "why": {
+                "en": "A format taste question. The standard library reads neither, so pick whatever the team knows.",
+                "de": "Eine Geschmacksfrage. Die Standardbibliothek liest keines von beiden, nimm also, was das Team kennt."
+              }
+            },
+            {
+              "id": "names",
+              "correct": false,
+              "text": {
+                "en": "Should environment variables be upper or lower case?",
+                "de": "Sollen Umgebungsvariablen groß oder klein geschrieben sein?"
+              },
+              "why": {
+                "en": "Convention, not design.",
+                "de": "Konvention, kein Design."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "A rolling restart replaces 1 pod every 30 seconds in 20 pods. For how long must the old and the new password both work?",
+        "de": "Ein Rolling Restart ersetzt 1 Pod alle 30 Sekunden in 20 Pods. Wie lange müssen das alte und das neue Passwort beide funktionieren?"
+      },
+      "choices": [
+        {
+          "id": "window",
+          "valid": true,
+          "title": {
+            "en": "At least 600 seconds, which is 10 minutes, plus a margin.",
+            "de": "Mindestens 600 Sekunden, also 10 Minuten, plus Reserve."
+          },
+          "body": {
+            "en": "20 pods x 30 s = 600 s\nthe first pod already uses the new password,\nthe last one still the old one until its restart",
+            "de": "20 Pods x 30 s = 600 s\nder erste Pod nutzt schon das neue Passwort,\nder letzte noch das alte bis zu seinem Neustart"
+          },
+          "explanation": {
+            "en": "Correct. Add a margin for slow restarts and failed rollouts, for example 1 hour. Only then revoke the old password.",
+            "de": "Stimmt. Plane Reserve für langsame Neustarts und fehlgeschlagene Rollouts ein, zum Beispiel 1 Stunde. Erst dann widerrufst du das alte Passwort."
+          }
+        },
+        {
+          "id": "thirty",
+          "valid": false,
+          "title": {
+            "en": "30 seconds.",
+            "de": "30 Sekunden."
+          },
+          "body": {
+            "en": "This counts a single pod.",
+            "de": "Das zählt einen einzelnen Pod."
+          },
+          "explanation": {
+            "en": "The rollout takes all 20 pods one after another, and every pod still running needs the old password until it is replaced.",
+            "de": "Der Rollout geht nacheinander durch alle 20 Pods, und jeder noch laufende Pod braucht das alte Passwort bis zu seinem Ersatz."
+          }
+        },
+        {
+          "id": "zero",
+          "valid": false,
+          "title": {
+            "en": "0 seconds, the switch is atomic.",
+            "de": "0 Sekunden, der Wechsel ist atomar."
+          },
+          "body": {
+            "en": "This assumes all pods change at the same instant.",
+            "de": "Das nimmt an, dass alle Pods im selben Moment wechseln."
+          },
+          "explanation": {
+            "en": "A rolling restart is gradual by design. An instant switch would break every pod that has not restarted yet.",
+            "de": "Ein Rolling Restart läuft absichtlich schrittweise. Ein sofortiger Wechsel würde jeden noch nicht neu gestarteten Pod brechen."
+          }
+        },
+        {
+          "id": "ninety",
+          "valid": false,
+          "title": {
+            "en": "90 days.",
+            "de": "90 Tage."
+          },
+          "body": {
+            "en": "This is the rotation interval.",
+            "de": "Das ist das Rotationsintervall."
+          },
+          "explanation": {
+            "en": "The interval says how often to rotate, not how long the overlap lasts.",
+            "de": "Das Intervall sagt, wie oft rotiert wird, nicht wie lange die Überlappung dauert."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How does the service get its configuration and the password?",
+        "de": "Wie bekommt der Service seine Konfiguration und das Passwort?"
+      },
+      "choices": [
+        {
+          "id": "file",
+          "valid": true,
+          "title": {
+            "en": "Plain settings from flags or environment, the password from a mounted file that the service reloads, validation at startup.",
+            "de": "Einfache Einstellungen aus Flags oder Umgebung, das Passwort aus einer gemounteten Datei, die der Service neu lädt, Validierung beim Start."
+          },
+          "body": {
+            "en": "flags/env: addr, pool size, timeouts\nfile /run/secrets/db-password: read at start,\nre-read when it changes, new connections use it\nstartup: validate everything, exit 1 on error",
+            "de": "Flags/Umgebung: Adresse, Poolgröße, Timeouts\nDatei /run/secrets/db-password: beim Start gelesen,\nbei Änderung neu gelesen, neue Verbindungen nutzen es\nStart: alles validieren, bei Fehler mit Exit 1 beenden"
+          },
+          "explanation": {
+            "en": "Correct. Rotation needs no restart, and the secret never appears in the process list or the image.",
+            "de": "Stimmt. Die Rotation braucht keinen Neustart, und das Secret erscheint weder in der Prozessliste noch im Image."
+          },
+          "diagram": {
+            "title": {
+              "en": "Env for settings, mounted password file",
+              "de": "Env für Settings, gemountete Passwortdatei"
+            },
+            "layers": [
+              [
+                "src1",
+                "src2"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "src1",
+                "label": {
+                  "en": "Flags or env",
+                  "de": "Flags oder Env"
+                },
+                "note": {
+                  "en": "addr, pool size, timeouts",
+                  "de": "Adresse, Poolgröße, Timeouts"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "src2",
+                "label": {
+                  "en": "Secret file",
+                  "de": "Secret-Datei"
+                },
+                "note": {
+                  "en": "/run/secrets/db-password",
+                  "de": "/run/secrets/db-password"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "validates at startup",
+                  "de": "prüft beim Start"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "accepts both during rotation",
+                  "de": "akzeptiert beide bei Rotation"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "src1",
+                "to": "svc",
+                "label": {
+                  "en": "read at start",
+                  "de": "beim Start gelesen"
+                }
+              },
+              {
+                "from": "src2",
+                "to": "svc",
+                "label": {
+                  "en": "re-read on change",
+                  "de": "bei Änderung neu gelesen"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db",
+                "label": {
+                  "en": "new conns use it",
+                  "de": "neue Verbindungen nutzen es"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "flag",
+          "valid": false,
+          "title": {
+            "en": "Everything as command-line flags, including the password, with defaults for missing values.",
+            "de": "Alles als Kommandozeilen-Flags, auch das Passwort, mit Defaults für fehlende Werte."
+          },
+          "body": {
+            "en": "--db-password=hunter2 --pool-size=10\nmissing value: use the default",
+            "de": "--db-password=hunter2 --pool-size=10\nfehlender Wert: Default nutzen"
+          },
+          "explanation": {
+            "en": "Flags are visible in the process list and often in orchestrator specs. Silent defaults hide a typo until it breaks production.",
+            "de": "Flags sind in der Prozessliste und oft in Orchestrator-Spezifikationen sichtbar. Stille Defaults verstecken einen Tippfehler, bis er die Produktion bricht."
+          },
+          "diagram": {
+            "title": {
+              "en": "Everything as flags",
+              "de": "Alles als Flags"
+            },
+            "layers": [
+              [
+                "src1",
+                "src2"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "src1",
+                "label": {
+                  "en": "Flags",
+                  "de": "Flags"
+                },
+                "note": {
+                  "en": "password in the arguments",
+                  "de": "Passwort in den Argumenten"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "src2",
+                "label": {
+                  "en": "Defaults",
+                  "de": "Defaults"
+                },
+                "note": {
+                  "en": "used when a value is missing",
+                  "de": "greifen bei fehlendem Wert"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "validates at startup",
+                  "de": "prüft beim Start"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "password visible to others",
+                  "de": "Passwort für andere sichtbar"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "src1",
+                "to": "svc",
+                "label": {
+                  "en": "--db-password=...",
+                  "de": "--db-password=..."
+                }
+              },
+              {
+                "from": "src2",
+                "to": "svc",
+                "label": {
+                  "en": "silent fallback",
+                  "de": "stiller Fallback"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db",
+                "label": {
+                  "en": "connects with what it got",
+                  "de": "verbindet mit dem Erhaltenen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "baked",
+          "valid": false,
+          "title": {
+            "en": "The password in a config file in the repository and the image.",
+            "de": "Das Passwort in einer Konfigurationsdatei im Repository und im Image."
+          },
+          "body": {
+            "en": "config.yaml: password: hunter2\ncommitted to Git, baked into the image",
+            "de": "config.yaml: password: hunter2\nin Git eingecheckt, ins Image eingebacken"
+          },
+          "explanation": {
+            "en": "Anyone with repository or image access can read it, and every rotation needs a new build.",
+            "de": "Jeder mit Zugriff auf Repository oder Image kann es lesen, und jede Rotation braucht einen neuen Build."
+          },
+          "diagram": {
+            "title": {
+              "en": "Password in repo and image",
+              "de": "Passwort in Repo und Image"
+            },
+            "layers": [
+              [
+                "repo"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "repo",
+                "label": {
+                  "en": "Git repo and image",
+                  "de": "Git-Repo und Image"
+                },
+                "note": {
+                  "en": "config.yaml with password",
+                  "de": "config.yaml mit Passwort"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "password never rotates",
+                  "de": "Passwort wird nie rotiert"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "repo",
+                "to": "svc",
+                "label": {
+                  "en": "baked into the image",
+                  "de": "ins Image eingebacken"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "file": [
+          {
+            "id": "file",
+            "options": [
+              {
+                "id": "norestart",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A new password reaches the service without restarting any of the 20 pods, so the 600 s rollout window disappears.",
+                  "de": "Ein neues Passwort erreicht den Service ohne Neustart der 20 Pods, das Rollout-Fenster von 600 s entfällt."
+                },
+                "why": {
+                  "en": "The pool opens new connections with the new password and lets old ones age out.",
+                  "de": "Der Pool öffnet neue Verbindungen mit dem neuen Passwort und lässt alte auslaufen."
+                }
+              },
+              {
+                "id": "fail",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Validation at startup stops a pod with missing or malformed settings before it takes traffic.",
+                  "de": "Die Validierung beim Start stoppt einen Pod mit fehlenden oder kaputten Einstellungen, bevor er Traffic bekommt."
+                },
+                "why": {
+                  "en": "A crash loop at deploy time is cheaper than wrong behaviour at runtime.",
+                  "de": "Eine Crash-Schleife beim Deploy ist billiger als falsches Verhalten zur Laufzeit."
+                }
+              },
+              {
+                "id": "code",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The reload needs careful code: swap the credentials atomically and never leave a half-read file in use.",
+                  "de": "Das Neuladen braucht sorgfältigen Code: Credentials atomar tauschen und nie eine halb gelesene Datei verwenden."
+                },
+                "why": {
+                  "en": "A torn read of a file that is being rewritten must not reach the pool.",
+                  "de": "Ein unvollständiger Lesevorgang einer Datei, die gerade neu geschrieben wird, darf den Pool nicht erreichen."
+                }
+              },
+              {
+                "id": "same",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A reload makes the overlap in the database unnecessary.",
+                  "de": "Neuladen macht die Überlappung in der Datenbank überflüssig."
+                },
+                "why": {
+                  "en": "Pods read the file at slightly different times. Both passwords must stay valid briefly.",
+                  "de": "Pods lesen die Datei zu leicht verschiedenen Zeiten. Beide Passwörter müssen kurz gültig bleiben."
+                }
+              }
+            ]
+          }
+        ],
+        "flag": [
+          {
+            "id": "flag",
+            "options": [
+              {
+                "id": "easy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Flags are easy to set and to test locally.",
+                  "de": "Flags sind leicht zu setzen und lokal zu testen."
+                },
+                "why": {
+                  "en": "For non-secret settings they are a good choice.",
+                  "de": "Für unkritische Einstellungen sind sie eine gute Wahl."
+                }
+              },
+              {
+                "id": "ps",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The password is visible in the process list and in deployment descriptions.",
+                  "de": "Das Passwort ist in der Prozessliste und in Deployment-Beschreibungen sichtbar."
+                },
+                "why": {
+                  "en": "Any user on the host can read the arguments of a process.",
+                  "de": "Jeder Nutzer auf dem Host kann die Argumente eines Prozesses lesen."
+                }
+              },
+              {
+                "id": "default",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A default for a missing value turns a deployment mistake into silent wrong behaviour, such as writing to a test database.",
+                  "de": "Ein Default für einen fehlenden Wert macht einen Deploy-Fehler zu stillem Fehlverhalten, etwa Schreiben in eine Testdatenbank."
+                },
+                "why": {
+                  "en": "Fail fast with a clear message instead.",
+                  "de": "Brich stattdessen früh mit klarer Meldung ab."
+                }
+              },
+              {
+                "id": "rotate",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Rotation is trivial because the flag can change at any time.",
+                  "de": "Rotation ist trivial, weil sich das Flag jederzeit ändern kann."
+                },
+                "why": {
+                  "en": "Flags are fixed when the process starts. Changing one means a restart.",
+                  "de": "Flags stehen beim Prozessstart fest. Eine Änderung heißt Neustart."
+                }
+              }
+            ]
+          }
+        ],
+        "baked": [
+          {
+            "id": "baked",
+            "options": [
+              {
+                "id": "never",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Nothing to set up, so it works on the first try.",
+                  "de": "Nichts einzurichten, es funktioniert also beim ersten Versuch."
+                },
+                "why": {
+                  "en": "That convenience is the only advantage.",
+                  "de": "Diese Bequemlichkeit ist der einzige Vorteil."
+                }
+              },
+              {
+                "id": "git",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The password stays in the Git history even after you delete it from the file.",
+                  "de": "Das Passwort bleibt in der Git-Historie, auch wenn du es aus der Datei löschst."
+                },
+                "why": {
+                  "en": "A leaked secret must be rotated, not only removed.",
+                  "de": "Ein abgeflossenes Secret muss rotiert, nicht nur entfernt werden."
+                }
+              },
+              {
+                "id": "rot",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Rotation is easy because the file can be edited.",
+                  "de": "Rotation ist einfach, weil sich die Datei bearbeiten lässt."
+                },
+                "why": {
+                  "en": "Every change needs a commit, a build and a rollout of all 20 pods.",
+                  "de": "Jede Änderung braucht einen Commit, einen Build und einen Rollout aller 20 Pods."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which practices are correct? Select all that apply.",
+        "de": "Welche Praktiken sind richtig? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "redact",
+              "correct": true,
+              "text": {
+                "en": "Give the config type a String or LogValue method that masks the password.",
+                "de": "Gib dem Config-Typ eine String- oder LogValue-Methode, die das Passwort maskiert."
+              },
+              "why": {
+                "en": "Otherwise logging the whole struct, for example with %+v, prints the secret.",
+                "de": "Sonst gibt das Loggen des ganzen Structs, etwa mit %+v, das Secret aus."
+              }
+            },
+            {
+              "id": "dsn",
+              "correct": true,
+              "text": {
+                "en": "Never put the password into an error message or a connection URL that you log.",
+                "de": "Schreibe das Passwort nie in eine Fehlermeldung oder eine Verbindungs-URL, die du loggst."
+              },
+              "why": {
+                "en": "A DSN such as postgres://user:password@host ends up in logs and traces.",
+                "de": "Ein DSN wie postgres://user:password@host landet in Logs und Traces."
+              }
+            },
+            {
+              "id": "failfast",
+              "correct": true,
+              "text": {
+                "en": "Exit at startup with a clear message when a required setting is missing.",
+                "de": "Beende dich beim Start mit klarer Meldung, wenn eine nötige Einstellung fehlt."
+              },
+              "why": {
+                "en": "The deployment fails visibly, and the old pods keep serving.",
+                "de": "Das Deployment scheitert sichtbar, und die alten Pods bedienen weiter."
+              }
+            },
+            {
+              "id": "reuse",
+              "correct": false,
+              "text": {
+                "en": "Use the same password for all environments to keep things simple.",
+                "de": "Nutze dasselbe Passwort in allen Umgebungen, um es einfach zu halten."
+              },
+              "why": {
+                "en": "A leak from a test system then opens production.",
+                "de": "Ein Leak aus einem Testsystem öffnet dann die Produktion."
+              }
+            },
+            {
+              "id": "default",
+              "correct": false,
+              "text": {
+                "en": "Fall back to localhost when the database address is not set.",
+                "de": "Falle auf localhost zurück, wenn die Datenbankadresse nicht gesetzt ist."
+              },
+              "why": {
+                "en": "In production this hides the mistake until the first query fails. Treat a missing address as an error.",
+                "de": "In der Produktion versteckt das den Fehler bis zur ersten fehlgeschlagenen Abfrage. Behandle eine fehlende Adresse als Fehler."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I would take plain settings from flags or environment variables, validate all of them at startup and exit with a clear message when a required value is missing. The password comes from a mounted file, never from a flag, an image or the repository. The service re-reads the file when it changes and opens new connections with the new password, so rotation needs no restart. The database accepts both passwords during the rotation. A rolling restart of 20 pods at 30 seconds each takes 600 seconds, so I would keep the old password valid for at least that long, in practice an hour, and revoke it afterwards. The config type masks the password in String and log output, and no error message or URL that I log contains it.",
+        "de": "Einfache Einstellungen nehme ich aus Flags oder Umgebungsvariablen, validiere alle beim Start und beende mich mit klarer Meldung, wenn ein nötiger Wert fehlt. Das Passwort kommt aus einer gemounteten Datei, nie aus einem Flag, einem Image oder dem Repository. Der Service liest die Datei bei Änderung neu und öffnet neue Verbindungen mit dem neuen Passwort, die Rotation braucht also keinen Neustart. Die Datenbank akzeptiert während der Rotation beide Passwörter. Ein Rolling Restart von 20 Pods mit je 30 Sekunden dauert 600 Sekunden, ich würde das alte Passwort deshalb mindestens so lange gültig lassen, praktisch eine Stunde, und danach widerrufen. Der Config-Typ maskiert das Passwort in String- und Log-Ausgabe, und keine Fehlermeldung und keine URL, die ich logge, enthält es."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: split config and secret",
+          "de": "Referenz: Config und Secret getrennt"
+        },
+        "layers": [
+          [
+            "src1",
+            "src2"
+          ],
+          [
+            "svc"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "src1",
+            "label": {
+              "en": "Flags or env",
+              "de": "Flags oder Env"
+            },
+            "note": {
+              "en": "validated, exit 1 on error",
+              "de": "geprüft, Exit 1 bei Fehler"
+            },
+            "kind": "external"
+          },
+          {
+            "id": "src2",
+            "label": {
+              "en": "Secret file",
+              "de": "Secret-Datei"
+            },
+            "note": {
+              "en": "masked in String and logs",
+              "de": "in String und Logs maskiert"
+            },
+            "kind": "external"
+          },
+          {
+            "id": "svc",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "validates at startup",
+              "de": "prüft beim Start"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "old password valid for an hour",
+              "de": "altes Passwort eine Stunde gültig"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "src1",
+            "to": "svc",
+            "label": {
+              "en": "plain settings",
+              "de": "einfache Settings"
+            }
+          },
+          {
+            "from": "src2",
+            "to": "svc",
+            "label": {
+              "en": "reload without restart",
+              "de": "Reload ohne Neustart"
+            }
+          },
+          {
+            "from": "svc",
+            "to": "db",
+            "label": {
+              "en": "rotation, no restart",
+              "de": "Rotation ohne Neustart"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

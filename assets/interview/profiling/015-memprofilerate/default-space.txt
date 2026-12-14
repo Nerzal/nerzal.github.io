@@ -1,0 +1,10 @@
+File: 015-memprofilerate.test.exe
+Type: alloc_space
+Active filters:
+   focus=problem
+Showing nodes accounting for 15.24MB, 85.86% of 17.75MB total
+      flat  flat%   sum%        cum   cum%
+   12.23MB 68.94% 68.94%    12.23MB 68.94%  nerzal.github.io/interview/profiling/015-memprofilerate/problem.Big (inline)
+       3MB 16.92% 85.86%        3MB 16.92%  nerzal.github.io/interview/profiling/015-memprofilerate/problem.Medium (inline)
+         0     0% 85.86%    15.24MB 85.86%  nerzal.github.io/interview/profiling/015-memprofilerate_test.TestWorkload
+         0     0% 85.86%    15.24MB 85.86%  testing.tRunner

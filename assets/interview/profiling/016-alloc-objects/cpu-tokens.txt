@@ -1,0 +1,15 @@
+File: 016-alloc-objects.test.exe
+Type: cpu
+Duration: 3.57s, Total samples = 4960ms (139.02%)
+Showing nodes accounting for 2820ms, 56.85% of 4960ms total
+Dropped 112 nodes (cum <= 24.80ms)
+Showing top 8 nodes out of 109
+      flat  flat%   sum%        cum   cum%
+    1430ms 28.83% 28.83%     2360ms 47.58%  runtime.mallocgcSmallScanNoHeaderSC2
+     430ms  8.67% 37.50%      430ms  8.67%  runtime.semasleep
+     220ms  4.44% 41.94%      320ms  6.45%  runtime.preemptM
+     180ms  3.63% 45.56%      240ms  4.84%  runtime.unlock2
+     170ms  3.43% 48.99%     2670ms 53.83%  nerzal.github.io/interview/profiling/016-alloc-objects/problem.Tokens
+     140ms  2.82% 51.81%      640ms 12.90%  runtime.lock2
+     140ms  2.82% 54.64%      140ms  2.82%  runtime.sysUnusedOS
+     110ms  2.22% 56.85%      170ms  3.43%  runtime.tryDeferToSpanScan

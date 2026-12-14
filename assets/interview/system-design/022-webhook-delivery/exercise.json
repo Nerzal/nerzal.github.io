@@ -1,0 +1,1173 @@
+{
+  "id": "webhook-delivery",
+  "track": "system-design",
+  "order": 22,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Deliver webhooks to customer endpoints",
+    "de": "Liefere Webhooks an Kunden-Endpunkte aus"
+  },
+  "description": {
+    "en": "Go system design exercise: deliver events to 500 customer endpoints with per-endpoint queues, retries with exponential backoff and jitter, HMAC signatures and a dead-letter queue, and compute how a slow endpoint exhausts a shared worker pool.",
+    "de": "Go-System-Design-Übung: Liefere Events an 500 Kunden-Endpunkte mit Queues pro Endpunkt, Retries mit exponentiellem Backoff und Jitter, HMAC-Signaturen und Dead-Letter-Queue, und berechne, wie ein langsamer Endpunkt einen gemeinsamen Worker-Pool erschöpft."
+  },
+  "intro": {
+    "en": "Your Go service sends about 2,000 events per second as HTTP POST requests to the webhook endpoints of 500 customers. A shared pool of 200 workers takes events from one queue and calls the endpoint with a timeout of 10 seconds. One customer endpoint hangs and receives 40 events per second. Since then, deliveries to all other customers are late.",
+    "de": "Dein Go-Service schickt etwa 2.000 Events pro Sekunde als HTTP-POST-Anfragen an die Webhook-Endpunkte von 500 Kunden. Ein gemeinsamer Pool aus 200 Workern holt Events aus einer Queue und ruft den Endpunkt mit einem Timeout von 10 Sekunden auf. Ein Kunden-Endpunkt hängt und bekommt 40 Events pro Sekunde. Seitdem kommen die Lieferungen an alle anderen Kunden verspätet an."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "guarantee",
+              "correct": true,
+              "text": {
+                "en": "Must every event arrive at least once, and may the customer see duplicates?",
+                "de": "Muss jedes Event mindestens einmal ankommen, und darf der Kunde Duplikate sehen?"
+              },
+              "why": {
+                "en": "At-least-once delivery means duplicates. Each event needs a stable id the receiver can use to deduplicate.",
+                "de": "Zustellung mindestens einmal bedeutet Duplikate. Jedes Event braucht eine stabile ID, mit der der Empfänger dedupliziert."
+              }
+            },
+            {
+              "id": "order",
+              "correct": true,
+              "text": {
+                "en": "Do customers depend on the order of events for one object?",
+                "de": "Verlassen sich Kunden auf die Reihenfolge der Events zu einem Objekt?"
+              },
+              "why": {
+                "en": "Strict order limits concurrency per endpoint to one, and one stuck event then blocks every later one.",
+                "de": "Strikte Reihenfolge begrenzt die Parallelität pro Endpunkt auf eins, und ein hängendes Event blockiert dann alle späteren."
+              }
+            },
+            {
+              "id": "horizon",
+              "correct": true,
+              "text": {
+                "en": "How long may we keep retrying before an event counts as failed?",
+                "de": "Wie lange dürfen wir erneut versuchen, bevor ein Event als gescheitert gilt?"
+              },
+              "why": {
+                "en": "The retry horizon sizes the storage for pending events and decides when the dead-letter queue takes over.",
+                "de": "Der Retry-Horizont bestimmt den Speicher für offene Events und wann die Dead-Letter-Queue übernimmt."
+              }
+            },
+            {
+              "id": "verify",
+              "correct": true,
+              "text": {
+                "en": "How does a customer verify that a request really comes from us?",
+                "de": "Wie prüft ein Kunde, dass eine Anfrage wirklich von uns kommt?"
+              },
+              "why": {
+                "en": "A shared secret per endpoint and a signature over the body fit here. Without it, anyone can post fake events.",
+                "de": "Ein gemeinsames Geheimnis pro Endpunkt und eine Signatur über den Body passen hier. Ohne sie kann jeder gefälschte Events senden."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Should the delivery code use a worker pool or one goroutine per event?",
+                "de": "Soll der Auslieferungscode einen Worker-Pool oder eine Goroutine pro Event nutzen?"
+              },
+              "why": {
+                "en": "That is an implementation detail. The isolation between customers decides first.",
+                "de": "Das ist ein Implementierungsdetail. Zuerst entscheidet die Isolation zwischen Kunden."
+              }
+            },
+            {
+              "id": "json",
+              "correct": false,
+              "text": {
+                "en": "Should the payload use camelCase or snake_case?",
+                "de": "Soll der Payload camelCase oder snake_case nutzen?"
+              },
+              "why": {
+                "en": "A style question.",
+                "de": "Eine Stilfrage."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "The slow endpoint gets 40 events per second, and every call holds a worker for the full timeout of 10 seconds. How many workers does this endpoint need, compared with the pool of 200?",
+        "de": "Der langsame Endpunkt bekommt 40 Events pro Sekunde, und jeder Aufruf hält einen Worker für das volle Timeout von 10 Sekunden. Wie viele Worker braucht dieser Endpunkt, verglichen mit dem Pool von 200?"
+      },
+      "choices": [
+        {
+          "id": "four",
+          "valid": true,
+          "title": {
+            "en": "400 workers, twice the pool.",
+            "de": "400 Worker, doppelt so viel wie der Pool."
+          },
+          "body": {
+            "en": "workers in use = rate x time per call\n40 per second x 10 s = 400",
+            "de": "belegte Worker = Rate x Zeit pro Aufruf\n40 pro Sekunde x 10 s = 400"
+          },
+          "explanation": {
+            "en": "Correct. This is Little's law. The slow endpoint alone wants 400 workers, so it takes all 200 and every other customer waits behind it.",
+            "de": "Stimmt. Das ist das Gesetz von Little. Der langsame Endpunkt allein will 400 Worker, belegt also alle 200, und jeder andere Kunde wartet hinter ihm."
+          }
+        },
+        {
+          "id": "forty",
+          "valid": false,
+          "title": {
+            "en": "40 workers, one fifth of the pool.",
+            "de": "40 Worker, ein Fünftel des Pools."
+          },
+          "body": {
+            "en": "This uses the rate only.",
+            "de": "Das nutzt nur die Rate."
+          },
+          "explanation": {
+            "en": "The calls last 10 seconds each. At 40 new calls per second, 400 are in flight.",
+            "de": "Die Aufrufe dauern je 10 Sekunden. Bei 40 neuen Aufrufen pro Sekunde sind 400 gleichzeitig unterwegs."
+          }
+        },
+        {
+          "id": "ten",
+          "valid": false,
+          "title": {
+            "en": "10 workers.",
+            "de": "10 Worker."
+          },
+          "body": {
+            "en": "This reuses the timeout as a count.",
+            "de": "Das nimmt das Timeout als Anzahl."
+          },
+          "explanation": {
+            "en": "A duration is not a worker count. Multiply it with the arrival rate.",
+            "de": "Eine Dauer ist keine Workerzahl. Multipliziere sie mit der Ankunftsrate."
+          }
+        },
+        {
+          "id": "all",
+          "valid": false,
+          "title": {
+            "en": "200 workers, because the pool is full and nothing more can run.",
+            "de": "200 Worker, weil der Pool voll ist und nicht mehr laufen kann."
+          },
+          "body": {
+            "en": "This describes the symptom.",
+            "de": "Das beschreibt das Symptom."
+          },
+          "explanation": {
+            "en": "The pool is full because the demand is 400. The demand is the number to compute.",
+            "de": "Der Pool ist voll, weil die Nachfrage 400 beträgt. Die Nachfrage ist die Zahl, die du berechnen sollst."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which delivery design do you propose?",
+        "de": "Welches Auslieferungsdesign schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "perendpoint",
+          "valid": true,
+          "title": {
+            "en": "One queue per endpoint with a concurrency cap, backoff retries, and a dead-letter queue.",
+            "de": "Eine Queue pro Endpunkt mit Parallelitätslimit, Backoff-Retries und Dead-Letter-Queue."
+          },
+          "body": {
+            "en": "per endpoint: queue + max 4 calls in flight\nretry: 30 s x 2^n with jitter, 8 retries\nthen: dead-letter queue, endpoint paused\nheaders: event id, timestamp, HMAC-SHA256 signature",
+            "de": "pro Endpunkt: Queue + max. 4 Aufrufe gleichzeitig\nRetry: 30 s x 2^n mit Jitter, 8 Retries\ndanach: Dead-Letter-Queue, Endpunkt pausiert\nHeader: Event-ID, Zeitstempel, HMAC-SHA256-Signatur"
+          },
+          "explanation": {
+            "en": "Correct. A slow customer fills only its own queue and its own 4 slots. The other 499 customers keep their capacity.",
+            "de": "Stimmt. Ein langsamer Kunde füllt nur seine eigene Queue und seine eigenen 4 Plätze. Die anderen 499 Kunden behalten ihre Kapazität."
+          },
+          "diagram": {
+            "title": {
+              "en": "One queue per endpoint",
+              "de": "Eine Queue pro Endpoint"
+            },
+            "layers": [
+              [
+                "events"
+              ],
+              [
+                "queues"
+              ],
+              [
+                "workers",
+                "dlq"
+              ],
+              [
+                "slow",
+                "fast"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "events",
+                "label": {
+                  "en": "Events",
+                  "de": "Events"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queues",
+                "label": {
+                  "en": "Queue per endpoint",
+                  "de": "Queue pro Endpoint"
+                },
+                "note": {
+                  "en": "backlog stays per customer",
+                  "de": "Rückstau bleibt pro Kunde"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "workers",
+                "label": {
+                  "en": "Workers",
+                  "de": "Worker"
+                },
+                "note": {
+                  "en": "max 4 calls in flight",
+                  "de": "max. 4 Calls parallel"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "dlq",
+                "label": {
+                  "en": "Dead-letter queue",
+                  "de": "Dead-Letter-Queue"
+                },
+                "note": {
+                  "en": "endpoint paused",
+                  "de": "Endpoint pausiert"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "slow",
+                "label": {
+                  "en": "Slow endpoint",
+                  "de": "Langsamer Endpoint"
+                },
+                "note": {
+                  "en": "10 s per call",
+                  "de": "10 s pro Call"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "fast",
+                "label": {
+                  "en": "Other endpoints",
+                  "de": "Andere Endpoints"
+                },
+                "kind": "external"
+              }
+            ],
+            "edges": [
+              {
+                "from": "events",
+                "to": "queues"
+              },
+              {
+                "from": "queues",
+                "to": "workers",
+                "label": {
+                  "en": "backoff retries",
+                  "de": "Retries mit Backoff"
+                }
+              },
+              {
+                "from": "workers",
+                "to": "dlq",
+                "label": {
+                  "en": "after 8 retries",
+                  "de": "nach 8 Retries"
+                },
+                "dashed": true
+              },
+              {
+                "from": "workers",
+                "to": "slow",
+                "label": {
+                  "en": "4 at a time",
+                  "de": "4 gleichzeitig"
+                }
+              },
+              {
+                "from": "workers",
+                "to": "fast"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sleep",
+          "valid": false,
+          "title": {
+            "en": "Keep the shared queue and let a worker sleep before it retries the failed call.",
+            "de": "Die gemeinsame Queue behalten und den Worker vor dem erneuten Versuch schlafen lassen."
+          },
+          "body": {
+            "en": "worker: for attempt < 5 { post(); sleep(backoff) }",
+            "de": "Worker: for attempt < 5 { post(); sleep(backoff) }"
+          },
+          "explanation": {
+            "en": "A sleeping worker is still a taken worker. A few failing endpoints now hold the whole pool for the sum of their backoffs.",
+            "de": "Ein schlafender Worker ist weiter ein belegter Worker. Wenige fehlerhafte Endpunkte halten nun den ganzen Pool für die Summe ihrer Backoffs."
+          },
+          "diagram": {
+            "title": {
+              "en": "Shared queue, workers sleep",
+              "de": "Gemeinsame Queue, Worker schlafen"
+            },
+            "layers": [
+              [
+                "events"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "workers"
+              ],
+              [
+                "slow",
+                "fast"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "events",
+                "label": {
+                  "en": "Events",
+                  "de": "Events"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Shared queue",
+                  "de": "Gemeinsame Queue"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "workers",
+                "label": {
+                  "en": "Worker pool, 200",
+                  "de": "Worker-Pool, 200"
+                },
+                "note": {
+                  "en": "sleep while retrying",
+                  "de": "schlafen beim Retry"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "slow",
+                "label": {
+                  "en": "Slow endpoint",
+                  "de": "Langsamer Endpoint"
+                },
+                "note": {
+                  "en": "holds a worker for 10 s",
+                  "de": "hält einen Worker 10 s"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "fast",
+                "label": {
+                  "en": "Other endpoints",
+                  "de": "Andere Endpoints"
+                },
+                "note": {
+                  "en": "wait for a free worker",
+                  "de": "warten auf freien Worker"
+                },
+                "kind": "external"
+              }
+            ],
+            "edges": [
+              {
+                "from": "events",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "workers"
+              },
+              {
+                "from": "workers",
+                "to": "slow",
+                "label": {
+                  "en": "needs 400 workers",
+                  "de": "braucht 400 Worker"
+                }
+              },
+              {
+                "from": "workers",
+                "to": "fast",
+                "label": {
+                  "en": "starved",
+                  "de": "ausgehungert"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "goroutine",
+          "valid": false,
+          "title": {
+            "en": "Start one goroutine per event and send without limits.",
+            "de": "Pro Event eine Goroutine starten und ohne Limits senden."
+          },
+          "body": {
+            "en": "go post(event)",
+            "de": "go post(event)"
+          },
+          "explanation": {
+            "en": "The pool no longer limits anything, so the slow endpoint holds 400 connections and file descriptors. Without a queue, a restart also loses every pending event.",
+            "de": "Der Pool begrenzt nichts mehr, der langsame Endpunkt hält also 400 Verbindungen und Dateideskriptoren. Ohne Queue verliert ein Neustart außerdem jedes offene Event."
+          },
+          "diagram": {
+            "title": {
+              "en": "Goroutine per event",
+              "de": "Goroutine pro Event"
+            },
+            "layers": [
+              [
+                "events"
+              ],
+              [
+                "goroutines"
+              ],
+              [
+                "slow",
+                "fast"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "events",
+                "label": {
+                  "en": "Events",
+                  "de": "Events"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "goroutines",
+                "label": {
+                  "en": "Goroutine per event",
+                  "de": "Goroutine pro Event"
+                },
+                "note": {
+                  "en": "no limit, no queue",
+                  "de": "kein Limit, keine Queue"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "slow",
+                "label": {
+                  "en": "Slow endpoint",
+                  "de": "Langsamer Endpoint"
+                },
+                "note": {
+                  "en": "flooded with calls",
+                  "de": "mit Calls überflutet"
+                },
+                "kind": "external"
+              },
+              {
+                "id": "fast",
+                "label": {
+                  "en": "Other endpoints",
+                  "de": "Andere Endpoints"
+                },
+                "kind": "external"
+              }
+            ],
+            "edges": [
+              {
+                "from": "events",
+                "to": "goroutines"
+              },
+              {
+                "from": "goroutines",
+                "to": "slow",
+                "label": {
+                  "en": "all at once",
+                  "de": "alle gleichzeitig"
+                }
+              },
+              {
+                "from": "goroutines",
+                "to": "fast"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "perendpoint": [
+          {
+            "id": "perendpoint",
+            "options": [
+              {
+                "id": "isolation",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The slow customer is isolated. With a cap of 4 and a timeout of 10 seconds, it drains only 0.4 events per second.",
+                  "de": "Der langsame Kunde ist isoliert. Mit Limit 4 und Timeout 10 Sekunden verarbeitet er nur 0,4 Events pro Sekunde."
+                },
+                "why": {
+                  "en": "The rest of the pool serves the other customers at full speed.",
+                  "de": "Der Rest des Pools bedient die anderen Kunden mit voller Geschwindigkeit."
+                }
+              },
+              {
+                "id": "backlog",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Against 40 arriving events per second, the backlog of that endpoint grows by 142,560 events in one hour, so the queue needs a size limit, a circuit breaker or both.",
+                  "de": "Bei 40 ankommenden Events pro Sekunde wächst der Rückstand dieses Endpunkts um 142.560 Events pro Stunde, die Queue braucht also ein Größenlimit, einen Circuit Breaker oder beides."
+                },
+                "why": {
+                  "en": "After a number of consecutive failures, pause the endpoint and send events to the dead-letter queue instead of storing them forever.",
+                  "de": "Pausiere den Endpunkt nach einer Reihe aufeinanderfolgender Fehler und sende Events in die Dead-Letter-Queue, statt sie ewig zu speichern."
+                }
+              },
+              {
+                "id": "backoff",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With 30 seconds as the base, a factor of 2 and 8 retries, the delays add up to 7,650 seconds, about 2 hours, and jitter keeps the retries of many events from arriving at once.",
+                  "de": "Mit 30 Sekunden Basis, Faktor 2 und 8 Retries summieren sich die Wartezeiten auf 7.650 Sekunden, etwa 2 Stunden, und Jitter verhindert, dass die Retries vieler Events gleichzeitig eintreffen."
+                },
+                "why": {
+                  "en": "Spreading retries protects a customer endpoint that is just recovering.",
+                  "de": "Verteilte Retries schonen einen Kunden-Endpunkt, der sich gerade erholt."
+                }
+              },
+              {
+                "id": "order",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A cap of 4 keeps events of one object in order.",
+                  "de": "Ein Limit von 4 hält Events eines Objekts in Reihenfolge."
+                },
+                "why": {
+                  "en": "Four calls in parallel can finish in any order. Only a cap of 1 keeps order, or the receiver sorts by a sequence number.",
+                  "de": "Vier parallele Aufrufe können in beliebiger Reihenfolge enden. Nur ein Limit von 1 hält die Reihenfolge, oder der Empfänger sortiert nach einer Sequenznummer."
+                }
+              }
+            ]
+          }
+        ],
+        "sleep": [
+          {
+            "id": "sleep",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no extra storage for scheduled retries.",
+                  "de": "Es braucht keinen zusätzlichen Speicher für geplante Retries."
+                },
+                "why": {
+                  "en": "The retry state sits in the worker, and a restart loses it.",
+                  "de": "Der Retry-Zustand steckt im Worker, und ein Neustart verliert ihn."
+                }
+              },
+              {
+                "id": "hold",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A worker that sleeps through backoff delays of up to 7,650 seconds is unavailable for everybody else.",
+                  "de": "Ein Worker, der Backoff-Wartezeiten bis zu 7.650 Sekunden verschläft, steht für alle anderen nicht zur Verfügung."
+                },
+                "why": {
+                  "en": "Retries need a delayed queue or a scheduled time on the event, so that no worker waits.",
+                  "de": "Retries brauchen eine verzögerte Queue oder einen geplanten Zeitpunkt am Event, damit kein Worker wartet."
+                }
+              },
+              {
+                "id": "fair",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Failed endpoints do not affect healthy ones.",
+                  "de": "Fehlerhafte Endpunkte beeinflussen gesunde nicht."
+                },
+                "why": {
+                  "en": "They do. They hold the shared workers.",
+                  "de": "Doch. Sie halten die gemeinsamen Worker."
+                }
+              }
+            ]
+          }
+        ],
+        "goroutine": [
+          {
+            "id": "goroutine",
+            "options": [
+              {
+                "id": "nolimit",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No customer waits for a free worker.",
+                  "de": "Kein Kunde wartet auf einen freien Worker."
+                },
+                "why": {
+                  "en": "This holds only until memory, sockets or the customer endpoint give out.",
+                  "de": "Das gilt nur, bis Speicher, Sockets oder der Kunden-Endpunkt nachgeben."
+                }
+              },
+              {
+                "id": "sockets",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The slow endpoint holds 400 connections for 10 seconds each, and unbounded growth can exhaust file descriptors for the whole process.",
+                  "de": "Der langsame Endpunkt hält 400 Verbindungen je 10 Sekunden, und unbegrenztes Wachstum kann die Dateideskriptoren des ganzen Prozesses erschöpfen."
+                },
+                "why": {
+                  "en": "A per-endpoint cap is the missing bound.",
+                  "de": "Ein Limit pro Endpunkt ist die fehlende Grenze."
+                }
+              },
+              {
+                "id": "durable",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Events survive a restart.",
+                  "de": "Events überleben einen Neustart."
+                },
+                "why": {
+                  "en": "They live only in goroutines, so a restart loses all of them.",
+                  "de": "Sie leben nur in Goroutinen, ein Neustart verliert also alle."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "blast",
+      "title": {
+        "en": "Contain the slow customer",
+        "de": "Den langsamen Kunden eingrenzen"
+      },
+      "prompt": {
+        "en": "One customer endpoint needs 10 s per call and receives 40 events per second. Which components keep that customer from slowing down everyone else? Tap them.",
+        "de": "Der Endpoint eines Kunden braucht 10 s pro Call und bekommt 40 Events pro Sekunde. Welche Komponenten verhindern, dass dieser Kunde alle anderen ausbremst? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "One queue per endpoint",
+          "de": "Eine Queue pro Endpoint"
+        },
+        "layers": [
+          [
+            "events"
+          ],
+          [
+            "queues"
+          ],
+          [
+            "workers",
+            "dlq"
+          ],
+          [
+            "slow",
+            "fast"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "events",
+            "label": {
+              "en": "Events",
+              "de": "Events"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queues",
+            "label": {
+              "en": "Queue per endpoint",
+              "de": "Queue pro Endpoint"
+            },
+            "note": {
+              "en": "backlog stays per customer",
+              "de": "Rückstau bleibt pro Kunde"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "workers",
+            "label": {
+              "en": "Workers",
+              "de": "Worker"
+            },
+            "note": {
+              "en": "max 4 calls in flight",
+              "de": "max. 4 Calls parallel"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "dlq",
+            "label": {
+              "en": "Dead-letter queue",
+              "de": "Dead-Letter-Queue"
+            },
+            "note": {
+              "en": "endpoint paused",
+              "de": "Endpoint pausiert"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "slow",
+            "label": {
+              "en": "Slow endpoint",
+              "de": "Langsamer Endpoint"
+            },
+            "note": {
+              "en": "10 s per call",
+              "de": "10 s pro Call"
+            },
+            "kind": "external"
+          },
+          {
+            "id": "fast",
+            "label": {
+              "en": "Other endpoints",
+              "de": "Andere Endpoints"
+            },
+            "kind": "external"
+          }
+        ],
+        "edges": [
+          {
+            "from": "events",
+            "to": "queues"
+          },
+          {
+            "from": "queues",
+            "to": "workers",
+            "label": {
+              "en": "backoff retries",
+              "de": "Retries mit Backoff"
+            }
+          },
+          {
+            "from": "workers",
+            "to": "dlq",
+            "label": {
+              "en": "after 8 retries",
+              "de": "nach 8 Retries"
+            },
+            "dashed": true
+          },
+          {
+            "from": "workers",
+            "to": "slow",
+            "label": {
+              "en": "4 at a time",
+              "de": "4 gleichzeitig"
+            }
+          },
+          {
+            "from": "workers",
+            "to": "fast"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "queues",
+          "nodes": [
+            "queues"
+          ],
+          "note": {
+            "en": "The queue per endpoint. The backlog of the slow customer grows in its own queue and does not block events for others.",
+            "de": "Die Queue pro Endpoint. Der Rückstau des langsamen Kunden wächst in seiner eigenen Queue und blockiert keine Events anderer Kunden."
+          }
+        },
+        {
+          "id": "cap",
+          "nodes": [
+            "workers"
+          ],
+          "note": {
+            "en": "The concurrency cap of 4 calls per endpoint. The slow customer can hold at most 4 workers, so the rest of the pool stays free.",
+            "de": "Das Parallelitätslimit von 4 Calls pro Endpoint. Der langsame Kunde belegt höchstens 4 Worker, der Rest des Pools bleibt frei."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "slow"
+          ],
+          "text": {
+            "en": "The slow endpoint is the cause. Containing it happens on your side.",
+            "de": "Der langsame Endpoint ist die Ursache. Die Eingrenzung passiert auf deiner Seite."
+          }
+        },
+        {
+          "nodes": [
+            "events"
+          ],
+          "text": {
+            "en": "The events arrive for all customers alike. Isolation comes after them.",
+            "de": "Die Events kommen für alle Kunden gleich an. Die Isolation folgt danach."
+          }
+        },
+        {
+          "nodes": [
+            "dlq"
+          ],
+          "text": {
+            "en": "The dead-letter queue catches events after the retries are used up. It does not protect the other customers meanwhile.",
+            "de": "Die Dead-Letter-Queue fängt Events nach den aufgebrauchten Retries. Die anderen Kunden schützt sie in der Zwischenzeit nicht."
+          }
+        },
+        {
+          "nodes": [
+            "fast"
+          ],
+          "text": {
+            "en": "The other endpoints are what you protect. They do not protect themselves.",
+            "de": "Die anderen Endpoints sind das, was du schützt. Sie schützen sich nicht selbst."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "permanent",
+              "correct": true,
+              "text": {
+                "en": "The endpoint answers 410 or 404, and we keep retrying for 2 hours.",
+                "de": "Der Endpunkt antwortet mit 410 oder 404, und wir versuchen 2 Stunden lang weiter."
+              },
+              "why": {
+                "en": "Retry timeouts, 5xx and 429, honour Retry-After, and treat most other 4xx responses as permanent after a few attempts.",
+                "de": "Wiederhole bei Timeouts, 5xx und 429, beachte Retry-After, und behandle die meisten anderen 4xx-Antworten nach wenigen Versuchen als dauerhaft."
+              }
+            },
+            {
+              "id": "replay",
+              "correct": true,
+              "text": {
+                "en": "An attacker replays an old signed request.",
+                "de": "Ein Angreifer spielt eine alte signierte Anfrage erneut ein."
+              },
+              "why": {
+                "en": "Sign the timestamp together with the body and let the receiver reject requests older than 300 seconds.",
+                "de": "Signiere den Zeitstempel zusammen mit dem Body, und lass den Empfänger Anfragen verwerfen, die älter als 300 Sekunden sind."
+              }
+            },
+            {
+              "id": "rotate",
+              "correct": true,
+              "text": {
+                "en": "A customer rotates the signing secret while events are in flight.",
+                "de": "Ein Kunde wechselt das Signaturgeheimnis, während Events unterwegs sind."
+              },
+              "why": {
+                "en": "Sign with both the old and the new secret for a transition period.",
+                "de": "Signiere für eine Übergangszeit mit altem und neuem Geheimnis."
+              }
+            },
+            {
+              "id": "ssrf",
+              "correct": true,
+              "text": {
+                "en": "A customer registers a URL that points to an internal address.",
+                "de": "Ein Kunde registriert eine URL, die auf eine interne Adresse zeigt."
+              },
+              "why": {
+                "en": "Resolve the address, reject private ranges and do not follow redirects blindly.",
+                "de": "Löse die Adresse auf, lehne private Bereiche ab und folge Weiterleitungen nicht blind."
+              }
+            },
+            {
+              "id": "once",
+              "correct": false,
+              "text": {
+                "en": "A signature makes delivery exactly once.",
+                "de": "Eine Signatur macht die Zustellung exakt einmal."
+              },
+              "why": {
+                "en": "A signature proves the sender. Duplicates still occur whenever the 2xx answer gets lost, so the receiver deduplicates by event id.",
+                "de": "Eine Signatur belegt den Absender. Duplikate entstehen weiter, wenn die 2xx-Antwort verloren geht, der Empfänger dedupliziert also über die Event-ID."
+              }
+            },
+            {
+              "id": "early",
+              "correct": false,
+              "text": {
+                "en": "Returning 200 before processing guarantees there are no duplicates.",
+                "de": "Eine 200-Antwort vor der Verarbeitung garantiert, dass es keine Duplikate gibt."
+              },
+              "why": {
+                "en": "If the receiver crashes after the 200, the event is lost, and a lost answer still triggers a retry.",
+                "de": "Stürzt der Empfänger nach der 200 ab, ist das Event verloren, und eine verlorene Antwort löst trotzdem einen Retry aus."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "The slow endpoint receives 40 events per second and holds a worker for 10 seconds per call. That needs 400 workers against a shared pool of 200, so every customer waits. I give each endpoint its own queue and a cap of 4 concurrent calls. The slow customer then drains 0.4 events per second and its backlog grows by 142,560 events per hour, which a circuit breaker and a dead-letter queue contain. Retries use a delayed queue with 30 seconds as base, a factor of 2 and jitter. Eight retries span 7,650 seconds, about 2 hours, before the event goes to the dead-letter queue. Every request carries an event id, a timestamp and an HMAC-SHA256 signature over both and the body, and receivers reject requests older than 300 seconds. Delivery is at least once, so receivers deduplicate by id, and order comes from a sequence number or from a cap of 1 if a customer needs strict order.",
+        "de": "Der langsame Endpunkt bekommt 40 Events pro Sekunde und hält pro Aufruf einen Worker 10 Sekunden lang. Das braucht 400 Worker bei einem gemeinsamen Pool von 200, also wartet jeder Kunde. Ich gebe jedem Endpunkt eine eigene Queue und ein Limit von 4 gleichzeitigen Aufrufen. Der langsame Kunde verarbeitet dann 0,4 Events pro Sekunde, und sein Rückstand wächst um 142.560 Events pro Stunde, was ein Circuit Breaker und eine Dead-Letter-Queue eindämmen. Retries laufen über eine verzögerte Queue mit 30 Sekunden Basis, Faktor 2 und Jitter. Acht Retries umfassen 7.650 Sekunden, etwa 2 Stunden, bevor das Event in die Dead-Letter-Queue geht. Jede Anfrage trägt eine Event-ID, einen Zeitstempel und eine HMAC-SHA256-Signatur über beide und den Body, und Empfänger verwerfen Anfragen, die älter als 300 Sekunden sind. Die Zustellung ist mindestens einmal, Empfänger deduplizieren also über die ID, und die Reihenfolge kommt aus einer Sequenznummer oder aus einem Limit von 1, wenn ein Kunde strikte Reihenfolge braucht."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: isolated delivery",
+          "de": "Referenz: isolierte Zustellung"
+        },
+        "layers": [
+          [
+            "events"
+          ],
+          [
+            "queues"
+          ],
+          [
+            "workers",
+            "dlq"
+          ],
+          [
+            "slow",
+            "fast"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "events",
+            "label": {
+              "en": "Events",
+              "de": "Events"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queues",
+            "label": {
+              "en": "Queue per endpoint",
+              "de": "Queue pro Endpoint"
+            },
+            "note": {
+              "en": "retries 30 s × 2^n, jitter",
+              "de": "Retries 30 s × 2^n, Jitter"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "workers",
+            "label": {
+              "en": "Workers",
+              "de": "Worker"
+            },
+            "note": {
+              "en": "cap 4, signed requests",
+              "de": "Limit 4, signierte Requests"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "dlq",
+            "label": {
+              "en": "Dead-letter queue",
+              "de": "Dead-Letter-Queue"
+            },
+            "note": {
+              "en": "after about 2 hours",
+              "de": "nach etwa 2 Stunden"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "slow",
+            "label": {
+              "en": "Slow endpoint",
+              "de": "Langsamer Endpoint"
+            },
+            "note": {
+              "en": "drains 0.4 events/s",
+              "de": "leert 0,4 Events/s"
+            },
+            "kind": "external"
+          },
+          {
+            "id": "fast",
+            "label": {
+              "en": "Other endpoints",
+              "de": "Andere Endpoints"
+            },
+            "note": {
+              "en": "unaffected",
+              "de": "unbeeinflusst"
+            },
+            "kind": "external"
+          }
+        ],
+        "edges": [
+          {
+            "from": "events",
+            "to": "queues"
+          },
+          {
+            "from": "queues",
+            "to": "workers"
+          },
+          {
+            "from": "workers",
+            "to": "dlq",
+            "label": {
+              "en": "after 8 retries",
+              "de": "nach 8 Retries"
+            },
+            "dashed": true
+          },
+          {
+            "from": "workers",
+            "to": "slow",
+            "label": {
+              "en": "4 at a time",
+              "de": "4 gleichzeitig"
+            }
+          },
+          {
+            "from": "workers",
+            "to": "fast"
+          }
+        ]
+      }
+    }
+  ]
+}

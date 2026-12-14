@@ -1,0 +1,43 @@
+{
+  "blockProfileEntriesWithDefaultRate": 0,
+  "blockProfileEntriesWithRateOne": 2,
+  "callers": 8,
+  "callsEach": 100,
+  "child": [
+    {
+      "parentProcessCPUMilliseconds": 15.625,
+      "parentWallMilliseconds": 998.21,
+      "childUserMilliseconds": 781.25,
+      "childKernelMilliseconds": 156.25
+    },
+    {
+      "parentProcessCPUMilliseconds": 0,
+      "parentWallMilliseconds": 905.84,
+      "childUserMilliseconds": 703.13,
+      "childKernelMilliseconds": 171.88
+    },
+    {
+      "parentProcessCPUMilliseconds": 0,
+      "parentWallMilliseconds": 920.67,
+      "childUserMilliseconds": 750,
+      "childKernelMilliseconds": 109.38
+    }
+  ],
+  "childBurnRounds": 400000,
+  "downstream": [
+    {
+      "wallMilliseconds": 265.36,
+      "ownProcessCPUMilliseconds": 15.625
+    },
+    {
+      "wallMilliseconds": 297.94,
+      "ownProcessCPUMilliseconds": 31.25
+    },
+    {
+      "wallMilliseconds": 274.65,
+      "ownProcessCPUMilliseconds": 140.625
+    }
+  ],
+  "downstreamMilliseconds": 2,
+  "gomaxprocs": 4
+}

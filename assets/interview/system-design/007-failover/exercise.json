@@ -1,0 +1,1274 @@
+{
+  "id": "failover",
+  "track": "system-design",
+  "order": 7,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Fail over a Go client across a database cluster",
+    "de": "Failover eines Go-Clients über einen Datenbank-Cluster"
+  },
+  "description": {
+    "en": "Go system design exercise: design client-side failover for a three-node analytical database cluster with health checks, per-node circuit breakers, deadline propagation and hedged requests, and compute the timeout budget and the load of a dead node.",
+    "de": "Go-System-Design-Übung: Entwirf clientseitiges Failover für einen analytischen Datenbank-Cluster mit drei Knoten mit Health-Checks, Circuit Breakern pro Knoten, Deadline-Propagation und Hedged Requests und berechne Timeout-Budget und Last eines toten Knotens."
+  },
+  "intro": {
+    "en": "Your Go service sends 900 read queries per second to a cluster of 3 equal nodes, so 300 per node. A healthy query takes about 80 ms. The caller gives every request a deadline of 2,000 ms. The client has a pool of 120 connections. One node dies without closing its connections: packets simply vanish, and every request to it runs into the client timeout of 800 ms.",
+    "de": "Dein Go-Service schickt 900 lesende Abfragen pro Sekunde an einen Cluster aus 3 gleichen Knoten, also 300 pro Knoten. Eine gesunde Abfrage dauert etwa 80 ms. Der Aufrufer gibt jeder Anfrage eine Deadline von 2.000 ms. Der Client hat einen Pool von 120 Verbindungen. Ein Knoten stirbt, ohne seine Verbindungen zu schließen: Pakete verschwinden einfach, und jede Anfrage an ihn läuft in das Client-Timeout von 800 ms."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "idempotent",
+              "correct": true,
+              "text": {
+                "en": "Are the queries read-only and idempotent, so they may be sent to a second node?",
+                "de": "Sind die Abfragen lesend und idempotent, dürfen sie also an einen zweiten Knoten gehen?"
+              },
+              "why": {
+                "en": "Failover and hedging resend work. For writes that needs idempotency tokens first.",
+                "de": "Failover und Hedging senden Arbeit erneut. Bei Schreibvorgängen braucht das zuerst Idempotenz-Token."
+              }
+            },
+            {
+              "id": "consistency",
+              "correct": true,
+              "text": {
+                "en": "Can every node answer every query, or are shards and replicas involved?",
+                "de": "Kann jeder Knoten jede Abfrage beantworten, oder sind Shards und Replikas im Spiel?"
+              },
+              "why": {
+                "en": "If a query needs a specific shard, there is no other node to fail over to.",
+                "de": "Braucht eine Abfrage einen bestimmten Shard, gibt es keinen anderen Knoten für das Failover."
+              }
+            },
+            {
+              "id": "capacity",
+              "correct": true,
+              "text": {
+                "en": "Can the two remaining nodes carry 450 queries per second each?",
+                "de": "Können die zwei übrigen Knoten je 450 Abfragen pro Sekunde tragen?"
+              },
+              "why": {
+                "en": "Failover moves load. If the survivors cannot take it, failover turns one dead node into three.",
+                "de": "Failover verschiebt Last. Können die Überlebenden sie nicht tragen, macht Failover aus einem toten Knoten drei."
+              }
+            },
+            {
+              "id": "sla",
+              "correct": true,
+              "text": {
+                "en": "What availability and latency target applies during a node failure?",
+                "de": "Welches Verfügbarkeits- und Latenzziel gilt während eines Knotenausfalls?"
+              },
+              "why": {
+                "en": "It decides how much extra latency and cost hedging and aggressive failover may take.",
+                "de": "Es bestimmt, wie viel Zusatzlatenz und -kosten Hedging und aggressives Failover kosten dürfen."
+              }
+            },
+            {
+              "id": "dns",
+              "correct": false,
+              "text": {
+                "en": "Should the node list be stored in DNS or in a config file?",
+                "de": "Soll die Knotenliste in DNS oder in einer Konfigdatei stehen?"
+              },
+              "why": {
+                "en": "Relevant later, but it does not shape the failure behaviour.",
+                "de": "Später relevant, formt aber das Fehlerverhalten nicht."
+              }
+            },
+            {
+              "id": "library",
+              "correct": false,
+              "text": {
+                "en": "Which circuit breaker library has the most stars?",
+                "de": "Welche Circuit-Breaker-Bibliothek hat die meisten Sterne?"
+              },
+              "why": {
+                "en": "The state machine fits in a few dozen lines. The parameters matter, not the package.",
+                "de": "Die Zustandsmaschine passt in wenige Dutzend Zeilen. Die Parameter zählen, nicht das Paket."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "stuck",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Without any detection, how many connections of the pool does the dead node hold on average?",
+        "de": "Wie viele Verbindungen des Pools hält der tote Knoten ohne jede Erkennung im Mittel?"
+      },
+      "choices": [
+        {
+          "id": "correct",
+          "valid": true,
+          "title": {
+            "en": "240 connections, twice the pool of 120.",
+            "de": "240 Verbindungen, das Doppelte des Pools von 120."
+          },
+          "body": {
+            "en": "300 req/s x 0.8 s = 240 connections wanted\npool: 120, so the pool is full after 0.4 s",
+            "de": "300 Anfragen/s x 0,8 s = 240 gewünschte Verbindungen\nPool: 120, der Pool ist also nach 0,4 s voll"
+          },
+          "explanation": {
+            "en": "Correct, by Little's law. The dead node consumes the whole pool, and the two healthy nodes are starved although they are fine. One dead node takes down 100 percent of the traffic.",
+            "de": "Stimmt, nach dem Gesetz von Little. Der tote Knoten verbraucht den ganzen Pool, und die zwei gesunden Knoten verhungern, obwohl sie in Ordnung sind. Ein toter Knoten reißt 100 Prozent des Verkehrs mit."
+          }
+        },
+        {
+          "id": "normal",
+          "valid": false,
+          "title": {
+            "en": "24 connections.",
+            "de": "24 Verbindungen."
+          },
+          "body": {
+            "en": "300 req/s x 0.08 s: calculated with the healthy latency of 80 ms.",
+            "de": "300 Anfragen/s x 0,08 s: mit der gesunden Latenz von 80 ms gerechnet."
+          },
+          "explanation": {
+            "en": "The dead node does not answer in 80 ms. Every request holds its connection until the 800 ms timeout.",
+            "de": "Der tote Knoten antwortet nicht in 80 ms. Jede Anfrage hält ihre Verbindung bis zum Timeout von 800 ms."
+          }
+        },
+        {
+          "id": "all",
+          "valid": false,
+          "title": {
+            "en": "720 connections.",
+            "de": "720 Verbindungen."
+          },
+          "body": {
+            "en": "900 req/s x 0.8 s: all traffic charged to the dead node.",
+            "de": "900 Anfragen/s x 0,8 s: der gesamte Verkehr dem toten Knoten angerechnet."
+          },
+          "explanation": {
+            "en": "Only a third of the requests go to the dead node, 300 per second. The other two thirds are served in 80 ms.",
+            "de": "Nur ein Drittel der Anfragen geht an den toten Knoten, 300 pro Sekunde. Die anderen zwei Drittel werden in 80 ms bedient."
+          }
+        },
+        {
+          "id": "pool",
+          "valid": false,
+          "title": {
+            "en": "120 connections, so the pool is just full.",
+            "de": "120 Verbindungen, der Pool ist also gerade voll."
+          },
+          "body": {
+            "en": "Takes the pool size for the demand.",
+            "de": "Nimmt die Pool-Größe für den Bedarf."
+          },
+          "explanation": {
+            "en": "The pool is a ceiling, not the demand. The demand is 240, so callers queue as well.",
+            "de": "Der Pool ist eine Obergrenze, nicht der Bedarf. Der Bedarf liegt bei 240, auch Aufrufer stauen sich also."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which failover design do you choose?",
+        "de": "Welches Failover-Design wählst du?"
+      },
+      "choices": [
+        {
+          "id": "layered",
+          "valid": true,
+          "title": {
+            "en": "A circuit breaker per node, health checks, a shared deadline, and hedging only for idempotent reads after the p95 latency.",
+            "de": "Ein Circuit Breaker pro Knoten, Health-Checks, eine gemeinsame Deadline und Hedging nur für idempotente Lesezugriffe nach der p95-Latenz."
+          },
+          "body": {
+            "en": "breaker per node: closed, open, half-open\nattempt timeout = min(800 ms, time left of the deadline)\nhedge after p95 = 120 ms, only to another node",
+            "de": "Breaker pro Knoten: closed, open, half-open\nVersuchs-Timeout = min(800 ms, Restzeit der Deadline)\nHedge nach p95 = 120 ms, nur an einen anderen Knoten"
+          },
+          "explanation": {
+            "en": "Correct. The breaker removes the dead node within milliseconds, the deadline bounds the total wait and hedging cuts the tail for about 5 percent extra load.",
+            "de": "Stimmt. Der Breaker nimmt den toten Knoten binnen Millisekunden heraus, die Deadline begrenzt die Gesamtwartezeit, und Hedging kappt den Tail für etwa 5 Prozent Zusatzlast."
+          },
+          "diagram": {
+            "title": {
+              "en": "Breaker per node and hedging",
+              "de": "Breaker pro Node und Hedging"
+            },
+            "layers": [
+              [
+                "caller"
+              ],
+              [
+                "client"
+              ],
+              [
+                "a",
+                "b",
+                "c"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "caller",
+                "label": {
+                  "en": "Caller",
+                  "de": "Aufrufer"
+                },
+                "note": {
+                  "en": "deadline 2,000 ms",
+                  "de": "Deadline 2.000 ms"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client, breaker per node",
+                  "de": "Client, Breaker pro Node"
+                },
+                "note": {
+                  "en": "health checks, shared deadline",
+                  "de": "Health-Checks, gemeinsame Deadline"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "a",
+                "label": {
+                  "en": "Node A",
+                  "de": "Node A"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "b",
+                "label": {
+                  "en": "Node B",
+                  "de": "Node B"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "c",
+                "label": {
+                  "en": "Node C",
+                  "de": "Node C"
+                },
+                "note": {
+                  "en": "dead, swallows packets",
+                  "de": "tot, schluckt Pakete"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "client"
+              },
+              {
+                "from": "client",
+                "to": "a"
+              },
+              {
+                "from": "client",
+                "to": "b",
+                "label": {
+                  "en": "hedge reads after p95",
+                  "de": "Reads nach p95 hedgen"
+                }
+              },
+              {
+                "from": "client",
+                "to": "c",
+                "label": {
+                  "en": "breaker open",
+                  "de": "Breaker offen"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "fixed-retry",
+          "valid": false,
+          "title": {
+            "en": "Retry on the next node with a fixed timeout of 800 ms per attempt, up to 3 attempts, ignoring the caller's deadline.",
+            "de": "Auf dem nächsten Knoten mit festem Timeout von 800 ms pro Versuch wiederholen, bis zu 3 Versuche, ohne die Deadline des Aufrufers zu beachten."
+          },
+          "body": {
+            "en": "3 x 800 ms = 2,400 ms",
+            "de": "3 x 800 ms = 2.400 ms"
+          },
+          "explanation": {
+            "en": "The worst case of 2,400 ms exceeds the caller's 2,000 ms. The last attempt serves nobody, and a dead node is still tried first for a third of all requests.",
+            "de": "Der schlechteste Fall von 2.400 ms überschreitet die 2.000 ms des Aufrufers. Der letzte Versuch nützt niemandem, und der tote Knoten wird bei einem Drittel aller Anfragen weiter zuerst versucht."
+          },
+          "diagram": {
+            "title": {
+              "en": "Fixed timeout, blind retries",
+              "de": "Fester Timeout, blindes Retry"
+            },
+            "layers": [
+              [
+                "caller"
+              ],
+              [
+                "client"
+              ],
+              [
+                "a",
+                "b",
+                "c"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "caller",
+                "label": {
+                  "en": "Caller",
+                  "de": "Aufrufer"
+                },
+                "note": {
+                  "en": "deadline 2,000 ms",
+                  "de": "Deadline 2.000 ms"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client, fixed retry",
+                  "de": "Client, festes Retry"
+                },
+                "note": {
+                  "en": "800 ms per attempt, 3 attempts",
+                  "de": "800 ms pro Versuch, 3 Versuche"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "a",
+                "label": {
+                  "en": "Node A",
+                  "de": "Node A"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "b",
+                "label": {
+                  "en": "Node B",
+                  "de": "Node B"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "c",
+                "label": {
+                  "en": "Node C",
+                  "de": "Node C"
+                },
+                "note": {
+                  "en": "dead, swallows packets",
+                  "de": "tot, schluckt Pakete"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "client"
+              },
+              {
+                "from": "client",
+                "to": "a"
+              },
+              {
+                "from": "client",
+                "to": "b"
+              },
+              {
+                "from": "client",
+                "to": "c",
+                "label": {
+                  "en": "tries dead node again",
+                  "de": "probiert toten Node erneut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "hedge-all",
+          "valid": false,
+          "title": {
+            "en": "Send every request to two nodes at once and take the faster answer.",
+            "de": "Jede Anfrage gleichzeitig an zwei Knoten senden und die schnellere Antwort nehmen."
+          },
+          "body": {
+            "en": "900 req/s x 2 = 1,800 req/s",
+            "de": "900 Anfragen/s x 2 = 1.800 Anfragen/s"
+          },
+          "explanation": {
+            "en": "Doubles the load permanently, not only during the failure. With one dead node the remaining nodes receive 900 per second each, twice their normal share.",
+            "de": "Verdoppelt die Last dauerhaft, nicht nur während des Ausfalls. Bei einem toten Knoten erhält jeder verbleibende Knoten 900 pro Sekunde, das Doppelte seines normalen Anteils."
+          },
+          "diagram": {
+            "title": {
+              "en": "Hedge every request",
+              "de": "Jeden Request hedgen"
+            },
+            "layers": [
+              [
+                "caller"
+              ],
+              [
+                "client"
+              ],
+              [
+                "a",
+                "b",
+                "c"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "caller",
+                "label": {
+                  "en": "Caller",
+                  "de": "Aufrufer"
+                },
+                "note": {
+                  "en": "deadline 2,000 ms",
+                  "de": "Deadline 2.000 ms"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client, hedge all",
+                  "de": "Client, alles hedgen"
+                },
+                "note": {
+                  "en": "sends each request twice",
+                  "de": "schickt jeden Request doppelt"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "a",
+                "label": {
+                  "en": "Node A",
+                  "de": "Node A"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "b",
+                "label": {
+                  "en": "Node B",
+                  "de": "Node B"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "c",
+                "label": {
+                  "en": "Node C",
+                  "de": "Node C"
+                },
+                "note": {
+                  "en": "dead, swallows packets",
+                  "de": "tot, schluckt Pakete"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "client"
+              },
+              {
+                "from": "client",
+                "to": "a",
+                "label": {
+                  "en": "every request",
+                  "de": "jeder Request"
+                }
+              },
+              {
+                "from": "client",
+                "to": "b",
+                "label": {
+                  "en": "every request",
+                  "de": "jeder Request"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "global-breaker",
+          "valid": false,
+          "title": {
+            "en": "One circuit breaker for the whole cluster.",
+            "de": "Ein Circuit Breaker für den ganzen Cluster."
+          },
+          "body": {
+            "en": "one error rate for all nodes",
+            "de": "eine Fehlerrate für alle Knoten"
+          },
+          "explanation": {
+            "en": "One dead node produces a third of the errors. Either the breaker never opens, or it opens and cuts off the two healthy nodes as well.",
+            "de": "Ein toter Knoten erzeugt ein Drittel der Fehler. Entweder öffnet der Breaker nie, oder er öffnet und trennt auch die zwei gesunden Knoten ab."
+          },
+          "diagram": {
+            "title": {
+              "en": "One breaker for the cluster",
+              "de": "Ein Breaker für den Cluster"
+            },
+            "layers": [
+              [
+                "caller"
+              ],
+              [
+                "client"
+              ],
+              [
+                "a",
+                "b",
+                "c"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "caller",
+                "label": {
+                  "en": "Caller",
+                  "de": "Aufrufer"
+                },
+                "note": {
+                  "en": "deadline 2,000 ms",
+                  "de": "Deadline 2.000 ms"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client, one breaker",
+                  "de": "Client, ein Breaker"
+                },
+                "note": {
+                  "en": "one error rate for all nodes",
+                  "de": "eine Fehlerrate für alle Nodes"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "a",
+                "label": {
+                  "en": "Node A",
+                  "de": "Node A"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "b",
+                "label": {
+                  "en": "Node B",
+                  "de": "Node B"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "c",
+                "label": {
+                  "en": "Node C",
+                  "de": "Node C"
+                },
+                "note": {
+                  "en": "dead, trips the breaker",
+                  "de": "tot, löst den Breaker aus"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "client"
+              },
+              {
+                "from": "client",
+                "to": "a"
+              },
+              {
+                "from": "client",
+                "to": "b"
+              },
+              {
+                "from": "client",
+                "to": "c"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "layered": [
+          {
+            "id": "layered",
+            "options": [
+              {
+                "id": "detect",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A breaker that opens at 50 percent errors over 20 requests reacts after about 66 ms at 300 requests per second, versus 6 s for health checks every 2 s with 3 failures.",
+                  "de": "Ein Breaker, der bei 50 Prozent Fehlern über 20 Anfragen öffnet, reagiert bei 300 Anfragen pro Sekunde nach etwa 66 ms, gegenüber 6 s bei Health-Checks alle 2 s mit 3 Fehlschlägen."
+                },
+                "why": {
+                  "en": "Passive detection from real traffic is faster. Active health checks find a node that comes back while the breaker is open.",
+                  "de": "Passive Erkennung am echten Verkehr ist schneller. Aktive Health-Checks finden einen Knoten, der zurückkehrt, während der Breaker offen ist."
+                }
+              },
+              {
+                "id": "budget",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The deadline budget holds: 800 ms + 800 ms + 400 ms = 2,000 ms, so the third attempt gets only the 400 ms that are left.",
+                  "de": "Das Deadline-Budget hält: 800 ms + 800 ms + 400 ms = 2.000 ms, der dritte Versuch bekommt also nur die verbleibenden 400 ms."
+                },
+                "why": {
+                  "en": "Pass the context down. Each attempt derives its timeout from the remaining time.",
+                  "de": "Reiche den Context durch. Jeder Versuch leitet sein Timeout aus der Restzeit ab."
+                }
+              },
+              {
+                "id": "hedge-cost",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Hedging after p95 sends a second request for about 5 percent of the traffic: 45 extra requests per second at 900.",
+                  "de": "Hedging nach p95 sendet für etwa 5 Prozent des Verkehrs eine zweite Anfrage: 45 zusätzliche Anfragen pro Sekunde bei 900."
+                },
+                "why": {
+                  "en": "It cuts the tail latency at a small, bounded cost. Cancel the slower request when the first answer arrives.",
+                  "de": "Es kappt die Tail-Latenz zu geringen, begrenzten Kosten. Brich die langsamere Anfrage ab, sobald die erste Antwort da ist."
+                }
+              },
+              {
+                "id": "complexity",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Three mechanisms interact and need tuning and tests: thresholds, probe interval, hedge delay.",
+                  "de": "Drei Mechanismen wirken zusammen und brauchen Tuning und Tests: Schwellen, Probe-Intervall, Hedge-Delay."
+                },
+                "why": {
+                  "en": "A fault-injection test with a blackholed node is the only way to know they work together.",
+                  "de": "Ein Fault-Injection-Test mit einem verschluckenden Knoten ist der einzige Weg zu wissen, dass sie zusammenarbeiten."
+                }
+              },
+              {
+                "id": "writes",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The same hedging is safe for inserts.",
+                  "de": "Dasselbe Hedging ist für Inserts sicher."
+                },
+                "why": {
+                  "en": "Both copies may be applied. Without idempotency tokens, the data is duplicated.",
+                  "de": "Beide Kopien können angewendet werden. Ohne Idempotenz-Token werden die Daten dupliziert."
+                }
+              }
+            ]
+          }
+        ],
+        "fixed-retry": [
+          {
+            "id": "fixed-retry",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The logic is trivial: loop over nodes.",
+                  "de": "Die Logik ist trivial: Schleife über die Knoten."
+                },
+                "why": {
+                  "en": "True, which is why it is common.",
+                  "de": "Stimmt, deshalb ist es verbreitet."
+                }
+              },
+              {
+                "id": "over-deadline",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Worst case 3 x 800 ms = 2,400 ms exceeds the 2,000 ms deadline by 400 ms.",
+                  "de": "Der schlechteste Fall 3 x 800 ms = 2.400 ms überschreitet die Deadline von 2.000 ms um 400 ms."
+                },
+                "why": {
+                  "en": "The caller has already given up, but the client keeps working and holding connections.",
+                  "de": "Der Aufrufer hat schon aufgegeben, aber der Client arbeitet weiter und hält Verbindungen."
+                }
+              },
+              {
+                "id": "pool",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The pool stays healthy, because failed attempts free their connection.",
+                  "de": "Der Pool bleibt gesund, weil fehlgeschlagene Versuche ihre Verbindung freigeben."
+                },
+                "why": {
+                  "en": "They free it only after 800 ms. The dead node still holds 240 connections wanted against a pool of 120.",
+                  "de": "Sie geben sie erst nach 800 ms frei. Der tote Knoten verlangt weiter 240 Verbindungen bei einem Pool von 120."
+                }
+              }
+            ]
+          }
+        ],
+        "hedge-all": [
+          {
+            "id": "hedge-all",
+            "options": [
+              {
+                "id": "tail",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It gives the best tail latency, because one slow node never decides the answer.",
+                  "de": "Es liefert die beste Tail-Latenz, weil nie ein langsamer Knoten die Antwort bestimmt."
+                },
+                "why": {
+                  "en": "True, and it hides a dead node as well.",
+                  "de": "Stimmt, und es verdeckt auch einen toten Knoten."
+                }
+              },
+              {
+                "id": "double",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The steady-state load doubles from 900 to 1,800 requests per second.",
+                  "de": "Die Dauerlast verdoppelt sich von 900 auf 1.800 Anfragen pro Sekunde."
+                },
+                "why": {
+                  "en": "After one node dies, each of the two survivors gets 900 per second, which is 3 times its original 300.",
+                  "de": "Nach dem Ausfall eines Knotens bekommt jeder der zwei Überlebenden 900 pro Sekunde, das Dreifache der ursprünglichen 300."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Hedging is free, because the slower request is simply ignored.",
+                  "de": "Hedging ist umsonst, weil die langsamere Anfrage einfach ignoriert wird."
+                },
+                "why": {
+                  "en": "The server still executes it unless the client cancels it.",
+                  "de": "Der Server führt sie trotzdem aus, wenn der Client sie nicht abbricht."
+                }
+              }
+            ]
+          }
+        ],
+        "global-breaker": [
+          {
+            "id": "global-breaker",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "There is only one state to monitor.",
+                  "de": "Es gibt nur einen Zustand zu überwachen."
+                },
+                "why": {
+                  "en": "True, but it measures the wrong thing.",
+                  "de": "Stimmt, es misst aber das Falsche."
+                }
+              },
+              {
+                "id": "blind",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It cannot distinguish a dead node from a healthy cluster. A third of failing requests sit at 33 percent errors.",
+                  "de": "Es kann einen toten Knoten nicht von einem gesunden Cluster unterscheiden. Ein Drittel fehlschlagender Anfragen sind 33 Prozent Fehler."
+                },
+                "why": {
+                  "en": "Below a threshold of 50 percent it never opens. Above, it takes the healthy nodes down.",
+                  "de": "Unter einer Schwelle von 50 Prozent öffnet er nie. Darüber nimmt er die gesunden Knoten mit."
+                }
+              },
+              {
+                "id": "isolate",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It isolates the dead node.",
+                  "de": "Es isoliert den toten Knoten."
+                },
+                "why": {
+                  "en": "Isolation needs state per node.",
+                  "de": "Isolation braucht Zustand pro Knoten."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "who-decides",
+      "title": {
+        "en": "Who stops the traffic",
+        "de": "Wer stoppt den Traffic"
+      },
+      "prompt": {
+        "en": "Node C swallows packets instead of refusing them. In the layered design, which component notices and stops sending requests to it? Tap it.",
+        "de": "Node C schluckt Pakete, statt sie abzulehnen. Welche Komponente im geschichteten Design bemerkt das und schickt keine Requests mehr dorthin? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Breaker per node and hedging",
+          "de": "Breaker pro Node und Hedging"
+        },
+        "layers": [
+          [
+            "caller"
+          ],
+          [
+            "client"
+          ],
+          [
+            "a",
+            "b",
+            "c"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "caller",
+            "label": {
+              "en": "Caller",
+              "de": "Aufrufer"
+            },
+            "note": {
+              "en": "deadline 2,000 ms",
+              "de": "Deadline 2.000 ms"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "client",
+            "label": {
+              "en": "Client, breaker per node",
+              "de": "Client, Breaker pro Node"
+            },
+            "note": {
+              "en": "health checks, shared deadline",
+              "de": "Health-Checks, gemeinsame Deadline"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "a",
+            "label": {
+              "en": "Node A",
+              "de": "Node A"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "b",
+            "label": {
+              "en": "Node B",
+              "de": "Node B"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "c",
+            "label": {
+              "en": "Node C",
+              "de": "Node C"
+            },
+            "note": {
+              "en": "dead, swallows packets",
+              "de": "tot, schluckt Pakete"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "caller",
+            "to": "client"
+          },
+          {
+            "from": "client",
+            "to": "a"
+          },
+          {
+            "from": "client",
+            "to": "b",
+            "label": {
+              "en": "hedge reads after p95",
+              "de": "Reads nach p95 hedgen"
+            }
+          },
+          {
+            "from": "client",
+            "to": "c",
+            "label": {
+              "en": "breaker open",
+              "de": "Breaker offen"
+            },
+            "dashed": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "client",
+          "nodes": [
+            "client"
+          ],
+          "note": {
+            "en": "The client with its breaker per node. It counts failures for each node, opens the breaker for node C and fails over to A and B.",
+            "de": "Der Client mit seinem Breaker pro Node. Er zählt Fehler je Node, öffnet den Breaker für Node C und weicht auf A und B aus."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "c"
+          ],
+          "text": {
+            "en": "The dead node reports nothing, which is the whole problem. It cannot decide anything.",
+            "de": "Der tote Node meldet nichts, genau das ist das Problem. Er kann nichts entscheiden."
+          }
+        },
+        {
+          "nodes": [
+            "a",
+            "b"
+          ],
+          "text": {
+            "en": "The healthy nodes just serve what arrives. They do not choose where requests go.",
+            "de": "Die gesunden Nodes bedienen nur, was ankommt. Sie wählen nicht, wohin Requests gehen."
+          }
+        },
+        {
+          "nodes": [
+            "caller"
+          ],
+          "text": {
+            "en": "The caller only passes its deadline down. Routing is not its job.",
+            "de": "Der Aufrufer reicht nur seine Deadline weiter. Routing ist nicht seine Aufgabe."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Select the correct rules for the circuit breaker and the failover.",
+        "de": "Markiere die richtigen Regeln für Circuit Breaker und Failover."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "states",
+              "correct": true,
+              "text": {
+                "en": "Closed counts failures. Open fails fast without calling the node. After a pause, half-open lets a single probe through.",
+                "de": "Closed zählt Fehler. Open scheitert sofort, ohne den Knoten aufzurufen. Nach einer Pause lässt Half-Open eine einzelne Probe durch."
+              },
+              "why": {
+                "en": "Success on the probe closes the breaker, failure reopens it.",
+                "de": "Erfolg der Probe schließt den Breaker, ein Fehler öffnet ihn erneut."
+              }
+            },
+            {
+              "id": "jitter",
+              "correct": true,
+              "text": {
+                "en": "Add jitter to the open duration, so that many client instances do not probe the recovering node at the same moment.",
+                "de": "Dem Open-Intervall Jitter geben, damit viele Client-Instanzen den sich erholenden Knoten nicht im selben Moment prüfen."
+              },
+              "why": {
+                "en": "A node that just came back is weak. Synchronised probes can knock it over again.",
+                "de": "Ein gerade zurückgekehrter Knoten ist schwach. Synchronisierte Proben können ihn wieder umwerfen."
+              }
+            },
+            {
+              "id": "fail-other",
+              "correct": true,
+              "text": {
+                "en": "On an open breaker, route to another node at once and count it against the retry budget.",
+                "de": "Bei einem offenen Breaker sofort zu einem anderen Knoten routen und es auf das Retry-Budget anrechnen."
+              },
+              "why": {
+                "en": "Failover traffic is retry traffic. It must not multiply load without a limit.",
+                "de": "Failover-Verkehr ist Retry-Verkehr. Er darf Last nicht unbegrenzt vervielfachen."
+              }
+            },
+            {
+              "id": "real-check",
+              "correct": true,
+              "text": {
+                "en": "Let the health check run a cheap real query, not only a TCP connect.",
+                "de": "Den Health-Check eine billige echte Abfrage ausführen lassen, nicht nur einen TCP-Connect."
+              },
+              "why": {
+                "en": "A node can accept connections and still be unable to answer queries.",
+                "de": "Ein Knoten kann Verbindungen annehmen und trotzdem keine Abfragen beantworten."
+              }
+            },
+            {
+              "id": "half-open-all",
+              "correct": false,
+              "text": {
+                "en": "In half-open, let all traffic through to see whether the node is healthy again.",
+                "de": "In Half-Open den gesamten Verkehr durchlassen, um zu sehen, ob der Knoten wieder gesund ist."
+              },
+              "why": {
+                "en": "If it is still dead, the whole pool is blocked again, 240 connections at once. A probe is a single request.",
+                "de": "Ist er noch tot, ist wieder der ganze Pool blockiert, 240 Verbindungen auf einmal. Eine Probe ist eine einzelne Anfrage."
+              }
+            },
+            {
+              "id": "no-timeout",
+              "correct": false,
+              "text": {
+                "en": "Rely on the operating system's TCP timeout to detect the dead node.",
+                "de": "Sich auf das TCP-Timeout des Betriebssystems verlassen, um den toten Knoten zu erkennen."
+              },
+              "why": {
+                "en": "It can be minutes. An explicit client timeout, bounded by the deadline, is the first line of defence.",
+                "de": "Es kann Minuten dauern. Ein explizites Client-Timeout, begrenzt durch die Deadline, ist die erste Verteidigungslinie."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"A dead node that swallows packets holds its share of connections until the client timeout: 300 requests per second times 0.8 s is 240 connections, twice my pool of 120, so one dead node would stall all traffic. I use a circuit breaker per node, which opens after about 66 ms at 300 requests per second, and fails over to another node. Active health checks with a real query find the node again. The caller's deadline of 2,000 ms is passed down, so attempts get 800 ms, 800 ms and the 400 ms that remain. For idempotent reads I hedge after the p95 latency, which costs about 5 percent extra load, 45 requests per second. Hedging is never used for non-idempotent writes without tokens. Half-open lets only one probe through, with jitter on the pause, and I verify all of it with a fault-injection test.\"",
+        "de": "„Ein toter Knoten, der Pakete verschluckt, hält seinen Anteil an Verbindungen bis zum Client-Timeout: 300 Anfragen pro Sekunde mal 0,8 s sind 240 Verbindungen, das Doppelte meines Pools von 120, ein toter Knoten würde also den gesamten Verkehr lahmlegen. Ich nutze einen Circuit Breaker pro Knoten, der bei 300 Anfragen pro Sekunde nach etwa 66 ms öffnet, und weiche auf einen anderen Knoten aus. Aktive Health-Checks mit einer echten Abfrage finden den Knoten wieder. Die Deadline des Aufrufers von 2.000 ms reiche ich durch, die Versuche bekommen also 800 ms, 800 ms und die verbleibenden 400 ms. Bei idempotenten Lesezugriffen hedge ich nach der p95-Latenz, was etwa 5 Prozent Zusatzlast kostet, 45 Anfragen pro Sekunde. Hedging nutze ich nie für nicht-idempotente Schreibvorgänge ohne Token. Half-Open lässt nur eine Probe durch, mit Jitter auf der Pause, und ich prüfe das Ganze mit einem Fault-Injection-Test.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: layered failover",
+          "de": "Referenz: Failover in Schichten"
+        },
+        "layers": [
+          [
+            "caller"
+          ],
+          [
+            "client"
+          ],
+          [
+            "a",
+            "b",
+            "c"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "caller",
+            "label": {
+              "en": "Caller",
+              "de": "Aufrufer"
+            },
+            "note": {
+              "en": "deadline 2,000 ms",
+              "de": "Deadline 2.000 ms"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "client",
+            "label": {
+              "en": "Client, breaker per node",
+              "de": "Client, Breaker pro Node"
+            },
+            "note": {
+              "en": "probe through half-open, with jitter",
+              "de": "Probe über Half-Open, mit Jitter"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "a",
+            "label": {
+              "en": "Node A",
+              "de": "Node A"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "b",
+            "label": {
+              "en": "Node B",
+              "de": "Node B"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "c",
+            "label": {
+              "en": "Node C",
+              "de": "Node C"
+            },
+            "note": {
+              "en": "dead, swallows packets",
+              "de": "tot, schluckt Pakete"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "caller",
+            "to": "client"
+          },
+          {
+            "from": "client",
+            "to": "a"
+          },
+          {
+            "from": "client",
+            "to": "b",
+            "label": {
+              "en": "hedge reads after p95",
+              "de": "Reads nach p95 hedgen"
+            }
+          },
+          {
+            "from": "client",
+            "to": "c",
+            "label": {
+              "en": "breaker open",
+              "de": "Breaker offen"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

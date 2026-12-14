@@ -1,0 +1,26 @@
+{
+  "Int64": {
+    "title": "atomic.Int64",
+    "signature": "type Int64 struct { // Has unexported fields. }",
+    "text": "An Int64 is an atomic int64. The zero value is zero.\n\nInt64 must not be copied after first use.",
+    "url": "https://pkg.go.dev/sync/atomic#Int64"
+  },
+  "Lock": {
+    "title": "sync.(*Mutex).Lock",
+    "signature": "func (m *Mutex) Lock()",
+    "text": "Lock locks m. If the lock is already in use, the calling goroutine blocks until the mutex is available.",
+    "url": "https://pkg.go.dev/sync#Mutex.Lock"
+  },
+  "RunParallel": {
+    "title": "testing.(*B).RunParallel",
+    "signature": "func (b *B) RunParallel(body func(*PB))",
+    "text": "RunParallel runs a benchmark in parallel. It creates multiple goroutines and distributes b.N iterations among them. The number of goroutines defaults to GOMAXPROCS. To increase parallelism for non-CPU-bound benchmarks, call B.SetParallelism before RunParallel. RunParallel is usually used with the go test -cpu flag.\n\nThe body function will be run in each goroutine. It should set up any goroutine-local state and then iterate until pb.Next returns false. It should not use the B.StartTimer, B.StopTimer, or B.ResetTimer functions, because they have global effect. It should also not call B.Run.",
+    "url": "https://pkg.go.dev/testing#B.RunParallel"
+  },
+  "Value": {
+    "title": "atomic.Value",
+    "signature": "type Value struct { // Has unexported fields. }",
+    "text": "A Value provides an atomic load and store of a consistently typed value. The zero value for a Value returns nil from Value.Load. Once Value.Store has been called, a Value must not be copied.\n\nA Value must not be copied after first use.",
+    "url": "https://pkg.go.dev/sync/atomic#Value"
+  }
+}

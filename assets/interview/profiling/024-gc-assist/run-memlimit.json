@@ -1,0 +1,33 @@
+{
+  "gomaxprocs": 4,
+  "liveHeapNodes": 3000000,
+  "requestsEach": 3000,
+  "runs": [
+    {
+      "wallMilliseconds": 2918.55,
+      "requestP50Microseconds": 105,
+      "requestP99Microseconds": 19370,
+      "gcCycles": 24,
+      "gcAssistCPUSeconds": 2.23,
+      "totalMemoryMiB": 531.49
+    },
+    {
+      "wallMilliseconds": 2876.86,
+      "requestP50Microseconds": 113,
+      "requestP99Microseconds": 21198,
+      "gcCycles": 24,
+      "gcAssistCPUSeconds": 1.98,
+      "totalMemoryMiB": 531.49
+    },
+    {
+      "wallMilliseconds": 2358.37,
+      "requestP50Microseconds": 101,
+      "requestP99Microseconds": 10165,
+      "gcCycles": 24,
+      "gcAssistCPUSeconds": 1.67,
+      "totalMemoryMiB": 531.49
+    }
+  ],
+  "variant": "memlimit",
+  "workers": 16
+}

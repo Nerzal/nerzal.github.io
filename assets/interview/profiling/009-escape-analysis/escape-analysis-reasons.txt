@@ -1,0 +1,46 @@
+problem/escape.go:10:6: can inline LastEvent with cost 22 as: func([]int) *Event { last = <nil>; for loop; return &last }
+problem/escape.go:19:6: can inline Boxed with cost 22 as: func([]int) []any { boxed := make([]any, 0, len(codes)); for loop; return boxed }
+problem/escape.go:28:6: can inline NewCounter with cost 22 as: func() func() int { count := 0; return func literal }
+problem/escape.go:30:9: can inline NewCounter.func1 with cost 5 as: func() int { count++; return count }
+problem/escape.go:37:6: can inline Staging with cost 19 as: func() int { buffer := make([]byte, 131072); buffer[0] = byte(1); return int(buffer[0]) + len(buffer) }
+problem/escape.go:11:6: last escapes to heap in LastEvent:
+problem/escape.go:11:6:   flow: ~r0 ← &last:
+problem/escape.go:11:6:     from &last (address-of) at problem/escape.go:15:9
+problem/escape.go:11:6:     from return &last (return) at problem/escape.go:15:2
+problem/escape.go:10:16: codes does not escape
+problem/escape.go:11:6: moved to heap: last
+problem/escape.go:22:25: code escapes to heap in Boxed:
+problem/escape.go:22:25:   flow: {heap} ← &{storage for code}:
+problem/escape.go:22:25:     from code (spill) at problem/escape.go:22:25
+problem/escape.go:22:25:     from append(boxed, code) (call parameter) at problem/escape.go:22:17
+problem/escape.go:20:15: make([]any, 0, len(codes)) escapes to heap in Boxed:
+problem/escape.go:20:15:   flow: boxed ← &{storage for make([]any, 0, len(codes))}:
+problem/escape.go:20:15:     from make([]any, 0, len(codes)) (spill) at problem/escape.go:20:15
+problem/escape.go:20:15:     from boxed := make([]any, 0, len(codes)) (assign) at problem/escape.go:20:8
+problem/escape.go:20:15:   flow: ~r0 ← boxed:
+problem/escape.go:20:15:     from return boxed (return) at problem/escape.go:24:2
+problem/escape.go:22:17: append(boxed, code) escapes to heap in Boxed:
+problem/escape.go:22:17:   flow: boxed ← &{storage for append(boxed, code)}:
+problem/escape.go:22:17:     from append(boxed, code) (spill) at problem/escape.go:22:17
+problem/escape.go:22:17:     from boxed = append(boxed, code) (assign) at problem/escape.go:22:9
+problem/escape.go:22:17:   flow: ~r0 ← boxed:
+problem/escape.go:22:17:     from return boxed (return) at problem/escape.go:24:2
+problem/escape.go:19:12: codes does not escape
+problem/escape.go:20:15: make([]any, 0, len(codes)) escapes to heap
+problem/escape.go:22:25: code escapes to heap
+problem/escape.go:22:17: append escapes to heap
+problem/escape.go:29:2: NewCounter capturing by ref: count (addr=false assign=true width=8)
+problem/escape.go:30:9: func literal escapes to heap in NewCounter:
+problem/escape.go:30:9:   flow: ~r0 ← &{storage for func literal}:
+problem/escape.go:30:9:     from func literal (spill) at problem/escape.go:30:9
+problem/escape.go:30:9:     from return func literal (return) at problem/escape.go:30:2
+problem/escape.go:29:2: count escapes to heap in NewCounter:
+problem/escape.go:29:2:   flow: {storage for func literal} ← &count:
+problem/escape.go:29:2:     from count (captured by a closure) at problem/escape.go:31:3
+problem/escape.go:29:2:     from count (reference) at problem/escape.go:31:3
+problem/escape.go:29:2: moved to heap: count
+problem/escape.go:30:9: func literal escapes to heap
+problem/escape.go:38:16: make([]byte, 131072) escapes to heap in Staging:
+problem/escape.go:38:16:   flow: {heap} ← &{storage for make([]byte, 131072)}:
+problem/escape.go:38:16:     from make([]byte, 131072) (too large for stack) at problem/escape.go:38:16
+problem/escape.go:38:16: make([]byte, 131072) escapes to heap

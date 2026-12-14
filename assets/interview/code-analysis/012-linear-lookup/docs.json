@@ -1,0 +1,32 @@
+{
+  "BinarySearch": {
+    "title": "slices.BinarySearch",
+    "signature": "func BinarySearch[S ~[]E, E cmp.Ordered](x S, target E) (int, bool)",
+    "text": "BinarySearch searches for target in a sorted slice and returns the earliest position where target is found, or the position where target would appear in the sort order; it also returns a bool saying whether the target is really found in the slice. The slice must be sorted in increasing order.",
+    "url": "https://pkg.go.dev/slices#BinarySearch"
+  },
+  "Contains": {
+    "title": "slices.Contains",
+    "signature": "func Contains[S ~[]E, E comparable](s S, v E) bool",
+    "text": "Contains reports whether v is present in s.",
+    "url": "https://pkg.go.dev/slices#Contains"
+  },
+  "Sorted": {
+    "title": "slices.Sorted",
+    "signature": "func Sorted[E cmp.Ordered](seq iter.Seq[E]) []E",
+    "text": "Sorted collects values from seq into a new slice, sorts the slice, and returns it. If seq is empty, the result is nil.",
+    "url": "https://pkg.go.dev/slices#Sorted"
+  },
+  "Values": {
+    "title": "slices.Values",
+    "signature": "func Values[Slice ~[]E, E any](s Slice) iter.Seq[E]",
+    "text": "Values returns an iterator that yields the slice elements in order.",
+    "url": "https://pkg.go.dev/slices#Values"
+  },
+  "make": {
+    "title": "make (builtin)",
+    "signature": "func make(t Type, size ...IntegerType) Type",
+    "text": "The make built-in function allocates and initializes an object of type slice, map, or chan (only). Like new, the first argument is a type, not a value. Unlike new, make's return type is the same as the type of its argument, not a pointer to it. The specification of the result depends on the type:",
+    "url": "https://pkg.go.dev/builtin#make"
+  }
+}

@@ -1,0 +1,14 @@
+Total: 4.04s
+ROUTINE ======================== nerzal.github.io/interview/profiling/012-list-command/problem.CountMentions in problem/problem.go
+         0      2.98s (flat, cum) 73.76% of Total
+         .          .      7:func CountMentions(lines []string, name string) int {
+         .          .      8:	count := 0
+         .          .      9:	wanted := strings.ToLower(name)
+         .          .     10:	for _, line := range lines {
+         .      2.66s     11:		lower := strings.ToLower(line)
+         .      320ms     12:		if strings.Contains(lower, wanted) {
+         .          .     13:			count++
+         .          .     14:		}
+         .          .     15:	}
+         .          .     16:	return count
+         .          .     17:}

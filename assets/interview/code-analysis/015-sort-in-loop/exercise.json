@@ -1,0 +1,547 @@
+{
+  "id": "sort-in-loop",
+  "track": "code-analysis",
+  "order": 15,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does this collector sort its whole slice after every value?",
+    "de": "Warum sortiert dieser Sammler nach jedem Wert den ganzen Slice?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace a full sort after every append with a single sort or a sorted insert, and watch the slices.BinarySearch result for duplicates, with numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: ein vollständiges Sortieren nach jedem append durch einmaliges Sortieren oder sortiertes Einfügen ersetzen und beim Ergebnis von slices.BinarySearch auf Duplikate achten, mit Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "The function returns 5,000 values in sorted order, duplicates kept. Find the line that repeats work.",
+    "de": "Die Funktion liefert 5.000 Werte sortiert zurück, Duplikate bleiben erhalten. Finde die Zeile, die Arbeit wiederholt."
+  },
+  "godoc": [
+    "slices.Sort",
+    "slices.BinarySearch",
+    "slices.Insert",
+    "builtin.append"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/sorted.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "sort",
+          "line": 9,
+          "acceptedLines": [
+            8,
+            9
+          ],
+          "note": {
+            "en": "Finding: slices.Sort runs after every append, so the slice is sorted 5,000 times although only the final order matters.",
+            "de": "Fund: slices.Sort läuft nach jedem append, der Slice wird also 5.000 mal sortiert, obwohl nur die Endreihenfolge zählt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "sort",
+          "codeLine": {
+            "file": "problem/sorted.go",
+            "line": 9
+          },
+          "options": [
+            {
+              "id": "repeat",
+              "correct": true,
+              "text": {
+                "en": "Each call examines all elements collected so far, so the total work grows roughly with the square of the input.",
+                "de": "Jeder Aufruf geht alle bisher gesammelten Elemente durch, die Gesamtarbeit wächst also etwa quadratisch mit der Eingabe."
+              },
+              "why": {
+                "en": "Measured: 7.65 ms against 0.16 ms for one sort at the end, about 49 times slower.",
+                "de": "Gemessen: 7,65 ms gegen 0,16 ms für ein Sortieren am Ende, etwa 49 mal langsamer."
+              }
+            },
+            {
+              "id": "nearly",
+              "correct": true,
+              "text": {
+                "en": "The slice is already sorted except for the last value, so each sort is far cheaper than a random sort would be.",
+                "de": "Der Slice ist bis auf den letzten Wert schon sortiert, jedes Sortieren ist also weit billiger als ein Sortieren zufälliger Daten."
+              },
+              "why": {
+                "en": "So each sort has little to reorder, but it still passes over all elements every time.",
+                "de": "Jedes Sortieren hat also wenig umzuordnen, geht aber trotzdem jedes Mal über alle Elemente."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": false,
+              "text": {
+                "en": "slices.Sort allocates a temporary slice on each call.",
+                "de": "slices.Sort alloziert bei jedem Aufruf einen temporären Slice."
+              },
+              "why": {
+                "en": "It sorts in place. The benchmark shows one allocation for the whole call, the result slice.",
+                "de": "Es sortiert in place. Der Benchmark zeigt eine Allokation für den ganzen Aufruf, den Ergebnis-Slice."
+              }
+            },
+            {
+              "id": "stable",
+              "correct": false,
+              "text": {
+                "en": "Sorting repeatedly is needed to keep equal values in input order.",
+                "de": "Wiederholtes Sortieren ist nötig, um gleiche Werte in Eingabereihenfolge zu halten."
+              },
+              "why": {
+                "en": "slices.Sort is not stable, so repeating it guarantees nothing. For ints equal values cannot be told apart anyway.",
+                "de": "slices.Sort ist nicht stabil, Wiederholen garantiert also nichts. Bei ints sind gleiche Werte ohnehin nicht unterscheidbar."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "end",
+          "valid": true,
+          "title": {
+            "en": "Append everything, then slices.Sort once",
+            "de": "Alles anhängen, dann einmal slices.Sort"
+          },
+          "file": "solution_end/sorted.go",
+          "explanation": {
+            "en": "One pass of n log n work, as soon as the input is complete.",
+            "de": "Ein Durchlauf mit n log n Arbeit, sobald die Eingabe vollständig ist."
+          }
+        },
+        {
+          "id": "insert",
+          "valid": true,
+          "title": {
+            "en": "slices.BinarySearch and slices.Insert per value",
+            "de": "slices.BinarySearch und slices.Insert pro Wert"
+          },
+          "file": "solution_insert/sorted.go",
+          "explanation": {
+            "en": "Keeps the slice sorted at all times. Right when a reader needs the sorted state between inserts.",
+            "de": "Hält den Slice jederzeit sortiert. Richtig, wenn ein Leser zwischen den Inserts den sortierten Zustand braucht."
+          }
+        },
+        {
+          "id": "skipdup",
+          "valid": false,
+          "title": {
+            "en": "BinarySearch + Insert, skip when found",
+            "de": "BinarySearch + Insert, bei found überspringen"
+          },
+          "file": "solution_skipdup/sorted.go",
+          "explanation": {
+            "en": "Fast, but found is true for a duplicate, so every repeated value is silently dropped. The result is shorter.",
+            "de": "Schnell, aber found ist für ein Duplikat true, jeder wiederholte Wert wird also still verworfen. Das Ergebnis ist kürzer."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "end": [
+          {
+            "id": "end",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The cheapest variant when the order is needed only at the end.",
+                  "de": "Die günstigste Variante, wenn die Reihenfolge nur am Ende gebraucht wird."
+                },
+                "why": {
+                  "en": "Measured: 0.16 ms against 7.65 ms, about 49 times faster.",
+                  "de": "Gemessen: 0,16 ms gegen 7,65 ms, etwa 49 mal schneller."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Memory is the same as in the original.",
+                  "de": "Der Speicher ist derselbe wie im Original."
+                },
+                "why": {
+                  "en": "Measured: 40,960 B and 1 allocation for all variants. The gain is CPU time only.",
+                  "de": "Gemessen: 40.960 B und 1 Allokation bei allen Varianten. Der Gewinn ist reine CPU-Zeit."
+                }
+              },
+              {
+                "id": "midstate",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The slice is unsorted while it is being filled.",
+                  "de": "Der Slice ist unsortiert, solange er gefüllt wird."
+                },
+                "why": {
+                  "en": "If another goroutine or step reads the partial result and expects order, this variant breaks that expectation.",
+                  "de": "Liest eine andere Goroutine oder ein Schritt das Zwischenergebnis und erwartet Ordnung, bricht diese Variante die Erwartung."
+                }
+              },
+              {
+                "id": "copy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It copies the input once instead of aliasing it.",
+                  "de": "Es kopiert die Eingabe einmal, statt sie zu verwenden."
+                },
+                "why": {
+                  "en": "append(sorted, values...) fills a fresh slice, so the caller's order is untouched.",
+                  "de": "append(sorted, values...) füllt einen frischen Slice, die Reihenfolge des Aufrufers bleibt unberührt."
+                }
+              },
+              {
+                "id": "stable",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "slices.Sort keeps equal elements in input order.",
+                  "de": "slices.Sort hält gleiche Elemente in Eingabereihenfolge."
+                },
+                "why": {
+                  "en": "It is not a stable sort. For stability use slices.SortStableFunc.",
+                  "de": "Es ist kein stabiles Sortieren. Für Stabilität nimmst du slices.SortStableFunc."
+                }
+              },
+              {
+                "id": "lose",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Sorting once drops duplicate values.",
+                  "de": "Einmaliges Sortieren verwirft doppelte Werte."
+                },
+                "why": {
+                  "en": "Sort reorders, it never removes. slices.Compact would be needed to drop duplicates.",
+                  "de": "Sort ordnet um, es entfernt nie. Duplikate verwirft erst slices.Compact."
+                }
+              }
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "id": "insert",
+            "options": [
+              {
+                "id": "always",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The slice is always sorted, also between inserts.",
+                  "de": "Der Slice ist immer sortiert, auch zwischen den Inserts."
+                },
+                "why": {
+                  "en": "That is the property you pay for. If nobody reads in between, sorting once is cheaper.",
+                  "de": "Diese Eigenschaft bezahlst du. Liest zwischendurch niemand, ist einmaliges Sortieren billiger."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about 14 times faster than sorting in the loop.",
+                  "de": "Es ist etwa 14 mal schneller als Sortieren in der Schleife."
+                },
+                "why": {
+                  "en": "Measured: 0.53 ms against 7.65 ms.",
+                  "de": "Gemessen: 0,53 ms gegen 7,65 ms."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is about 3 times slower than a single sort at the end.",
+                  "de": "Es ist etwa 3 mal langsamer als ein einziges Sortieren am Ende."
+                },
+                "why": {
+                  "en": "Measured: 0.53 ms against 0.16 ms. Every Insert shifts the tail of the slice.",
+                  "de": "Gemessen: 0,53 ms gegen 0,16 ms. Jedes Insert verschiebt das Ende des Slices."
+                }
+              },
+              {
+                "id": "found",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A found result for a duplicate must not be treated as a reason to skip it.",
+                  "de": "Ein found-Ergebnis bei einem Duplikat darf kein Grund zum Überspringen sein."
+                },
+                "why": {
+                  "en": "found only says an equal value exists. Inserting at the returned position keeps duplicates, as the problem did.",
+                  "de": "found sagt nur, dass ein gleicher Wert existiert. Einfügen an der zurückgegebenen Position erhält Duplikate wie im Original."
+                }
+              },
+              {
+                "id": "lognlog",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Insert is O(log n), because BinarySearch is.",
+                  "de": "Insert ist O(log n), weil BinarySearch es ist."
+                },
+                "why": {
+                  "en": "The search is log n, but Insert moves elements and is linear in the tail length.",
+                  "de": "Die Suche ist log n, aber Insert verschiebt Elemente und ist linear in der Länge des Rests."
+                }
+              },
+              {
+                "id": "realloc",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "slices.Insert always allocates a new slice.",
+                  "de": "slices.Insert alloziert immer einen neuen Slice."
+                },
+                "why": {
+                  "en": "With enough capacity it works in place. The capacity of sorted was reserved up front, as the single allocation shows.",
+                  "de": "Mit genug Kapazität arbeitet es in place. Die Kapazität von sorted wurde vorab reserviert, wie die einzelne Allokation zeigt."
+                }
+              }
+            ]
+          }
+        ],
+        "skipdup": [
+          {
+            "id": "skipdup",
+            "options": [
+              {
+                "id": "drops",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Duplicates disappear from the result.",
+                  "de": "Duplikate verschwinden aus dem Ergebnis."
+                },
+                "why": {
+                  "en": "The test feeds 3,000 values with many repeats and gets fewer back.",
+                  "de": "Der Test füttert 3.000 Werte mit vielen Wiederholungen und bekommt weniger zurück."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The speed hides the bug.",
+                  "de": "Das Tempo verdeckt den Fehler."
+                },
+                "why": {
+                  "en": "Measured: 0.075 ms, the fastest of all, because the slice is shorter and Insert moves less.",
+                  "de": "Gemessen: 0,075 ms, am schnellsten von allen, weil der Slice kürzer ist und Insert weniger verschiebt."
+                }
+              },
+              {
+                "id": "set",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Dropping repeats is correct only if the function is meant to return distinct values.",
+                  "de": "Wiederholungen zu verwerfen ist nur korrekt, wenn die Funktion verschiedene Werte liefern soll."
+                },
+                "why": {
+                  "en": "The original keeps them. A different contract needs a different name and tests.",
+                  "de": "Das Original behält sie. Ein anderer Vertrag braucht einen anderen Namen und Tests."
+                }
+              },
+              {
+                "id": "missed",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A test with only unique inputs does not catch it.",
+                  "de": "Ein Test mit nur eindeutigen Eingaben fängt es nicht."
+                },
+                "why": {
+                  "en": "Include duplicates in test data whenever a function sorts or deduplicates.",
+                  "de": "Nimm Duplikate in die Testdaten auf, sobald eine Funktion sortiert oder dedupliziert."
+                }
+              },
+              {
+                "id": "notfound",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "BinarySearch returns found = true only when the value is new.",
+                  "de": "BinarySearch liefert found = true nur, wenn der Wert neu ist."
+                },
+                "why": {
+                  "en": "It is the other way round: found is true when an equal value is already in the slice.",
+                  "de": "Es ist umgekehrt: found ist true, wenn schon ein gleicher Wert im Slice steht."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Do not re-sort a growing slice. If the order is only needed at the end, append everything and call slices.Sort once. If readers need a sorted state while it grows, keep it sorted with slices.BinarySearch and slices.Insert, which is slower than one final sort because every Insert shifts elements. Treat the found result as information about duplicates, not as an instruction to skip.",
+        "de": "Sortiere einen wachsenden Slice nicht immer wieder neu. Wird die Reihenfolge nur am Ende gebraucht, hänge alles an und rufe slices.Sort einmal auf. Brauchen Leser während des Wachsens einen sortierten Zustand, halte ihn mit slices.BinarySearch und slices.Insert sortiert, was langsamer ist als ein einziges Sortieren am Ende, weil jedes Insert Elemente verschiebt. Behandle das Ergebnis found als Information über Duplikate, nicht als Aufforderung zum Überspringen."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 5,000 values)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 5.000 Werte)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original: sort after every append",
+              "de": "Original: Sortieren nach jedem append"
+            },
+            "value": 7.65,
+            "display": "7.65 ms, 40,960 B, 1 alloc",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: BinarySearch + Insert",
+              "de": "Lösung: BinarySearch + Insert"
+            },
+            "value": 0.53,
+            "display": "0.53 ms (14x), 40,960 B, 1 alloc",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: sort once at the end",
+              "de": "Lösung: einmal am Ende sortieren"
+            },
+            "value": 0.16,
+            "display": "0.16 ms (49x), 40,960 B, 1 alloc",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Invalid: skip when found",
+              "de": "Nicht tragfähig: bei found überspringen"
+            },
+            "value": 0.075,
+            "display": "0.075 ms, wrong result (duplicates lost)",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 5,000 values with many duplicates. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 5.000 Werte mit vielen Duplikaten. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

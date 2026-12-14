@@ -1,0 +1,25 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/007-benchstat
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkJoin/version=old-24         	   20716	     51959 ns/op	  191705 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   29505	     40550 ns/op	  191705 B/op	     200 allocs/op
+BenchmarkJoin/version=old-24         	   26679	     39005 ns/op	  191705 B/op	     200 allocs/op
+BenchmarkJoin/version=new-24         	  708824	      1781 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  903436	      2375 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkJoin/version=new-24         	  242572	      5046 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  792099	      1997 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  654876	      1878 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=old-24         	  765936	      1989 ns/op	    5368 B/op	      10 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1084 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1206453	       987.2 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkGrow/version=new-24         	 1000000	      1099 ns/op	    2048 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  548463	      2072 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  579620	      2084 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=old-24     	  545451	      2121 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  521079	      2131 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  558273	      2246 ns/op	      32 B/op	       1 allocs/op
+BenchmarkChecksum/version=new-24     	  600915	      2165 ns/op	      32 B/op	       1 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/007-benchstat	76.851s
+

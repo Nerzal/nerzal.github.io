@@ -1,0 +1,50 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/008-pgo
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkTotal-24        	   51123	     22075 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotal-24        	   59727	     20591 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  113510	     10589 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  110390	     10583 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/008-pgo	4.749s
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/008-pgo
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkTotal-24        	   65229	     20592 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotal-24        	   56994	     21505 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  113866	     10533 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  116802	     11232 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/008-pgo	5.098s
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/008-pgo
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkTotal-24        	   56233	     21493 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotal-24        	   55314	     20958 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  107890	     10962 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  113174	     10934 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/008-pgo	4.810s
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/008-pgo
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkTotal-24        	   64839	     20495 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotal-24        	   51105	     21757 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  113047	     10637 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  111075	     10758 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/008-pgo	4.855s
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/008-pgo
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+BenchmarkTotal-24        	   63388	     19946 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotal-24        	   60813	     19768 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  109436	     10922 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTotalArea-24    	  112474	     10591 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	nerzal.github.io/interview/profiling/008-pgo	4.870s

@@ -1,0 +1,533 @@
+{
+  "id": "regexp-for-prefix",
+  "track": "code-analysis",
+  "order": 13,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does a prefix check need a regular expression engine?",
+    "de": "Warum braucht eine Präfix-Prüfung eine Regex-Engine?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace a regexp that only checks a prefix and a suffix with strings functions and measure the difference in Go 1.27.4.",
+    "de": "Go-Interviewübung: ein Regexp, das nur Präfix und Suffix prüft, durch strings-Funktionen ersetzen und den Unterschied in Go 1.27.4 messen."
+  },
+  "intro": {
+    "en": "The function counts table names that are not system tables (prefix system.) and not temporary (suffix _tmp). Find the line that uses far more machinery than the check needs.",
+    "de": "Die Funktion zählt Tabellennamen, die weder Systemtabellen (Präfix system.) noch temporär (Suffix _tmp) sind. Finde die Zeile, die weit mehr Aufwand treibt, als die Prüfung braucht."
+  },
+  "godoc": [
+    "regexp.MustCompile",
+    "regexp.Regexp.MatchString",
+    "strings.HasPrefix",
+    "strings.HasSuffix",
+    "strings.CutPrefix",
+    "strings.Contains"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/hidden.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "regexp",
+          "line": 10,
+          "acceptedLines": [
+            5,
+            10
+          ],
+          "note": {
+            "en": "Finding: a regexp runs a matching engine for a fixed prefix and suffix that strings.HasPrefix and strings.HasSuffix check directly.",
+            "de": "Fund: Ein Regexp startet eine Matching-Engine für ein festes Präfix und Suffix, das strings.HasPrefix und strings.HasSuffix direkt prüfen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "regexp",
+          "codeLine": {
+            "file": "problem/hidden.go",
+            "line": 10
+          },
+          "options": [
+            {
+              "id": "engine",
+              "correct": true,
+              "text": {
+                "en": "MatchString runs the regexp engine over the name. A literal prefix or suffix check compares a few bytes.",
+                "de": "MatchString lässt die Regexp-Engine über den Namen laufen. Eine Prüfung auf ein festes Präfix oder Suffix vergleicht ein paar Bytes."
+              },
+              "why": {
+                "en": "Measured: 3.64 ms against 0.012 ms for 10,000 names, about 300 times faster with strings.",
+                "de": "Gemessen: 3,64 ms gegen 0,012 ms für 10.000 Namen, mit strings etwa 300 mal schneller."
+              }
+            },
+            {
+              "id": "suffix",
+              "correct": true,
+              "text": {
+                "en": "For the _tmp$ part the engine has to scan the name to its end.",
+                "de": "Für den Teil _tmp$ muss die Engine den Namen bis zum Ende durchlaufen."
+              },
+              "why": {
+                "en": "strings.HasSuffix looks at the last 4 bytes only.",
+                "de": "strings.HasSuffix schaut nur auf die letzten 4 Bytes."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": false,
+              "text": {
+                "en": "MatchString allocates a new matcher for every call.",
+                "de": "MatchString alloziert für jeden Aufruf einen neuen Matcher."
+              },
+              "why": {
+                "en": "The pattern is compiled once in a package variable. The benchmark shows 128 B per call in total, not per name.",
+                "de": "Das Muster wird einmal in einer Package-Variable kompiliert. Der Benchmark zeigt insgesamt 128 B pro Aufruf, nicht pro Name."
+              }
+            },
+            {
+              "id": "compile",
+              "correct": false,
+              "text": {
+                "en": "The regexp is compiled again on every call of CountVisible.",
+                "de": "Das Regexp wird bei jedem Aufruf von CountVisible neu kompiliert."
+              },
+              "why": {
+                "en": "MustCompile runs once at package initialization. The cost is the matching, not the compiling.",
+                "de": "MustCompile läuft einmal bei der Initialisierung des Pakets. Die Kosten liegen im Matching, nicht im Kompilieren."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "strings",
+          "valid": true,
+          "title": {
+            "en": "strings.HasPrefix and strings.HasSuffix",
+            "de": "strings.HasPrefix und strings.HasSuffix"
+          },
+          "file": "solution_strings/hidden.go",
+          "explanation": {
+            "en": "Two plain byte comparisons, no engine, no allocation.",
+            "de": "Zwei einfache Byte-Vergleiche, keine Engine, keine Allokation."
+          }
+        },
+        {
+          "id": "cut",
+          "valid": true,
+          "title": {
+            "en": "strings.CutPrefix and strings.CutSuffix for the booleans",
+            "de": "strings.CutPrefix und strings.CutSuffix wegen der Booleans"
+          },
+          "file": "solution_cut/hidden.go",
+          "explanation": {
+            "en": "Same result, but Cut also returns the rest of the string, which this code throws away.",
+            "de": "Gleiches Ergebnis, aber Cut liefert auch den Rest des Strings, den dieser Code wegwirft."
+          }
+        },
+        {
+          "id": "contains",
+          "valid": false,
+          "title": {
+            "en": "strings.Contains for both parts",
+            "de": "strings.Contains für beide Teile"
+          },
+          "file": "solution_contains/hidden.go",
+          "explanation": {
+            "en": "Fast, but it matches anywhere in the name and hides tables like analytics.system.logs. The behavior changed.",
+            "de": "Schnell, trifft aber überall im Namen und blendet Tabellen wie analytics.system.logs aus. Das Verhalten hat sich geändert."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "strings": [
+          {
+            "id": "strings",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No regexp engine and no allocation.",
+                  "de": "Keine Regexp-Engine und keine Allokation."
+                },
+                "why": {
+                  "en": "Measured: 0.012 ms against 3.64 ms, 0 B per call.",
+                  "de": "Gemessen: 0,012 ms gegen 3,64 ms, 0 B pro Aufruf."
+                }
+              },
+              {
+                "id": "clear",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The intent is readable at a glance.",
+                  "de": "Die Absicht ist auf einen Blick lesbar."
+                },
+                "why": {
+                  "en": "HasPrefix and HasSuffix say what is checked. The regexp needs a pattern reader.",
+                  "de": "HasPrefix und HasSuffix sagen, was geprüft wird. Das Regexp braucht jemanden, der das Muster liest."
+                }
+              },
+              {
+                "id": "pattern",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "If the rule becomes a real pattern later, you will need the regexp again.",
+                  "de": "Wird die Regel später ein echtes Muster, brauchst du das Regexp wieder."
+                },
+                "why": {
+                  "en": "Wildcards, alternatives of unknown length or character classes are what regexps are for. Do not stretch strings functions to imitate them.",
+                  "de": "Wildcards, Alternativen unbekannter Länge oder Zeichenklassen sind der Zweck von Regexps. Bilde sie nicht mit strings-Funktionen nach."
+                }
+              },
+              {
+                "id": "two",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The rule now lives in two conditions, not in one pattern.",
+                  "de": "Die Regel steht jetzt in zwei Bedingungen statt in einem Muster."
+                },
+                "why": {
+                  "en": "A tiny cost in cohesion. Keep the two constants next to each other.",
+                  "de": "Ein kleiner Preis bei der Kohäsion. Halte die beiden Konstanten beieinander."
+                }
+              },
+              {
+                "id": "unicode",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "HasPrefix breaks for non-ASCII names.",
+                  "de": "HasPrefix versagt bei Namen mit Nicht-ASCII-Zeichen."
+                },
+                "why": {
+                  "en": "It compares bytes, and a UTF-8 prefix is a byte prefix as well, so it works for any text.",
+                  "de": "Es vergleicht Bytes, und ein UTF-8-Präfix ist auch ein Byte-Präfix, es funktioniert also für jeden Text."
+                }
+              },
+              {
+                "id": "case",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is case-insensitive like the regexp.",
+                  "de": "Es ignoriert wie das Regexp die Groß- und Kleinschreibung."
+                },
+                "why": {
+                  "en": "Neither does. The pattern has no (?i) flag. For case-insensitive checks use strings.EqualFold on the parts.",
+                  "de": "Keins von beiden. Das Muster hat kein (?i). Für Vergleiche ohne Beachtung der Schreibung nimmst du strings.EqualFold auf den Teilen."
+                }
+              }
+            ]
+          }
+        ],
+        "cut": [
+          {
+            "id": "cut",
+            "options": [
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It behaves exactly like HasPrefix and HasSuffix.",
+                  "de": "Es verhält sich genau wie HasPrefix und HasSuffix."
+                },
+                "why": {
+                  "en": "The test compares it with the original on 1,000 names.",
+                  "de": "Der Test vergleicht es mit dem Original auf 1.000 Namen."
+                }
+              },
+              {
+                "id": "blank",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The blank identifiers show that the remainders are not used.",
+                  "de": "Die Blank-Identifier zeigen, dass die Reste nicht genutzt werden."
+                },
+                "why": {
+                  "en": "CutPrefix is meant for when you need the rest. Here HasPrefix is the more direct tool.",
+                  "de": "CutPrefix ist für den Fall gedacht, dass du den Rest brauchst. Hier ist HasPrefix das direktere Werkzeug."
+                }
+              },
+              {
+                "id": "speed",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is as fast as the HasPrefix variant, within noise.",
+                  "de": "Es ist so schnell wie die HasPrefix-Variante, im Rauschen."
+                },
+                "why": {
+                  "en": "Measured: 0.015 ms against 0.012 ms, both with 0 allocations.",
+                  "de": "Gemessen: 0,015 ms gegen 0,012 ms, beide mit 0 Allokationen."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "CutPrefix copies the remainder into a new string.",
+                  "de": "CutPrefix kopiert den Rest in einen neuen String."
+                },
+                "why": {
+                  "en": "It returns a substring of the original, no copy. Measured: 0 allocations.",
+                  "de": "Es liefert einen Teilstring des Originals, keine Kopie. Gemessen: 0 Allokationen."
+                }
+              },
+              {
+                "id": "nilcheck",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The remainder is only valid if the boolean is true.",
+                  "de": "Der Rest ist nur gültig, wenn das Boolean true ist."
+                },
+                "why": {
+                  "en": "On false, CutPrefix returns the original string unchanged. Here the remainder is ignored anyway.",
+                  "de": "Bei false liefert CutPrefix den Original-String unverändert. Hier wird der Rest ohnehin ignoriert."
+                }
+              }
+            ]
+          }
+        ],
+        "contains": [
+          {
+            "id": "contains",
+            "options": [
+              {
+                "id": "wrong",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It changes the result.",
+                  "de": "Es ändert das Ergebnis."
+                },
+                "why": {
+                  "en": "The test shows it: analytics.system.logs and analytics.my_tmp_data stay visible with the regexp, but are hidden with Contains.",
+                  "de": "Der Test zeigt es: analytics.system.logs und analytics.my_tmp_data bleiben mit dem Regexp sichtbar, werden mit Contains aber ausgeblendet."
+                }
+              },
+              {
+                "id": "anchored",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The regexp is anchored with ^ and $, Contains is not.",
+                  "de": "Das Regexp ist mit ^ und $ verankert, Contains nicht."
+                },
+                "why": {
+                  "en": "An anchor ties the match to the start or the end. Contains searches the whole string.",
+                  "de": "Ein Anker bindet den Treffer an Anfang oder Ende. Contains durchsucht den ganzen String."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is about ten times slower than HasPrefix and HasSuffix.",
+                  "de": "Es ist etwa zehn mal langsamer als HasPrefix und HasSuffix."
+                },
+                "why": {
+                  "en": "Measured: 0.119 ms against 0.012 ms, because it scans each name.",
+                  "de": "Gemessen: 0,119 ms gegen 0,012 ms, weil es jeden Namen durchsucht."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is still faster than the regexp.",
+                  "de": "Es ist trotzdem schneller als das Regexp."
+                },
+                "why": {
+                  "en": "Measured: 0.119 ms against 3.64 ms. Speed does not make a wrong rule right.",
+                  "de": "Gemessen: 0,119 ms gegen 3,64 ms. Tempo macht eine falsche Regel nicht richtig."
+                }
+              },
+              {
+                "id": "equal",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "For names without dots in the middle the results always match.",
+                  "de": "Bei Namen ohne Punkte in der Mitte stimmen die Ergebnisse immer überein."
+                },
+                "why": {
+                  "en": "A name like my_tmp_data contains _tmp but does not end with it. No dot is needed to break it.",
+                  "de": "Ein Name wie my_tmp_data enthält _tmp, endet aber nicht darauf. Dafür braucht es keinen Punkt."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Use strings.HasPrefix, strings.HasSuffix or strings.Contains for fixed text, and keep regexp for real patterns. Choose the function that matches the semantics: anchored checks are Has*, Contains matches anywhere and changes the rule. Compile the regexp once either way, the cost here is the matching.",
+        "de": "Nimm strings.HasPrefix, strings.HasSuffix oder strings.Contains für festen Text und halte Regexp für echte Muster zurück. Wähle die Funktion, die zur Semantik passt: Verankerte Prüfungen sind Has*, Contains trifft überall und ändert die Regel. Kompiliere das Regexp in jedem Fall einmal, die Kosten liegen hier im Matching."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 names)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Namen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original: regexp",
+              "de": "Original: Regexp"
+            },
+            "value": 3.64,
+            "display": "3.64 ms, 128 B, 0 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: strings.Contains",
+              "de": "Nicht tragfähig: strings.Contains"
+            },
+            "value": 0.119,
+            "display": "0.119 ms, 0 B, wrong result",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: CutPrefix + CutSuffix",
+              "de": "Lösung: CutPrefix + CutSuffix"
+            },
+            "value": 0.015,
+            "display": "0.015 ms (238x), 0 B, 0 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: HasPrefix + HasSuffix",
+              "de": "Lösung: HasPrefix + HasSuffix"
+            },
+            "value": 0.012,
+            "display": "0.012 ms (305x), 0 B, 0 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 10,000 names, half of them hidden. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 10.000 Namen, die Hälfte davon versteckt. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

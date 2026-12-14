@@ -1,0 +1,261 @@
+{
+  "id": "memprofilerate",
+  "track": "profiling",
+  "order": 15,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does a heap profile miss small allocations, and what does -memprofilerate change?",
+    "de": "Warum übersieht ein Heap-Profil kleine Allokationen, und was ändert -memprofilerate?"
+  },
+  "description": {
+    "en": "Go interview exercise: compare a heap profile at the default runtime.MemProfileRate of 512 KiB with -memprofilerate=1 and learn why small allocations can be missing and when to change the rate.",
+    "de": "Go-Interviewübung: ein Heap-Profil mit der Standard-MemProfileRate von 512 KiB mit -memprofilerate=1 vergleichen und lernen, warum kleine Allokationen fehlen können und wann man die Rate ändert."
+  },
+  "intro": {
+    "en": "A test calls three functions that allocate in different sizes. You profiled it twice, once with the defaults and once with -memprofilerate=1, and the two heap profiles disagree.",
+    "de": "Ein Test ruft drei Funktionen auf, die unterschiedlich große Objekte allokieren. Du hast ihn zweimal profiliert, einmal mit den Standardwerten und einmal mit -memprofilerate=1, und die beiden Heap-Profile widersprechen sich."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "missing",
+      "title": {
+        "en": "Which allocation is missing?",
+        "de": "Welche Allokation fehlt?"
+      },
+      "prompt": {
+        "en": "The same workload was profiled twice, first with the default sampling rate (not in this listing) and then with -memprofilerate=1, which records every allocation. In the default profile one of the three functions did not appear at all. Mark its line here.",
+        "de": "Dieselbe Last wurde zweimal profiliert, zuerst mit der Standard-Samplingrate (nicht in diesem Listing) und dann mit -memprofilerate=1, das jede Allokation aufzeichnet. Im Standardprofil fehlte eine der drei Funktionen komplett. Markiere ihre Zeile hier."
+      },
+      "file": "rate1-objects.txt",
+      "findings": [
+        {
+          "id": "tiny",
+          "line": 8,
+          "acceptedLines": [
+            8
+          ],
+          "note": {
+            "en": "problem.Tiny made 500 allocations of 32 bytes, 0.02 MB in total. The default profile did not show it in any of our runs, because a sample is taken only about once per 512 KiB allocated.",
+            "de": "problem.Tiny machte 500 Allokationen zu 32 Byte, zusammen 0,02 MB. Das Standardprofil zeigte sie in keinem unserer Läufe, weil nur etwa alle 512 KiB allokierter Daten eine Stichprobe genommen wird."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "rate",
+      "title": {
+        "en": "Sampling versus exact",
+        "de": "Sampling gegen exakt"
+      },
+      "prompt": {
+        "en": "Which statements about the two profiles are true?",
+        "de": "Welche Aussagen zu den beiden Profilen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "alloc_space and alloc_objects, two sampling rates",
+            "de": "alloc_space und alloc_objects, zwei Samplingraten"
+          },
+          "columns": [
+            "function",
+            "default space",
+            "exact space",
+            "default objects",
+            "exact objects"
+          ],
+          "rows": [
+            [
+              "problem.Big",
+              "12.23 MB",
+              "12.50 MB",
+              "195",
+              "227"
+            ],
+            [
+              "problem.Medium",
+              "3 MB",
+              "3.91 MB",
+              "3075",
+              "4000"
+            ],
+            [
+              "problem.Tiny",
+              "not listed",
+              "0.02 MB",
+              "not listed",
+              "500"
+            ]
+          ],
+          "source": {
+            "en": "go test -memprofile with the default MemProfileRate and with -memprofilerate=1, then go tool pprof -top -focus=problem, Go 1.27.4. Default values are one run of four.",
+            "de": "go test -memprofile mit der Standard-MemProfileRate und mit -memprofilerate=1, dann go tool pprof -top -focus=problem, Go 1.27.4. Die Standardwerte sind ein Lauf von vier."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "rate",
+          "options": [
+            {
+              "id": "default",
+              "correct": true,
+              "text": {
+                "en": "The default profile samples about one allocation per 512 KiB allocated (runtime.MemProfileRate = 512 * 1024) and scales the samples up. Its totals are estimates.",
+                "de": "Das Standardprofil nimmt etwa eine Stichprobe pro 512 KiB allokierter Daten (runtime.MemProfileRate = 512 * 1024) und rechnet sie hoch. Seine Summen sind Schätzungen."
+              },
+              "why": {
+                "en": "Medium shows 3 MB here, but the exact value is 3.91 MB. Over several runs we saw 3, 3.5, 4 and 5 MB for it.",
+                "de": "Medium zeigt hier 3 MB, der exakte Wert ist aber 3,91 MB. Über mehrere Läufe sahen wir dafür 3, 3,5, 4 und 5 MB."
+              }
+            },
+            {
+              "id": "big",
+              "correct": true,
+              "text": {
+                "en": "Large allocations are caught reliably: Big shows 12.23 MB against an exact 12.50 MB. Small allocations are hit only by chance.",
+                "de": "Große Allokationen werden zuverlässig erfasst: Big zeigt 12,23 MB gegen exakt 12,50 MB. Kleine Allokationen werden nur zufällig getroffen."
+              },
+              "why": {
+                "en": "Big allocates 64 KiB at a time, so every eighth allocation or so is sampled. Tiny allocates 32 bytes at a time and 15.6 KiB in total, far below one sample per 512 KiB.",
+                "de": "Big allokiert jeweils 64 KiB, ungefähr jede achte Allokation wird gesampelt. Tiny allokiert jeweils 32 Byte und insgesamt 15,6 KiB, weit unter einer Stichprobe pro 512 KiB."
+              }
+            },
+            {
+              "id": "exact",
+              "correct": true,
+              "text": {
+                "en": "With -memprofilerate=1 the counts are exact: 4000 objects for Medium and 500 for Tiny, matching the loops in the code.",
+                "de": "Mit -memprofilerate=1 sind die Zahlen exakt: 4000 Objekte für Medium und 500 für Tiny, passend zu den Schleifen im Code."
+              },
+              "why": {
+                "en": "Every allocation is recorded together with a stack trace, which is why this setting is meant for tests and short reproductions.",
+                "de": "Jede Allokation wird samt Stacktrace aufgezeichnet, deshalb ist diese Einstellung für Tests und kurze Reproduktionen gedacht."
+              }
+            },
+            {
+              "id": "bug",
+              "correct": false,
+              "text": {
+                "en": "Tiny missing from the default profile means the function does not allocate.",
+                "de": "Dass Tiny im Standardprofil fehlt, heißt, die Funktion allokiert nicht."
+              },
+              "why": {
+                "en": "It allocates 500 times. A missing row in a sampled profile only says its share is small.",
+                "de": "Sie allokiert 500-mal. Eine fehlende Zeile in einem gesampelten Profil sagt nur, dass ihr Anteil klein ist."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "change",
+      "title": {
+        "en": "When do you change the rate?",
+        "de": "Wann änderst du die Rate?"
+      },
+      "prompt": {
+        "en": "You need the exact number of allocations of a small function. What do you do?",
+        "de": "Du brauchst die genaue Anzahl der Allokationen einer kleinen Funktion. Was tust du?"
+      },
+      "choices": [
+        {
+          "id": "test",
+          "valid": true,
+          "title": {
+            "en": "Profile a test or benchmark with -memprofilerate=1",
+            "de": "Einen Test oder Benchmark mit -memprofilerate=1 profilieren"
+          },
+          "body": {
+            "en": "go test -run=TestWorkload -memprofilerate=1 -memprofile=mem.pprof",
+            "de": "go test -run=TestWorkload -memprofilerate=1 -memprofile=mem.pprof"
+          },
+          "explanation": {
+            "en": "Right. A short, controlled run keeps the cost of recording every allocation small, and you get exact counts. For a benchmark, -benchmem gives you exact allocs/op without any profile.",
+            "de": "Richtig. Ein kurzer, kontrollierter Lauf hält die Kosten für das Aufzeichnen jeder Allokation klein, und du bekommst exakte Zahlen. Bei einem Benchmark liefert -benchmem exakte allocs/op ganz ohne Profil."
+          }
+        },
+        {
+          "id": "prod",
+          "valid": false,
+          "title": {
+            "en": "Set runtime.MemProfileRate = 1 in the production service",
+            "de": "runtime.MemProfileRate = 1 im Produktionsdienst setzen"
+          },
+          "body": {
+            "en": "Record every allocation of the live service.",
+            "de": "Jede Allokation des laufenden Dienstes aufzeichnen."
+          },
+          "explanation": {
+            "en": "Every allocation would capture a stack trace. That is a large slowdown for a service that allocates all the time. The default rate exists to make always-on profiling cheap.",
+            "de": "Jede Allokation würde einen Stacktrace erfassen. Das bremst einen Dienst, der ständig allokiert, stark. Die Standardrate existiert, damit dauerhaftes Profiling billig bleibt."
+          }
+        },
+        {
+          "id": "ignore",
+          "valid": false,
+          "title": {
+            "en": "Treat the missing row as proof the function is fine",
+            "de": "Die fehlende Zeile als Beleg nehmen, dass die Funktion in Ordnung ist"
+          },
+          "body": {
+            "en": "Skip the function.",
+            "de": "Die Funktion überspringen."
+          },
+          "explanation": {
+            "en": "A sampled profile finds large consumers. It is not evidence about small ones, so absence says little about them.",
+            "de": "Ein gesampeltes Profil findet große Verbraucher. Über kleine sagt es nichts, ihr Fehlen beweist also wenig."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Sampling is a trade-off",
+        "de": "Sampling ist ein Kompromiss"
+      },
+      "modelAnswer": {
+        "en": "Heap profiles sample: by default one stack trace per 512 KiB allocated (runtime.MemProfileRate), scaled up to estimates. Large allocations show up reliably (Big: 12.23 MB against 12.50 MB exact), small ones can be missing (Tiny: 500 allocations, 0.02 MB, not listed in any of our default runs). Use -memprofilerate=1 for tests and short reproductions that need exact counts, and keep the default in production.",
+        "de": "Heap-Profile sampeln: Standardmäßig wird ein Stacktrace pro 512 KiB allokierter Daten aufgenommen (runtime.MemProfileRate) und auf Schätzwerte hochgerechnet. Große Allokationen erscheinen zuverlässig (Big: 12,23 MB gegen exakt 12,50 MB), kleine können fehlen (Tiny: 500 Allokationen, 0,02 MB, in keinem unserer Standardläufe aufgelistet). Nutze -memprofilerate=1 für Tests und kurze Reproduktionen, die exakte Zahlen brauchen, und behalte in Produktion den Standard."
+      },
+      "chart": {
+        "title": {
+          "en": "alloc_space of problem.Medium (MB)",
+          "de": "alloc_space von problem.Medium (MB)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "default rate (estimate)",
+              "de": "Standardrate (Schätzung)"
+            },
+            "value": 3,
+            "display": "3 MB",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "-memprofilerate=1 (exact)",
+              "de": "-memprofilerate=1 (exakt)"
+            },
+            "value": 3.91,
+            "display": "3.91 MB",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -memprofile, go tool pprof -top, Go 1.27.4.",
+          "de": "go test -memprofile, go tool pprof -top, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

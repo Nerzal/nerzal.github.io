@@ -1,0 +1,577 @@
+{
+  "id": "doc-comments",
+  "track": "api-design",
+  "order": 14,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Will pkg.go.dev explain this package?",
+    "de": "Erklärt pkg.go.dev dieses Package?"
+  },
+  "description": {
+    "en": "Go interview exercise: fix missing and malformed doc comments in a client package and replace a pasted code snippet with a testable Example function that go test verifies.",
+    "de": "Go-Interviewübung: fehlende und falsche Doc-Kommentare in einem Client-Package reparieren und ein eingefügtes Code-Snippet durch eine testbare Example-Funktion ersetzen, die go test prüft."
+  },
+  "intro": {
+    "en": "A client package compiles and passes its tests, but go doc shows almost nothing. Review the comments, then decide how to document usage so it cannot rot.",
+    "de": "Ein Client-Package kompiliert und besteht seine Tests, aber go doc zeigt fast nichts. Prüfe die Kommentare und entscheide dann, wie du die Nutzung so dokumentierst, dass sie nicht veraltet."
+  },
+  "godoc": [
+    "doc.Examples",
+    "errors.Is"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line whose documentation is missing or does not follow the Go doc comment rules. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, deren Dokumentation fehlt oder die Regeln für Go-Doc-Kommentare nicht einhält. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/db.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "package",
+          "line": 1,
+          "acceptedLines": [
+            1
+          ],
+          "note": {
+            "en": "Finding 1: The package has no package comment, so pkg.go.dev shows no overview.",
+            "de": "Fund 1: Das Package hat keinen Package-Kommentar, pkg.go.dev zeigt keine Übersicht."
+          }
+        },
+        {
+          "id": "open",
+          "line": 9,
+          "acceptedLines": [
+            9
+          ],
+          "note": {
+            "en": "Finding 2: The comment on Open starts in lower case and does not name the function, so the first sentence is not a sentence about Open.",
+            "de": "Fund 2: Der Kommentar an Open beginnt klein und nennt die Funktion nicht, der erste Satz ist also kein Satz über Open."
+          }
+        },
+        {
+          "id": "deprecated",
+          "line": 19,
+          "acceptedLines": [
+            19
+          ],
+          "note": {
+            "en": "Finding 3: Prose like \"This is deprecated\" is not a deprecation notice. Tools only recognise a paragraph that starts with Deprecated:.",
+            "de": "Fund 3: Prosa wie \"This is deprecated\" ist keine Deprecation-Notiz. Tools erkennen nur einen Absatz, der mit Deprecated: beginnt."
+          }
+        },
+        {
+          "id": "undocumented",
+          "line": 5,
+          "acceptedLines": [
+            5,
+            7,
+            17
+          ],
+          "note": {
+            "en": "Finding 4: ErrNoAddr, Conn and Addr are exported and have no comment at all.",
+            "de": "Fund 4: ErrNoAddr, Conn und Addr sind exportiert und haben gar keinen Kommentar."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "package",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 1
+          },
+          "options": [
+            {
+              "id": "overview",
+              "correct": true,
+              "text": {
+                "en": "The package comment is the first thing pkg.go.dev and go doc show.",
+                "de": "Der Package-Kommentar ist das Erste, was pkg.go.dev und go doc zeigen."
+              },
+              "why": {
+                "en": "go.dev/doc/comment: \"Every package should have a package comment introducing the package.\" For a package comment the first sentence begins with \"Package \".",
+                "de": "go.dev/doc/comment: \"Every package should have a package comment introducing the package.\" Beim Package-Kommentar beginnt der erste Satz mit \"Package \"."
+              }
+            },
+            {
+              "id": "search",
+              "correct": true,
+              "text": {
+                "en": "A sentence starting with the symbol name is easier to search and reads well in a list.",
+                "de": "Ein Satz, der mit dem Symbolnamen beginnt, ist leichter zu suchen und liest sich gut in Listen."
+              },
+              "why": {
+                "en": "go.dev/doc/comment: doc comments for types start with complete sentences naming the declared symbol, and this \"makes the text easier to search.\"",
+                "de": "go.dev/doc/comment: Doc-Kommentare für Typen beginnen mit vollständigen Sätzen, die das Symbol nennen, und das \"makes the text easier to search.\""
+              }
+            },
+            {
+              "id": "optional",
+              "correct": false,
+              "text": {
+                "en": "Package comments are optional for a small package.",
+                "de": "Package-Kommentare sind bei einem kleinen Package optional."
+              },
+              "why": {
+                "en": "Size does not matter: every package should have one, and every exported name should have a doc comment.",
+                "de": "Die Größe spielt keine Rolle: Jedes Package sollte einen haben, und jeder exportierte Name sollte einen Doc-Kommentar haben."
+              }
+            }
+          ]
+        },
+        {
+          "id": "open",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 9
+          },
+          "options": [
+            {
+              "id": "name",
+              "correct": true,
+              "text": {
+                "en": "A doc comment starts with the name it documents: \"Open connects to ...\".",
+                "de": "Ein Doc-Kommentar beginnt mit dem Namen, den er dokumentiert: \"Open connects to ...\"."
+              },
+              "why": {
+                "en": "go.dev/doc/comment: funcs get a complete sentence that starts with the name, as in \"Quote returns a double-quoted Go string literal representing s.\"",
+                "de": "go.dev/doc/comment: Funktionen bekommen einen vollständigen Satz, der mit dem Namen beginnt, wie in \"Quote returns a double-quoted Go string literal representing s.\""
+              }
+            },
+            {
+              "id": "links",
+              "correct": true,
+              "text": {
+                "en": "A doc link such as [ErrNoAddr] turns the name into a link on pkg.go.dev.",
+                "de": "Ein Doc-Link wie [ErrNoAddr] macht den Namen auf pkg.go.dev zu einem Link."
+              },
+              "why": {
+                "en": "go.dev/doc/comment: \"[Name1]\" refers to an exported identifier in the current package.",
+                "de": "go.dev/doc/comment: \"[Name1]\" verweist auf einen exportierten Bezeichner im aktuellen Package."
+              }
+            },
+            {
+              "id": "noise",
+              "correct": false,
+              "text": {
+                "en": "Comments like \"open a connection\" are enough because the name already says it all.",
+                "de": "Kommentare wie \"open a connection\" reichen, weil der Name schon alles sagt."
+              },
+              "why": {
+                "en": "The valuable lines are the ones the signature cannot show: the address format and the error that is returned.",
+                "de": "Wertvoll sind die Zeilen, die die Signatur nicht zeigen kann: das Adressformat und der zurückgegebene Fehler."
+              }
+            }
+          ]
+        },
+        {
+          "id": "deprecated",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 19
+          },
+          "options": [
+            {
+              "id": "marker",
+              "correct": true,
+              "text": {
+                "en": "Only a paragraph that starts with \"Deprecated:\" is a deprecation notice.",
+                "de": "Nur ein Absatz, der mit \"Deprecated:\" beginnt, ist eine Deprecation-Notiz."
+              },
+              "why": {
+                "en": "go.dev/doc/comment: \"Paragraphs starting with Deprecated: are treated as deprecation notices. Some tools will warn when deprecated identifiers are used.\"",
+                "de": "go.dev/doc/comment: \"Paragraphs starting with Deprecated: are treated as deprecation notices. Some tools will warn when deprecated identifiers are used.\""
+              }
+            },
+            {
+              "id": "alternative",
+              "correct": true,
+              "text": {
+                "en": "The notice should name the replacement, for example \"Deprecated: use [Open].\"",
+                "de": "Die Notiz sollte den Ersatz nennen, etwa \"Deprecated: use [Open].\""
+              },
+              "why": {
+                "en": "Users who see a warning in their editor need to know what to switch to.",
+                "de": "Nutzer, die eine Warnung im Editor sehen, müssen wissen, wohin sie wechseln sollen."
+              }
+            },
+            {
+              "id": "wording",
+              "correct": false,
+              "text": {
+                "en": "Any wording works, as long as the word deprecated appears in the comment.",
+                "de": "Jede Formulierung funktioniert, solange das Wort deprecated im Kommentar vorkommt."
+              },
+              "why": {
+                "en": "The paragraph has to start with the exact prefix, with a capital D and a colon.",
+                "de": "Der Absatz muss mit dem exakten Präfix beginnen, mit großem D und Doppelpunkt."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "The team wants docs that stay correct. Which setup gives that?",
+        "de": "Das Team will Doku, die korrekt bleibt. Welcher Aufbau erreicht das?"
+      },
+      "choices": [
+        {
+          "id": "example",
+          "valid": true,
+          "title": {
+            "en": "Comments plus ExampleOpen with an // Output: comment",
+            "de": "Kommentare plus ExampleOpen mit // Output:-Kommentar"
+          },
+          "file": "solution_example/db.go",
+          "explanation": {
+            "en": "Package, type, func and variable comments follow the rules, Connect has a real Deprecated paragraph, and example_test.go has two Example functions with // Output: that go test runs. go doc shows them under the function.",
+            "de": "Package-, Typ-, Funktions- und Variablenkommentare folgen den Regeln, Connect hat einen echten Deprecated-Absatz, und example_test.go enthält zwei Example-Funktionen mit // Output:, die go test ausführt. go doc zeigt sie unter der Funktion."
+          }
+        },
+        {
+          "id": "snippet",
+          "valid": false,
+          "title": {
+            "en": "Comments plus a usage snippet pasted into the package comment",
+            "de": "Kommentare plus ein in den Package-Kommentar eingefügtes Nutzungs-Snippet"
+          },
+          "file": "solution_snippet/db.go",
+          "explanation": {
+            "en": "The comments follow the rules, and the package comment shows an indented code block. The snippet calls Connect as if it returned an error and no test compiles it: go/types rejects it.",
+            "de": "Die Kommentare folgen den Regeln, und der Package-Kommentar zeigt einen eingerückten Codeblock. Das Snippet ruft Connect auf, als würde es einen Fehler zurückgeben, und kein Test kompiliert es: go/types lehnt es ab."
+          }
+        },
+        {
+          "id": "nooutput",
+          "valid": false,
+          "title": {
+            "en": "Comments plus an Example function without // Output:",
+            "de": "Kommentare plus eine Example-Funktion ohne // Output:"
+          },
+          "file": "solution_nooutput/db.go",
+          "explanation": {
+            "en": "The example compiles and shows on pkg.go.dev, but without an Output comment go test never runs it. It can print something else after a change and nobody notices.",
+            "de": "Das Beispiel kompiliert und erscheint auf pkg.go.dev, aber ohne Output-Kommentar führt go test es nie aus. Es kann nach einer Änderung etwas anderes ausgeben, ohne dass es jemand merkt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "example": [
+          {
+            "id": "example",
+            "options": [
+              {
+                "id": "run",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "go test runs the example and compares its standard output with the // Output: comment.",
+                  "de": "go test führt das Beispiel aus und vergleicht seine Standardausgabe mit dem // Output:-Kommentar."
+                },
+                "why": {
+                  "en": "Package testing: an example with an Output comment is compiled and executed. Without one it is only compiled.",
+                  "de": "Package testing: Ein Beispiel mit Output-Kommentar wird kompiliert und ausgeführt. Ohne wird es nur kompiliert."
+                }
+              },
+              {
+                "id": "godoc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The example appears under Open on pkg.go.dev, and the name ExampleOpen_emptyAddress becomes a labelled variant.",
+                  "de": "Das Beispiel erscheint auf pkg.go.dev unter Open, und der Name ExampleOpen_emptyAddress wird zu einer beschrifteten Variante."
+                },
+                "why": {
+                  "en": "A suffix after the underscore must start with a lower-case letter.",
+                  "de": "Ein Suffix nach dem Unterstrich muss mit einem Kleinbuchstaben beginnen."
+                }
+              },
+              {
+                "id": "tests",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Examples live in package db_test, so they only use the public API a user would use.",
+                  "de": "Beispiele liegen in package db_test und nutzen nur die öffentliche API, die auch ein Nutzer nutzt."
+                },
+                "why": {
+                  "en": "A rename of Open breaks the example at compile time, not a year later in a reader's editor.",
+                  "de": "Wird Open umbenannt, bricht das Beispiel zur Compile-Zeit, nicht ein Jahr später im Editor eines Lesers."
+                }
+              },
+              {
+                "id": "ordered",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The output must be deterministic. Ranging over a map needs // Unordered output: or sorted keys.",
+                  "de": "Die Ausgabe muss deterministisch sein. Eine Schleife über eine Map braucht // Unordered output: oder sortierte Schlüssel."
+                },
+                "why": {
+                  "en": "Package testing documents the Unordered output: variant.",
+                  "de": "Package testing dokumentiert die Variante Unordered output:."
+                }
+              },
+              {
+                "id": "network",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Examples may talk to a real database, because Output: checks the result anyway.",
+                  "de": "Beispiele dürfen mit einer echten Datenbank sprechen, weil Output: das Ergebnis ohnehin prüft."
+                },
+                "why": {
+                  "en": "go test runs them in CI. Examples that need a server fail there. Use an in-memory fake or no Output comment for those.",
+                  "de": "go test führt sie in der CI aus. Beispiele, die einen Server brauchen, schlagen dort fehl. Nimm dafür einen In-Memory-Fake oder lass den Output-Kommentar weg."
+                }
+              }
+            ]
+          }
+        ],
+        "snippet": [
+          {
+            "id": "snippet",
+            "options": [
+              {
+                "id": "stale",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Nothing compiles the snippet, so it silently drifts from the API.",
+                  "de": "Nichts kompiliert das Snippet, es driftet unbemerkt von der API weg."
+                },
+                "why": {
+                  "en": "TestStaleSnippetDoesNotCompileAndOutputlessExampleNeverRuns type-checks it with go/types: Connect returns one value, not two.",
+                  "de": "TestStaleSnippetDoesNotCompileAndOutputlessExampleNeverRuns prüft es mit go/types: Connect gibt einen Wert zurück, nicht zwei."
+                }
+              },
+              {
+                "id": "deprecated",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It teaches users to call the deprecated function.",
+                  "de": "Es bringt Nutzern bei, die deprecatete Funktion aufzurufen."
+                },
+                "why": {
+                  "en": "The package comment promotes Connect while the Connect comment says to use Open.",
+                  "de": "Der Package-Kommentar bewirbt Connect, während der Connect-Kommentar zu Open rät."
+                }
+              },
+              {
+                "id": "syntax",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "An indented block in a doc comment is rendered as a code block, so the form itself is valid.",
+                  "de": "Ein eingerückter Block in einem Doc-Kommentar wird als Codeblock gerendert, die Form selbst ist also gültig."
+                },
+                "why": {
+                  "en": "go.dev/doc/comment: a code block is a span of indented or blank lines, and gofmt indents all lines in it by a single tab.",
+                  "de": "go.dev/doc/comment: Ein Codeblock ist eine Folge eingerückter oder leerer Zeilen, und gofmt rückt alle Zeilen darin mit einem Tab ein."
+                }
+              },
+              {
+                "id": "short",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It is fine for a two-line illustration where nobody expects it to run.",
+                  "de": "Für eine Illustration in zwei Zeilen ist es in Ordnung, wenn niemand erwartet, dass sie läuft."
+                },
+                "why": {
+                  "en": "Once it is meant as working code, a test should own it.",
+                  "de": "Sobald es als lauffähiger Code gemeint ist, sollte ein Test dafür zuständig sein."
+                }
+              },
+              {
+                "id": "tested",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The compiler checks code blocks in doc comments, so they cannot go stale.",
+                  "de": "Der Compiler prüft Codeblöcke in Doc-Kommentaren, sie können also nicht veralten."
+                },
+                "why": {
+                  "en": "Doc comments are text. Only Example functions are compiled.",
+                  "de": "Doc-Kommentare sind Text. Nur Example-Funktionen werden kompiliert."
+                }
+              }
+            ]
+          }
+        ],
+        "nooutput": [
+          {
+            "id": "nooutput",
+            "options": [
+              {
+                "id": "never",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Without // Output: the example is compiled but never executed.",
+                  "de": "Ohne // Output: wird das Beispiel kompiliert, aber nie ausgeführt."
+                },
+                "why": {
+                  "en": "go/doc.Examples reports an empty Output for it, and TestStaleSnippetDoesNotCompileAndOutputlessExampleNeverRuns asserts that.",
+                  "de": "go/doc.Examples meldet dafür eine leere Output-Angabe, und TestStaleSnippetDoesNotCompileAndOutputlessExampleNeverRuns prüft das."
+                }
+              },
+              {
+                "id": "compile",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It still fails the build when the API it uses changes.",
+                  "de": "Es lässt den Build trotzdem scheitern, wenn sich die genutzte API ändert."
+                },
+                "why": {
+                  "en": "The file is part of the test package, so renames are caught.",
+                  "de": "Die Datei gehört zum Testpaket, Umbenennungen fallen also auf."
+                }
+              },
+              {
+                "id": "network",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It is the right form when an example needs a server that CI does not have.",
+                  "de": "Es ist die richtige Form, wenn ein Beispiel einen Server braucht, den die CI nicht hat."
+                },
+                "why": {
+                  "en": "pkg.go.dev still shows it. Just do not claim it is verified.",
+                  "de": "pkg.go.dev zeigt es trotzdem. Behaupte nur nicht, es sei geprüft."
+                }
+              },
+              {
+                "id": "ignored",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It can print a different value after a refactoring and the build stays green.",
+                  "de": "Es kann nach einem Refactoring einen anderen Wert ausgeben, und der Build bleibt grün."
+                },
+                "why": {
+                  "en": "That is the failure the Output comment exists to prevent.",
+                  "de": "Genau diesen Fehler soll der Output-Kommentar verhindern."
+                }
+              },
+              {
+                "id": "verified",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "go test verifies the printed text of every Example function.",
+                  "de": "go test prüft den ausgegebenen Text jeder Example-Funktion."
+                },
+                "why": {
+                  "en": "Only examples that end with an Output comment are verified.",
+                  "de": "Nur Beispiele mit abschließendem Output-Kommentar werden geprüft."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I check three things. Every package has a comment starting with \"Package name\", every exported identifier has a comment starting with its name, and deprecation uses a real Deprecated: paragraph with the replacement, so tools can warn. For usage, I write Example functions with an // Output: comment instead of pasting snippets into prose, because go test compiles and runs them. A snippet in a comment drifts silently, and an example without Output only compiles. The conventions come from go.dev/doc/comment.",
+        "de": "Ich prüfe drei Dinge. Jedes Package hat einen Kommentar, der mit \"Package name\" beginnt, jeder exportierte Bezeichner hat einen Kommentar, der mit seinem Namen beginnt, und Deprecation nutzt einen echten Deprecated:-Absatz mit dem Ersatz, damit Tools warnen können. Für die Nutzung schreibe ich Example-Funktionen mit // Output:-Kommentar, statt Snippets in Fließtext einzufügen, denn go test kompiliert und führt sie aus. Ein Snippet im Kommentar driftet unbemerkt, und ein Beispiel ohne Output wird nur kompiliert. Die Konventionen stehen auf go.dev/doc/comment."
+      }
+    }
+  ]
+}

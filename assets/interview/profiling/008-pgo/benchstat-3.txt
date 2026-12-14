@@ -1,0 +1,25 @@
+goos: windows
+goarch: amd64
+pkg: nerzal.github.io/interview/profiling/008-pgo
+cpu: AMD Ryzen AI 9 HX 370 w/ Radeon 890M           
+             │ bench-nopgo-3.txt │           bench-pgo-3.txt           │
+             │      sec/op       │    sec/op     vs base               │
+Total-24             20.78µ ± 5%   20.49µ ± 10%       ~ (p=0.315 n=10)
+TotalArea-24         10.70µ ± 2%   10.81µ ±  5%       ~ (p=0.579 n=10)
+geomean              14.91µ        14.88µ        -0.16%
+
+             │ bench-nopgo-3.txt │           bench-pgo-3.txt           │
+             │       B/op        │    B/op     vs base                 │
+Total-24            0.000 ± 0%     0.000 ± 0%       ~ (p=1.000 n=10) ¹
+TotalArea-24        0.000 ± 0%     0.000 ± 0%       ~ (p=1.000 n=10) ¹
+geomean                        ²               +0.00%                ²
+¹ all samples are equal
+² summaries must be >0 to compute geomean
+
+             │ bench-nopgo-3.txt │           bench-pgo-3.txt           │
+             │     allocs/op     │ allocs/op   vs base                 │
+Total-24            0.000 ± 0%     0.000 ± 0%       ~ (p=1.000 n=10) ¹
+TotalArea-24        0.000 ± 0%     0.000 ± 0%       ~ (p=1.000 n=10) ¹
+geomean                        ²               +0.00%                ²
+¹ all samples are equal
+² summaries must be >0 to compute geomean

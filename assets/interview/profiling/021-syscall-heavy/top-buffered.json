@@ -1,0 +1,114 @@
+{
+  "totalSeconds": 0.06,
+  "durationSeconds": 0.07,
+  "command": "",
+  "frames": [
+    {
+      "id": "problem-writerecordsbuffered",
+      "name": "problem.WriteRecordsBuffered",
+      "parent": null,
+      "seconds": 0.06,
+      "own": true
+    },
+    {
+      "id": "problem-writerecords",
+      "name": "problem.WriteRecords",
+      "parent": "problem-writerecordsbuffered",
+      "seconds": 0.06,
+      "own": true
+    },
+    {
+      "id": "problem-appendrecord",
+      "name": "problem.appendRecord",
+      "parent": "problem-writerecords",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "strconv-appendint",
+      "name": "strconv.AppendInt",
+      "parent": "problem-appendrecord",
+      "seconds": 0.01,
+      "own": true
+    },
+    {
+      "id": "internal-strconv-appendint",
+      "name": "internal/strconv.AppendInt",
+      "parent": "strconv-appendint",
+      "seconds": 0.01,
+      "own": false
+    },
+    {
+      "id": "internal-strconv-appenduint",
+      "name": "internal/strconv.AppendUint",
+      "parent": "internal-strconv-appendint",
+      "seconds": 0.01,
+      "own": false
+    },
+    {
+      "id": "internal-strconv-formatbase10",
+      "name": "internal/strconv.formatBase10",
+      "parent": "internal-strconv-appenduint",
+      "seconds": 0.01,
+      "own": false
+    },
+    {
+      "id": "bufio-writer-write",
+      "name": "bufio.(*Writer).Write",
+      "parent": "problem-writerecords",
+      "seconds": 0.02,
+      "own": true
+    },
+    {
+      "id": "runtime-memmove",
+      "name": "runtime.memmove",
+      "parent": "bufio-writer-write",
+      "seconds": 0.01,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "problem.appendRecord",
+      "flat": "0.03s",
+      "flatPercent": "50.0%",
+      "cum": "0.04s",
+      "cumPercent": "66.7%"
+    },
+    {
+      "name": "bufio.(*Writer).Write",
+      "flat": "0.01s",
+      "flatPercent": "16.7%",
+      "cum": "0.02s",
+      "cumPercent": "33.3%"
+    },
+    {
+      "name": "internal/strconv.formatBase10",
+      "flat": "0.01s",
+      "flatPercent": "16.7%",
+      "cum": "0.01s",
+      "cumPercent": "16.7%"
+    },
+    {
+      "name": "runtime.memmove",
+      "flat": "0.01s",
+      "flatPercent": "16.7%",
+      "cum": "0.01s",
+      "cumPercent": "16.7%"
+    },
+    {
+      "name": "internal/strconv.AppendInt",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.01s",
+      "cumPercent": "16.7%"
+    },
+    {
+      "name": "internal/strconv.AppendUint",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.01s",
+      "cumPercent": "16.7%"
+    }
+  ]
+}

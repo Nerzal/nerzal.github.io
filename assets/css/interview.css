@@ -1008,6 +1008,58 @@
     font-size: 0.9375rem;
 }
 
+/* ── Levels ───────────────────────────────────────────────── */
+
+.iv-level--beginner {
+    --iv-level-color: var(--highlight-color);
+}
+
+.iv-level--intermediate {
+    --iv-level-color: var(--iv-warn);
+}
+
+.iv-level--expert {
+    --iv-level-color: var(--iv-bad);
+}
+
+.iv-meta {
+    margin: 0.5rem 0 0;
+}
+
+.iv-level-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--iv-level-color);
+    border-radius: 999px;
+    color: var(--text-color);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+a.iv-level-chip {
+    min-height: 2.75rem;
+}
+
+a.iv-level-chip:hover {
+    background: rgba(var(--text-rgb), 0.06);
+}
+
+.iv-level-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.iv-level-section + .iv-level-section {
+    margin-top: 2.5rem;
+}
+
 /* ── Small screens ────────────────────────────────────────── */
 
 @media (max-width: 48em) {
@@ -1087,6 +1139,199 @@
 
     .iv-actions .iv-button {
         flex: 1 1 auto;
+    }
+}
+
+/* Original pprof output: Graphviz paints fixed colours on white, so it sits on a light card in both themes. */
+/* min-width: 0 keeps the natural-size graph from widening its grid track and the page */
+.iv-pprof-original {
+    min-width: 0;
+    max-width: 100%;
+    margin: 1.5rem 0 0;
+}
+
+.iv-pprof-original figcaption {
+    font-weight: 600;
+}
+
+.iv-pprof-graph {
+    display: block;
+    max-width: 100%;
+    max-height: 32rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    overflow: auto;
+    border: 1px solid var(--iv-line);
+    border-radius: var(--iv-radius);
+    background: #fff;
+}
+
+/* Graphviz sizes in pt; show it at natural size and let the card scroll instead of shrinking labels to nothing */
+.iv-pprof-graph img {
+    display: block;
+    max-width: none;
+    height: auto;
+}
+
+.iv-pprof-download a {
+    color: var(--highlight-color);
+    font-weight: 600;
+}
+
+.iv-pprof-download {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-top: 0.75rem;
+}
+
+.iv-pprof-download code {
+    font-family: var(--iv-mono);
+    font-size: 0.875rem;
+}
+
+/* Architecture diagrams (ui/diagram.ts): inline SVG, colours from theme variables, one layout per viewport. */
+.iv-diagram {
+    --iv-node-service: var(--highlight-color);
+    --iv-node-store: #e0a040;
+    --iv-node-queue: #7aa2f7;
+    --iv-node-cache: #c792ea;
+    --iv-node-client: rgba(var(--text-rgb), 0.55);
+
+    margin: 1.25rem 0;
+    container-type: inline-size;
+}
+
+[data-theme="light"] .iv-diagram {
+    --iv-node-store: #9a5b00;
+    --iv-node-queue: #2f5fb3;
+    --iv-node-cache: #7b3fa0;
+}
+
+.iv-diagram-svg {
+    display: block;
+    width: 100%;
+    max-width: 40rem;
+    height: auto;
+    margin: 0 auto;
+    font-family: inherit;
+}
+
+.iv-diagram-svg--narrow {
+    display: none;
+    max-width: 24rem;
+}
+
+.iv-diagram figcaption {
+    margin-top: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+.iv-diagram-text {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.iv-diagram-text summary {
+    cursor: pointer;
+    color: var(--text-muted);
+}
+
+.iv-node {
+    --iv-node-color: var(--iv-node-service);
+}
+
+.iv-node--store { --iv-node-color: var(--iv-node-store); }
+.iv-node--queue { --iv-node-color: var(--iv-node-queue); }
+.iv-node--cache { --iv-node-color: var(--iv-node-cache); }
+.iv-node--client { --iv-node-color: var(--iv-node-client); }
+.iv-node--external { --iv-node-color: var(--iv-node-client); }
+
+.iv-node-shape {
+    fill: var(--iv-surface);
+    stroke: var(--iv-node-color);
+    stroke-width: 1.5;
+    transition: fill 0.15s ease, stroke-width 0.15s ease;
+}
+
+.iv-node--external .iv-node-shape,
+.iv-node--cache .iv-node-shape {
+    stroke-dasharray: 5 4;
+}
+
+.iv-node-label {
+    fill: var(--text-color);
+    font-weight: 600;
+}
+
+.iv-node-note {
+    fill: rgba(var(--text-rgb), 0.7);
+    font-weight: 400;
+}
+
+.iv-edge {
+    stroke: rgba(var(--text-rgb), 0.45);
+    stroke-width: 1.5;
+}
+
+.iv-edge--dashed {
+    stroke-dasharray: 5 4;
+}
+
+.iv-edge-head {
+    fill: rgba(var(--text-rgb), 0.45);
+}
+
+.iv-edge-label {
+    fill: rgba(var(--text-rgb), 0.8);
+    paint-order: stroke;
+    stroke: var(--background-color);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+
+.iv-node[role="button"] {
+    cursor: pointer;
+}
+
+.iv-node[role="button"]:hover .iv-node-shape {
+    stroke-width: 2.5;
+}
+
+.iv-node[role="button"]:focus-visible {
+    outline: none;
+}
+
+.iv-node[role="button"]:focus-visible .iv-node-shape {
+    stroke: var(--highlight-color);
+    stroke-width: 3;
+}
+
+.iv-node[aria-pressed="true"] .iv-node-shape {
+    fill: rgba(var(--highlight-rgb), 0.18);
+    stroke-width: 2.5;
+}
+
+.iv-node--target[aria-pressed="true"] .iv-node-shape {
+    fill: rgba(var(--iv-good-rgb), 0.28);
+    stroke: var(--iv-good);
+}
+
+.iv-node[aria-disabled="true"] {
+    cursor: default;
+}
+
+/* Narrow layout by available width, so diagrams inside choice cards stay legible on desktop too */
+@container (max-width: 36em) {
+    .iv-diagram-svg--wide {
+        display: none;
+    }
+
+    .iv-diagram-svg--narrow {
+        display: block;
     }
 }
 

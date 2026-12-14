@@ -1,0 +1,495 @@
+{
+  "id": "cgo-or-blind-spots",
+  "track": "profiling",
+  "order": 28,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What can pprof not see: waits, other processes, and what to use instead",
+    "de": "Was pprof nicht sehen kann: Warten, andere Prozesse und was du stattdessen nutzt"
+  },
+  "description": {
+    "en": "Go interview exercise: use two small experiments to see that a CPU profile misses waits and work in other processes, cross-check profiles against OS CPU time and match each symptom to the right tool.",
+    "de": "Go-Interviewübung: an zwei kleinen Experimenten sehen, dass ein CPU-Profil Warten und Arbeit in anderen Prozessen übersieht, Profile gegen die OS-CPU-Zeit prüfen und jedes Symptom dem richtigen Werkzeug zuordnen."
+  },
+  "intro": {
+    "en": "Two small programs that a CPU profile describes badly: callers that wait for a downstream reply, and a parent that waits for a child process that burns the CPU. You compare each profile with other evidence and learn which tool answers which symptom.",
+    "de": "Zwei kleine Programme, die ein CPU-Profil schlecht beschreibt: Aufrufer, die auf eine Antwort warten, und ein Parent, der auf einen Kindprozess wartet, der die CPU verbrennt. Du vergleichst jedes Profil mit anderer Evidenz und lernst, welches Werkzeug welches Symptom beantwortet."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "waiting",
+      "title": {
+        "en": "Waiting that no CPU profile shows",
+        "de": "Warten, das kein CPU-Profil zeigt"
+      },
+      "prompt": {
+        "en": "A service is slow because each call waits for a downstream reply. The CPU profile of the run is almost empty. Which statements are true?",
+        "de": "Ein Dienst ist langsam, weil jeder Aufruf auf eine Antwort wartet. Das CPU-Profil des Laufs ist fast leer. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Experiment 1: 8 callers wait 2 ms for a reply, 100 calls each",
+            "de": "Experiment 1: 8 Aufrufer warten 2 ms auf eine Antwort, je 100 Aufrufe"
+          },
+          "columns": [
+            "signal",
+            "value"
+          ],
+          "rows": [
+            [
+              "wall time, 3 runs",
+              "265 to 298 ms"
+            ],
+            [
+              "CPU profile (third run)",
+              "0.10 s of samples in 0.275 s wall, 4 processors"
+            ],
+            [
+              "process CPU time per the OS, 3 runs",
+              "16 to 141 ms"
+            ],
+            [
+              "block profile entries, default rate",
+              "0"
+            ],
+            [
+              "block profile entries, SetBlockProfileRate(1)",
+              "2"
+            ],
+            [
+              "block profile delay, runtime.chanrecv1",
+              "2112.02 ms (88.5%)"
+            ]
+          ],
+          "source": {
+            "en": "experiments.json, flame-downstream.json, block-downstream-top.json. Windows, Go 1.27.4, GOMAXPROCS 4. OS CPU time has a resolution of about 16 ms, and the third run also carries the profiler's own overhead.",
+            "de": "experiments.json, flame-downstream.json, block-downstream-top.json. Windows, Go 1.27.4, GOMAXPROCS 4. Die OS-CPU-Zeit hat eine Auflösung von etwa 16 ms, und der dritte Lauf enthält auch den Eigenaufwand des Profilers."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "waiting",
+          "options": [
+            {
+              "id": "cpu",
+              "correct": true,
+              "text": {
+                "en": "The CPU profile holds 0.10 s of samples in a 0.275 s run on 4 processors, about 9% of the capacity, while the callers wait most of the time. The Go diagnostics page defines the CPU profile as where a program spends time 'while actively consuming CPU cycles (as opposed to while sleeping or waiting for I/O)'.",
+                "de": "Das CPU-Profil enthält 0,10 s Samples in einem 0,275 s langen Lauf auf 4 Prozessoren, etwa 9 % der Kapazität, während die Aufrufer die meiste Zeit warten. Die Go-Diagnostics-Seite definiert das CPU-Profil als Ort, an dem ein Programm Zeit verbringt, 'while actively consuming CPU cycles (as opposed to while sleeping or waiting for I/O)'."
+              },
+              "why": {
+                "en": "A goroutine that waits on a channel is not on a processor, so it produces no sample. A flat or empty CPU profile next to high latency is itself the evidence that the time is spent waiting.",
+                "de": "Eine Goroutine, die auf einen Channel wartet, liegt auf keinem Prozessor und erzeugt kein Sample. Ein flaches oder leeres CPU-Profil neben hoher Latenz ist selbst der Beleg, dass die Zeit mit Warten vergeht."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "block",
+              "correct": true,
+              "text": {
+                "en": "The block profile attributes 2,112 ms (88.5%) to runtime.chanrecv1 under problem.CallDownstream.func1: the callers waiting for the reply, summed over all 8 callers while the run took 265 to 298 ms.",
+                "de": "Das Block-Profil ordnet 2.112 ms (88,5 %) runtime.chanrecv1 unter problem.CallDownstream.func1 zu: die Aufrufer, die auf die Antwort warten, summiert über alle 8 Aufrufer, während der Lauf 265 bis 298 ms dauerte."
+              },
+              "why": {
+                "en": "It shows where goroutines block on synchronisation primitives, including timer channels. The sum exceeds the wall time because the callers wait in parallel.",
+                "de": "Es zeigt, wo Goroutinen an Synchronisationsprimitiven blockieren, auch an Timer-Channels. Die Summe übersteigt die Wandzeit, weil die Aufrufer parallel warten."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "off",
+              "correct": true,
+              "text": {
+                "en": "The block profile is off by default: with the default rate it held 0 entries, with runtime.SetBlockProfileRate(1) it held 2. A service that never enabled it has nothing to read when the incident happens.",
+                "de": "Das Block-Profil ist standardmäßig aus: Mit der Standardrate enthielt es 0 Einträge, mit runtime.SetBlockProfileRate(1) 2. Ein Dienst, der es nie aktiviert hat, hat beim Vorfall nichts zu lesen."
+              },
+              "why": {
+                "en": "The Go diagnostics page says the same for the block and mutex profile. Decide the rate ahead of time; the docs also warn that blocking profiling affects scheduler traces, so use the tools one at a time.",
+                "de": "Die Go-Diagnostics-Seite sagt dasselbe für Block- und Mutex-Profil. Lege die Rate vorher fest; die Docs warnen außerdem, dass Blocking-Profiling Scheduler-Traces beeinflusst, nutze die Tools also einzeln."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "hash",
+              "correct": false,
+              "text": {
+                "en": "The CPU profile is empty, so the service is idle and there is nothing to improve.",
+                "de": "Das CPU-Profil ist leer, der Dienst ist also untätig und es gibt nichts zu verbessern."
+              },
+              "why": {
+                "en": "Each call still takes 2 ms or more of the user's time. What you can improve is the waiting itself: fewer sequential calls, concurrency, a cache or a closer downstream.",
+                "de": "Jeder Aufruf kostet den Nutzer weiterhin 2 ms oder mehr. Verbessern kannst du das Warten selbst: weniger sequentielle Aufrufe, Nebenläufigkeit, einen Cache oder ein näheres Downstream."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "cpuwrong",
+              "correct": false,
+              "text": {
+                "en": "Profiling with a higher CPU sampling rate would show the waiting.",
+                "de": "Profiling mit einer höheren CPU-Sampling-Rate würde das Warten zeigen."
+              },
+              "why": {
+                "en": "A higher rate gives more samples of what is on a processor. A goroutine that is parked is never on one, however often you sample.",
+                "de": "Eine höhere Rate liefert mehr Samples von dem, was auf einem Prozessor läuft. Eine geparkte Goroutine liegt nie auf einem, egal wie oft du sampelst."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "child",
+      "title": {
+        "en": "Work in another process",
+        "de": "Arbeit in einem anderen Prozess"
+      },
+      "prompt": {
+        "en": "A parent process starts a child and waits for it. The child burns the CPU. You profile the parent. Which statements are true?",
+        "de": "Ein Parent-Prozess startet ein Kind und wartet darauf. Das Kind verbrennt die CPU. Du profilst den Parent. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Experiment 2: the parent waits for a child process that burns CPU",
+            "de": "Experiment 2: Der Parent wartet auf einen Kindprozess, der CPU verbrennt"
+          },
+          "columns": [
+            "signal",
+            "value"
+          ],
+          "rows": [
+            [
+              "parent wall time, 3 runs",
+              "906 to 998 ms"
+            ],
+            [
+              "parent CPU profile (third run)",
+              "0.89 s of samples in 0.921 s wall: 100% under os.(*Process).Wait, runtime.cgocall"
+            ],
+            [
+              "parent process CPU per the OS, 3 runs",
+              "0 to 16 ms"
+            ],
+            [
+              "child CPU per the OS (user + kernel), 3 runs",
+              "859 to 938 ms"
+            ]
+          ],
+          "source": {
+            "en": "experiments.json and flame-child.json. The child is the test binary itself running problem.Burn(400000). Windows, Go 1.27.4. OS CPU time resolution is about 16 ms.",
+            "de": "experiments.json und flame-child.json. Das Kind ist die Test-Binary selbst und führt problem.Burn(400000) aus. Windows, Go 1.27.4. Die Auflösung der OS-CPU-Zeit beträgt etwa 16 ms."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "child",
+          "options": [
+            {
+              "id": "other",
+              "correct": true,
+              "text": {
+                "en": "The work is in a different process: the OS reports 859 to 938 ms of CPU for the child (user plus kernel) and 0 to 16 ms for the parent. No profile of the parent can show problem.Burn, because it never ran there.",
+                "de": "Die Arbeit liegt in einem anderen Prozess: Das OS meldet für das Kind 859 bis 938 ms CPU (User plus Kernel) und für den Parent 0 bis 16 ms. Kein Profil des Parents kann problem.Burn zeigen, denn es lief dort nie."
+              },
+              "why": {
+                "en": "The same holds for a database, a sidecar or a library service the code calls. Profile that process, or measure its CPU with the operating system's own tools.",
+                "de": "Dasselbe gilt für eine Datenbank, einen Sidecar oder einen Bibliotheksdienst, den der Code aufruft. Profile diesen Prozess oder miss seine CPU mit den eigenen Werkzeugen des Betriebssystems."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "windows",
+              "correct": true,
+              "text": {
+                "en": "On this Windows machine the parent's CPU profile nevertheless holds 0.89 s of samples, 100% under os.(*Process).Wait and runtime.cgocall, while the OS says the parent used 0 to 16 ms. A thread blocked in a system call was sampled as if it were running.",
+                "de": "Auf dieser Windows-Maschine enthält das CPU-Profil des Parents trotzdem 0,89 s Samples, zu 100 % unter os.(*Process).Wait und runtime.cgocall, während das OS sagt, der Parent habe 0 bis 16 ms genutzt. Ein Thread, der in einem Systemaufruf blockiert war, wurde gesampelt, als liefe er."
+              },
+              "why": {
+                "en": "That differs from the documented meaning of a CPU profile. The cause was not investigated here; the lesson is to cross-check a syscall tower against the process's CPU time from the OS before reading it as CPU work.",
+                "de": "Das weicht von der dokumentierten Bedeutung eines CPU-Profils ab. Die Ursache wurde hier nicht untersucht; die Lehre ist, einen Syscall-Turm gegen die CPU-Zeit des Prozesses vom OS zu prüfen, bevor man ihn als CPU-Arbeit liest."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "check",
+              "correct": true,
+              "text": {
+                "en": "A cheap sanity check is profile samples divided by the OS's CPU time for the same window: here 0.89 s against at most 16 ms for the parent.",
+                "de": "Ein billiger Plausibilitätstest ist Profil-Samples geteilt durch die CPU-Zeit des OS im selben Fenster: hier 0,89 s gegenüber höchstens 16 ms beim Parent."
+              },
+              "why": {
+                "en": "In experiment 1 the two agree in spirit: 0.10 s of samples next to 16 to 141 ms of OS CPU time (the upper value includes the profiler's own cost). When they differ by a factor of tens, the profile is describing something other than your CPU use.",
+                "de": "In Experiment 1 stimmen beide im Geist überein: 0,10 s Samples neben 16 bis 141 ms OS-CPU-Zeit (der obere Wert enthält den Eigenaufwand des Profilers). Weichen sie um das Zehnfache ab, beschreibt das Profil etwas anderes als deine CPU-Nutzung."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "burn",
+              "correct": false,
+              "text": {
+                "en": "The child's problem.Burn shows up in the parent's profile, which is how you find it.",
+                "de": "Das problem.Burn des Kindes erscheint im Profil des Parents, so findest du es."
+              },
+              "why": {
+                "en": "The parent's profile has one tower, os/exec.(*Cmd).Run, os.(*Process).Wait, runtime.cgocall. problem.Burn never appears.",
+                "de": "Das Profil des Parents hat einen Turm: os/exec.(*Cmd).Run, os.(*Process).Wait, runtime.cgocall. problem.Burn taucht nie auf."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "optimise",
+              "correct": false,
+              "text": {
+                "en": "os.(*Process).Wait is 100% of the profile, so optimise Wait.",
+                "de": "os.(*Process).Wait macht 100 % des Profils aus, also Wait optimieren."
+              },
+              "why": {
+                "en": "Wait does nothing but wait. The fix, if any, is in the child's work or in not waiting synchronously.",
+                "de": "Wait tut nichts außer warten. Der Fix, falls es einen gibt, liegt in der Arbeit des Kindes oder darin, nicht synchron zu warten."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "matrix",
+      "title": {
+        "en": "Symptom to tool",
+        "de": "Symptom zu Werkzeug"
+      },
+      "prompt": {
+        "en": "Which pairs of symptom and first tool are right?",
+        "de": "Welche Paare aus Symptom und erstem Werkzeug stimmen?"
+      },
+      "groups": [
+        {
+          "id": "matrix",
+          "options": [
+            {
+              "id": "wait",
+              "correct": true,
+              "text": {
+                "en": "Latency is high and CPU is low, and many goroutines sit in chan receive: block profile or execution trace.",
+                "de": "Die Latenz ist hoch und die CPU niedrig, viele Goroutinen stehen in chan receive: Block-Profil oder Execution-Trace."
+              },
+              "why": {
+                "en": "The block profile aggregates the waits by stack; the trace shows them on a timeline. Experiment 1 read it from the block profile at 2,112 ms in chanrecv1.",
+                "de": "Das Block-Profil aggregiert die Wartezeiten nach Stack; der Trace zeigt sie auf einer Zeitleiste. Experiment 1 las sie im Block-Profil mit 2.112 ms in chanrecv1."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "lock",
+              "correct": true,
+              "text": {
+                "en": "Latency is high and CPU is low, and goroutines wait on a lock you own: mutex profile.",
+                "de": "Die Latenz ist hoch und die CPU niedrig, Goroutinen warten auf ein Lock, das dir gehört: Mutex-Profil."
+              },
+              "why": {
+                "en": "The diagnostics page describes it as the profile to use when you think the CPU is not fully used due to mutex contention. It is off by default as well.",
+                "de": "Die Diagnostics-Seite beschreibt es als das Profil, wenn du vermutest, dass die CPU wegen Mutex-Contention nicht ausgelastet ist. Auch dieses ist standardmäßig aus."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "goroutines",
+              "correct": true,
+              "text": {
+                "en": "The number of goroutines keeps growing: goroutine profile.",
+                "de": "Die Zahl der Goroutinen wächst ständig: Goroutine-Profil."
+              },
+              "why": {
+                "en": "It reports the stack traces of all current goroutines, grouped by stack, so a leak shows as one stack with a growing count.",
+                "de": "Es meldet die Stack-Traces aller aktuellen Goroutinen, nach Stack gruppiert, ein Leak zeigt sich also als ein Stack mit wachsender Anzahl."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "process",
+              "correct": true,
+              "text": {
+                "en": "The time is spent in another process or service: profile that process, or use distributed traces or OS counters for it.",
+                "de": "Die Zeit vergeht in einem anderen Prozess oder Dienst: Profile diesen Prozess oder nutze verteilte Traces oder OS-Zähler dafür."
+              },
+              "why": {
+                "en": "Experiment 2: 859 to 938 ms of CPU in the child and almost none in the parent.",
+                "de": "Experiment 2: 859 bis 938 ms CPU im Kind und fast keine im Parent."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "cpu",
+              "correct": false,
+              "text": {
+                "en": "A CPU profile with a longer duration shows time spent waiting on other services.",
+                "de": "Ein CPU-Profil mit längerer Dauer zeigt Zeit, die mit Warten auf andere Dienste vergeht."
+              },
+              "why": {
+                "en": "A longer window collects more samples of on-CPU work. Waiting is not on-CPU work, and where a platform samples blocked threads anyway (experiment 2 on Windows), the samples say 'in Wait', not why.",
+                "de": "Ein längeres Fenster sammelt mehr Samples von Arbeit auf der CPU. Warten ist keine Arbeit auf der CPU, und wo eine Plattform blockierte Threads trotzdem sampelt (Experiment 2 unter Windows), sagen die Samples 'in Wait', nicht warum."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "all",
+              "correct": false,
+              "text": {
+                "en": "In an incident, turn on all profiles and the trace at once on the same instance so nothing is missed.",
+                "de": "Im Vorfall alle Profile und den Trace gleichzeitig auf derselben Instanz einschalten, damit nichts fehlt."
+              },
+              "why": {
+                "en": "The Go diagnostics page warns that tools can interfere (blocking profiling affects scheduler traces) and recommends collecting a single profile at a time in production.",
+                "de": "Die Go-Diagnostics-Seite warnt, dass Tools sich gegenseitig beeinflussen können (Blocking-Profiling beeinflusst Scheduler-Traces), und empfiehlt, in Produktion jeweils nur ein Profil zu sammeln."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "trace",
+              "correct": false,
+              "text": {
+                "en": "Use the execution trace first to find hot functions.",
+                "de": "Den Execution-Trace zuerst nutzen, um heiße Funktionen zu finden."
+              },
+              "why": {
+                "en": "The diagnostics page says the tracer is not great for hot spots such as the cause of excessive CPU use; use profiling first for that.",
+                "de": "Die Diagnostics-Seite sagt, der Tracer sei nicht gut für Hot Spots wie die Ursache übermäßiger CPU-Nutzung; dafür nutzt du zuerst Profiling."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Slow but the CPU profile is empty or points at a wait: I first compare profile samples with the process's CPU time from the OS. Experiment 1: 0.10 s of samples next to waiting callers, and the block profile, once enabled, puts 2,112 ms (88.5%) on chanrecv1, the wait for the reply. Experiment 2: the work is in a child process, 859-938 ms of CPU there against 0-16 ms in the parent, while the parent's profile shows 0.89 s under os.(*Process).Wait on Windows. So a CPU profile does not see waits, does not see other processes, and on Windows it can show a blocked syscall as CPU. Block and mutex profiles are off by default, so I decide their rates before the incident. I pick the tool by symptom: block profile or trace for waiting, mutex profile for own locks, goroutine profile for growing counts, a profile of the other process or distributed traces for remote work, and I collect one at a time. I did not measure cgo here.",
+        "de": "Langsam, aber das CPU-Profil ist leer oder zeigt auf ein Warten: Ich vergleiche zuerst die Profil-Samples mit der CPU-Zeit des Prozesses vom OS. Experiment 1: 0,10 s Samples neben wartenden Aufrufern, und das Block-Profil legt, einmal aktiviert, 2.112 ms (88,5 %) auf chanrecv1, das Warten auf die Antwort. Experiment 2: Die Arbeit liegt in einem Kindprozess, dort 859-938 ms CPU gegenüber 0-16 ms im Parent, während das Profil des Parents unter Windows 0,89 s unter os.(*Process).Wait zeigt. Ein CPU-Profil sieht also Warten nicht, sieht andere Prozesse nicht, und unter Windows kann es einen blockierten Syscall als CPU zeigen. Block- und Mutex-Profil sind standardmäßig aus, ich lege ihre Raten also vor dem Vorfall fest. Ich wähle das Werkzeug nach Symptom: Block-Profil oder Trace für Warten, Mutex-Profil für eigene Locks, Goroutine-Profil für wachsende Zahlen, ein Profil des anderen Prozesses oder verteilte Traces für Remote-Arbeit, und ich sammle eines nach dem anderen. cgo habe ich hier nicht gemessen."
+      },
+      "chart": {
+        "title": {
+          "en": "What each signal says (seconds)",
+          "de": "Was jedes Signal sagt (Sekunden)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Exp. 1: CPU profile samples",
+              "de": "Exp. 1: CPU-Profil-Samples"
+            },
+            "value": 0.1,
+            "display": "0.10 s",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Exp. 1: block profile delay",
+              "de": "Exp. 1: Block-Profil-Delay"
+            },
+            "value": 2.112,
+            "display": "2.11 s",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Exp. 2: parent CPU profile samples",
+              "de": "Exp. 2: CPU-Profil-Samples des Parents"
+            },
+            "value": 0.89,
+            "display": "0.89 s",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Exp. 2: parent CPU per the OS (max of 3)",
+              "de": "Exp. 2: Parent-CPU laut OS (Max. aus 3)"
+            },
+            "value": 0.016,
+            "display": "0.016 s",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Exp. 2: child CPU per the OS (median)",
+              "de": "Exp. 2: Kind-CPU laut OS (Median)"
+            },
+            "value": 0.875,
+            "display": "0.88 s",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "experiments.json, flame-*.json, block-downstream-top.json. Windows, Go 1.27.4.",
+          "de": "experiments.json, flame-*.json, block-downstream-top.json. Windows, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

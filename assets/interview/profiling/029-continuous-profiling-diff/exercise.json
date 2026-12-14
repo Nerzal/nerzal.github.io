@@ -1,0 +1,565 @@
+{
+  "id": "continuous-profiling-diff",
+  "track": "profiling",
+  "order": 29,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Is the CPU regression after a deploy real, and which diff do you trust?",
+    "de": "Ist die CPU-Regression nach einem Deploy real, und welchem Diff vertraust du?"
+  },
+  "description": {
+    "en": "Go interview exercise: compare production-style CPU profiles before and after a deploy with pprof -diff_base, -normalize and per-request numbers, and decide with exact rank tests and an A/A check whether the regression is real.",
+    "de": "Go-Interviewübung: produktionsähnliche CPU-Profile vor und nach einem Deploy mit pprof -diff_base, -normalize und Pro-Request-Zahlen vergleichen und mit exakten Rangtests und einem A/A-Check entscheiden, ob die Regression real ist."
+  },
+  "intro": {
+    "en": "A deploy added one validation stage and traffic grew by 25% in the same window. You have eight CPU profiles from before and eight from after, collected at varying load. You compare them three ways and decide how much evidence is enough.",
+    "de": "Ein Deploy hat eine Validierungsstufe hinzugefügt, und im selben Zeitraum wuchs der Traffic um 25 %. Du hast acht CPU-Profile von vorher und acht von nachher, aufgenommen bei wechselnder Last. Du vergleichst sie auf drei Arten und entscheidest, wie viel Evidenz genug ist."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "views",
+      "title": {
+        "en": "Three ways to diff",
+        "de": "Drei Arten zu vergleichen"
+      },
+      "prompt": {
+        "en": "A deploy added one stage to a pipeline, and traffic rose by 25% at the same time. You compare merged profiles from before and after. Which statements are true?",
+        "de": "Ein Deploy hat einer Pipeline eine Stufe hinzugefügt, und gleichzeitig stieg der Traffic um 25 %. Du vergleichst zusammengeführte Profile von vorher und nachher. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "The same merged profiles, three ways to compare",
+            "de": "Dieselben zusammengeführten Profile, drei Arten zu vergleichen"
+          },
+          "columns": [
+            "stage",
+            "pprof -diff_base (raw)",
+            "pprof -diff_base -normalize",
+            "per request (µs, before to after)"
+          ],
+          "rows": [
+            [
+              "problem.Validate",
+              "+2.21 s (17.17%)",
+              "+1568.82 ms (12.19%)",
+              "0 to 10.71"
+            ],
+            [
+              "problem.Handle",
+              "+2.00 s (15.54%)",
+              "-532.81 ms (4.14%)",
+              "40.77 to 42.31"
+            ],
+            [
+              "problem.Encode",
+              "not in the top 12",
+              "-724.03 ms (5.63%)",
+              "22.23 to 20.11"
+            ],
+            [
+              "problem.Parse",
+              "not in the top 12",
+              "-243.71 ms (1.89%)",
+              "12.05 to 11.92"
+            ]
+          ],
+          "source": {
+            "en": "diff-raw.txt, diff-normalized.txt, diff-per-request.json. The after profiles cover 206,352 requests, the before profiles 165,084 (25% more traffic). The raw diff has 12.87 s of base samples.",
+            "de": "diff-raw.txt, diff-normalized.txt, diff-per-request.json. Die Profile nach dem Deploy decken 206.352 Requests ab, die davor 165.084 (25 % mehr Traffic). Der Raw-Diff hat 12,87 s Basis-Samples."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "views",
+          "options": [
+            {
+              "id": "raw",
+              "correct": true,
+              "text": {
+                "en": "The raw diff is confounded by load: it shows Handle at +2.00 s (+15.54%), but Handle's code did not change. The after profiles simply cover 25% more requests.",
+                "de": "Der Raw-Diff ist durch die Last verfälscht: Er zeigt Handle mit +2,00 s (+15,54 %), aber der Code von Handle hat sich nicht geändert. Die Profile nach dem Deploy decken schlicht 25 % mehr Requests ab."
+              },
+              "why": {
+                "en": "pprof's -diff_base subtracts sample values. When the two profiles cover different amounts of work, every function that runs per request looks like a regression.",
+                "de": "-diff_base von pprof subtrahiert Sample-Werte. Decken die beiden Profile unterschiedlich viel Arbeit ab, sieht jede Funktion, die pro Request läuft, wie eine Regression aus."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "normalize",
+              "correct": true,
+              "text": {
+                "en": "-normalize scales the profiles to the same total, so it shows shifts of share. It makes Handle look 4.14% better and Encode 5.63% better, although neither changed in code. The new stage takes share from all of them.",
+                "de": "-normalize skaliert die Profile auf dieselbe Summe, es zeigt also Verschiebungen im Anteil. Es lässt Handle 4,14 % besser und Encode 5,63 % besser aussehen, obwohl sich beide im Code nicht geändert haben. Die neue Stufe nimmt allen Anteil weg."
+              },
+              "why": {
+                "en": "Normalising removes the load difference and also removes the absolute regression: total CPU per request went up, and a normalised diff cannot say so.",
+                "de": "Normalisieren entfernt den Lastunterschied und zugleich die absolute Regression: Die CPU pro Request ist gestiegen, und ein normalisierter Diff kann das nicht sagen."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "perrequest",
+              "correct": true,
+              "text": {
+                "en": "Dividing each stage's CPU time by the requests behind the profile gives the comparison that survives load changes: Validate is new at 10.71 µs per request, Handle moves from 40.77 to 42.31, Encode from 22.23 to 20.11, Parse from 12.05 to 11.92.",
+                "de": "Die CPU-Zeit jeder Stufe durch die Requests hinter dem Profil zu teilen ergibt den Vergleich, der Laständerungen übersteht: Validate ist neu mit 10,71 µs pro Request, Handle geht von 40,77 auf 42,31, Encode von 22,23 auf 20,11, Parse von 12,05 auf 11,92."
+              },
+              "why": {
+                "en": "The three unchanged stages move by plus 1.54, minus 2.12 and minus 0.13 µs per request. Whether those moves are noise is a statistical question, answered in the next step.",
+                "de": "Die drei unveränderten Stufen bewegen sich um plus 1,54, minus 2,12 und minus 0,13 µs pro Request. Ob diese Bewegungen Rauschen sind, ist eine statistische Frage, die der nächste Schritt beantwortet."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "handle",
+              "correct": false,
+              "text": {
+                "en": "Handle got slower after the deploy: the raw diff shows +2.00 s.",
+                "de": "Handle wurde nach dem Deploy langsamer: Der Raw-Diff zeigt +2,00 s."
+              },
+              "why": {
+                "en": "Per request it is 40.77 versus 42.31 µs, and its 8-vs-8 test gives p = 0.798. The raw number mostly reflects 25% more requests.",
+                "de": "Pro Request sind es 40,77 gegenüber 42,31 µs, und der 8-gegen-8-Test ergibt p = 0,798. Die Rohzahl spiegelt überwiegend 25 % mehr Requests."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "improved",
+              "correct": false,
+              "text": {
+                "en": "The normalised diff proves that Encode and Handle got faster.",
+                "de": "Der normalisierte Diff beweist, dass Encode und Handle schneller wurden."
+              },
+              "why": {
+                "en": "Their share fell because a new stage took 12.19% of the total. Per request Handle did not get faster, and Encode's change of minus 2.12 µs has p = 0.105.",
+                "de": "Ihr Anteil sank, weil eine neue Stufe 12,19 % der Summe übernahm. Pro Request wurde Handle nicht schneller, und die Änderung von Encode um minus 2,12 µs hat p = 0,105."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "significance",
+      "title": {
+        "en": "Is the regression real?",
+        "de": "Ist die Regression real?"
+      },
+      "prompt": {
+        "en": "Each profile is 1.3 to 2.8 s of CPU samples, so each per-request number carries sampling noise. Which statements about the evidence are true?",
+        "de": "Jedes Profil enthält 1,3 bis 2,8 s CPU-Samples, jede Pro-Request-Zahl trägt also Sampling-Rauschen. Welche Aussagen zur Evidenz stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Eight profiles before and eight after the deploy",
+            "de": "Acht Profile vor und acht nach dem Deploy"
+          },
+          "columns": [
+            "profile pair",
+            "requests before",
+            "µs/request before",
+            "requests after",
+            "µs/request after"
+          ],
+          "rows": [
+            [
+              "1",
+              "22,919",
+              "77.2",
+              "28,648",
+              "85.5"
+            ],
+            [
+              "2",
+              "15,838",
+              "82.7",
+              "19,797",
+              "90.9"
+            ],
+            [
+              "3",
+              "23,757",
+              "78.3",
+              "29,696",
+              "90.9"
+            ],
+            [
+              "4",
+              "16,676",
+              "76.8",
+              "20,845",
+              "86.4"
+            ],
+            [
+              "5",
+              "24,595",
+              "78.9",
+              "30,743",
+              "89.8"
+            ],
+            [
+              "6",
+              "17,514",
+              "79.4",
+              "21,892",
+              "91.4"
+            ],
+            [
+              "7",
+              "25,433",
+              "75.1",
+              "31,791",
+              "81.5"
+            ],
+            [
+              "8",
+              "18,352",
+              "76.8",
+              "22,940",
+              "88.5"
+            ]
+          ],
+          "source": {
+            "en": "analysis.json: CPU samples of each profile divided by the requests it covered. Means: 78.15 µs before, 88.10 µs after. Windows, Go 1.27.4, a shared machine.",
+            "de": "analysis.json: CPU-Samples jedes Profils geteilt durch die abgedeckten Requests. Mittelwerte: 78,15 µs vorher, 88,10 µs nachher. Windows, Go 1.27.4, geteilte Maschine."
+          }
+        },
+        {
+          "title": {
+            "en": "Exact Mann-Whitney tests on per-profile µs/request",
+            "de": "Exakte Mann-Whitney-Tests auf µs/Request pro Profil"
+          },
+          "columns": [
+            "comparison",
+            "two-sided p"
+          ],
+          "rows": [
+            [
+              "total, 8 before vs 8 after",
+              "0.00031"
+            ],
+            [
+              "total, first 3 vs first 3 profiles",
+              "0.1 (the smallest value possible with 3 vs 3)"
+            ],
+            [
+              "total, before profiles 1-4 vs 5-8 (A/A)",
+              "0.88571"
+            ],
+            [
+              "Parse, 8 vs 8",
+              "0.87848"
+            ],
+            [
+              "Handle, 8 vs 8",
+              "0.79845"
+            ],
+            [
+              "Encode, 8 vs 8",
+              "0.10490"
+            ],
+            [
+              "smallest possible p, 4 vs 4",
+              "0.02857"
+            ]
+          ],
+          "source": {
+            "en": "analysis.json, computed by exact enumeration of rank splits in the generating test.",
+            "de": "analysis.json, durch exakte Aufzählung der Rangaufteilungen im generierenden Test berechnet."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "significance",
+          "options": [
+            {
+              "id": "n",
+              "correct": true,
+              "text": {
+                "en": "With 3 profiles on each side the smallest possible two-sided p of the rank-sum test is 0.1, so no result can reach the usual 0.05. With 4 per side it is 0.029. For continuous profiling, plan at least 4 profiles per side.",
+                "de": "Mit 3 Profilen pro Seite ist das kleinstmögliche zweiseitige p des Rangsummentests 0,1, kein Ergebnis kann also die üblichen 0,05 erreichen. Mit 4 pro Seite sind es 0,029. Plane für Continuous Profiling mindestens 4 Profile pro Seite ein."
+              },
+              "why": {
+                "en": "The table shows it directly: the first 3 against the first 3 profiles give 0.1 although every after profile is slower. It is a property of the test, not of the data.",
+                "de": "Die Tabelle zeigt es direkt: Die ersten 3 gegen die ersten 3 Profile ergeben 0,1, obwohl jedes Profil nach dem Deploy langsamer ist. Es ist eine Eigenschaft des Tests, nicht der Daten."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "real",
+              "correct": true,
+              "text": {
+                "en": "With 8 against 8 the total moves from a mean of 78.15 to 88.10 µs per request (+12.7%) with p = 0.00031, while the A/A comparison of the before profiles gives p = 0.886. The regression is real, and the measured +12.7% is near the true +14.3% of added work.",
+                "de": "Mit 8 gegen 8 steigt die Summe von einem Mittelwert von 78,15 auf 88,10 µs pro Request (+12,7 %) mit p = 0,00031, während der A/A-Vergleich der Profile vorher p = 0,886 ergibt. Die Regression ist real, und die gemessenen +12,7 % liegen nahe an den wahren +14,3 % zusätzlicher Arbeit."
+              },
+              "why": {
+                "en": "An A/A test splits profiles of the same build and checks that the method finds nothing. A method that reports differences between identical builds cannot be trusted with the real comparison.",
+                "de": "Ein A/A-Test teilt Profile desselben Builds und prüft, dass die Methode nichts findet. Eine Methode, die Unterschiede zwischen identischen Builds meldet, taugt nicht für den echten Vergleich."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "overlap",
+              "correct": true,
+              "text": {
+                "en": "Overlapping ranges do not mean no difference: the before profiles span 75.1 to 82.7 µs and the after profiles 81.5 to 91.4 µs, they overlap, and the rank test still gives p = 0.00031.",
+                "de": "Überlappende Bereiche heißen nicht, dass es keinen Unterschied gibt: Die Profile vorher reichen von 75,1 bis 82,7 µs, die danach von 81,5 bis 91,4 µs, sie überlappen, und der Rangtest ergibt trotzdem p = 0,00031."
+              },
+              "why": {
+                "en": "Look at all values, not at the min-max band. Seven of eight after values are above every before value.",
+                "de": "Betrachte alle Werte, nicht das Min-Max-Band. Sieben von acht Werten nach dem Deploy liegen über jedem Wert davor."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "encode",
+              "correct": true,
+              "text": {
+                "en": "Encode's merged change of minus 2.12 µs per request (minus 9.5%) is not evidence of an improvement: p = 0.105 over 8 against 8. A function with a smaller share has fewer samples and noisier per-request numbers.",
+                "de": "Die zusammengeführte Änderung von Encode um minus 2,12 µs pro Request (minus 9,5 %) ist kein Beleg für eine Verbesserung: p = 0,105 bei 8 gegen 8. Eine Funktion mit kleinerem Anteil hat weniger Samples und verrauschtere Pro-Request-Zahlen."
+              },
+              "why": {
+                "en": "Test every stage you want to talk about, or say only what the data supports: one stage added about 10.7 µs per request, the others show no change we could separate from noise.",
+                "de": "Teste jede Stufe, über die du sprechen willst, oder sage nur, was die Daten stützen: Eine Stufe fügte etwa 10,7 µs pro Request hinzu, die anderen zeigen keine Änderung, die wir vom Rauschen trennen konnten."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "pvalue",
+              "correct": false,
+              "text": {
+                "en": "p = 0.00031 means there is a 99.97% chance that the regression is exactly 12.7%.",
+                "de": "p = 0,00031 bedeutet, dass die Regression mit 99,97 % Wahrscheinlichkeit genau 12,7 % beträgt."
+              },
+              "why": {
+                "en": "A p-value is the probability of data this extreme if both builds were identical. It says nothing about the size of the effect; the size comes from the per-request means.",
+                "de": "Ein p-Wert ist die Wahrscheinlichkeit für so extreme Daten, wenn beide Builds identisch wären. Er sagt nichts über die Größe des Effekts; die Größe kommt aus den Pro-Request-Mittelwerten."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "single",
+              "correct": false,
+              "text": {
+                "en": "One profile pair is enough: run 2 shows 82.7 µs before and 90.9 µs after.",
+                "de": "Ein Profilpaar genügt: Lauf 2 zeigt 82,7 µs vorher und 90,9 µs nachher."
+              },
+              "why": {
+                "en": "A single pair has no estimate of noise. Before profile 2 (82.7) is slower than after profile 7 (81.5); the pairs 7 and 2 would give opposite verdicts.",
+                "de": "Ein einzelnes Paar hat keine Schätzung des Rauschens. Profil 2 vorher (82,7) ist langsamer als Profil 7 nachher (81,5); die Paare 7 und 2 würden gegensätzliche Urteile geben."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "decision",
+      "title": {
+        "en": "Decide",
+        "de": "Entscheiden"
+      },
+      "prompt": {
+        "en": "The regression is real. What is the next step?",
+        "de": "Die Regression ist real. Was ist der nächste Schritt?"
+      },
+      "choices": [
+        {
+          "id": "attribute",
+          "valid": true,
+          "title": {
+            "en": "Attribute it to problem.Validate, measure its value against its cost and decide with the owner",
+            "de": "Sie problem.Validate zuordnen, den Nutzen gegen die Kosten messen und mit dem Verantwortlichen entscheiden"
+          },
+          "body": {
+            "en": "About 10.9 µs of the 88.1 µs per request come from the new stage: 12.3% more CPU per request. Keep, make cheaper, sample, or move it off the request path.",
+            "de": "Etwa 10,9 µs der 88,1 µs pro Request kommen von der neuen Stufe: 12,3 % mehr CPU pro Request. Behalten, billiger machen, sampeln oder aus dem Request-Pfad nehmen."
+          },
+          "explanation": {
+            "en": "The per-request view puts the whole increase in one stage that the deploy added, and the other stages show nothing separable from noise. At 25% more traffic the CPU bill is 1.25 x 1.127 = 1.41 times the old one, so capacity planning has to use that number, not the raw per-request percentage.",
+            "de": "Die Pro-Request-Sicht legt den gesamten Anstieg auf eine Stufe, die der Deploy hinzugefügt hat, und die anderen Stufen zeigen nichts, das sich vom Rauschen trennen ließe. Bei 25 % mehr Traffic ist die CPU-Rechnung das 1,25 x 1,127 = 1,41-Fache der alten, die Kapazitätsplanung muss also diese Zahl nehmen, nicht den rohen Pro-Request-Prozentsatz."
+          }
+        },
+        {
+          "id": "encode",
+          "valid": false,
+          "title": {
+            "en": "Investigate Handle and Encode, where the normalised diff shows changes",
+            "de": "Handle und Encode untersuchen, wo der normalisierte Diff Änderungen zeigt"
+          },
+          "body": {
+            "en": "The normalised diff lists them right after Validate.",
+            "de": "Der normalisierte Diff listet sie direkt nach Validate."
+          },
+          "explanation": {
+            "en": "Their per-request changes (+1.54 and -2.12 µs) have p = 0.798 and p = 0.105 and the code did not change. The normalised numbers are share shifts caused by the new stage.",
+            "de": "Ihre Änderungen pro Request (+1,54 und -2,12 µs) haben p = 0,798 und p = 0,105, und der Code hat sich nicht geändert. Die normalisierten Zahlen sind Anteilsverschiebungen durch die neue Stufe."
+          }
+        },
+        {
+          "id": "noise",
+          "valid": false,
+          "title": {
+            "en": "Call it noise and collect more profiles",
+            "de": "Es Rauschen nennen und weitere Profile sammeln"
+          },
+          "body": {
+            "en": "The ranges overlap, so wait for more data.",
+            "de": "Die Bereiche überlappen, also auf mehr Daten warten."
+          },
+          "explanation": {
+            "en": "The data already answer the question: p = 0.00031 against an A/A of 0.886. More profiles refine the size of the effect, they would not change the verdict.",
+            "de": "Die Daten beantworten die Frage bereits: p = 0,00031 gegenüber einem A/A von 0,886. Mehr Profile verfeinern die Größe des Effekts, sie würden das Urteil nicht ändern."
+          }
+        },
+        {
+          "id": "rollback",
+          "valid": false,
+          "title": {
+            "en": "Roll back without further analysis",
+            "de": "Ohne weitere Analyse zurückrollen"
+          },
+          "body": {
+            "en": "A 12.7% regression always justifies a rollback.",
+            "de": "Eine Regression von 12,7 % rechtfertigt immer einen Rollback."
+          },
+          "explanation": {
+            "en": "That is a product decision, not a measurement result. The stage may be required (a validation, a security check). The data say what it costs; whether it is worth it is for its owner.",
+            "de": "Das ist eine Produktentscheidung, kein Messergebnis. Die Stufe kann notwendig sein (eine Validierung, eine Sicherheitsprüfung). Die Daten sagen, was sie kostet; ob es sich lohnt, entscheidet ihr Verantwortlicher."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "After a deploy, the raw pprof diff says almost everything got more expensive: Serve plus 5.16 s, Handle plus 2.00 s. But traffic rose by 25%, so I do not trust it. -normalize removes the load effect and the absolute change with it, and then shows Handle and Encode as improved because a new stage took 12.19% of the share. I compare per request instead: eight profiles on each side, CPU samples divided by requests. Total per request went from 78.15 to 88.10 µs (plus 12.7%, p = 0.00031 over 8 against 8), the A/A split of the before profiles gave p = 0.886, and three profiles per side could never get below p = 0.1. The increase sits in problem.Validate at 10.71 µs per request, and Handle, Encode and Parse show nothing separable from noise (p = 0.798, 0.105, 0.878). With 25% more traffic the CPU bill is about 1.41 times the old one. I report the cost and leave the keep-or-remove decision to the owner of the new stage.",
+        "de": "Nach einem Deploy sagt der rohe pprof-Diff, fast alles sei teurer geworden: Serve plus 5,16 s, Handle plus 2,00 s. Aber der Traffic stieg um 25 %, ich traue ihm also nicht. -normalize entfernt den Lasteffekt und mit ihm die absolute Änderung, und zeigt dann Handle und Encode als verbessert, weil eine neue Stufe 12,19 % des Anteils übernahm. Ich vergleiche stattdessen pro Request: acht Profile pro Seite, CPU-Samples geteilt durch Requests. Die Summe pro Request ging von 78,15 auf 88,10 µs (plus 12,7 %, p = 0,00031 bei 8 gegen 8), die A/A-Teilung der Profile vorher ergab p = 0,886, und drei Profile pro Seite könnten nie unter p = 0,1 kommen. Der Anstieg liegt in problem.Validate mit 10,71 µs pro Request, und Handle, Encode und Parse zeigen nichts, das sich vom Rauschen trennen ließe (p = 0,798, 0,105, 0,878). Bei 25 % mehr Traffic ist die CPU-Rechnung etwa das 1,41-Fache der alten. Ich berichte die Kosten und überlasse die Entscheidung über Behalten oder Entfernen dem Verantwortlichen der neuen Stufe."
+      },
+      "chart": {
+        "title": {
+          "en": "CPU per request by stage (µs, merged profiles)",
+          "de": "CPU pro Request nach Stufe (µs, zusammengeführte Profile)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Parse before",
+              "de": "Parse vorher"
+            },
+            "value": 12.054,
+            "display": "12.05",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Parse after",
+              "de": "Parse nachher"
+            },
+            "value": 11.921,
+            "display": "11.92",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Handle before",
+              "de": "Handle vorher"
+            },
+            "value": 40.767,
+            "display": "40.77",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Handle after",
+              "de": "Handle nachher"
+            },
+            "value": 42.306,
+            "display": "42.31",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Encode before",
+              "de": "Encode vorher"
+            },
+            "value": 22.231,
+            "display": "22.23",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Encode after",
+              "de": "Encode nachher"
+            },
+            "value": 20.111,
+            "display": "20.11",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Validate after (new)",
+              "de": "Validate nachher (neu)"
+            },
+            "value": 10.71,
+            "display": "10.71",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "diff-per-request.json: CPU time of the merged profiles divided by 165,084 (before) and 206,352 (after) requests.",
+          "de": "diff-per-request.json: CPU-Zeit der zusammengeführten Profile geteilt durch 165.084 (vorher) und 206.352 (nachher) Requests."
+        }
+      }
+    }
+  ]
+}

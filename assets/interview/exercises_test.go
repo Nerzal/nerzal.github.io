@@ -52,6 +52,7 @@ type choice struct {
 	Title       localized  `json:"title"`
 	File        string     `json:"file,omitempty"`
 	Body        *localized `json:"body,omitempty"`
+	Diagram     *diagram   `json:"diagram,omitempty"`
 	Explanation localized  `json:"explanation"`
 }
 
@@ -86,6 +87,38 @@ type dataTable struct {
 	Source  localized  `json:"source"`
 }
 
+type diagramNode struct {
+	ID    string     `json:"id"`
+	Label localized  `json:"label"`
+	Note  *localized `json:"note,omitempty"`
+	Kind  string     `json:"kind,omitempty"`
+}
+
+type diagramEdge struct {
+	From   string     `json:"from"`
+	To     string     `json:"to"`
+	Label  *localized `json:"label,omitempty"`
+	Dashed bool       `json:"dashed,omitempty"`
+}
+
+type diagram struct {
+	Title  localized     `json:"title"`
+	Layers [][]string    `json:"layers"`
+	Nodes  []diagramNode `json:"nodes"`
+	Edges  []diagramEdge `json:"edges"`
+}
+
+type nodeTarget struct {
+	ID    string    `json:"id"`
+	Nodes []string  `json:"nodes"`
+	Note  localized `json:"note"`
+}
+
+type nodeHint struct {
+	Nodes []string  `json:"nodes"`
+	Text  localized `json:"text"`
+}
+
 type step struct {
 	Type   string    `json:"type"`
 	ID     string    `json:"id"`
@@ -96,17 +129,23 @@ type step struct {
 	Findings            []finding `json:"findings,omitempty"`
 	RevealAfterAttempts int       `json:"revealAfterAttempts,omitempty"`
 	// multi-select
-	Tables []dataTable   `json:"tables,omitempty"`
-	Groups []optionGroup `json:"groups,omitempty"`
+	Tables  []dataTable   `json:"tables,omitempty"`
+	Diagram *diagram      `json:"diagram,omitempty"`
+	Groups  []optionGroup `json:"groups,omitempty"`
 	// single-choice
 	Choices []choice `json:"choices,omitempty"`
 	// choice-followup
 	ChoiceStep     string                   `json:"choiceStep,omitempty"`
 	GroupsByChoice map[string][]optionGroup `json:"groupsByChoice,omitempty"`
 	// pick-frames
-	Profile string      `json:"profile,omitempty"`
-	Levers  []lever     `json:"levers,omitempty"`
-	Hints   []frameHint `json:"hints,omitempty"`
+	Profile    string      `json:"profile,omitempty"`
+	PprofGraph string      `json:"pprofGraph,omitempty"`
+	PprofFile  string      `json:"pprofFile,omitempty"`
+	Levers     []lever     `json:"levers,omitempty"`
+	Hints      []frameHint `json:"hints,omitempty"`
+	// pick-nodes
+	Targets   []nodeTarget `json:"targets,omitempty"`
+	NodeHints []nodeHint   `json:"nodeHints,omitempty"`
 	// summary
 	ModelAnswer *localized `json:"modelAnswer,omitempty"`
 	Chart       *chart     `json:"chart,omitempty"`
@@ -116,6 +155,7 @@ type exercise struct {
 	ID          string    `json:"id"`
 	Track       string    `json:"track"`
 	Order       int       `json:"order"`
+	Level       string    `json:"level"`
 	GoVersion   string    `json:"goVersion"`
 	Title       localized `json:"title"`
 	Description localized `json:"description"`
@@ -128,6 +168,7 @@ type flameProfile struct {
 	TotalSeconds    float64 `json:"totalSeconds"`
 	DurationSeconds float64 `json:"durationSeconds"`
 	Command         string  `json:"command"`
+	Unit            string  `json:"unit,omitempty"`
 	Frames          []struct {
 		ID      string  `json:"id"`
 		Name    string  `json:"name"`
@@ -145,6 +186,7 @@ type flameProfile struct {
 }
 
 var (
+	levels     = map[string]bool{"beginner": true, "intermediate": true, "expert": true}
 	tracks     = map[string]bool{"code-analysis": true, "profiling": true, "api-design": true, "system-design": true}
 	folderName = regexp.MustCompile(`^(\d{3})-([a-z0-9]+(?:-[a-z0-9]+)*)$`)
 )
@@ -196,12 +238,16 @@ func checkExercise(path string) []string {
 	if !tracks[track] || content.Track != track {
 		report("track %q must equal the parent folder %q and be a known track", content.Track, track)
 	}
+	if !levels[content.Level] {
+		report("level %q must be beginner, intermediate or expert", content.Level)
+	}
 	if content.Order < 1 || !strings.HasPrefix(content.GoVersion, "1.") {
 		report("order must be >= 1 and goVersion like 1.27.4")
 	}
 	checkText(report, "title", content.Title)
 	checkText(report, "description", content.Description)
 	checkText(report, "intro", content.Intro)
+	checkContentPages(report, content, filepath.ToSlash(filepath.Join(track, filepath.Base(folder))))
 	if len(content.Godoc) > 0 {
 		checkDocs(report, folder, content.Godoc)
 	}
@@ -231,6 +277,9 @@ func checkStep(report func(string, ...any), folder string, current step, previou
 	prefix := current.ID
 	if current.Type != "summary" {
 		checkText(report, prefix+".prompt", current.Prompt)
+	}
+	if current.Diagram != nil {
+		checkDiagram(report, prefix+".diagram", *current.Diagram)
 	}
 	switch current.Type {
 	case "mark-lines":
@@ -271,6 +320,9 @@ func checkStep(report func(string, ...any), folder string, current step, previou
 			}
 			checkText(report, prefix+"."+item.ID+".title", item.Title)
 			checkText(report, prefix+"."+item.ID+".explanation", item.Explanation)
+			if item.Diagram != nil {
+				checkDiagram(report, prefix+"."+item.ID+".diagram", *item.Diagram)
+			}
 			switch {
 			case item.File != "" && item.Body != nil:
 				report("%s.%s: use either file or body", prefix, item.ID)
@@ -278,8 +330,9 @@ func checkStep(report func(string, ...any), folder string, current step, previou
 				fileLines(report, folder, item.File)
 			case item.Body != nil:
 				checkText(report, prefix+"."+item.ID+".body", *item.Body)
+			case item.Diagram != nil:
 			default:
-				report("%s.%s: needs file or body", prefix, item.ID)
+				report("%s.%s: needs file, body or diagram", prefix, item.ID)
 			}
 		}
 		if valid == 0 {
@@ -301,6 +354,8 @@ func checkStep(report func(string, ...any), folder string, current step, previou
 		}
 	case "pick-frames":
 		checkFrames(report, folder, prefix, current)
+	case "pick-nodes":
+		checkNodeTargets(report, prefix, current)
 	case "summary":
 		if current.ModelAnswer == nil {
 			report("%s: summary needs modelAnswer", prefix)
@@ -368,6 +423,14 @@ func checkFrames(report func(string, ...any), folder, prefix string, current ste
 	if len(current.Levers) == 0 || current.RevealAfterAttempts < 1 {
 		report("%s: needs levers and revealAfterAttempts >= 1", prefix)
 	}
+	for _, asset := range []string{current.PprofGraph, current.PprofFile} {
+		if asset == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(folder, asset)); err != nil {
+			report("%s: %v", prefix, err)
+		}
+	}
 	for _, item := range current.Levers {
 		checkText(report, prefix+"."+item.ID+".note", item.Note)
 		for _, id := range item.Frames {
@@ -411,4 +474,129 @@ func fileLines(report func(string, ...any), folder, file string) int {
 		return 0
 	}
 	return len(strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n"))
+}
+
+// The Hugo pages are generated by cmd/contentstubs; this catches a missing or stale page.
+func checkContentPages(report func(string, ...any), content exercise, folder string) {
+	for _, language := range []string{"en", "de"} {
+		page := filepath.Join("..", "..", "content", language, "interview", content.Track, content.ID+".md")
+		raw, err := os.ReadFile(page)
+		if err != nil {
+			report("missing %s page, run go run ./cmd/contentstubs: %v", language, err)
+			continue
+		}
+		for _, wanted := range []string{`exercise: "` + folder + `"`, `level: "` + content.Level + `"`} {
+			if !strings.Contains(string(raw), wanted) {
+				report("%s page %s is stale (%s), run go run ./cmd/contentstubs", language, page, wanted)
+			}
+		}
+	}
+}
+
+// Layout limits keep diagrams readable at 390px: at most 3 nodes per row, short labels, edges between neighbouring rows.
+const (
+	maxNodesPerLayer = 3
+	maxLabelLength   = 28
+	maxNoteLength    = 40
+)
+
+func checkDiagram(report func(string, ...any), prefix string, chart diagram) {
+	checkText(report, prefix+".title", chart.Title)
+	layerOf := map[string]int{}
+	for index, layer := range chart.Layers {
+		if len(layer) == 0 || len(layer) > maxNodesPerLayer {
+			report("%s: layer %d has %d nodes, want 1 to %d", prefix, index, len(layer), maxNodesPerLayer)
+		}
+		for _, id := range layer {
+			if _, seen := layerOf[id]; seen {
+				report("%s: node %q appears in more than one layer", prefix, id)
+			}
+			layerOf[id] = index
+		}
+	}
+	defined := map[string]bool{}
+	for _, node := range chart.Nodes {
+		if defined[node.ID] {
+			report("%s: duplicate node %q", prefix, node.ID)
+		}
+		defined[node.ID] = true
+		if _, placed := layerOf[node.ID]; !placed {
+			report("%s: node %q is in no layer", prefix, node.ID)
+		}
+		checkText(report, prefix+"."+node.ID+".label", node.Label)
+		checkLength(report, prefix+"."+node.ID+".label", node.Label, maxLabelLength)
+		if node.Note != nil {
+			checkText(report, prefix+"."+node.ID+".note", *node.Note)
+			checkLength(report, prefix+"."+node.ID+".note", *node.Note, maxNoteLength)
+		}
+		switch node.Kind {
+		case "", "client", "service", "store", "queue", "cache", "external":
+		default:
+			report("%s: node %q has unknown kind %q", prefix, node.ID, node.Kind)
+		}
+	}
+	for id := range layerOf {
+		if !defined[id] {
+			report("%s: layer lists undefined node %q", prefix, id)
+		}
+	}
+	for _, edge := range chart.Edges {
+		from, fromKnown := layerOf[edge.From]
+		to, toKnown := layerOf[edge.To]
+		if !fromKnown || !toKnown || !defined[edge.From] || !defined[edge.To] {
+			report("%s: edge %s->%s references an unknown node", prefix, edge.From, edge.To)
+			continue
+		}
+		if distance := from - to; distance > 1 || distance < -1 {
+			report("%s: edge %s->%s skips a layer; add a node in between or move a layer", prefix, edge.From, edge.To)
+		}
+		if edge.Label != nil {
+			field := prefix + ".edge " + edge.From + "->" + edge.To
+			checkText(report, field, *edge.Label)
+			checkLength(report, field, *edge.Label, maxLabelLength)
+		}
+	}
+}
+
+func checkLength(report func(string, ...any), field string, text localized, limit int) {
+	for _, value := range []string{text.En, text.De} {
+		if length := len([]rune(value)); length > limit {
+			report("%s: %q has %d characters, at most %d fit the diagram", field, value, length, limit)
+		}
+	}
+}
+
+func checkNodeTargets(report func(string, ...any), prefix string, current step) {
+	if current.Diagram == nil {
+		report("%s: pick-nodes needs a diagram", prefix)
+		return
+	}
+	known := map[string]bool{}
+	for _, node := range current.Diagram.Nodes {
+		known[node.ID] = true
+	}
+	if len(current.Targets) == 0 || current.RevealAfterAttempts < 1 {
+		report("%s: pick-nodes needs targets and revealAfterAttempts >= 1", prefix)
+	}
+	targeted := map[string]bool{}
+	for _, target := range current.Targets {
+		checkText(report, prefix+"."+target.ID+".note", target.Note)
+		for _, id := range target.Nodes {
+			if !known[id] {
+				report("%s.%s: unknown node %q", prefix, target.ID, id)
+			}
+			targeted[id] = true
+		}
+	}
+	if len(targeted) == len(known) {
+		report("%s: every node is a target, so the step cannot be failed", prefix)
+	}
+	for index, hint := range current.NodeHints {
+		checkText(report, fmt.Sprintf("%s.nodeHints[%d]", prefix, index), hint.Text)
+		for _, id := range hint.Nodes {
+			if !known[id] {
+				report("%s.nodeHints[%d]: unknown node %q", prefix, index, id)
+			}
+		}
+	}
 }

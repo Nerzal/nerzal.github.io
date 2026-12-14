@@ -1,0 +1,226 @@
+{
+  "totalSeconds": 2.29,
+  "durationSeconds": 2.006,
+  "command": "pprof.StartCPUProfile around 2 s of problem.TopCustomers(60,000 orders)",
+  "frames": [
+    {
+      "id": "problem-topcustomers",
+      "name": "problem.TopCustomers",
+      "parent": null,
+      "seconds": 1.92,
+      "own": true
+    },
+    {
+      "id": "sort-slice",
+      "name": "sort.Slice",
+      "parent": "problem-topcustomers",
+      "seconds": 0.79,
+      "own": true
+    },
+    {
+      "id": "sort-pdqsort-func",
+      "name": "sort.pdqsort_func",
+      "parent": "sort-slice",
+      "seconds": 0.79,
+      "own": true
+    },
+    {
+      "id": "sort-pdqsort-func-sort-pdqsort-func",
+      "name": "sort.pdqsort_func",
+      "parent": "sort-pdqsort-func",
+      "seconds": 0.53,
+      "own": true
+    },
+    {
+      "id": "sort-pdqsort-func-sort-pdqsort-func-sort-pdqsort-func",
+      "name": "sort.pdqsort_func",
+      "parent": "sort-pdqsort-func-sort-pdqsort-func",
+      "seconds": 0.39,
+      "own": true
+    },
+    {
+      "id": "sort-pdqsort-func-sort-pdqsort-func-sort-pdqsort-func-sort-pdqsort-func",
+      "name": "sort.pdqsort_func",
+      "parent": "sort-pdqsort-func-sort-pdqsort-func-sort-pdqsort-func",
+      "seconds": 0.22,
+      "own": true
+    },
+    {
+      "id": "sort-partition-func",
+      "name": "sort.partition_func",
+      "parent": "sort-pdqsort-func",
+      "seconds": 0.25,
+      "own": true
+    },
+    {
+      "id": "problem-topcustomers-func1",
+      "name": "problem.TopCustomers.func1",
+      "parent": "sort-partition-func",
+      "seconds": 0.24,
+      "own": true
+    },
+    {
+      "id": "runtime-mapaccess1-faststr",
+      "name": "runtime.mapaccess1_faststr",
+      "parent": "problem-topcustomers-func1",
+      "seconds": 0.24,
+      "own": false
+    },
+    {
+      "id": "runtime-mapaccess2-faststr",
+      "name": "runtime.mapaccess2_faststr",
+      "parent": "runtime-mapaccess1-faststr",
+      "seconds": 0.24,
+      "own": false
+    },
+    {
+      "id": "fmt-sprintf",
+      "name": "fmt.Sprintf",
+      "parent": "problem-topcustomers",
+      "seconds": 0.65,
+      "own": true
+    },
+    {
+      "id": "fmt-pp-doprintf",
+      "name": "fmt.(*pp).doPrintf",
+      "parent": "fmt-sprintf",
+      "seconds": 0.42,
+      "own": true
+    },
+    {
+      "id": "fmt-pp-printarg",
+      "name": "fmt.(*pp).printArg",
+      "parent": "fmt-pp-doprintf",
+      "seconds": 0.27,
+      "own": true
+    },
+    {
+      "id": "fmt-pp-fmtstring",
+      "name": "fmt.(*pp).fmtString",
+      "parent": "fmt-pp-printarg",
+      "seconds": 0.17,
+      "own": true
+    },
+    {
+      "id": "runtime-slicebytetostring",
+      "name": "runtime.slicebytetostring",
+      "parent": "fmt-sprintf",
+      "seconds": 0.15,
+      "own": false
+    },
+    {
+      "id": "runtime-mallocgc",
+      "name": "runtime.mallocgc",
+      "parent": "runtime-slicebytetostring",
+      "seconds": 0.14,
+      "own": false
+    },
+    {
+      "id": "runtime-mapassign-faststr",
+      "name": "runtime.mapassign_faststr",
+      "parent": "problem-topcustomers",
+      "seconds": 0.26,
+      "own": false
+    },
+    {
+      "id": "runtime-convtstring",
+      "name": "runtime.convTstring",
+      "parent": "problem-topcustomers",
+      "seconds": 0.18,
+      "own": false
+    },
+    {
+      "id": "runtime-convtstring-runtime-mallocgc",
+      "name": "runtime.mallocgc",
+      "parent": "runtime-convtstring",
+      "seconds": 0.17,
+      "own": false
+    },
+    {
+      "id": "runtime-mallocgcsmallscannoheadersc2",
+      "name": "runtime.mallocgcSmallScanNoHeaderSC2",
+      "parent": "runtime-convtstring-runtime-mallocgc",
+      "seconds": 0.16,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker",
+      "name": "runtime.gcBgMarkWorker",
+      "parent": null,
+      "seconds": 0.19,
+      "own": false
+    },
+    {
+      "id": "runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": "runtime-gcbgmarkworker",
+      "seconds": 0.18,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-func2",
+      "name": "runtime.gcBgMarkWorker.func2",
+      "parent": "runtime-systemstack",
+      "seconds": 0.18,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "internal/runtime/maps.memHashAES",
+      "flat": "0.31s",
+      "flatPercent": "13.5%",
+      "cum": "0.31s",
+      "cumPercent": "13.5%"
+    },
+    {
+      "name": "runtime.mapaccess2_faststr",
+      "flat": "0.22s",
+      "flatPercent": "9.6%",
+      "cum": "0.70s",
+      "cumPercent": "30.6%"
+    },
+    {
+      "name": "internal/runtime/maps.ctrlGroup.matchH2",
+      "flat": "0.18s",
+      "flatPercent": "7.9%",
+      "cum": "0.18s",
+      "cumPercent": "7.9%"
+    },
+    {
+      "name": "runtime.mallocgcSmallScanNoHeaderSC2",
+      "flat": "0.13s",
+      "flatPercent": "5.7%",
+      "cum": "0.16s",
+      "cumPercent": "7.0%"
+    },
+    {
+      "name": "fmt.(*pp).doPrintf",
+      "flat": "0.12s",
+      "flatPercent": "5.2%",
+      "cum": "0.42s",
+      "cumPercent": "18.3%"
+    },
+    {
+      "name": "runtime.tryDeferToSpanScan",
+      "flat": "0.12s",
+      "flatPercent": "5.2%",
+      "cum": "0.12s",
+      "cumPercent": "5.2%"
+    },
+    {
+      "name": "fmt.Sprintf",
+      "flat": "0.01s",
+      "flatPercent": "0.4%",
+      "cum": "0.65s",
+      "cumPercent": "28.4%"
+    },
+    {
+      "name": "sort.Slice",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.79s",
+      "cumPercent": "34.5%"
+    }
+  ]
+}

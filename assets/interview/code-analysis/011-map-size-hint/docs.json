@@ -1,0 +1,20 @@
+{
+  "Clone": {
+    "title": "maps.Clone",
+    "signature": "func Clone[M ~map[K]V, K comparable, V any](m M) M",
+    "text": "Clone returns a copy of m. This is a shallow clone: the new keys and values are set using ordinary assignment.",
+    "url": "https://pkg.go.dev/maps#Clone"
+  },
+  "len": {
+    "title": "len (builtin)",
+    "signature": "func len(v Type) int",
+    "text": "The len built-in function returns the length of v, according to its type:\n\n  - Array: the number of elements in v.\n  - Pointer to array: the number of elements in *v (even if v is nil).\n  - Slice, or map: the number of elements in v; if v is nil, len(v) is zero.\n  - String: the number of bytes in v.\n  - Channel: the number of elements queued (unread) in the channel buffer;\n    if v is nil, len(v) is zero.",
+    "url": "https://pkg.go.dev/builtin#len"
+  },
+  "make": {
+    "title": "make (builtin)",
+    "signature": "func make(t Type, size ...IntegerType) Type",
+    "text": "The make built-in function allocates and initializes an object of type slice, map, or chan (only). Like new, the first argument is a type, not a value. Unlike new, make's return type is the same as the type of its argument, not a pointer to it. The specification of the result depends on the type:",
+    "url": "https://pkg.go.dev/builtin#make"
+  }
+}

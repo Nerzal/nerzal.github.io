@@ -1,0 +1,425 @@
+{
+  "id": "goroutine-leak",
+  "track": "profiling",
+  "order": 3,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "The goroutine count never falls: which profile finds the leaking stack?",
+    "de": "Die Goroutinen-Zahl fällt nie: Welches Profil findet den leakenden Stack?"
+  },
+  "description": {
+    "en": "Go interview exercise: find goroutines blocked on a channel send after a timeout with the goroutine profile (debug=1 and debug=2) and fix the leak with a buffered channel or a context.",
+    "de": "Go-Interviewübung: Goroutinen, die nach einem Timeout auf einem Channel-Send hängen, mit dem Goroutine-Profil (debug=1 und debug=2) finden und das Leak mit gepuffertem Channel oder Context beheben."
+  },
+  "intro": {
+    "en": "A lookup function starts a goroutine for the slow backend call and waits for the answer or a timeout. In production the goroutine count climbs after every incident and stays high. You have a goroutine profile from a test that reproduces it with 20 timed-out calls.",
+    "de": "Eine Lookup-Funktion startet für den langsamen Backend-Aufruf eine Goroutine und wartet auf die Antwort oder einen Timeout. In Produktion steigt die Goroutinen-Zahl nach jedem Vorfall und bleibt hoch. Du hast ein Goroutine-Profil aus einem Test, der das mit 20 abgelaufenen Aufrufen nachstellt."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "tool",
+      "title": {
+        "en": "Choose the tool",
+        "de": "Das Werkzeug wählen"
+      },
+      "prompt": {
+        "en": "A service's goroutine count (go_goroutines, runtime.NumGoroutine) rises after every burst of timeouts and never falls again. Memory is fine and CPU is low. Which statements about finding the cause are true?",
+        "de": "Die Goroutinen-Zahl eines Dienstes (go_goroutines, runtime.NumGoroutine) steigt nach jeder Welle von Timeouts und fällt nie wieder. Speicher ist unauffällig und die CPU niedrig. Welche Aussagen zur Ursachensuche stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Goroutine profile of the test process",
+            "de": "Goroutine-Profil des Testprozesses"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "runtime.gopark",
+              "21",
+              "95.5%",
+              "21",
+              "95.5%"
+            ],
+            [
+              "problem.Fetch.func1",
+              "0",
+              "0.0%",
+              "20",
+              "90.9%"
+            ],
+            [
+              "runtime.goroutineProfileWithLabels",
+              "1",
+              "4.5%",
+              "1",
+              "4.5%"
+            ]
+          ],
+          "source": {
+            "en": "go tool pprof -top on goroutine.pprof, Go 1.27.4. The values are goroutines, not seconds. 22 goroutines in total, 2 of them belong to the test itself.",
+            "de": "go tool pprof -top auf goroutine.pprof, Go 1.27.4. Die Werte sind Goroutinen, keine Sekunden. Insgesamt 22 Goroutinen, 2 davon gehören zum Test selbst."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "tool",
+          "options": [
+            {
+              "id": "goroutine-profile",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The goroutine profile shows where every goroutine is parked right now. Fetch it from /debug/pprof/goroutine or with pprof.Lookup(\"goroutine\").",
+                "de": "Das Goroutine-Profil zeigt, wo jede Goroutine gerade geparkt ist. Hol es von /debug/pprof/goroutine oder mit pprof.Lookup(\"goroutine\")."
+              },
+              "why": {
+                "en": "It is a snapshot of all stacks, not a sample over time. Here the profile has 20 goroutines below problem.Fetch.func1 (90.9%).",
+                "de": "Es ist ein Schnappschuss aller Stacks, keine Stichprobe über die Zeit. Hier hängen 20 Goroutinen unter problem.Fetch.func1 (90.9%)."
+              }
+            },
+            {
+              "id": "debug1",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "?debug=1 groups identical stacks and prefixes each with a count. ?debug=2 prints every goroutine with its state, such as chan send, and how long it waits.",
+                "de": "?debug=1 fasst gleiche Stacks zusammen und stellt jedem eine Anzahl voran. ?debug=2 druckt jede Goroutine mit Zustand, etwa chan send, und Wartezeit."
+              },
+              "why": {
+                "en": "debug=1 answers which stack is the big group. debug=2 answers in which state and for how long, and is the one to read when a few goroutines are stuck for different reasons.",
+                "de": "debug=1 beantwortet, welcher Stack die große Gruppe ist. debug=2 beantwortet Zustand und Dauer und ist die Wahl, wenn wenige Goroutinen aus verschiedenen Gründen hängen."
+              }
+            },
+            {
+              "id": "cpu",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "A CPU profile finds the leaked goroutines because they are the ones that waste time.",
+                "de": "Ein CPU-Profil findet die geleakten Goroutinen, weil sie Zeit verschwenden."
+              },
+              "why": {
+                "en": "A goroutine blocked on a channel uses no CPU, so it never shows up in a CPU profile. The CPU stays low even with thousands of them.",
+                "de": "Eine auf einem Channel blockierte Goroutine verbraucht keine CPU und taucht deshalb nie in einem CPU-Profil auf. Die CPU bleibt auch bei Tausenden niedrig."
+              }
+            },
+            {
+              "id": "heap",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "The heap profile lists the leaked goroutines.",
+                "de": "Das Heap-Profil listet die geleakten Goroutinen."
+              },
+              "why": {
+                "en": "It lists allocation sites, not parked goroutines. Goroutine stacks are not part of it. Each leaked goroutine also pins what its stack references, but you only see that after you know which stack leaks.",
+                "de": "Es listet Allokationsstellen, keine geparkten Goroutinen. Goroutine-Stacks sind nicht Teil davon. Jede geleakte Goroutine hält zwar, was ihr Stack referenziert, aber das siehst du erst, wenn du den leakenden Stack kennst."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "read-debug1",
+      "title": {
+        "en": "Read the debug=1 text",
+        "de": "Den debug=1-Text lesen"
+      },
+      "prompt": {
+        "en": "This is the goroutine profile as text (?debug=1). Mark the line that tells you how many goroutines are stuck in the same place, and the line that tells you where in your code.",
+        "de": "Das ist das Goroutine-Profil als Text (?debug=1). Markiere die Zeile, die dir sagt, wie viele Goroutinen am selben Ort hängen, und die Zeile, die dir sagt, wo in deinem Code."
+      },
+      "file": "goroutines-debug1.txt",
+      "findings": [
+        {
+          "id": "count",
+          "line": 2,
+          "acceptedLines": [
+            2
+          ],
+          "note": {
+            "en": "The number in front of the @ is how many goroutines share this exact stack: 20, one for each timed-out call.",
+            "de": "Die Zahl vor dem @ gibt an, wie viele Goroutinen genau diesen Stack teilen: 20, eine pro abgelaufenem Aufruf."
+          }
+        },
+        {
+          "id": "where",
+          "line": 3,
+          "acceptedLines": [
+            3
+          ],
+          "note": {
+            "en": "problem.Fetch.func1 at problem.go:15 is the anonymous goroutine started in Fetch, parked on the line that sends the result. The other stacks belong to the test runner.",
+            "de": "problem.Fetch.func1 in problem.go:15 ist die in Fetch gestartete anonyme Goroutine, geparkt in der Zeile, die das Ergebnis sendet. Die anderen Stacks gehören zum Test-Runner."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "why",
+      "title": {
+        "en": "Why are they stuck?",
+        "de": "Warum hängen sie?"
+      },
+      "prompt": {
+        "en": "In debug=2 the same goroutines show the state [chan send]. Which statements explain the leak?",
+        "de": "In debug=2 zeigen dieselben Goroutinen den Zustand [chan send]. Welche Aussagen erklären das Leak?"
+      },
+      "groups": [
+        {
+          "id": "why",
+          "options": [
+            {
+              "id": "no-receiver",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Fetch already returned through the timeout case. Nobody will ever receive from results again.",
+                "de": "Fetch ist längst über den Timeout-Fall zurückgekehrt. Niemand empfängt je wieder von results."
+              },
+              "why": {
+                "en": "An unbuffered send blocks until a receiver is ready. The only receiver was the select, and it has left.",
+                "de": "Ein ungepuffertes Senden blockiert, bis ein Empfänger bereit ist. Der einzige Empfänger war das select, und das ist weg."
+              }
+            },
+            {
+              "id": "slow",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The goroutine outlives its caller: slowLookup is not cancelled when the timeout fires, it just finishes later and then blocks.",
+                "de": "Die Goroutine überlebt ihren Aufrufer: slowLookup wird beim Timeout nicht abgebrochen, es endet nur später und blockiert dann."
+              },
+              "why": {
+                "en": "time.After only makes the select return. It does not stop the goroutine. Every started goroutine needs a guaranteed way to end.",
+                "de": "time.After lässt nur das select zurückkehren. Die Goroutine hält es nicht an. Jede gestartete Goroutine braucht einen garantierten Weg, zu enden."
+              }
+            },
+            {
+              "id": "timer",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "The leak comes from time.After: its timers keep the goroutines alive.",
+                "de": "Das Leak kommt von time.After: Dessen Timer halten die Goroutinen am Leben."
+              },
+              "why": {
+                "en": "A timer is not a goroutine. The parked stacks are Fetch.func1, and in debug=2 they say chan send, not a timer wait.",
+                "de": "Ein Timer ist keine Goroutine. Die geparkten Stacks sind Fetch.func1, und in debug=2 steht chan send, kein Timer-Warten."
+              }
+            },
+            {
+              "id": "gc",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "The garbage collector will eventually collect them because nothing references the channel.",
+                "de": "Der Garbage Collector sammelt sie irgendwann ein, weil nichts den Channel referenziert."
+              },
+              "why": {
+                "en": "The GC does not collect goroutines. A blocked goroutine is a root and keeps its stack and the channel alive.",
+                "de": "Der GC sammelt keine Goroutinen ein. Eine blockierte Goroutine ist eine Wurzel und hält ihren Stack und den Channel am Leben."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "code",
+      "title": {
+        "en": "Find the lines",
+        "de": "Die Zeilen finden"
+      },
+      "prompt": {
+        "en": "Mark the line that makes the send block forever, and the line that creates the situation.",
+        "de": "Markiere die Zeile, die das Senden ewig blockieren lässt, und die Zeile, die die Situation erzeugt."
+      },
+      "file": "problem/problem.go",
+      "findings": [
+        {
+          "id": "send",
+          "line": 15,
+          "acceptedLines": [
+            15
+          ],
+          "note": {
+            "en": "The send has no guarantee that somebody receives. After the timeout nobody does.",
+            "de": "Das Senden hat keine Garantie, dass jemand empfängt. Nach dem Timeout tut es niemand."
+          }
+        },
+        {
+          "id": "unbuffered",
+          "line": 13,
+          "acceptedLines": [
+            13
+          ],
+          "note": {
+            "en": "An unbuffered channel has no room for a value without a receiver. A buffer of 1 lets the one send complete.",
+            "de": "Ein ungepufferter Channel hat ohne Empfänger keinen Platz für einen Wert. Ein Puffer von 1 lässt das eine Senden durchlaufen."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the fix",
+        "de": "Den Fix wählen"
+      },
+      "prompt": {
+        "en": "How do you stop the leak?",
+        "de": "Wie stoppst du das Leak?"
+      },
+      "choices": [
+        {
+          "id": "buffered",
+          "valid": true,
+          "title": {
+            "en": "Buffered channel with capacity 1",
+            "de": "Gepufferter Channel mit Kapazität 1"
+          },
+          "body": {
+            "en": "results := make(chan string, 1): the goroutine can always deposit its one result and exit.",
+            "de": "results := make(chan string, 1): Die Goroutine kann ihr einziges Ergebnis immer ablegen und enden."
+          },
+          "explanation": {
+            "en": "This is FetchBuffered in fixed.go. After 20 timed-out calls it leaves 0 goroutines behind instead of 20. The late value is dropped with the channel. It is the smallest fix when exactly one send happens.",
+            "de": "Das ist FetchBuffered in fixed.go. Nach 20 abgelaufenen Aufrufen bleiben 0 Goroutinen übrig statt 20. Der späte Wert wird mit dem Channel verworfen. Es ist der kleinste Fix, wenn genau ein Senden passiert."
+          }
+        },
+        {
+          "id": "context",
+          "valid": true,
+          "title": {
+            "en": "Pass a context and select on it",
+            "de": "Einen Context übergeben und darauf selecten"
+          },
+          "body": {
+            "en": "The goroutine does select { case results <- value: case <-ctx.Done(): }, and the caller cancels the context when it returns.",
+            "de": "Die Goroutine macht select { case results <- value: case <-ctx.Done(): }, und der Aufrufer bricht den Context ab, wenn er zurückkehrt."
+          },
+          "explanation": {
+            "en": "This also works and is the better choice when the work itself can be cancelled, because the backend call stops too and does not run to the end for nobody. It costs more code than the buffer.",
+            "de": "Das funktioniert ebenfalls und ist besser, wenn die Arbeit selbst abbrechbar ist, weil auch der Backend-Aufruf stoppt und nicht umsonst zu Ende läuft. Es braucht mehr Code als der Puffer."
+          }
+        },
+        {
+          "id": "close",
+          "valid": false,
+          "title": {
+            "en": "close(results) in the timeout case",
+            "de": "close(results) im Timeout-Fall"
+          },
+          "body": {
+            "en": "Close the channel when the timeout fires so the goroutine wakes up.",
+            "de": "Den Channel beim Timeout schließen, damit die Goroutine aufwacht."
+          },
+          "explanation": {
+            "en": "A send on a closed channel panics. The late goroutine would crash the process instead of leaking.",
+            "de": "Ein Senden auf einen geschlossenen Channel löst eine Panic aus. Die späte Goroutine würde den Prozess abstürzen lassen statt zu leaken."
+          }
+        },
+        {
+          "id": "longer",
+          "valid": false,
+          "title": {
+            "en": "Increase the timeout",
+            "de": "Den Timeout erhöhen"
+          },
+          "body": {
+            "en": "Give the backend more time so fewer calls time out.",
+            "de": "Dem Backend mehr Zeit geben, damit weniger Aufrufe ablaufen."
+          },
+          "explanation": {
+            "en": "That reduces the rate, not the bug. Every timeout still leaks one goroutine, and a slow backend produces many.",
+            "de": "Das senkt die Rate, nicht den Fehler. Jeder Timeout leakt weiter eine Goroutine, und ein langsames Backend erzeugt viele."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "A rising goroutine count with low CPU and stable memory is a goroutine leak. CPU and heap profiles do not show it, because blocked goroutines use neither. I take the goroutine profile from /debug/pprof/goroutine on the internal port: debug=1 groups identical stacks with a count, here 20 goroutines in problem.Fetch.func1, and debug=2 shows their state, chan send. The cause is an unbuffered channel whose only receiver left through the timeout branch. A buffered channel of capacity 1 fixes it, a context fixes it when the work can also be cancelled. I back the fix with a test that counts goroutines before and after: 20 left behind before the fix, 0 after.",
+        "de": "Eine steigende Goroutinen-Zahl bei niedriger CPU und stabilem Speicher ist ein Goroutine-Leak. CPU- und Heap-Profil zeigen es nicht, weil blockierte Goroutinen keins von beiden verbrauchen. Ich hole das Goroutine-Profil von /debug/pprof/goroutine auf dem internen Port: debug=1 fasst gleiche Stacks mit Anzahl zusammen, hier 20 Goroutinen in problem.Fetch.func1, und debug=2 zeigt ihren Zustand, chan send. Die Ursache ist ein ungepufferter Channel, dessen einziger Empfänger über den Timeout-Zweig ausgestiegen ist. Ein gepufferter Channel mit Kapazität 1 behebt es, ein Context behebt es, wenn auch die Arbeit abbrechbar ist. Den Fix sichere ich mit einem Test, der Goroutinen vorher und nachher zählt: 20 blieben vor dem Fix übrig, 0 danach."
+      },
+      "chart": {
+        "title": {
+          "en": "Goroutines left behind after 20 timed-out calls",
+          "de": "Übrig gebliebene Goroutinen nach 20 abgelaufenen Aufrufen"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Unbuffered channel (Fetch)",
+              "de": "Ungepufferter Channel (Fetch)"
+            },
+            "value": 20,
+            "display": "20",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Buffered channel, capacity 1 (FetchBuffered)",
+              "de": "Gepufferter Channel, Kapazität 1 (FetchBuffered)"
+            },
+            "value": 0,
+            "display": "0",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "Go 1.27.4. go generate in profiling/003-goroutine-leak: runtime.NumGoroutine before and 200 ms after the calls (counts.json).",
+          "de": "Go 1.27.4. go generate in profiling/003-goroutine-leak: runtime.NumGoroutine vor und 200 ms nach den Aufrufen (counts.json)."
+        }
+      }
+    }
+  ]
+}

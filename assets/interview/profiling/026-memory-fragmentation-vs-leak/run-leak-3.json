@@ -1,0 +1,48 @@
+{
+  "burstMiB": 600,
+  "goos": "windows",
+  "scenario": "leak",
+  "snapshots": [
+    {
+      "phase": "steady",
+      "heapObjectsMiB": 100.53,
+      "heapFreeMiB": 0.07,
+      "heapReleasedMiB": 6.57,
+      "heapUnusedMiB": 0.49,
+      "runtimeTotalMiB": 113.52,
+      "heapGoalMiB": 201.41,
+      "residentMiB": 108.92
+    },
+    {
+      "phase": "peak",
+      "heapObjectsMiB": 700.56,
+      "heapFreeMiB": 0.13,
+      "heapReleasedMiB": 6.5,
+      "heapUnusedMiB": 0.48,
+      "runtimeTotalMiB": 714.54,
+      "heapGoalMiB": 813.47,
+      "residentMiB": 709.86
+    },
+    {
+      "phase": "after-gc",
+      "heapObjectsMiB": 700.56,
+      "heapFreeMiB": 0.19,
+      "heapReleasedMiB": 6.43,
+      "heapUnusedMiB": 0.49,
+      "runtimeTotalMiB": 714.54,
+      "heapGoalMiB": 1401.47,
+      "residentMiB": 709.94
+    },
+    {
+      "phase": "after-free-os-memory",
+      "heapObjectsMiB": 700.58,
+      "heapFreeMiB": 0,
+      "heapReleasedMiB": 6.57,
+      "heapUnusedMiB": 0.53,
+      "runtimeTotalMiB": 715.04,
+      "heapGoalMiB": 1401.52,
+      "residentMiB": 710.82
+    }
+  ],
+  "steadyMiB": 100
+}

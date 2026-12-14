@@ -1,0 +1,564 @@
+{
+  "id": "mutable-globals",
+  "track": "api-design",
+  "order": 15,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What happens when a caller changes your package variable?",
+    "de": "Was passiert, wenn ein Aufrufer deine Package-Variable ändert?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace exported package-level variables that callers mutate with per-client options, and prove the leak with a deterministic test instead of a flaky race.",
+    "de": "Go-Interviewübung: exportierte Package-Variablen, die Aufrufer verändern, durch Optionen pro Client ersetzen und das Leck mit einem deterministischen Test statt einem flackernden Race belegen."
+  },
+  "intro": {
+    "en": "A client library exports a default timeout and a default client as variables. Several teams in one process, and several tests in one test binary, now share them.",
+    "de": "Eine Client-Library exportiert ein Default-Timeout und einen Default-Client als Variablen. Mehrere Teams in einem Prozess und mehrere Tests in einem Test-Binary teilen sie sich jetzt."
+  },
+  "godoc": [
+    "sync.RWMutex.RLock",
+    "time.Duration.String"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that exposes state which callers can change for the whole process. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Zustand offenlegt, den Aufrufer für den ganzen Prozess ändern können. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/db.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "timeout",
+          "line": 9,
+          "acceptedLines": [
+            9
+          ],
+          "note": {
+            "en": "Finding 1: DefaultTimeout is an exported variable. Any importer can assign it, and the new value applies to every other importer.",
+            "de": "Fund 1: DefaultTimeout ist eine exportierte Variable. Jeder Importeur kann sie zuweisen, und der neue Wert gilt für alle anderen Importeure."
+          }
+        },
+        {
+          "id": "client",
+          "line": 11,
+          "acceptedLines": [
+            11
+          ],
+          "note": {
+            "en": "Finding 2: Default is a shared exported client that is built once at package initialisation. Callers can replace it and the package-level Query uses whatever is there.",
+            "de": "Fund 2: Default ist ein geteilter, exportierter Client, der einmal bei der Package-Initialisierung gebaut wird. Aufrufer können ihn ersetzen, und das Package-Level-Query nutzt, was gerade dort steht."
+          }
+        },
+        {
+          "id": "read",
+          "line": 15,
+          "acceptedLines": [
+            15
+          ],
+          "note": {
+            "en": "Finding 3: NewClient reads the global at call time, so the same call returns different clients depending on what ran before.",
+            "de": "Fund 3: NewClient liest die globale Variable zum Aufrufzeitpunkt, derselbe Aufruf liefert also je nach Vorgeschichte verschiedene Clients."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "timeout",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 9
+          },
+          "options": [
+            {
+              "id": "leak",
+              "correct": true,
+              "text": {
+                "en": "A test that sets DefaultTimeout = time.Second changes every client created afterwards, in every test of the binary.",
+                "de": "Ein Test, der DefaultTimeout = time.Second setzt, ändert jeden danach erzeugten Client, in jedem Test des Binaries."
+              },
+              "why": {
+                "en": "TestProblemSettingLeaksIntoEveryOtherUser runs the two \"tests\" in sequence and shows the leaked value.",
+                "de": "TestProblemSettingLeaksIntoEveryOtherUser lässt die beiden \"Tests\" nacheinander laufen und zeigt den durchgesickerten Wert."
+              }
+            },
+            {
+              "id": "race",
+              "correct": true,
+              "text": {
+                "en": "Assigning it while another goroutine creates a client is a data race.",
+                "de": "Es zuzuweisen, während eine andere Goroutine einen Client erzeugt, ist ein Data Race."
+              },
+              "why": {
+                "en": "The Go memory model gives unsynchronised reads and writes of the same variable no defined order. The race detector reports it, but a plain test run may pass by luck.",
+                "de": "Das Go-Speichermodell definiert für unsynchronisierte Lese- und Schreibzugriffe auf dieselbe Variable keine Reihenfolge. Der Race Detector meldet es, ein normaler Testlauf kann aber zufällig bestehen."
+              }
+            },
+            {
+              "id": "fine",
+              "correct": false,
+              "text": {
+                "en": "A variable is harmless because only one team will ever change it.",
+                "de": "Eine Variable ist harmlos, weil nur ein Team sie je ändert."
+              },
+              "why": {
+                "en": "Library code is imported by many programs, and test binaries link many packages. Nothing stops a second writer.",
+                "de": "Library-Code wird von vielen Programmen importiert, und Test-Binaries linken viele Packages. Nichts hält einen zweiten Schreiber auf."
+              }
+            }
+          ]
+        },
+        {
+          "id": "client",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 11
+          },
+          "options": [
+            {
+              "id": "init",
+              "correct": true,
+              "text": {
+                "en": "Default copies DefaultTimeout during package init, so later changes to DefaultTimeout reach NewClient but not Query.",
+                "de": "Default kopiert DefaultTimeout bei der Package-Initialisierung, spätere Änderungen erreichen NewClient, aber nicht Query."
+              },
+              "why": {
+                "en": "The test shows Query still reports 5s while a new client has 1s. Two readers of one setting disagree.",
+                "de": "Der Test zeigt, dass Query weiter 5s meldet, während ein neuer Client 1s hat. Zwei Leser einer Einstellung sind sich uneins."
+              }
+            },
+            {
+              "id": "replace",
+              "correct": true,
+              "text": {
+                "en": "Anyone can write db.Default = otherClient and redirect every package-level call of every importer.",
+                "de": "Jeder kann db.Default = otherClient schreiben und damit jeden Package-Level-Aufruf jedes Importeurs umleiten."
+              },
+              "why": {
+                "en": "http.DefaultClient and http.DefaultServeMux have the same property, which is why large programs avoid them.",
+                "de": "http.DefaultClient und http.DefaultServeMux haben dieselbe Eigenschaft, weshalb große Programme sie meiden."
+              }
+            },
+            {
+              "id": "convenient",
+              "correct": false,
+              "text": {
+                "en": "An exported default client is convenient and costs nothing.",
+                "de": "Ein exportierter Default-Client ist bequem und kostet nichts."
+              },
+              "why": {
+                "en": "The cost is shared mutable state. A package-level convenience function can use an unexported default instead.",
+                "de": "Die Kosten sind geteilter veränderbarer Zustand. Eine Package-Level-Komfortfunktion kann stattdessen einen unexportierten Default nutzen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "read",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 15
+          },
+          "options": [
+            {
+              "id": "order",
+              "correct": true,
+              "text": {
+                "en": "Behaviour now depends on call order, which makes tests order-dependent.",
+                "de": "Das Verhalten hängt jetzt von der Aufrufreihenfolge ab, Tests werden reihenfolgeabhängig."
+              },
+              "why": {
+                "en": "go test -shuffle=on or t.Parallel() exposes it. The test in this exercise avoids both on purpose, so it is deterministic.",
+                "de": "go test -shuffle=on oder t.Parallel() deckt es auf. Der Test in dieser Übung vermeidet beides absichtlich und ist deshalb deterministisch."
+              }
+            },
+            {
+              "id": "param",
+              "correct": true,
+              "text": {
+                "en": "The setting belongs in the constructor's inputs, not in ambient state.",
+                "de": "Die Einstellung gehört in die Eingaben des Konstruktors, nicht in Umgebungszustand."
+              },
+              "why": {
+                "en": "A client then carries its own configuration, and two clients can differ.",
+                "de": "Ein Client trägt dann seine eigene Konfiguration, und zwei Clients können sich unterscheiden."
+              }
+            },
+            {
+              "id": "cheap",
+              "correct": false,
+              "text": {
+                "en": "Reading a global is faster than passing a parameter, so it is the better design.",
+                "de": "Eine Variable zu lesen ist schneller, als einen Parameter zu übergeben, also ist es das bessere Design."
+              },
+              "why": {
+                "en": "The difference is a few nanoseconds next to a network round trip.",
+                "de": "Der Unterschied sind wenige Nanosekunden neben einem Netzwerkaufruf."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Callers must be able to set a timeout without affecting anyone else in the process. Which design does that?",
+        "de": "Aufrufer müssen ein Timeout setzen können, ohne jemand anderen im Prozess zu beeinflussen. Welches Design schafft das?"
+      },
+      "choices": [
+        {
+          "id": "options",
+          "valid": true,
+          "title": {
+            "en": "Per-client options, default as a constant, unexported shared client",
+            "de": "Optionen pro Client, Default als Konstante, unexportierter geteilter Client"
+          },
+          "file": "solution_options/db.go",
+          "explanation": {
+            "en": "NewClient(options ...Option) with WithTimeout. DefaultTimeout becomes a const, so reading still compiles and assigning is a compile error. No exported variable is left. Verified by go/types and a behaviour test.",
+            "de": "NewClient(options ...Option) mit WithTimeout. DefaultTimeout wird zur Konstante, Lesen kompiliert weiter, Zuweisen ist ein Compile-Fehler. Keine exportierte Variable bleibt übrig. Per go/types und Verhaltenstest geprüft."
+          }
+        },
+        {
+          "id": "mutex",
+          "valid": false,
+          "title": {
+            "en": "Keep a global default, guard it with a RWMutex and add a setter",
+            "de": "Globalen Default behalten, mit RWMutex schützen und einen Setter ergänzen"
+          },
+          "file": "solution_mutex/db.go",
+          "explanation": {
+            "en": "The data race is gone, but SetDefaultTimeout still changes every client created afterwards. The leak between callers and tests stays, only its timing is now defined.",
+            "de": "Der Data Race ist weg, aber SetDefaultTimeout ändert weiter jeden danach erzeugten Client. Das Leck zwischen Aufrufern und Tests bleibt, nur der Zeitpunkt ist jetzt definiert."
+          }
+        },
+        {
+          "id": "docs",
+          "valid": false,
+          "title": {
+            "en": "Keep the variable and document \"set once at start-up\"",
+            "de": "Die Variable behalten und \"einmal beim Start setzen\" dokumentieren"
+          },
+          "file": "solution_docs/db.go",
+          "explanation": {
+            "en": "Nothing enforces the rule. Any importer can still assign DefaultTimeout at any time, and a library cannot know which of its callers runs first. Verified: the variable is still assignable and the change leaks.",
+            "de": "Nichts erzwingt die Regel. Jeder Importeur kann DefaultTimeout jederzeit zuweisen, und eine Library kann nicht wissen, welcher Aufrufer zuerst läuft. Geprüft: Die Variable ist weiter zuweisbar und die Änderung sickert durch."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "options": [
+          {
+            "id": "options",
+            "options": [
+              {
+                "id": "isolated",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Each client carries its own timeout, so a test can use WithTimeout(time.Millisecond) without touching anyone else.",
+                  "de": "Jeder Client trägt sein eigenes Timeout, ein Test kann WithTimeout(time.Millisecond) nutzen, ohne jemand anderen anzufassen."
+                },
+                "why": {
+                  "en": "TestOptionsAreIndependentPerClient creates two clients and checks both.",
+                  "de": "TestOptionsAreIndependentPerClient erzeugt zwei Clients und prüft beide."
+                }
+              },
+              {
+                "id": "loud",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A caller who still assigns db.DefaultTimeout gets a compile error instead of a silent process-wide change.",
+                  "de": "Ein Aufrufer, der weiter db.DefaultTimeout zuweist, bekommt einen Compile-Fehler statt einer stillen prozessweiten Änderung."
+                },
+                "why": {
+                  "en": "TestOptionsTurnSilentMutationIntoCompileError type-checks both consumers.",
+                  "de": "TestOptionsTurnSilentMutationIntoCompileError prüft beide Aufrufer per Typcheck."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "That compile error is a breaking change for everyone who assigned the variable, so it needs a major version or a clear release note.",
+                  "de": "Dieser Compile-Fehler ist für alle, die die Variable zugewiesen haben, ein Breaking Change und braucht eine Major-Version oder eine klare Release-Notiz."
+                },
+                "why": {
+                  "en": "go.dev/ref/mod#major-version-suffixes: a breaking change needs a new major version.",
+                  "de": "go.dev/ref/mod#major-version-suffixes: Ein Breaking Change braucht eine neue Major-Version."
+                }
+              },
+              {
+                "id": "parallel",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Tests can use t.Parallel() because they share no mutable state.",
+                  "de": "Tests können t.Parallel() nutzen, weil sie keinen veränderbaren Zustand teilen."
+                },
+                "why": {
+                  "en": "The only package-level state left is an unexported client that nobody reassigns.",
+                  "de": "Der einzige verbliebene Package-Zustand ist ein unexportierter Client, den niemand neu zuweist."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Nothing breaks, because DefaultTimeout is still exported.",
+                  "de": "Nichts bricht, weil DefaultTimeout weiter exportiert ist."
+                },
+                "why": {
+                  "en": "A constant cannot be assigned. The compat test shows the old assignment no longer compiles.",
+                  "de": "Eine Konstante lässt sich nicht zuweisen. Der Compat-Test zeigt, dass die alte Zuweisung nicht mehr kompiliert."
+                }
+              }
+            ]
+          }
+        ],
+        "mutex": [
+          {
+            "id": "mutex",
+            "options": [
+              {
+                "id": "race",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The data race on the variable is fixed: reads and writes are ordered by the mutex.",
+                  "de": "Der Data Race auf der Variable ist behoben: Lese- und Schreibzugriffe sind durch den Mutex geordnet."
+                },
+                "why": {
+                  "en": "That is the only thing it fixes.",
+                  "de": "Das ist das Einzige, was er behebt."
+                }
+              },
+              {
+                "id": "leak",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Test A's SetDefaultTimeout still changes the clients of test B.",
+                  "de": "SetDefaultTimeout aus Test A ändert weiterhin die Clients aus Test B."
+                },
+                "why": {
+                  "en": "The test calls the setter and builds a fresh client that carries the 1s value.",
+                  "de": "Der Test ruft den Setter und baut einen frischen Client, der den 1s-Wert trägt."
+                }
+              },
+              {
+                "id": "cleanup",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Every test must reset the global in a cleanup function, or later tests inherit its value.",
+                  "de": "Jeder Test muss die Variable in einer Cleanup-Funktion zurücksetzen, sonst erben spätere Tests den Wert."
+                },
+                "why": {
+                  "en": "That is the pattern the exercise's own tests have to use.",
+                  "de": "Genau dieses Muster müssen die eigenen Tests dieser Übung nutzen."
+                }
+              },
+              {
+                "id": "new",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It adds a new exported function to keep forever and does not remove the old variable's problem.",
+                  "de": "Es fügt eine neue exportierte Funktion hinzu, die du ewig pflegen musst, und beseitigt das Problem der alten Variable nicht."
+                },
+                "why": {
+                  "en": "Exported identifiers are promises.",
+                  "de": "Exportierte Bezeichner sind Versprechen."
+                }
+              },
+              {
+                "id": "global",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A mutex makes a global safe to use from many packages.",
+                  "de": "Ein Mutex macht eine globale Variable für viele Packages sicher nutzbar."
+                },
+                "why": {
+                  "en": "It makes access safe, but two packages can still fight over the value.",
+                  "de": "Er macht den Zugriff sicher, aber zwei Packages können sich weiter um den Wert streiten."
+                }
+              }
+            ]
+          }
+        ],
+        "docs": [
+          {
+            "id": "docs",
+            "options": [
+              {
+                "id": "unenforced",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A comment is not enforced by the compiler, so the first misuse ships.",
+                  "de": "Ein Kommentar wird vom Compiler nicht durchgesetzt, der erste Missbrauch geht in Produktion."
+                },
+                "why": {
+                  "en": "TestValidFlagsMatchIsolation assigns the variable and sees the leak.",
+                  "de": "TestValidFlagsMatchIsolation weist die Variable zu und sieht das Durchsickern."
+                }
+              },
+              {
+                "id": "order",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A library cannot know which importer initialises first, so \"set once\" has no owner.",
+                  "de": "Eine Library weiß nicht, welcher Importeur zuerst initialisiert, \"einmal setzen\" hat also keinen Besitzer."
+                },
+                "why": {
+                  "en": "Package init order follows imports, not the main package's wishes.",
+                  "de": "Die Init-Reihenfolge folgt den Imports, nicht den Wünschen des Hauptpackages."
+                }
+              },
+              {
+                "id": "nochange",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "No API change, so no caller breaks.",
+                  "de": "Keine API-Änderung, also bricht kein Aufrufer."
+                },
+                "why": {
+                  "en": "That is the only argument for it.",
+                  "de": "Das ist das einzige Argument dafür."
+                }
+              },
+              {
+                "id": "tests",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Tests that change the variable need cleanup and cannot run in parallel.",
+                  "de": "Tests, die die Variable ändern, brauchen Cleanup und können nicht parallel laufen."
+                },
+                "why": {
+                  "en": "t.Setenv panics in parallel tests for the same reason: shared process state.",
+                  "de": "t.Setenv panict in parallelen Tests aus demselben Grund: geteilter Prozesszustand."
+                }
+              },
+              {
+                "id": "doc",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A Go doc comment makes the restriction binding for callers.",
+                  "de": "Ein Go-Doc-Kommentar macht die Einschränkung für Aufrufer bindend."
+                },
+                "why": {
+                  "en": "Humans read doc comments. The compiler ignores them.",
+                  "de": "Doc-Kommentare lesen Menschen. Der Compiler ignoriert sie."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I do not export mutable package-level variables from a library. DefaultTimeout and Default are shared by every importer and every test in the binary, so one caller's change leaks into all others, and a concurrent write is a data race. I would make the default a constant, put the setting into the client via NewClient(options ...Option), and keep any convenience client unexported. A mutex only fixes the race, and a doc comment fixes nothing. The change makes old assignments fail to compile, which is a loud, one-time break instead of a silent one, so I would ship it with a major version or an explicit release note. A deterministic test, run in sequence, shows the leak without relying on the race detector.",
+        "de": "Ich exportiere keine veränderbaren Package-Variablen aus einer Library. DefaultTimeout und Default teilen sich alle Importeure und alle Tests im Binary, die Änderung eines Aufrufers sickert also in alle anderen, und ein gleichzeitiges Schreiben ist ein Data Race. Ich würde den Default zur Konstante machen, die Einstellung per NewClient(options ...Option) in den Client legen und jeden Komfort-Client unexportiert lassen. Ein Mutex behebt nur den Race, und ein Doc-Kommentar behebt nichts. Die Änderung lässt alte Zuweisungen nicht mehr kompilieren, das ist ein lauter, einmaliger Bruch statt eines stillen, deshalb liefere ich sie mit einer Major-Version oder einer expliziten Release-Notiz aus. Ein deterministischer Test in fester Reihenfolge zeigt das Leck, ohne auf den Race Detector angewiesen zu sein."
+      }
+    }
+  ]
+}

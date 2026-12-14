@@ -1,0 +1,532 @@
+{
+  "id": "parse-per-call",
+  "track": "code-analysis",
+  "order": 14,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why is a constant config parsed again on every call?",
+    "de": "Warum wird eine konstante Konfiguration bei jedem Aufruf neu geparst?"
+  },
+  "description": {
+    "en": "Go interview exercise: parse a constant JSON config once instead of on every call, and compare a package variable, sync.OnceValue and a decoder with measured numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: eine konstante JSON-Konfiguration einmal statt bei jedem Aufruf parsen und Package-Variable, sync.OnceValue und Decoder mit gemessenen Zahlen aus Go 1.27.4 vergleichen."
+  },
+  "intro": {
+    "en": "Limit looks up one value in a JSON config that is a compile-time constant. Every call parses the text again. Find the line that repeats work.",
+    "de": "Limit schlägt einen Wert in einer JSON-Konfiguration nach, die eine Konstante zur Compile-Zeit ist. Jeder Aufruf parst den Text neu. Finde die Zeile, die Arbeit wiederholt."
+  },
+  "godoc": [
+    "json.Unmarshal",
+    "json.NewDecoder",
+    "json.Decoder.Decode",
+    "strings.NewReader",
+    "sync.OnceValue"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/limits.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "parse",
+          "line": 9,
+          "acceptedLines": [
+            8,
+            9
+          ],
+          "note": {
+            "en": "Finding: json.Unmarshal parses the same constant text and builds a new map on every call.",
+            "de": "Fund: json.Unmarshal parst bei jedem Aufruf denselben konstanten Text und baut eine neue Map."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "parse",
+          "codeLine": {
+            "file": "problem/limits.go",
+            "line": 9
+          },
+          "options": [
+            {
+              "id": "again",
+              "correct": true,
+              "text": {
+                "en": "The input never changes, so every call recomputes the same map.",
+                "de": "Die Eingabe ändert sich nie, also berechnet jeder Aufruf dieselbe Map neu."
+              },
+              "why": {
+                "en": "Measured: 749 ns, 400 B and 6 allocations per call. A parsed map read costs 9 ns.",
+                "de": "Gemessen: 749 ns, 400 B und 6 Allokationen pro Aufruf. Das Lesen aus der geparsten Map kostet 9 ns."
+              }
+            },
+            {
+              "id": "reflect",
+              "correct": true,
+              "text": {
+                "en": "json.Unmarshal inspects the target type with reflection and allocates keys and the map.",
+                "de": "json.Unmarshal untersucht den Zieltyp per Reflection und alloziert Schlüssel und Map."
+              },
+              "why": {
+                "en": "That work is per call, but its result is the same each time.",
+                "de": "Diese Arbeit fällt pro Aufruf an, ihr Ergebnis ist aber jedes Mal dasselbe."
+              }
+            },
+            {
+              "id": "bytes",
+              "correct": false,
+              "text": {
+                "en": "[]byte(defaultLimits) is the main cost because it copies the text.",
+                "de": "[]byte(defaultLimits) ist der Hauptposten, weil es den Text kopiert."
+              },
+              "why": {
+                "en": "The copy is small next to parsing and map building. Parsing once removes all of it.",
+                "de": "Die Kopie ist klein gegen Parsen und Map-Aufbau. Einmaliges Parsen entfernt alles davon."
+              }
+            },
+            {
+              "id": "constant",
+              "correct": false,
+              "text": {
+                "en": "Because defaultLimits is a const, the compiler parses it at build time.",
+                "de": "Weil defaultLimits eine const ist, parst der Compiler es zur Build-Zeit."
+              },
+              "why": {
+                "en": "A const is just a string. JSON is decoded at run time only.",
+                "de": "Eine const ist nur ein String. JSON wird erst zur Laufzeit dekodiert."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "var",
+          "valid": true,
+          "title": {
+            "en": "Package variable initialized once",
+            "de": "Package-Variable, einmal initialisiert"
+          },
+          "file": "solution_var/limits.go",
+          "explanation": {
+            "en": "The map is built at program start. Reads are plain map lookups and an invalid constant fails immediately by panic.",
+            "de": "Die Map entsteht beim Programmstart. Lesen sind einfache Map-Lookups, und eine ungültige Konstante schlägt sofort per Panic fehl."
+          }
+        },
+        {
+          "id": "once",
+          "valid": true,
+          "title": {
+            "en": "sync.OnceValue, parsed on first use",
+            "de": "sync.OnceValue, beim ersten Zugriff geparst"
+          },
+          "file": "solution_once/limits.go",
+          "explanation": {
+            "en": "Parses lazily and exactly once, also under concurrent calls. The error is kept and returned.",
+            "de": "Parst lazy und genau einmal, auch bei gleichzeitigen Aufrufen. Der Fehler wird gespeichert und zurückgegeben."
+          }
+        },
+        {
+          "id": "decoder",
+          "valid": false,
+          "title": {
+            "en": "json.NewDecoder instead of json.Unmarshal",
+            "de": "json.NewDecoder statt json.Unmarshal"
+          },
+          "file": "solution_decoder/limits.go",
+          "explanation": {
+            "en": "Still parses on every call and adds a reader and a decoder, so it is slower than the original.",
+            "de": "Parst weiterhin bei jedem Aufruf und bringt Reader und Decoder dazu, ist also langsamer als das Original."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "var": [
+          {
+            "id": "var",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A call costs a map lookup.",
+                  "de": "Ein Aufruf kostet einen Map-Lookup."
+                },
+                "why": {
+                  "en": "Measured: 9 ns and 0 allocations, against 749 ns and 6 allocations.",
+                  "de": "Gemessen: 9 ns und 0 Allokationen, gegen 749 ns und 6 Allokationen."
+                }
+              },
+              {
+                "id": "failfast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A broken constant is found at startup, not on the first request.",
+                  "de": "Eine kaputte Konstante fällt beim Start auf, nicht bei der ersten Anfrage."
+                },
+                "why": {
+                  "en": "The panic in mustParseLimits happens during package initialization, so every test and every start shows it.",
+                  "de": "Der Panic in mustParseLimits passiert bei der Paket-Initialisierung, jeder Test und jeder Start zeigt ihn."
+                }
+              },
+              {
+                "id": "startup",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The parsing cost is paid even if Limit is never called.",
+                  "de": "Die Parsing-Kosten fallen an, auch wenn Limit nie aufgerufen wird."
+                },
+                "why": {
+                  "en": "For a tiny config this is negligible. For expensive setup prefer a lazy variant.",
+                  "de": "Bei einer winzigen Konfiguration ist das vernachlässigbar. Bei teurem Setup nimmst du besser eine lazy Variante."
+                }
+              },
+              {
+                "id": "mutable",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A shared map must not be written to by callers.",
+                  "de": "Eine geteilte Map darf von Aufrufern nicht beschrieben werden."
+                },
+                "why": {
+                  "en": "Limit returns an int, so the map stays private. Returning the map itself would need a copy or a read-only view.",
+                  "de": "Limit gibt einen int zurück, die Map bleibt privat. Die Map selbst zurückzugeben bräuchte eine Kopie oder eine Nur-Lese-Sicht."
+                }
+              },
+              {
+                "id": "race",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Concurrent calls of Limit race on the map.",
+                  "de": "Gleichzeitige Aufrufe von Limit haben einen Race auf der Map."
+                },
+                "why": {
+                  "en": "Only concurrent writes with reads race. After initialization nobody writes.",
+                  "de": "Nur gleichzeitiges Schreiben mit Lesen ist ein Race. Nach der Initialisierung schreibt niemand."
+                }
+              },
+              {
+                "id": "order",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Package variables are initialized in the order of the files, not of dependencies.",
+                  "de": "Package-Variablen werden in Dateireihenfolge initialisiert, nicht nach Abhängigkeiten."
+                },
+                "why": {
+                  "en": "Go sorts package-level initialization by dependency. limits depends on the function and the const, both ready.",
+                  "de": "Go sortiert die Initialisierung auf Package-Ebene nach Abhängigkeiten. limits hängt von Funktion und Konstante ab, beide sind bereit."
+                }
+              }
+            ]
+          }
+        ],
+        "once": [
+          {
+            "id": "once",
+            "options": [
+              {
+                "id": "lazy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The work happens on first use, so unused configs cost nothing.",
+                  "de": "Die Arbeit passiert beim ersten Zugriff, ungenutzte Konfigurationen kosten nichts."
+                },
+                "why": {
+                  "en": "OnceValue wraps a function and caches its return value.",
+                  "de": "OnceValue umhüllt eine Funktion und merkt sich ihren Rückgabewert."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is safe for concurrent callers without your own mutex.",
+                  "de": "Es ist für gleichzeitige Aufrufer ohne eigenen Mutex sicher."
+                },
+                "why": {
+                  "en": "All callers wait for the first call to finish, then share its result.",
+                  "de": "Alle Aufrufer warten auf das Ende des ersten Aufrufs und teilen sich sein Ergebnis."
+                }
+              },
+              {
+                "id": "slightly",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is a few nanoseconds slower than the plain variable.",
+                  "de": "Es ist ein paar Nanosekunden langsamer als die einfache Variable."
+                },
+                "why": {
+                  "en": "Measured: 12 ns against 9 ns. The extra is the once check, negligible against 749 ns.",
+                  "de": "Gemessen: 12 ns gegen 9 ns. Der Aufpreis ist die Once-Prüfung, vernachlässigbar gegen 749 ns."
+                }
+              },
+              {
+                "id": "error",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The parse error has to be stored in the cached value.",
+                  "de": "Der Parse-Fehler muss im gemerkten Wert stehen."
+                },
+                "why": {
+                  "en": "That is why parsedLimits carries values and err. Every later call returns the same error.",
+                  "de": "Darum trägt parsedLimits values und err. Jeder spätere Aufruf liefert denselben Fehler."
+                }
+              },
+              {
+                "id": "retry",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A failed parse is retried on the next call.",
+                  "de": "Ein fehlgeschlagenes Parsen wird beim nächsten Aufruf wiederholt."
+                },
+                "why": {
+                  "en": "OnceValue runs the function once and caches the result, errors included. A retry needs your own logic.",
+                  "de": "OnceValue führt die Funktion einmal aus und merkt sich das Ergebnis samt Fehler. Ein Retry braucht eigene Logik."
+                }
+              }
+            ]
+          }
+        ],
+        "decoder": [
+          {
+            "id": "decoder",
+            "options": [
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is slower than the original.",
+                  "de": "Es ist langsamer als das Original."
+                },
+                "why": {
+                  "en": "Measured: 1,113 ns against 749 ns.",
+                  "de": "Gemessen: 1.113 ns gegen 749 ns."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It allocates more.",
+                  "de": "Es alloziert mehr."
+                },
+                "why": {
+                  "en": "Measured: 889 B and 11 allocations per call against 400 B and 6.",
+                  "de": "Gemessen: 889 B und 11 Allokationen pro Aufruf gegen 400 B und 6."
+                }
+              },
+              {
+                "id": "purpose",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Decoder is built for streams, not for a string that is already in memory.",
+                  "de": "Decoder ist für Streams gebaut, nicht für einen String, der schon im Speicher liegt."
+                },
+                "why": {
+                  "en": "For a whole in-memory value json.Unmarshal is the right entry point.",
+                  "de": "Für einen ganzen Wert im Speicher ist json.Unmarshal der richtige Einstieg."
+                }
+              },
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The result is identical to the original.",
+                  "de": "Das Ergebnis ist identisch mit dem Original."
+                },
+                "why": {
+                  "en": "The test compares all names. The change is correct but pointless.",
+                  "de": "Der Test vergleicht alle Namen. Die Änderung ist korrekt, aber sinnlos."
+                }
+              },
+              {
+                "id": "stream",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Decode reads lazily, so it only parses the one key that is needed.",
+                  "de": "Decode liest lazy und parst nur den einen benötigten Schlüssel."
+                },
+                "why": {
+                  "en": "Decoding into a map reads the whole value. Lazy key access would need a different API.",
+                  "de": "Das Dekodieren in eine Map liest den ganzen Wert. Lazy-Zugriff auf einen Schlüssel bräuchte eine andere API."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Constant input needs one parse. Move it to a package variable (fail fast at startup) or to sync.OnceValue (lazy, concurrency-safe, caches the error too). Swapping json.Unmarshal for a Decoder does not help, because the work still happens on every call. Keep the parsed data private so callers cannot mutate it.",
+        "de": "Konstante Eingabe braucht genau einen Parse. Lege ihn in eine Package-Variable (schlägt beim Start fehl) oder in sync.OnceValue (lazy, nebenläufigkeitssicher, merkt sich auch den Fehler). Ein Decoder statt json.Unmarshal hilft nicht, die Arbeit fällt weiter bei jedem Aufruf an. Halte die geparsten Daten privat, damit Aufrufer sie nicht verändern."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Invalid: json.NewDecoder per call",
+              "de": "Nicht tragfähig: json.NewDecoder pro Aufruf"
+            },
+            "value": 1113,
+            "display": "1,113 ns, 889 B, 11 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Original: json.Unmarshal per call",
+              "de": "Original: json.Unmarshal pro Aufruf"
+            },
+            "value": 749,
+            "display": "749 ns, 400 B, 6 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: sync.OnceValue",
+              "de": "Lösung: sync.OnceValue"
+            },
+            "value": 12,
+            "display": "12 ns (62x), 0 B, 0 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: package variable",
+              "de": "Lösung: Package-Variable"
+            },
+            "value": 9,
+            "display": "9 ns (83x), 0 B, 0 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, one Limit call per iteration. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, ein Limit-Aufruf pro Iteration. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

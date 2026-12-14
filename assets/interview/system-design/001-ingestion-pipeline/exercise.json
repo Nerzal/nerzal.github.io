@@ -2,6 +2,7 @@
   "id": "ingestion-pipeline",
   "track": "system-design",
   "order": 1,
+  "level": "intermediate",
   "goVersion": "1.27.4",
   "title": {
     "en": "Design a Go ingestion path for 1,000,000 rows per second",
@@ -19,7 +20,10 @@
     {
       "type": "multi-select",
       "id": "clarify",
-      "title": { "en": "Clarify", "de": "Klären" },
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
       "prompt": {
         "en": "You get ten minutes with the product owner. Select the questions you ask first.",
         "de": "Du hast zehn Minuten mit dem Product Owner. Markiere die Fragen, die du zuerst stellst."
@@ -119,7 +123,10 @@
     {
       "type": "single-choice",
       "id": "capacity",
-      "title": { "en": "Capacity", "de": "Kapazität" },
+      "title": {
+        "en": "Capacity",
+        "de": "Kapazität"
+      },
       "prompt": {
         "en": "1,000,000 rows per second at about 200 bytes each. Which statement about the load is correct?",
         "de": "1.000.000 Zeilen pro Sekunde zu je etwa 200 Byte. Welche Aussage zur Last stimmt?"
@@ -194,7 +201,10 @@
     {
       "type": "single-choice",
       "id": "architecture",
-      "title": { "en": "Architecture", "de": "Architektur" },
+      "title": {
+        "en": "Architecture",
+        "de": "Architektur"
+      },
       "prompt": {
         "en": "Pick the design you would defend. Two of them work, with different trade-offs. Two do not survive a slow database.",
         "de": "Wähle das Design, das du vertreten würdest. Zwei funktionieren, mit unterschiedlichen Trade-offs. Zwei überleben keine langsame Datenbank."
@@ -211,6 +221,90 @@
           "explanation": {
             "en": "Memory is bounded by construction, a full queue pushes back on producers, and Close drains.",
             "de": "Der Speicher ist per Konstruktion begrenzt, eine volle Queue drückt auf die Produzenten zurück, und Close leert aus."
+          },
+          "diagram": {
+            "title": {
+              "en": "Bounded queue with batching workers",
+              "de": "Begrenzte Queue mit Batching-Workern"
+            },
+            "layers": [
+              [
+                "producers"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "workers"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "producers",
+                "label": {
+                  "en": "Producers",
+                  "de": "Producer"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Bounded queue",
+                  "de": "Begrenzte Queue"
+                },
+                "note": {
+                  "en": "QueueRows slots",
+                  "de": "QueueRows Plätze"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "workers",
+                "label": {
+                  "en": "Batch workers",
+                  "de": "Batch-Worker"
+                },
+                "note": {
+                  "en": "fixed count, flush on size or time",
+                  "de": "feste Anzahl, Flush nach Größe oder Zeit"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "producers",
+                "to": "queue",
+                "label": {
+                  "en": "Add blocks when full",
+                  "de": "Add blockiert, wenn voll"
+                }
+              },
+              {
+                "from": "queue",
+                "to": "workers"
+              },
+              {
+                "from": "workers",
+                "to": "db",
+                "label": {
+                  "en": "batch insert",
+                  "de": "Batch-Insert"
+                }
+              }
+            ]
           }
         },
         {
@@ -220,13 +314,74 @@
             "en": "One insert per row, one goroutine per row",
             "de": "Ein Insert pro Zeile, eine Goroutine pro Zeile"
           },
-          "body": {
-            "en": "producer --row--> go insert(row) --> database\n(1,000,000 goroutines and inserts per second)",
-            "de": "Produzent --Zeile--> go insert(row) --> Datenbank\n(1.000.000 Goroutinen und Inserts pro Sekunde)"
-          },
           "explanation": {
             "en": "Simple, but it ignores the one thing the brief says about the database.",
             "de": "Einfach, ignoriert aber das Einzige, was die Vorgabe über die Datenbank sagt."
+          },
+          "diagram": {
+            "title": {
+              "en": "One goroutine and one insert per row",
+              "de": "Eine Goroutine und ein Insert pro Zeile"
+            },
+            "layers": [
+              [
+                "producers"
+              ],
+              [
+                "goroutines"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "producers",
+                "label": {
+                  "en": "Producers",
+                  "de": "Producer"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "goroutines",
+                "label": {
+                  "en": "go insert(row)",
+                  "de": "go insert(row)"
+                },
+                "note": {
+                  "en": "one per row",
+                  "de": "eine pro Zeile"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "producers",
+                "to": "goroutines",
+                "label": {
+                  "en": "spawn per row",
+                  "de": "Start pro Zeile"
+                }
+              },
+              {
+                "from": "goroutines",
+                "to": "db",
+                "label": {
+                  "en": "one insert per row",
+                  "de": "ein Insert pro Zeile"
+                }
+              }
+            ]
           }
         },
         {
@@ -236,13 +391,84 @@
             "en": "Unbounded in-memory queue and a single writer",
             "de": "Unbegrenzte In-Memory-Queue und ein einzelner Writer"
           },
-          "body": {
-            "en": "producers --> [ slice that only grows ] --> one writer --> database",
-            "de": "Produzenten --> [ Slice, der nur wächst ] --> ein Writer --> Datenbank"
-          },
           "explanation": {
             "en": "It is fast while the database keeps up and fails badly the moment it does not.",
             "de": "Schnell, solange die Datenbank mithält, und schlimm kaputt, sobald sie es nicht tut."
+          },
+          "diagram": {
+            "title": {
+              "en": "Unbounded slice and a single writer",
+              "de": "Unbegrenzter Slice und ein Writer"
+            },
+            "layers": [
+              [
+                "producers"
+              ],
+              [
+                "slice"
+              ],
+              [
+                "writer"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "producers",
+                "label": {
+                  "en": "Producers",
+                  "de": "Producer"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "slice",
+                "label": {
+                  "en": "Growing slice",
+                  "de": "Wachsender Slice"
+                },
+                "note": {
+                  "en": "no limit, memory grows",
+                  "de": "kein Limit, Speicher wächst"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "writer",
+                "label": {
+                  "en": "One writer",
+                  "de": "Ein Writer"
+                }
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "producers",
+                "to": "slice",
+                "label": {
+                  "en": "append, never blocks",
+                  "de": "append, blockiert nie"
+                }
+              },
+              {
+                "from": "slice",
+                "to": "writer"
+              },
+              {
+                "from": "writer",
+                "to": "db"
+              }
+            ]
           }
         },
         {
@@ -252,13 +478,106 @@
             "en": "Write-ahead buffer on local disk, then batch from disk",
             "de": "Write-Ahead-Puffer auf lokaler Platte, dann Batches von der Platte"
           },
-          "body": {
-            "en": "producers --> append to local log (fsync) --> reader --> batch --> database\n                                      ^ offset moves only after the insert succeeded",
-            "de": "Produzenten --> an lokales Log anhängen (fsync) --> Reader --> Batch --> Datenbank\n                                      ^ Offset rückt erst nach erfolgreichem Insert vor"
-          },
           "explanation": {
             "en": "Valid when the data must survive a crash or a long database outage. It costs latency, disk space and a recovery path.",
             "de": "Gültig, wenn die Daten einen Absturz oder einen langen Datenbank-Ausfall überleben müssen. Es kostet Latenz, Plattenplatz und einen Recovery-Pfad."
+          },
+          "diagram": {
+            "title": {
+              "en": "Write-ahead log on local disk",
+              "de": "Write-Ahead-Log auf lokaler Platte"
+            },
+            "layers": [
+              [
+                "producers"
+              ],
+              [
+                "log"
+              ],
+              [
+                "reader"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "producers",
+                "label": {
+                  "en": "Producers",
+                  "de": "Producer"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "log",
+                "label": {
+                  "en": "Local log",
+                  "de": "Lokales Log"
+                },
+                "note": {
+                  "en": "append + fsync",
+                  "de": "append + fsync"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "reader",
+                "label": {
+                  "en": "Reader + batcher",
+                  "de": "Reader + Batcher"
+                },
+                "note": {
+                  "en": "offset moves after insert",
+                  "de": "Offset erst nach Insert"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "producers",
+                "to": "log",
+                "label": {
+                  "en": "append",
+                  "de": "append"
+                }
+              },
+              {
+                "from": "log",
+                "to": "reader",
+                "label": {
+                  "en": "read from offset",
+                  "de": "ab Offset lesen"
+                }
+              },
+              {
+                "from": "reader",
+                "to": "db",
+                "label": {
+                  "en": "batch insert",
+                  "de": "Batch-Insert"
+                }
+              },
+              {
+                "from": "reader",
+                "to": "log",
+                "label": {
+                  "en": "commit offset",
+                  "de": "Offset festschreiben"
+                },
+                "dashed": true
+              }
+            ]
           }
         }
       ]
@@ -266,7 +585,10 @@
     {
       "type": "choice-followup",
       "id": "tradeoffs",
-      "title": { "en": "Weigh", "de": "Abwägen" },
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
       "prompt": {
         "en": "Select every statement that applies to the design you picked.",
         "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
@@ -280,7 +602,10 @@
               {
                 "id": "bounded-memory",
                 "correct": true,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "Memory is bounded: queue rows plus workers times batch rows, times row size.",
                   "de": "Der Speicher ist begrenzt: Queue-Zeilen plus Worker mal Batch-Zeilen, mal Zeilengröße."
@@ -293,7 +618,10 @@
               {
                 "id": "backpressure",
                 "correct": true,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "A slow database slows the producers down instead of growing memory.",
                   "de": "Eine langsame Datenbank bremst die Produzenten, statt den Speicher wachsen zu lassen."
@@ -306,7 +634,10 @@
               {
                 "id": "size-or-time",
                 "correct": true,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "Flushing on size or on time keeps batches large at peak and latency bounded when traffic is quiet.",
                   "de": "Flushen nach Größe oder Zeit hält Batches in der Spitze groß und die Latenz bei wenig Verkehr begrenzt."
@@ -319,7 +650,10 @@
               {
                 "id": "crash-loss",
                 "correct": true,
-                "tag": { "en": "Con", "de": "Nachteil" },
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
                 "text": {
                   "en": "A crash loses everything that is queued or in a half-filled batch.",
                   "de": "Ein Absturz verliert alles, was in der Queue oder in einem halb gefüllten Batch liegt."
@@ -332,7 +666,10 @@
               {
                 "id": "no-order",
                 "correct": true,
-                "tag": { "en": "Con", "de": "Nachteil" },
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
                 "text": {
                   "en": "Rows from one source can end up in different workers, so global order is lost.",
                   "de": "Zeilen einer Quelle können bei verschiedenen Workern landen, die globale Reihenfolge geht verloren."
@@ -345,7 +682,10 @@
               {
                 "id": "unbounded-growth",
                 "correct": false,
-                "tag": { "en": "Con", "de": "Nachteil" },
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
                 "text": {
                   "en": "Memory still grows without limit when the database stalls.",
                   "de": "Der Speicher wächst weiter ohne Grenze, wenn die Datenbank stockt."
@@ -365,7 +705,10 @@
               {
                 "id": "insert-rate",
                 "correct": true,
-                "tag": { "en": "Problem", "de": "Problem" },
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
                 "text": {
                   "en": "The database receives 1,000,000 tiny inserts per second instead of 10 large ones.",
                   "de": "Die Datenbank bekommt 1.000.000 winzige Inserts pro Sekunde statt 10 großer."
@@ -378,7 +721,10 @@
               {
                 "id": "unbounded-goroutines",
                 "correct": true,
-                "tag": { "en": "Problem", "de": "Problem" },
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
                 "text": {
                   "en": "The number of goroutines follows the database latency, not a limit you chose.",
                   "de": "Die Zahl der Goroutinen folgt der Datenbank-Latenz statt einer Grenze, die du gewählt hast."
@@ -391,7 +737,10 @@
               {
                 "id": "no-backpressure",
                 "correct": true,
-                "tag": { "en": "Problem", "de": "Problem" },
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
                 "text": {
                   "en": "There is no backpressure: the slower the database, the more goroutines pile up.",
                   "de": "Es gibt kein Backpressure: Je langsamer die Datenbank, desto mehr Goroutinen stauen sich."
@@ -404,7 +753,10 @@
               {
                 "id": "simple",
                 "correct": true,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "It is the simplest code, and a row is visible as soon as its insert returns.",
                   "de": "Es ist der einfachste Code, und eine Zeile ist sichtbar, sobald ihr Insert zurückkehrt."
@@ -417,7 +769,10 @@
               {
                 "id": "goroutines-cheap",
                 "correct": false,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "Goroutines are cheap, so the number of goroutines is no concern.",
                   "de": "Goroutinen sind billig, die Anzahl ist also kein Thema."
@@ -437,7 +792,10 @@
               {
                 "id": "oom",
                 "correct": true,
-                "tag": { "en": "Problem", "de": "Problem" },
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
                 "text": {
                   "en": "A database stall of 30 s adds 6 GB to the queue.",
                   "de": "Ein Datenbank-Stillstand von 30 s legt 6 GB in der Queue ab."
@@ -450,7 +808,10 @@
               {
                 "id": "single-writer",
                 "correct": true,
-                "tag": { "en": "Problem", "de": "Problem" },
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
                 "text": {
                   "en": "One writer is a serial bottleneck: the whole path is limited by one connection.",
                   "de": "Ein Writer ist ein serieller Engpass: Der ganze Pfad ist durch eine Verbindung begrenzt."
@@ -463,7 +824,10 @@
               {
                 "id": "hidden-latency",
                 "correct": true,
-                "tag": { "en": "Problem", "de": "Problem" },
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
                 "text": {
                   "en": "Latency grows silently: rows are accepted fast and written late.",
                   "de": "Die Latenz wächst unbemerkt: Zeilen werden schnell angenommen und spät geschrieben."
@@ -476,7 +840,10 @@
               {
                 "id": "batching",
                 "correct": true,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "Batching is easy because the writer can take as many rows as it likes.",
                   "de": "Batching ist einfach, weil der Writer so viele Zeilen nehmen kann, wie er will."
@@ -489,7 +856,10 @@
               {
                 "id": "gc-fixes",
                 "correct": false,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "The garbage collector reclaims the queue memory, so it cannot run out.",
                   "de": "Der Garbage Collector gibt den Queue-Speicher frei, er kann also nicht ausgehen."
@@ -509,7 +879,10 @@
               {
                 "id": "durable",
                 "correct": true,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "Rows survive a process crash and a long database outage.",
                   "de": "Zeilen überleben einen Prozess-Absturz und einen langen Datenbank-Ausfall."
@@ -522,7 +895,10 @@
               {
                 "id": "replay",
                 "correct": true,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "After a crash the reader resumes from the last committed offset, which gives at-least-once.",
                   "de": "Nach einem Absturz setzt der Reader am letzten bestätigten Offset fort, das ergibt at-least-once."
@@ -535,7 +911,10 @@
               {
                 "id": "disk-cost",
                 "correct": true,
-                "tag": { "en": "Con", "de": "Nachteil" },
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
                 "text": {
                   "en": "The disk must sustain 200 MB/s of sequential writes, and every fsync adds latency.",
                   "de": "Die Platte muss 200 MB/s sequentiell schreiben, und jedes fsync kostet Latenz."
@@ -548,7 +927,10 @@
               {
                 "id": "complexity",
                 "correct": true,
-                "tag": { "en": "Con", "de": "Nachteil" },
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
                 "text": {
                   "en": "You now own segment rotation, offset tracking, compaction and corruption recovery.",
                   "de": "Du besitzt jetzt Segment-Rotation, Offset-Verwaltung, Compaction und Recovery nach Beschädigung."
@@ -561,7 +943,10 @@
               {
                 "id": "exactly-once",
                 "correct": false,
-                "tag": { "en": "Pro", "de": "Vorteil" },
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
                 "text": {
                   "en": "The disk buffer gives you exactly-once delivery.",
                   "de": "Der Plattenpuffer liefert exactly-once-Zustellung."
@@ -577,9 +962,150 @@
       }
     },
     {
+      "type": "pick-nodes",
+      "id": "backpressure",
+      "title": {
+        "en": "Backpressure",
+        "de": "Backpressure"
+      },
+      "prompt": {
+        "en": "The database slows down to half its insert rate. In the chosen design, which component stops the producers from filling memory? Tap it.",
+        "de": "Die Datenbank schafft plötzlich nur noch die Hälfte der Inserts. Welche Komponente im gewählten Design hält die Producer davon ab, den Speicher zu füllen? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Bounded queue with batching workers",
+          "de": "Begrenzte Queue mit Batching-Workern"
+        },
+        "layers": [
+          [
+            "producers"
+          ],
+          [
+            "queue"
+          ],
+          [
+            "workers"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "producers",
+            "label": {
+              "en": "Producers",
+              "de": "Producer"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Bounded queue",
+              "de": "Begrenzte Queue"
+            },
+            "note": {
+              "en": "QueueRows slots",
+              "de": "QueueRows Plätze"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "workers",
+            "label": {
+              "en": "Batch workers",
+              "de": "Batch-Worker"
+            },
+            "note": {
+              "en": "fixed count, flush on size or time",
+              "de": "feste Anzahl, Flush nach Größe oder Zeit"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "producers",
+            "to": "queue",
+            "label": {
+              "en": "Add blocks when full",
+              "de": "Add blockiert, wenn voll"
+            }
+          },
+          {
+            "from": "queue",
+            "to": "workers"
+          },
+          {
+            "from": "workers",
+            "to": "db",
+            "label": {
+              "en": "batch insert",
+              "de": "Batch-Insert"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "queue",
+          "nodes": [
+            "queue"
+          ],
+          "note": {
+            "en": "The bounded queue. Once its QueueRows slots are full, Add blocks or returns the context error, so producers slow down instead of piling rows into memory.",
+            "de": "Die begrenzte Queue. Sind ihre QueueRows Plätze voll, blockiert Add oder liefert den Context-Fehler. Die Producer werden langsamer, statt Zeilen im Speicher zu stapeln."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "workers"
+          ],
+          "text": {
+            "en": "The workers wait on the slow insert, but on their own they do not stop anyone from adding rows.",
+            "de": "Die Worker warten auf den langsamen Insert, halten aber allein niemanden vom Hinzufügen ab."
+          }
+        },
+        {
+          "nodes": [
+            "db"
+          ],
+          "text": {
+            "en": "The database is the cause of the slowdown. The question is where your service pushes back.",
+            "de": "Die Datenbank ist die Ursache. Gefragt ist, wo dein Service Gegendruck erzeugt."
+          }
+        },
+        {
+          "nodes": [
+            "producers"
+          ],
+          "text": {
+            "en": "The producers are the ones being slowed down, not the part that slows them.",
+            "de": "Die Producer werden gebremst, sie bremsen nicht selbst."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
       "type": "multi-select",
       "id": "failures",
-      "title": { "en": "Failure modes", "de": "Fehlerfälle" },
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
       "prompt": {
         "en": "Select every measure that belongs in the production version of the in-memory design.",
         "de": "Markiere jede Maßnahme, die in die Produktionsversion des In-Memory-Designs gehört."
@@ -691,10 +1217,97 @@
     {
       "type": "summary",
       "id": "summary",
-      "title": { "en": "Summary", "de": "Auswertung" },
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
       "modelAnswer": {
         "en": "\"First I'd pin down the guarantees: at-least-once, the latency budget, what happens when the database is slow. The load is 200 MB/s, but with batches of 100,000 rows the database sees only 10 inserts per second of 20 MB. So I'd build a bounded queue in front of a fixed number of batching workers, each flushing on size or on a timer. A full queue blocks Add, which is the backpressure, and the queue plus the workers' batches cap memory at 120 MB. Retries use backoff with a cap and need an idempotent batch, because at-least-once means duplicates. On shutdown I stop intake, drain with a fresh deadline and report what failed. If the data must survive a crash or a long outage, I'd put a write-ahead log in front and size the disk for it: 60 GB for five minutes at full rate.\"",
         "de": "„Zuerst kläre ich die Garantien: at-least-once, das Latenzbudget, was bei langsamer Datenbank passiert. Die Last sind 200 MB/s, aber mit Batches zu 100.000 Zeilen sieht die Datenbank nur 10 Inserts pro Sekunde mit je 20 MB. Ich baue also eine begrenzte Queue vor einer festen Zahl Batching-Worker, die je nach Größe oder Timer flushen. Eine volle Queue blockiert Add, das ist das Backpressure, und Queue plus Worker-Batches deckeln den Speicher bei 120 MB. Retries laufen mit Backoff und Obergrenze und brauchen einen idempotenten Batch, weil at-least-once Duplikate bedeutet. Beim Shutdown stoppe ich die Annahme, leere mit frischer Deadline und melde, was fehlgeschlagen ist. Müssen die Daten einen Absturz oder einen langen Ausfall überleben, setze ich ein Write-Ahead-Log davor und dimensioniere die Platte dafür: 60 GB für fünf Minuten bei voller Rate.“"
+      },
+      "diagram": {
+        "title": {
+          "en": "Bounded queue with batching workers",
+          "de": "Begrenzte Queue mit Batching-Workern"
+        },
+        "layers": [
+          [
+            "producers"
+          ],
+          [
+            "queue"
+          ],
+          [
+            "workers"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "producers",
+            "label": {
+              "en": "Producers",
+              "de": "Producer"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Bounded queue",
+              "de": "Begrenzte Queue"
+            },
+            "note": {
+              "en": "QueueRows slots",
+              "de": "QueueRows Plätze"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "workers",
+            "label": {
+              "en": "Batch workers",
+              "de": "Batch-Worker"
+            },
+            "note": {
+              "en": "fixed count, flush on size or time",
+              "de": "feste Anzahl, Flush nach Größe oder Zeit"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "producers",
+            "to": "queue",
+            "label": {
+              "en": "Add blocks when full",
+              "de": "Add blockiert, wenn voll"
+            }
+          },
+          {
+            "from": "queue",
+            "to": "workers"
+          },
+          {
+            "from": "workers",
+            "to": "db",
+            "label": {
+              "en": "batch insert",
+              "de": "Batch-Insert"
+            }
+          }
+        ]
       }
     }
   ]

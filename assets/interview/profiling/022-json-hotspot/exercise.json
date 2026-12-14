@@ -1,0 +1,515 @@
+{
+  "id": "json-hotspot",
+  "track": "profiling",
+  "order": 22,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Where do you cut when encoding/json dominates the flame graph?",
+    "de": "Wo setzt du an, wenn encoding/json den Flame Graph dominiert?"
+  },
+  "description": {
+    "en": "Go interview exercise: read a flame graph where encoding/json and reflection dominate, find the levers in your own code (struct shape, any, buffers) and measure them with benchmarks.",
+    "de": "Go-Interviewübung: einen Flame Graph lesen, in dem encoding/json und Reflection dominieren, die Hebel im eigenen Code (Struct-Form, any, Puffer) finden und per Benchmark messen."
+  },
+  "intro": {
+    "en": "An event service encodes 1,000 events per batch as newline-delimited JSON, and the flame graph is mostly encoding/json. You cannot change the library internals, so you look for the levers in your own code and measure each one.",
+    "de": "Ein Event-Dienst kodiert 1.000 Events pro Batch als zeilenweises JSON, und der Flame Graph besteht größtenteils aus encoding/json. Du kannst die Library-Interna nicht ändern, also suchst du die Hebel im eigenen Code und misst jeden einzeln."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "read",
+      "title": {
+        "en": "Read the profile",
+        "de": "Das Profil lesen"
+      },
+      "prompt": {
+        "en": "An event service spends its time in encoding/json. The flat view and the cumulative view of the same profile tell different stories, and the benchmark times the three encoders. Which statements are true?",
+        "de": "Ein Event-Dienst verbringt seine Zeit in encoding/json. Die flache und die kumulative Sicht desselben Profils erzählen verschiedene Geschichten, und der Benchmark misst die drei Encoder. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "CPU profile, flat view",
+            "de": "CPU-Profil, flache Sicht"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "runtime.unlock2",
+              "0.50s",
+              "6.5%",
+              "0.58s",
+              "7.5%"
+            ],
+            [
+              "runtime.lock2",
+              "0.47s",
+              "6.1%",
+              "0.68s",
+              "8.8%"
+            ],
+            [
+              "runtime.preemptM",
+              "0.26s",
+              "3.4%",
+              "0.26s",
+              "3.4%"
+            ],
+            [
+              "encoding/json/internal/jsonwire.AppendQuote",
+              "0.20s",
+              "2.6%",
+              "0.22s",
+              "2.8%"
+            ],
+            [
+              "runtime.memmove",
+              "0.20s",
+              "2.6%",
+              "0.20s",
+              "2.6%"
+            ],
+            [
+              "internal/runtime/maps.memHashAES",
+              "0.17s",
+              "2.2%",
+              "0.17s",
+              "2.2%"
+            ]
+          ],
+          "source": {
+            "en": "Same profile, first six rows by flat time.",
+            "de": "Dasselbe Profil, die ersten sechs Zeilen nach Flat-Zeit."
+          }
+        },
+        {
+          "title": {
+            "en": "CPU profile, cumulative view",
+            "de": "CPU-Profil, kumulative Sicht"
+          },
+          "columns": [
+            "frame",
+            "cum",
+            "share of 7.72 s"
+          ],
+          "rows": [
+            [
+              "encoding/json.Marshal",
+              "4.26 s",
+              "55.2%"
+            ],
+            [
+              "encoding/json/v2.makeMapArshaler.func2",
+              "3.78 s",
+              "49.0%"
+            ],
+            [
+              "encoding/json/v2.makeInterfaceArshaler.func1",
+              "2.01 s",
+              "26.0%"
+            ],
+            [
+              "encoding/json/v2.marshalValueAny",
+              "1.10 s",
+              "14.2%"
+            ],
+            [
+              "reflect.Value.MapIndex",
+              "0.55 s",
+              "7.1%"
+            ],
+            [
+              "runtime.mapassign_faststr",
+              "0.42 s",
+              "5.4%"
+            ],
+            [
+              "runtime.bgsweep",
+              "1.21 s",
+              "15.7%"
+            ],
+            [
+              "runtime.gcBgMarkWorker",
+              "0.59 s",
+              "7.6%"
+            ]
+          ],
+          "source": {
+            "en": "flame.json, from cpu.pprof: 2,000 calls of problem.EncodeMaps with 1,000 events each. Samples sum to 7.72 s over a 6.05 s run because several threads run at once. Go 1.27.4.",
+            "de": "flame.json, aus cpu.pprof: 2.000 Aufrufe von problem.EncodeMaps mit je 1.000 Events. Die Samples summieren sich auf 7,72 s in einem 6,05 s langen Lauf, weil mehrere Threads gleichzeitig laufen. Go 1.27.4."
+          }
+        },
+        {
+          "title": {
+            "en": "Benchmark of the three encoders, 1,000 events per op",
+            "de": "Benchmark der drei Encoder, 1.000 Events pro Op"
+          },
+          "columns": [
+            "variant",
+            "ns/op as ms, 3 runs",
+            "B/op",
+            "allocs/op"
+          ],
+          "rows": [
+            [
+              "EncodeMaps (map[string]any, Marshal)",
+              "2.49 to 3.28 ms",
+              "1312136",
+              "26756"
+            ],
+            [
+              "EncodeStructs (typed struct, Marshal)",
+              "0.80 to 1.14 ms",
+              "800171",
+              "3021"
+            ],
+            [
+              "EncodeReused (struct, one Encoder, pre-sized buffer)",
+              "0.57 to 0.66 ms",
+              "160337",
+              "2000"
+            ]
+          ],
+          "source": {
+            "en": "bench.json, go test benchmarks run three times each with testing.Benchmark, GOMAXPROCS 24. All three produce identical bytes (TestEncodersAgree).",
+            "de": "bench.json, Go-Benchmarks, je dreimal mit testing.Benchmark gelaufen, GOMAXPROCS 24. Alle drei erzeugen identische Bytes (TestEncodersAgree)."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "read",
+          "options": [
+            {
+              "id": "flat",
+              "correct": true,
+              "text": {
+                "en": "The flat view is topped by runtime.unlock2, runtime.lock2 and runtime.preemptM at 3 to 7% each. None of them is a call in your code, and the 55.2% cumulative cost of encoding/json.Marshal does not appear in it at all.",
+                "de": "Die flache Sicht führen runtime.unlock2, runtime.lock2 und runtime.preemptM mit je 3 bis 7 % an. Keiner davon ist ein Aufruf in deinem Code, und die 55,2 % kumulative Kosten von encoding/json.Marshal tauchen darin gar nicht auf."
+              },
+              "why": {
+                "en": "Flat time of 0.00 s for Marshal is normal for a function that only delegates. For a library hotspot, start from the cumulative column and walk down to the frame where your own call enters the library.",
+                "de": "Flat-Zeit 0,00 s bei Marshal ist normal für eine Funktion, die nur weiterreicht. Bei einem Library-Hotspot beginnst du mit der kumulativen Spalte und gehst bis zu dem Frame, an dem dein eigener Aufruf in die Bibliothek eintritt."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "any",
+              "correct": true,
+              "text": {
+                "en": "makeInterfaceArshaler accounts for 26.0% and makeMapArshaler for 49.0%. Both exist only because the event is a map[string]any: every value is boxed in an interface and every map has to be walked by reflection.",
+                "de": "makeInterfaceArshaler macht 26,0 % aus und makeMapArshaler 49,0 %. Beide gibt es nur, weil das Event eine map[string]any ist: Jeder Wert steckt in einem Interface, und jede Map muss per Reflection durchlaufen werden."
+              },
+              "why": {
+                "en": "The typed struct skips both: 0.80 to 1.14 ms against 2.49 to 3.28 ms for the same 1,000 events, with 3,021 instead of 26,756 allocations.",
+                "de": "Die typisierte Struct überspringt beide: 0,80 bis 1,14 ms gegenüber 2,49 bis 3,28 ms für dieselben 1.000 Events, bei 3.021 statt 26.756 Allokationen."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "v2",
+              "correct": true,
+              "text": {
+                "en": "The frames below encoding/json.Marshal are named encoding/json/v2.*. In Go 1.27.4 the classic Marshal call runs on the v2 implementation, which you cannot edit.",
+                "de": "Die Frames unter encoding/json.Marshal heißen encoding/json/v2.*. In Go 1.27.4 läuft der klassische Marshal-Aufruf auf der v2-Implementierung, die du nicht ändern kannst."
+              },
+              "why": {
+                "en": "The levers are the things you control: the shape of the value you hand in, and how often you create buffers and encoders. The reflection, token writing and sorting below that stay as they are.",
+                "de": "Deine Hebel sind das, was du kontrollierst: die Form des Werts, den du übergibst, und wie oft du Puffer und Encoder erzeugst. Reflection, Token-Schreiben und Sortieren darunter bleiben, wie sie sind."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "buffer",
+              "correct": true,
+              "text": {
+                "en": "Reusing one Encoder and a pre-sized buffer cuts the typed-struct variant again, from 0.80 to 1.14 ms down to 0.57 to 0.66 ms, and the allocations from 3,021 to 2,000 per op.",
+                "de": "Einen Encoder und einen vorab dimensionierten Puffer wiederzuverwenden senkt die typisierte Variante nochmals, von 0,80 bis 1,14 ms auf 0,57 bis 0,66 ms, und die Allokationen von 3.021 auf 2.000 pro Op."
+              },
+              "why": {
+                "en": "Two allocations per event remain, so the buffer is not free of cost. The measured step is smaller than the first one.",
+                "de": "Zwei Allokationen pro Event bleiben, der Puffer macht es also nicht kostenlos. Der gemessene Schritt ist kleiner als der erste."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "library",
+              "correct": false,
+              "text": {
+                "en": "The first move is to replace encoding/json with another JSON library.",
+                "de": "Der erste Schritt ist, encoding/json durch eine andere JSON-Bibliothek zu ersetzen."
+              },
+              "why": {
+                "en": "Two changes in your own code already give a factor of about 4 to 5 between the first and the last variant, with no new dependency. A library swap is a decision for after those are measured.",
+                "de": "Zwei Änderungen im eigenen Code bringen bereits etwa Faktor 4 bis 5 zwischen erster und letzter Variante, ohne neue Abhängigkeit. Ein Bibliothekswechsel ist eine Entscheidung für nach diesen Messungen."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "lock",
+              "correct": false,
+              "text": {
+                "en": "runtime.lock2 and runtime.unlock2 mean lock contention in your code, so open the mutex profile.",
+                "de": "runtime.lock2 und runtime.unlock2 bedeuten Lock-Contention in deinem Code, also öffne das Mutex-Profil."
+              },
+              "why": {
+                "en": "These are the runtime's own locks, and nothing in problem.EncodeMaps takes a mutex. A mutex profile of your code would be empty; the cumulative view already points at the json tower.",
+                "de": "Das sind die eigenen Locks der Runtime, und nichts in problem.EncodeMaps nimmt einen Mutex. Ein Mutex-Profil deines Codes wäre leer, die kumulative Sicht zeigt bereits auf den JSON-Turm."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "pick-frames",
+      "id": "levers",
+      "title": {
+        "en": "Pick the levers",
+        "de": "Die Hebel wählen"
+      },
+      "prompt": {
+        "en": "Pick the frames where you change something in your own code. Frames inside encoding/json/v2, reflect and the GC are not things you edit.",
+        "de": "Wähle die Frames, an denen du in deinem eigenen Code etwas änderst. Frames in encoding/json/v2, reflect und im GC änderst du nicht."
+      },
+      "profile": "flame.json",
+      "levers": [
+        {
+          "id": "marshal",
+          "frames": [
+            "encoding-json-marshal"
+          ],
+          "note": {
+            "en": "The call site: one json.Marshal per event creates a new encode state and output slice each time. One Encoder over one pre-sized buffer replaces it.",
+            "de": "Die Aufrufstelle: Ein json.Marshal pro Event erzeugt jedes Mal einen neuen Encode-Zustand und ein neues Ausgabe-Slice. Ein Encoder über einem vorab dimensionierten Puffer ersetzt das."
+          }
+        },
+        {
+          "id": "map",
+          "frames": [
+            "runtime-mapassign-faststr"
+          ],
+          "note": {
+            "en": "The map literal in EncodeMaps. Building a map[string]any per event costs 5.4% here, and it is also the reason for the interface and map frames that follow.",
+            "de": "Das Map-Literal in EncodeMaps. Eine map[string]any pro Event zu bauen kostet hier 5,4 %, und es ist zugleich der Grund für die Interface- und Map-Frames danach."
+          }
+        },
+        {
+          "id": "any",
+          "frames": [
+            "encoding-json-v2-makeinterfacearshaler-func1",
+            "encoding-json-v2-marshalvalueany"
+          ],
+          "note": {
+            "en": "These frames cost 26.0% and 14.2% and exist because the values are any. You do not edit them, you remove their cause by encoding a struct.",
+            "de": "Diese Frames kosten 26,0 % und 14,2 % und existieren, weil die Werte any sind. Du bearbeitest sie nicht, du beseitigst ihre Ursache, indem du eine Struct kodierst."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "frames": [
+            "encoding-json-v2-makemaparshaler-func2",
+            "reflect-value-mapindex",
+            "encoding-json-jsontext-encoder-writetoken",
+            "encoding-json-jsontext-encoderstate-writetoken",
+            "reflect-new",
+            "encoding-json-v2-newaddressablevalue",
+            "encoding-json-v2-marshalencode",
+            "encoding-json-v2-marshal"
+          ],
+          "text": {
+            "en": "Library internals: reflection, token writing and map walking happen inside encoding/json. You influence them only through the value you pass in.",
+            "de": "Library-Internes: Reflection, Token-Schreiben und Map-Durchlauf passieren in encoding/json. Du beeinflusst sie nur über den Wert, den du übergibst."
+          }
+        },
+        {
+          "frames": [
+            "problem-encodemaps"
+          ],
+          "text": {
+            "en": "Too broad: this is the whole function. Look for the calls inside it.",
+            "de": "Zu breit: Das ist die ganze Funktion. Suche die Aufrufe darin."
+          }
+        },
+        {
+          "frames": [
+            "runtime-bgsweep",
+            "runtime-freesomewbufs",
+            "runtime-freedeadspanspmcs",
+            "runtime-gcbgmarkworker",
+            "runtime-systemstack",
+            "runtime-systemstack-2",
+            "runtime-gcbgmarkworker-func2",
+            "runtime-gcdrainmarkworkerdedicated",
+            "runtime-gcdrain",
+            "runtime-scanobject"
+          ],
+          "text": {
+            "en": "Garbage collection on other threads. It follows from the allocations; reduce those and it shrinks.",
+            "de": "Garbage Collection auf anderen Threads. Sie folgt aus den Allokationen; reduziere diese, und sie schrumpft."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2,
+      "pprofGraph": "cpu.svg",
+      "pprofFile": "cpu.pprof"
+    },
+    {
+      "type": "single-choice",
+      "id": "order",
+      "title": {
+        "en": "Choose the order",
+        "de": "Die Reihenfolge wählen"
+      },
+      "prompt": {
+        "en": "Which sequence of changes do you make, and in which order?",
+        "de": "Welche Änderungen machst du in welcher Reihenfolge?"
+      },
+      "choices": [
+        {
+          "id": "struct-first",
+          "valid": true,
+          "title": {
+            "en": "Typed struct first, then Encoder and buffer reuse",
+            "de": "Zuerst typisierte Struct, dann Encoder- und Puffer-Wiederverwendung"
+          },
+          "body": {
+            "en": "Replace map[string]any with the Event struct, benchmark, then stream through one Encoder into a pre-sized buffer and benchmark again.",
+            "de": "map[string]any durch die Event-Struct ersetzen, benchmarken, dann über einen Encoder in einen vorab dimensionierten Puffer streamen und erneut benchmarken."
+          },
+          "explanation": {
+            "en": "The struct step is the larger one: median 2.59 ms down to 0.97 ms (about 2.7x). The buffer step takes it to 0.58 ms. Allocations: 26,756, 3,021, 2,000. The price: the buffer holds the output until the next Reset, so you must not hand buffer.Bytes() to another goroutine and reuse the buffer, and Encoder adds a newline per value. TestEncodersAgree pins that all three produce the same bytes.",
+            "de": "Der Struct-Schritt ist der größere: Median 2,59 ms auf 0,97 ms (etwa 2,7-fach). Der Puffer-Schritt bringt es auf 0,58 ms. Allokationen: 26.756, 3.021, 2.000. Der Preis: Der Puffer hält die Ausgabe bis zum nächsten Reset, du darfst buffer.Bytes() also nicht an eine andere Goroutine geben und den Puffer weiterverwenden, und der Encoder hängt pro Wert einen Zeilenumbruch an. TestEncodersAgree sichert, dass alle drei dieselben Bytes erzeugen."
+          }
+        },
+        {
+          "id": "buffer-first",
+          "valid": false,
+          "title": {
+            "en": "Pre-size buffers only, keep the maps",
+            "de": "Nur Puffer vorab dimensionieren, die Maps behalten"
+          },
+          "body": {
+            "en": "Keep EncodeMaps and add a pooled buffer around it.",
+            "de": "EncodeMaps behalten und einen gepoolten Puffer darum legen."
+          },
+          "explanation": {
+            "en": "The 26.0% interface and 49.0% map frames sit inside Marshal's input, not in the buffer handling. A buffer cannot remove them, so you would tune the smaller part first.",
+            "de": "Die 26,0 % Interface- und 49,0 % Map-Frames liegen in der Eingabe von Marshal, nicht in der Pufferverwaltung. Ein Puffer kann sie nicht entfernen, du würdest also zuerst den kleineren Teil optimieren."
+          }
+        },
+        {
+          "id": "cache",
+          "valid": false,
+          "title": {
+            "en": "Cache the encoded bytes per event name",
+            "de": "Die kodierten Bytes pro Event-Name cachen"
+          },
+          "body": {
+            "en": "Memoise the output by the Name field.",
+            "de": "Die Ausgabe nach dem Name-Feld memoisieren."
+          },
+          "explanation": {
+            "en": "Every event has a different id, millis and latency, so the output differs each time and the hit rate would be near zero. A cache adds memory and locking for nothing.",
+            "de": "Jedes Event hat andere id-, millis- und latency-Werte, die Ausgabe unterscheidet sich also jedes Mal, und die Trefferquote wäre nahe null. Ein Cache kostet Speicher und Locking für nichts."
+          }
+        },
+        {
+          "id": "gogc",
+          "valid": false,
+          "title": {
+            "en": "Raise GOGC to hide the GC frames",
+            "de": "GOGC erhöhen, um die GC-Frames zu verstecken"
+          },
+          "body": {
+            "en": "The GC frames sum to about 23% of the samples, so set GOGC higher.",
+            "de": "Die GC-Frames machen etwa 23 % der Samples aus, also GOGC höher setzen."
+          },
+          "explanation": {
+            "en": "That trades memory for a symptom. The GC work comes from 26,756 allocations per op, and removing them also removes the GC frames. See the gc-assist exercise for the trade-off when allocations cannot be cut.",
+            "de": "Das tauscht Speicher gegen ein Symptom. Die GC-Arbeit kommt aus 26.756 Allokationen pro Op, und ihre Beseitigung beseitigt auch die GC-Frames. Zum Abwägen, wenn sich Allokationen nicht senken lassen, siehe die Übung gc-assist."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "The flat view is topped by runtime lock frames, so I switch to the cumulative column: encoding/json.Marshal is 55.2% of 7.72 s of samples, and below it sit map and interface arshalers at 49.0% and 26.0%. I cannot edit encoding/json, which in Go 1.27.4 runs on v2 internals, but I control the value I pass in and how often I create buffers. First lever: a typed struct instead of map[string]any, from a median 2.59 ms to 0.97 ms per 1,000 events and from 26,756 to 3,021 allocations. Second lever: one Encoder and a pre-sized buffer, down to 0.58 ms and 2,000 allocations. The trade-offs: the struct needs a stable schema, and the reused buffer must not escape to another goroutine. Only after both steps are measured would I weigh a different JSON library.",
+        "de": "In der flachen Sicht stehen Runtime-Lock-Frames oben, also wechsle ich auf die kumulative Spalte: encoding/json.Marshal macht 55,2 % von 7,72 s Samples aus, darunter liegen Map- und Interface-Arshaler mit 49,0 % und 26,0 %. encoding/json kann ich nicht ändern, es läuft in Go 1.27.4 auf v2-Interna, aber ich kontrolliere den Wert, den ich übergebe, und wie oft ich Puffer erzeuge. Erster Hebel: eine typisierte Struct statt map[string]any, von median 2,59 ms auf 0,97 ms pro 1.000 Events und von 26.756 auf 3.021 Allokationen. Zweiter Hebel: ein Encoder und ein vorab dimensionierter Puffer, runter auf 0,58 ms und 2.000 Allokationen. Die Kompromisse: Die Struct braucht ein stabiles Schema, und der wiederverwendete Puffer darf nicht in eine andere Goroutine entweichen. Erst nach beiden gemessenen Schritten würde ich eine andere JSON-Bibliothek abwägen."
+      },
+      "chart": {
+        "title": {
+          "en": "Median time to encode 1,000 events (ms)",
+          "de": "Median-Zeit für 1.000 Events (ms)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "map[string]any + Marshal",
+              "de": "map[string]any + Marshal"
+            },
+            "value": 2.587,
+            "display": "2.59 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "typed struct + Marshal",
+              "de": "typisierte Struct + Marshal"
+            },
+            "value": 0.97,
+            "display": "0.97 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "struct + Encoder + buffer",
+              "de": "Struct + Encoder + Puffer"
+            },
+            "value": 0.583,
+            "display": "0.58 ms",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "bench.json, median of three runs per variant, GOMAXPROCS 24, Go 1.27.4.",
+          "de": "bench.json, Median aus drei Läufen pro Variante, GOMAXPROCS 24, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "BinarySearchFunc": {
+    "title": "slices.BinarySearchFunc",
+    "signature": "func BinarySearchFunc[S ~[]E, E, T any](x S, target T, cmp func(E, T) int) (int, bool)",
+    "text": "BinarySearchFunc works like BinarySearch, but uses a custom comparison function. The slice must be sorted in increasing order, where \"increasing\" is defined by cmp. cmp should return 0 if the slice element matches the target, a negative number if the slice element precedes the target, or a positive number if the slice element follows the target. cmp must implement the same ordering as the slice, such that if cmp(a, t) \u003c 0 and cmp(b, t) \u003e= 0, then a must precede b in the slice.",
+    "url": "https://pkg.go.dev/slices#BinarySearchFunc"
+  },
+  "Insert": {
+    "title": "slices.Insert",
+    "signature": "func Insert[S ~[]E, E any](s S, i int, v ...E) S",
+    "text": "Insert modifies s in place by inserting the values v... at index i, and returns the modified slice. The elements at s[i:] are shifted up to make room. In the returned slice r, r[i] == v[0], and, if i \u003c len(s), r[i+len(v)] == value originally at s[i]. Insert panics if i \u003e len(s). This function is O(len(s) + len(v)). If the result is empty, it has the same nilness as s.",
+    "url": "https://pkg.go.dev/slices#Insert"
+  },
+  "Keys": {
+    "title": "maps.Keys",
+    "signature": "func Keys[Map ~map[K]V, K comparable, V any](m Map) iter.Seq[K]",
+    "text": "Keys returns an iterator over keys in m. The iteration order is not specified and is not guaranteed to be the same from one call to the next.",
+    "url": "https://pkg.go.dev/maps#Keys"
+  },
+  "Sorted": {
+    "title": "slices.Sorted",
+    "signature": "func Sorted[E cmp.Ordered](seq iter.Seq[E]) []E",
+    "text": "Sorted collects values from seq into a new slice, sorts the slice, and returns it. If seq is empty, the result is nil.",
+    "url": "https://pkg.go.dev/slices#Sorted"
+  }
+}

@@ -1,0 +1,582 @@
+{
+  "id": "package-layout",
+  "track": "api-design",
+  "order": 8,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What does your package layout promise to users?",
+    "de": "Was verspricht dein Package-Layout den Nutzern?"
+  },
+  "description": {
+    "en": "Go interview exercise: review the exported surface of a client package before v1, remove stutter, util packages and exposed fields, and prove the result with a go/types audit and an internal-package build check.",
+    "de": "Go-Interviewübung: die exportierte Oberfläche eines Client-Packages vor v1 prüfen, Stottern, util-Packages und exponierte Felder entfernen und das Ergebnis mit einem go/types-Audit und einem internal-Build-Check belegen."
+  },
+  "intro": {
+    "en": "You are about to tag v1.0.0 of a database client. Everything exported becomes a promise. Review what this package exports and how to lay it out.",
+    "de": "Du willst v1.0.0 eines Datenbank-Clients taggen. Alles Exportierte wird zum Versprechen. Prüfe, was dieses Package exportiert und wie du es aufteilst."
+  },
+  "godoc": [
+    "strings.Cut"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that exports more than the user should depend on. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die mehr exportiert, als der Nutzer benutzen sollte. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "stutter",
+          "line": 16,
+          "acceptedLines": [
+            15,
+            16,
+            23,
+            27
+          ],
+          "note": {
+            "en": "Finding 1: callers must write client.ClientConfig. The package name already says \"client\".",
+            "de": "Fund 1: Aufrufer müssen client.ClientConfig schreiben. Der Package-Name sagt schon \"client\"."
+          }
+        },
+        {
+          "id": "exposed",
+          "line": 10,
+          "acceptedLines": [
+            9,
+            10,
+            24,
+            35
+          ],
+          "note": {
+            "en": "Finding 2: the pool and the address helper are implementation details, but they are exported, so they are API.",
+            "de": "Fund 2: Pool und Adress-Helfer sind Implementierungsdetails, aber exportiert, also API."
+          }
+        },
+        {
+          "id": "fields",
+          "line": 23,
+          "acceptedLines": [
+            23,
+            24
+          ],
+          "note": {
+            "en": "Finding 3: exported fields on Client let callers change Config.Timeout or replace Pool after New has validated everything.",
+            "de": "Fund 3: Exportierte Felder an Client lassen Aufrufer Config.Timeout ändern oder Pool ersetzen, nachdem New alles geprüft hat."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "stutter",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "omit",
+              "correct": true,
+              "text": {
+                "en": "Go Code Review Comments, \"Package Names\": since callers always qualify the name, \"you can omit that name from the identifiers\".",
+                "de": "Go Code Review Comments, \"Package Names\": Weil Aufrufer den Namen immer voranstellen, \"you can omit that name from the identifiers\"."
+              },
+              "why": {
+                "en": "client.Config and client.New read well. client.ClientConfig repeats itself in every call site and every stack trace.",
+                "de": "client.Config und client.New lesen sich gut. client.ClientConfig wiederholt sich an jeder Aufrufstelle und in jedem Stacktrace."
+              }
+            },
+            {
+              "id": "rename",
+              "correct": true,
+              "text": {
+                "en": "Renaming after v1 is a breaking change, so stutter must be fixed before the first tag.",
+                "de": "Eine Umbenennung nach v1 ist ein Breaking Change, Stottern muss also vor dem ersten Tag behoben werden."
+              },
+              "why": {
+                "en": "Fixing it later means a new module path or two names forever.",
+                "de": "Es später zu beheben heißt neuer Modulpfad oder dauerhaft zwei Namen."
+              }
+            },
+            {
+              "id": "exact",
+              "correct": false,
+              "text": {
+                "en": "The type Client in package client is also stuttering and must be renamed.",
+                "de": "Der Typ Client im Package client stottert ebenfalls und muss umbenannt werden."
+              },
+              "why": {
+                "en": "client.Client is accepted practice: the standard library has http.Client and rpc.Client. Only names that carry extra words after the package name, like ClientConfig, stutter.",
+                "de": "client.Client ist üblich: Die Standardbibliothek hat http.Client und rpc.Client. Nur Namen mit weiteren Wörtern hinter dem Package-Namen, wie ClientConfig, stottern."
+              }
+            }
+          ]
+        },
+        {
+          "id": "exposed",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 10
+          },
+          "options": [
+            {
+              "id": "api",
+              "correct": true,
+              "text": {
+                "en": "Every exported identifier is API: users import and depend on ConnectionPool and ParseAddr, and you cannot change or remove them in v1.",
+                "de": "Jeder exportierte Bezeichner ist API: Nutzer importieren und benutzen ConnectionPool und ParseAddr, und du kannst sie in v1 nicht ändern oder entfernen."
+              },
+              "why": {
+                "en": "\"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility): in v1 you add, you do not change or remove.",
+                "de": "\"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility): In v1 fügst du hinzu, du änderst oder entfernst nichts."
+              }
+            },
+            {
+              "id": "internal",
+              "correct": true,
+              "text": {
+                "en": "Code in an internal/ directory can only be imported from the parent of that directory, and the go command enforces it.",
+                "de": "Code in einem internal/-Verzeichnis kann nur vom Elternverzeichnis importiert werden, und das go-Kommando erzwingt es."
+              },
+              "why": {
+                "en": "See \"Internal Directories\" in go help packages (https://pkg.go.dev/cmd/go#hdr-Internal_Directories). TestInternalPackageCannotBeImportedFromOutside runs go build and gets \"use of internal package\".",
+                "de": "Siehe \"Internal Directories\" in go help packages (https://pkg.go.dev/cmd/go#hdr-Internal_Directories). TestInternalPackageCannotBeImportedFromOutside führt go build aus und bekommt \"use of internal package\"."
+              }
+            },
+            {
+              "id": "tests",
+              "correct": false,
+              "text": {
+                "en": "The pool must stay exported because tests in other packages need to fill it.",
+                "de": "Der Pool muss exportiert bleiben, weil Tests in anderen Packages ihn füllen müssen."
+              },
+              "why": {
+                "en": "Tests in the same package or an internal test helper can reach unexported code. Public tests should use the public API.",
+                "de": "Tests im selben Package oder ein interner Test-Helfer erreichen unexportierten Code. Öffentliche Tests sollen die öffentliche API benutzen."
+              }
+            },
+            {
+              "id": "helper",
+              "correct": true,
+              "text": {
+                "en": "A parsing helper that is exported \"in case someone needs it\" turns into a permanent feature request handler.",
+                "de": "Ein Parsing-Helfer, der \"falls jemand ihn braucht\" exportiert ist, wird zu einer dauerhaften Wartungslast."
+              },
+              "why": {
+                "en": "Start unexported and export only when users ask, with a use case.",
+                "de": "Starte unexportiert und exportiere erst, wenn Nutzer mit einem Anwendungsfall fragen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "fields",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 23
+          },
+          "options": [
+            {
+              "id": "invariant",
+              "correct": true,
+              "text": {
+                "en": "New validates the address, but a caller can write c.Config.Addr = \"\" afterwards.",
+                "de": "New prüft die Adresse, aber ein Aufrufer kann danach c.Config.Addr = \"\" schreiben."
+              },
+              "why": {
+                "en": "Unexported fields plus read methods keep invariants in one place.",
+                "de": "Unexportierte Felder plus Lese-Methoden halten Invarianten an einer Stelle."
+              }
+            },
+            {
+              "id": "evolve",
+              "correct": true,
+              "text": {
+                "en": "A field is a type and a name forever. A method can later compute its value, add validation or change storage.",
+                "de": "Ein Feld ist für immer ein Typ und ein Name. Eine Methode kann ihren Wert später berechnen, validieren oder die Speicherung ändern."
+              },
+              "why": {
+                "en": "Replacing a field with a method is breaking, so choose the method first.",
+                "de": "Ein Feld durch eine Methode zu ersetzen ist ein Breaking Change, wähle also zuerst die Methode."
+              }
+            },
+            {
+              "id": "config",
+              "correct": false,
+              "text": {
+                "en": "A plain Config struct with exported fields has the same problem and should use setters.",
+                "de": "Eine einfache Config-Struct mit exportierten Feldern hat dasselbe Problem und sollte Setter benutzen."
+              },
+              "why": {
+                "en": "A configuration value is data the caller owns and passes in once. Exported fields with zero-value defaults are idiomatic there, as in http.Server.",
+                "de": "Ein Konfigurationswert sind Daten, die dem Aufrufer gehören und einmal übergeben werden. Exportierte Felder mit Zero-Value-Defaults sind dort idiomatisch, wie bei http.Server."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "You may still change anything before v1.0.0. Which layout would you tag?",
+        "de": "Du darfst vor v1.0.0 noch alles ändern. Welches Layout würdest du taggen?"
+      },
+      "choices": [
+        {
+          "id": "clean",
+          "valid": true,
+          "title": {
+            "en": "Config and New, unexported fields, pool in internal/",
+            "de": "Config und New, unexportierte Felder, Pool in internal/"
+          },
+          "file": "solution_clean/client.go",
+          "explanation": {
+            "en": "The root package exports Config, New, Client and a few read methods. The pool lives in internal/pool. The audit in layout_test.go finds no stutter, no exported fields on Client and no leaked internal types.",
+            "de": "Das Root-Package exportiert Config, New, Client und ein paar Lese-Methoden. Der Pool liegt in internal/pool. Das Audit in layout_test.go findet kein Stottern, keine exportierten Felder an Client und keine geleakten internen Typen."
+          }
+        },
+        {
+          "id": "util",
+          "valid": false,
+          "title": {
+            "en": "Move helpers to a util package",
+            "de": "Helfer in ein util-Package auslagern"
+          },
+          "file": "solution_util/client.go",
+          "explanation": {
+            "en": "Stutter and exported fields are fixed, but util.Pool and util.ParseAddr are exported again and the package name says nothing. The audit reports a banned package name.",
+            "de": "Stottern und exportierte Felder sind behoben, aber util.Pool und util.ParseAddr sind wieder exportiert, und der Package-Name sagt nichts. Das Audit meldet einen unerwünschten Package-Namen."
+          }
+        },
+        {
+          "id": "exposed",
+          "valid": false,
+          "title": {
+            "en": "internal/pool, but Client exports Pool",
+            "de": "internal/pool, aber Client exportiert Pool"
+          },
+          "file": "solution_exposed/client.go",
+          "explanation": {
+            "en": "The pool type is internal, yet the exported field Pool exposes it. Callers cannot name the type, but they can call its methods, and every field remains writable. The audit reports an exported field and a leaked internal type.",
+            "de": "Der Pool-Typ ist intern, aber das exportierte Feld Pool macht ihn sichtbar. Aufrufer können den Typ nicht benennen, aber seine Methoden aufrufen, und jedes Feld bleibt beschreibbar. Das Audit meldet ein exportiertes Feld und einen geleakten internen Typ."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "clean": [
+          {
+            "id": "clean",
+            "options": [
+              {
+                "id": "small",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The exported surface is Config, New, Client, Timeout and PoolSize, which fits in one godoc screen.",
+                  "de": "Die exportierte Oberfläche besteht aus Config, New, Client, Timeout und PoolSize und passt auf einen godoc-Bildschirm."
+                },
+                "why": {
+                  "en": "A small surface is easy to keep compatible and easy for an AI coding agent to use correctly.",
+                  "de": "Eine kleine Oberfläche bleibt leicht kompatibel und ist für einen KI-Coding-Agenten leicht korrekt zu benutzen."
+                }
+              },
+              {
+                "id": "free",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "pool can change completely in any release, because no outsider can import it.",
+                  "de": "pool kann sich in jedem Release komplett ändern, weil kein Außenstehender es importieren kann."
+                },
+                "why": {
+                  "en": "Renaming or rewriting it needs no major version.",
+                  "de": "Umbenennen oder Neuschreiben braucht keine Major-Version."
+                }
+              },
+              {
+                "id": "validate",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "New sets the default timeout once, so Timeout() always returns a usable value.",
+                  "de": "New setzt den Default-Timeout einmal, Timeout() liefert also immer einen brauchbaren Wert."
+                },
+                "why": {
+                  "en": "Unexported fields guarantee that nobody bypasses New.",
+                  "de": "Unexportierte Felder garantieren, dass niemand New umgeht."
+                }
+              },
+              {
+                "id": "methods",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Each setting needs a method, which is more code than a field, and every method is a promise too.",
+                  "de": "Jede Einstellung braucht eine Methode, mehr Code als ein Feld, und jede Methode ist auch ein Versprechen."
+                },
+                "why": {
+                  "en": "Add accessors only for values users need to read.",
+                  "de": "Ergänze Zugriffsmethoden nur für Werte, die Nutzer lesen müssen."
+                }
+              },
+              {
+                "id": "test",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Because the pool is internal, it cannot be tested.",
+                  "de": "Weil der Pool intern ist, lässt er sich nicht testen."
+                },
+                "why": {
+                  "en": "Package tests inside internal/pool, or test through the Client. internal does not block tests next to the code.",
+                  "de": "Teste im Package internal/pool selbst oder über den Client. internal verhindert keine Tests neben dem Code."
+                }
+              }
+            ]
+          }
+        ],
+        "util": [
+          {
+            "id": "util",
+            "options": [
+              {
+                "id": "stutter",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "ClientConfig became Config and the fields are unexported.",
+                  "de": "ClientConfig wurde zu Config, und die Felder sind unexportiert."
+                },
+                "why": {
+                  "en": "Two of three problems are fixed.",
+                  "de": "Zwei von drei Problemen sind behoben."
+                }
+              },
+              {
+                "id": "name",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "\"Avoid meaningless package names like util, common, misc, api, types, and interfaces.\" (Go Code Review Comments)",
+                  "de": "\"Avoid meaningless package names like util, common, misc, api, types, and interfaces.\" (Go Code Review Comments)"
+                },
+                "why": {
+                  "en": "Callers read util.Pool and cannot tell what it is or where it belongs.",
+                  "de": "Aufrufer lesen util.Pool und wissen weder, was es ist, noch wohin es gehört."
+                }
+              },
+              {
+                "id": "api",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "util.Pool and util.ParseAddr are exported API again, only one package further away.",
+                  "de": "util.Pool und util.ParseAddr sind wieder exportierte API, nur ein Package weiter weg."
+                },
+                "why": {
+                  "en": "The fix is internal/, not another public package.",
+                  "de": "Die Lösung ist internal/, nicht ein weiteres öffentliches Package."
+                }
+              },
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "util tends to become the place where unrelated helpers collect, and every one becomes public API.",
+                  "de": "util wird leicht zum Sammelplatz für unzusammenhängende Helfer, von denen jeder öffentliche API wird."
+                },
+                "why": {
+                  "en": "Name packages after what they provide.",
+                  "de": "Benenne Packages nach dem, was sie bieten."
+                }
+              },
+              {
+                "id": "fine",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A util package is fine as long as the functions are well documented.",
+                  "de": "Ein util-Package ist in Ordnung, solange die Funktionen gut dokumentiert sind."
+                },
+                "why": {
+                  "en": "Documentation does not change that the names are permanent and the package has no cohesion.",
+                  "de": "Dokumentation ändert nichts daran, dass die Namen dauerhaft sind und dem Package die Kohäsion fehlt."
+                }
+              }
+            ]
+          }
+        ],
+        "exposed": [
+          {
+            "id": "exposed",
+            "options": [
+              {
+                "id": "internal",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Moving the pool to internal/pool is the right step.",
+                  "de": "Den Pool nach internal/pool zu verschieben ist der richtige Schritt."
+                },
+                "why": {
+                  "en": "The go command enforces it.",
+                  "de": "Das go-Kommando erzwingt es."
+                }
+              },
+              {
+                "id": "leak",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A field of type *pool.Pool puts an internal type into the public API: users can call its methods but never name it.",
+                  "de": "Ein Feld vom Typ *pool.Pool bringt einen internen Typ in die öffentliche API: Nutzer können seine Methoden aufrufen, ihn aber nie benennen."
+                },
+                "why": {
+                  "en": "godoc shows the field, and the pool can never change without breaking someone. The audit's mentionsInternal check finds it.",
+                  "de": "godoc zeigt das Feld, und der Pool kann sich nie ändern, ohne jemanden zu brechen. Die Prüfung mentionsInternal im Audit findet es."
+                }
+              },
+              {
+                "id": "write",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Both fields are writable, so c.Config.Addr = \"\" and c.Pool = nil are legal after New.",
+                  "de": "Beide Felder sind beschreibbar, c.Config.Addr = \"\" und c.Pool = nil sind nach New also legal."
+                },
+                "why": {
+                  "en": "Only unexported fields keep New's checks meaningful.",
+                  "de": "Nur unexportierte Felder halten die Prüfungen in New sinnvoll."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Fixing it later by making the fields unexported is a breaking change, so do it before v1.",
+                  "de": "Es später zu beheben, indem man die Felder unexportiert, ist ein Breaking Change, mach es also vor v1."
+                },
+                "why": {
+                  "en": "Removing exported identifiers is never compatible.",
+                  "de": "Exportierte Bezeichner zu entfernen ist nie kompatibel."
+                }
+              },
+              {
+                "id": "hidden",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers cannot name the internal type, so exposing it is harmless.",
+                  "de": "Aufrufer können den internen Typ nicht benennen, ihn zu exponieren ist also harmlos."
+                },
+                "why": {
+                  "en": "They can still use the value and call methods on it, so they depend on it.",
+                  "de": "Sie können den Wert weiter benutzen und Methoden aufrufen, sie hängen also davon ab."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Everything exported is a promise, so before v1 I shrink the surface. In this package I see three problems. ClientConfig stutters: callers write client.ClientConfig, and Go Code Review Comments say to omit the package name from identifiers. ConnectionPool and ParseAddr are implementation details that are exported anyway. Client has exported fields, so callers can change a validated config or swap the pool after New. I would export Config, New and Client, keep all fields unexported with small accessors, and move the pool into internal/pool, which the go command stops outsiders from importing. I would not create a util or common package. It has no meaning and just moves the public surface. I check the result mechanically: a go/types audit walks the exported API for stutter, exported fields on Client, banned package names and internal types that leak through signatures, and go build proves that internal really is closed. After v1, none of this can be tightened without a major version.",
+        "de": "Alles Exportierte ist ein Versprechen, deshalb verkleinere ich vor v1 die Oberfläche. In diesem Package sehe ich drei Probleme. ClientConfig stottert: Aufrufer schreiben client.ClientConfig, und die Go Code Review Comments sagen, den Package-Namen aus Bezeichnern wegzulassen. ConnectionPool und ParseAddr sind Implementierungsdetails, die trotzdem exportiert sind. Client hat exportierte Felder, Aufrufer können also nach New eine geprüfte Config ändern oder den Pool austauschen. Ich würde Config, New und Client exportieren, alle Felder unexportiert lassen mit kleinen Zugriffsmethoden und den Pool nach internal/pool verschieben, das das go-Kommando für Außenstehende sperrt. Ein util- oder common-Package würde ich nicht anlegen. Es hat keine Bedeutung und verschiebt nur die öffentliche Oberfläche. Das Ergebnis prüfe ich maschinell: Ein go/types-Audit läuft über die exportierte API und sucht Stottern, exportierte Felder an Client, verbotene Package-Namen und interne Typen, die durch Signaturen leaken, und go build belegt, dass internal wirklich geschlossen ist. Nach v1 lässt sich nichts davon ohne Major-Version verschärfen."
+      }
+    }
+  ]
+}

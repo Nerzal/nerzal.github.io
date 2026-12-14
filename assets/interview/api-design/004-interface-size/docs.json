@@ -1,0 +1,14 @@
+{
+  "Join": {
+    "title": "strings.Join",
+    "signature": "func Join(elems []string, sep string) string",
+    "text": "Join concatenates the elements of its first argument to create a single string. The separator string sep is placed between elements in the resulting string.",
+    "url": "https://pkg.go.dev/strings#Join"
+  },
+  "WriteString": {
+    "title": "io.WriteString",
+    "signature": "func WriteString(w Writer, s string) (n int, err error)",
+    "text": "WriteString writes the contents of the string s to w, which accepts a slice of bytes. If w implements StringWriter, StringWriter.WriteString is invoked directly. Otherwise, Writer.Write is called exactly once.",
+    "url": "https://pkg.go.dev/io#WriteString"
+  }
+}

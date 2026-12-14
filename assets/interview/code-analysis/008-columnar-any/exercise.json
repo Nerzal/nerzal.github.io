@@ -1,0 +1,633 @@
+{
+  "id": "columnar-any",
+  "track": "code-analysis",
+  "order": 8,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why is this column builder slow for a columnar database?",
+    "de": "Warum ist dieser Column-Builder für eine spaltenorientierte Datenbank langsam?"
+  },
+  "description": {
+    "en": "Go interview exercise: find the boxing and type switches in an []any column builder and replace it with typed or generic columns, with benchmark numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: Boxing und Type Switches in einem []any-Column-Builder finden und durch typisierte oder generische Spalten ersetzen, mit Benchmark-Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "A client collects 100,000 values per column before sending them to a columnar database. Find what makes building and summing the column expensive.",
+    "de": "Ein Client sammelt 100.000 Werte pro Spalte, bevor er sie an eine spaltenorientierte Datenbank schickt. Finde, was das Aufbauen und Summieren der Spalte teuer macht."
+  },
+  "godoc": [
+    "builtin.append",
+    "builtin.make",
+    "builtin.len"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/column.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "boxing",
+          "line": 8,
+          "acceptedLines": [
+            4,
+            7,
+            8
+          ],
+          "note": {
+            "en": "Finding 1: every value is boxed into an interface, which allocates and makes the column a list of pointers.",
+            "de": "Fund 1: Jeder Wert wird in ein Interface verpackt, das alloziert und die Spalte zu einer Liste aus Pointern macht."
+          }
+        },
+        {
+          "id": "switch",
+          "line": 14,
+          "acceptedLines": [
+            14,
+            15,
+            17
+          ],
+          "note": {
+            "en": "Finding 2: reading needs a type switch per value and a pointer dereference, so the data is not contiguous.",
+            "de": "Fund 2: Das Lesen braucht pro Wert einen Type Switch und eine Pointer-Dereferenzierung, die Daten liegen also nicht zusammenhängend."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "boxing",
+          "codeLine": {
+            "file": "problem/column.go",
+            "line": 8
+          },
+          "options": [
+            {
+              "id": "alloc",
+              "correct": true,
+              "text": {
+                "en": "Converting a uint64 to any allocates an 8-byte object for every value of 256 or more.",
+                "de": "Ein uint64 in any zu konvertieren alloziert für jeden Wert ab 256 ein 8-Byte-Objekt."
+              },
+              "why": {
+                "en": "Measured: 100,028 allocations per build of 100,000 values, against 28 for a []uint64.",
+                "de": "Gemessen: 100.028 Allokationen pro Aufbau mit 100.000 Werten, gegen 28 bei einem []uint64."
+              }
+            },
+            {
+              "id": "size",
+              "correct": true,
+              "text": {
+                "en": "Each element needs 16 bytes for the interface plus the 8-byte box, instead of 8 bytes.",
+                "de": "Jedes Element braucht 16 Byte für das Interface plus die 8-Byte-Box, statt 8 Byte."
+              },
+              "why": {
+                "en": "The garbage collector also has to scan the whole []any, because every element holds a pointer.",
+                "de": "Der Garbage Collector muss außerdem das ganze []any scannen, weil jedes Element einen Pointer enthält."
+              }
+            },
+            {
+              "id": "free-box",
+              "correct": false,
+              "text": {
+                "en": "Go never allocates when it puts an integer into an interface.",
+                "de": "Go alloziert nie, wenn es eine Ganzzahl in ein Interface legt."
+              },
+              "why": {
+                "en": "Only values below 256 come from a static table. Larger values are copied to the heap.",
+                "de": "Nur Werte unter 256 stammen aus einer statischen Tabelle. Größere Werte werden auf den Heap kopiert."
+              }
+            },
+            {
+              "id": "pointer",
+              "correct": false,
+              "text": {
+                "en": "any just points to the existing value, so no copy is made.",
+                "de": "any zeigt nur auf den vorhandenen Wert, es wird also nichts kopiert."
+              },
+              "why": {
+                "en": "An interface holds a copy of the value. For a uint64 argument that copy lives on the heap.",
+                "de": "Ein Interface hält eine Kopie des Werts. Bei einem uint64-Argument liegt diese Kopie auf dem Heap."
+              }
+            }
+          ]
+        },
+        {
+          "id": "switch",
+          "codeLine": {
+            "file": "problem/column.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "chase",
+              "correct": true,
+              "text": {
+                "en": "For every value the code compares the runtime type and follows a pointer, so memory is not read sequentially.",
+                "de": "Für jeden Wert vergleicht der Code den Laufzeit-Typ und folgt einem Pointer, der Speicher wird also nicht sequentiell gelesen."
+              },
+              "why": {
+                "en": "Measured: summing takes 101 µs, against 31 µs for a []uint64.",
+                "de": "Gemessen: Das Summieren braucht 101 µs, gegen 31 µs bei einem []uint64."
+              }
+            },
+            {
+              "id": "silent",
+              "correct": true,
+              "text": {
+                "en": "A value of an unexpected type is silently skipped, because the switch has no default.",
+                "de": "Ein Wert mit unerwartetem Typ wird stillschweigend übersprungen, weil der Switch kein default hat."
+              },
+              "why": {
+                "en": "Append(\"text\") compiles and the sum simply ignores it. Typed columns turn that into a compile error.",
+                "de": "Append(\"text\") kompiliert, die Summe ignoriert den Wert einfach. Typisierte Spalten machen daraus einen Compile-Fehler."
+              }
+            },
+            {
+              "id": "compile-time",
+              "correct": false,
+              "text": {
+                "en": "The compiler resolves the type switch at build time, so it costs nothing.",
+                "de": "Der Compiler löst den Type Switch beim Bauen auf, er kostet also nichts."
+              },
+              "why": {
+                "en": "The element type is only known at run time. Each case is a type comparison.",
+                "de": "Der Elementtyp steht erst zur Laufzeit fest. Jeder Case ist ein Typvergleich."
+              }
+            },
+            {
+              "id": "only-read",
+              "correct": false,
+              "text": {
+                "en": "Only reading is slow. Building is cheap, because append is amortised.",
+                "de": "Nur das Lesen ist langsam. Das Aufbauen ist billig, weil append amortisiert ist."
+              },
+              "why": {
+                "en": "Building is where it hurts most: 5.6 ms against 0.9 ms, mostly from 100,000 boxes.",
+                "de": "Das Aufbauen tut am meisten weh: 5,6 ms gegen 0,9 ms, größtenteils durch 100.000 Boxen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "typed",
+          "valid": true,
+          "title": {
+            "en": "Typed column Uint64Column with []uint64",
+            "de": "Typisierte Spalte Uint64Column mit []uint64"
+          },
+          "file": "solution_typed/column.go",
+          "explanation": {
+            "en": "One contiguous slice of the real type, no boxing.",
+            "de": "Ein zusammenhängender Slice des echten Typs, kein Boxing."
+          }
+        },
+        {
+          "id": "generic",
+          "valid": true,
+          "title": {
+            "en": "Generic Column[T] with []T",
+            "de": "Generische Column[T] mit []T"
+          },
+          "file": "solution_generic/column.go",
+          "explanation": {
+            "en": "Typed storage for several column types with one implementation.",
+            "de": "Typisierter Speicher für mehrere Spaltentypen mit einer Implementierung."
+          }
+        },
+        {
+          "id": "presized",
+          "valid": false,
+          "title": {
+            "en": "Keep []any, but allocate the capacity up front",
+            "de": "[]any behalten, aber Kapazität vorab reservieren"
+          },
+          "file": "solution_presized/column.go",
+          "explanation": {
+            "en": "Avoids regrowing, but every value is still boxed.",
+            "de": "Vermeidet das Nachwachsen, aber jeder Wert wird weiterhin verpackt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "typed": [
+          {
+            "id": "typed",
+            "options": [
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Building needs 28 allocations instead of 100,028.",
+                  "de": "Das Aufbauen braucht 28 Allokationen statt 100.028."
+                },
+                "why": {
+                  "en": "Measured: 0.93 ms against 5.61 ms, about 6 times faster. The remaining allocations are the growth steps of append.",
+                  "de": "Gemessen: 0,93 ms gegen 5,61 ms, etwa 6 mal schneller. Die übrigen Allokationen sind die Wachstumsschritte von append."
+                }
+              },
+              {
+                "id": "sum",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Summing runs about 3 times faster.",
+                  "de": "Das Summieren läuft etwa 3 mal schneller."
+                },
+                "why": {
+                  "en": "Measured: 31 µs against 101 µs. The loop reads one contiguous array.",
+                  "de": "Gemessen: 31 µs gegen 101 µs. Die Schleife liest ein zusammenhängendes Array."
+                }
+              },
+              {
+                "id": "noscan",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The garbage collector does not have to scan the values.",
+                  "de": "Der Garbage Collector muss die Werte nicht scannen."
+                },
+                "why": {
+                  "en": "A []uint64 contains no pointers, so its memory is skipped during marking.",
+                  "de": "Ein []uint64 enthält keine Pointer, sein Speicher wird beim Markieren übersprungen."
+                }
+              },
+              {
+                "id": "boilerplate",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every column type needs its own struct, or generics.",
+                  "de": "Jeder Spaltentyp braucht ein eigenes Struct oder Generics."
+                },
+                "why": {
+                  "en": "A schema-driven client then needs one interface per column, not per value.",
+                  "de": "Ein schemagetriebener Client braucht dann ein Interface pro Spalte, nicht pro Wert."
+                }
+              },
+              {
+                "id": "null",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Typed columns cannot represent NULL values.",
+                  "de": "Typisierte Spalten können keine NULL-Werte darstellen."
+                },
+                "why": {
+                  "en": "They can: store a validity bitmap or a []bool next to the values, as Arrow does.",
+                  "de": "Doch: ein Validity-Bitmap oder ein []bool neben den Werten, wie es Arrow macht."
+                }
+              },
+              {
+                "id": "boxed",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Append still boxes the value, just inside the method.",
+                  "de": "Append verpackt den Wert weiterhin, nur eben in der Methode."
+                },
+                "why": {
+                  "en": "The method takes a uint64, not an any. Measured: no allocation per value.",
+                  "de": "Die Methode nimmt ein uint64, kein any. Gemessen: keine Allokation pro Wert."
+                }
+              }
+            ]
+          }
+        ],
+        "generic": [
+          {
+            "id": "generic",
+            "options": [
+              {
+                "id": "one",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One implementation serves uint32, uint64 and string columns.",
+                  "de": "Eine Implementierung bedient uint32-, uint64- und string-Spalten."
+                },
+                "why": {
+                  "en": "The constraint lists the allowed element types.",
+                  "de": "Die Constraint listet die erlaubten Elementtypen."
+                }
+              },
+              {
+                "id": "speed",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is as fast as the hand-written typed column.",
+                  "de": "Es ist so schnell wie die handgeschriebene typisierte Spalte."
+                },
+                "why": {
+                  "en": "Measured: build 1.09 ms against 0.93 ms, sum 31.2 µs against 31.2 µs.",
+                  "de": "Gemessen: Aufbau 1,09 ms gegen 0,93 ms, Summe 31,2 µs gegen 31,2 µs."
+                }
+              },
+              {
+                "id": "function",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Sum is a function with a tighter constraint instead of a method of Column[T].",
+                  "de": "Die Summe ist eine Funktion mit engerer Constraint statt einer Methode von Column[T]."
+                },
+                "why": {
+                  "en": "It only makes sense for numeric T, and Column[string] must not offer it.",
+                  "de": "Sie ergibt nur für numerisches T Sinn, und Column[string] soll sie nicht anbieten."
+                }
+              },
+              {
+                "id": "mixed",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A table with columns of different types still needs an interface for the column list.",
+                  "de": "Eine Tabelle mit Spalten verschiedener Typen braucht für die Spaltenliste weiterhin ein Interface."
+                },
+                "why": {
+                  "en": "Column[uint64] and Column[string] are different types and cannot share one slice without it.",
+                  "de": "Column[uint64] und Column[string] sind verschiedene Typen und passen ohne eines nicht in denselben Slice."
+                }
+              },
+              {
+                "id": "boxing",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Generics box every value, so they gain nothing over any.",
+                  "de": "Generics verpacken jeden Wert, sie bringen also gegenüber any nichts."
+                },
+                "why": {
+                  "en": "Measured: 28 allocations per build, the same as the hand-written column.",
+                  "de": "Gemessen: 28 Allokationen pro Aufbau, genauso viele wie bei der handgeschriebenen Spalte."
+                }
+              },
+              {
+                "id": "reflection",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Generic code works through reflection at run time.",
+                  "de": "Generischer Code arbeitet zur Laufzeit über Reflection."
+                },
+                "why": {
+                  "en": "Go instantiates generic code at compile time. No reflection is involved.",
+                  "de": "Go instanziiert generischen Code zur Compile-Zeit. Reflection ist nicht beteiligt."
+                }
+              }
+            ]
+          }
+        ],
+        "presized": [
+          {
+            "id": "presized",
+            "options": [
+              {
+                "id": "boxing",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every value is still boxed: 100,001 allocations per build.",
+                  "de": "Jeder Wert wird weiterhin verpackt: 100.001 Allokationen pro Aufbau."
+                },
+                "why": {
+                  "en": "Capacity only avoids regrowing the []any, not the box behind each element.",
+                  "de": "Kapazität verhindert nur das Nachwachsen des []any, nicht die Box hinter jedem Element."
+                }
+              },
+              {
+                "id": "sum",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Summing is unchanged: the type switch remains.",
+                  "de": "Das Summieren ist unverändert: Der Type Switch bleibt."
+                },
+                "why": {
+                  "en": "Measured: 117 µs, no better than the original 101 µs.",
+                  "de": "Gemessen: 117 µs, nicht besser als die ursprünglichen 101 µs."
+                }
+              },
+              {
+                "id": "helps",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It helps a bit: less memory and a faster build.",
+                  "de": "Es hilft ein wenig: weniger Speicher und ein schnellerer Aufbau."
+                },
+                "why": {
+                  "en": "Measured: 2.4 MB against 9.7 MB, and 3.57 ms against 5.61 ms. Worth doing, but not the fix.",
+                  "de": "Gemessen: 2,4 MB gegen 9,7 MB und 3,57 ms gegen 5,61 ms. Sinnvoll, aber nicht die Lösung."
+                }
+              },
+              {
+                "id": "gc",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The collector still has to scan 100,000 pointers and mark 100,000 small objects.",
+                  "de": "Der Collector muss weiterhin 100.000 Pointer scannen und 100.000 kleine Objekte markieren."
+                },
+                "why": {
+                  "en": "That is the cost the typed column avoids altogether.",
+                  "de": "Diese Kosten vermeidet die typisierte Spalte komplett."
+                }
+              },
+              {
+                "id": "no-box",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With a known capacity the compiler can store the values without boxing.",
+                  "de": "Bei bekannter Kapazität kann der Compiler die Werte ohne Boxing ablegen."
+                },
+                "why": {
+                  "en": "The slice type is still []any, so every element is an interface value.",
+                  "de": "Der Slice-Typ bleibt []any, jedes Element ist also ein Interface-Wert."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It beats the typed column, because it never has to grow.",
+                  "de": "Es schlägt die typisierte Spalte, weil es nie wachsen muss."
+                },
+                "why": {
+                  "en": "Measured: 3.57 ms against 0.93 ms for the typed column.",
+                  "de": "Gemessen: 3,57 ms gegen 0,93 ms bei der typisierten Spalte."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "A column of any pays three times: a heap box per value, 16 bytes per element plus pointers for the collector, and a type switch with pointer chasing on every read. For a columnar client, keep one typed slice per column and hold the type decision at column level, not value level. Generics give that without repeated code. Preallocating the []any helps a little, but boxing stays. Check -benchmem: allocations per value are the tell.",
+        "de": "Eine Spalte aus any zahlt dreifach: eine Heap-Box pro Wert, 16 Byte pro Element plus Pointer für den Collector, und bei jedem Lesen einen Type Switch mit Pointer-Chasing. Ein spaltenorientierter Client hält pro Spalte einen typisierten Slice und trifft die Typentscheidung auf Spaltenebene, nicht pro Wert. Generics liefern das ohne wiederholten Code. Den []any vorab zu dimensionieren hilft etwas, das Boxing bleibt. -benchmem prüfen: Allokationen pro Wert sind das Warnsignal."
+      },
+      "chart": {
+        "title": {
+          "en": "Time to build a column of 100,000 values (median of 3 runs)",
+          "de": "Zeit zum Aufbau einer Spalte mit 100.000 Werten (Median aus 3 Läufen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original []any",
+              "de": "Original []any"
+            },
+            "value": 5.61,
+            "display": "5.61 ms, 100,028 allocs, sum 101 µs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: []any with capacity",
+              "de": "Nicht tragfähig: []any mit Kapazität"
+            },
+            "value": 3.57,
+            "display": "3.57 ms, 100,001 allocs, sum 117 µs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: generic Column[T]",
+              "de": "Lösung: generische Column[T]"
+            },
+            "value": 1.09,
+            "display": "1.09 ms (5.1x), 28 allocs, sum 31 µs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: typed []uint64",
+              "de": "Lösung: typisiertes []uint64"
+            },
+            "value": 0.93,
+            "display": "0.93 ms (6.0x), 28 allocs, sum 31 µs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, 100,000 uint64 values per column, Go 1.27.4, windows/amd64, 24 threads. Build = 100,000 Append calls, sum = one SumUint64 pass. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 100.000 uint64-Werte pro Spalte, Go 1.27.4, windows/amd64, 24 Threads. Build = 100.000 Append-Aufrufe, Summe = ein SumUint64-Durchlauf. Absolute Zeiten schwanken mit der Last."
+        }
+      }
+    }
+  ]
+}

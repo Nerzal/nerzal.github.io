@@ -1,0 +1,14 @@
+{
+  "LogAttrs": {
+    "title": "slog.(*Logger).LogAttrs",
+    "signature": "func (l *Logger) LogAttrs(ctx context.Context, level Level, msg string, attrs ...Attr)",
+    "text": "LogAttrs is a more efficient version of Logger.Log that accepts only Attrs.",
+    "url": "https://pkg.go.dev/log/slog#Logger.LogAttrs"
+  },
+  "Printf": {
+    "title": "log.Printf",
+    "signature": "func Printf(format string, v ...any)",
+    "text": "Printf calls Output to print to the standard logger. Arguments are handled in the manner of fmt.Printf.",
+    "url": "https://pkg.go.dev/log#Printf"
+  }
+}

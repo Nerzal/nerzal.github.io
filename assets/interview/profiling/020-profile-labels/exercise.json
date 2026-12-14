@@ -1,0 +1,289 @@
+{
+  "id": "profile-labels",
+  "track": "profiling",
+  "order": 20,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do pprof labels split CPU time per tenant, and how do you read them with -tagfocus?",
+    "de": "Wie teilen pprof-Labels die CPU-Zeit pro Mandant, und wie liest du sie mit -tagfocus?"
+  },
+  "description": {
+    "en": "Go interview exercise: attach pprof labels with pprof.Do, read per-label totals with go tool pprof -tags and -tagfocus, and find a code path whose samples carry no label.",
+    "de": "Go-Interviewübung: pprof-Labels mit pprof.Do anhängen, Summen pro Label mit go tool pprof -tags und -tagfocus lesen und einen Codepfad finden, dessen Samples kein Label tragen."
+  },
+  "intro": {
+    "en": "A multi-tenant service spends nearly all CPU time in one function, and the CPU profile cannot say which tenant or query kind is responsible. The handlers set pprof labels, and you read the labelled profile.",
+    "de": "Ein mandantenfähiger Dienst verbringt fast die gesamte CPU-Zeit in einer Funktion, und das CPU-Profil kann nicht sagen, welcher Mandant oder welche Query-Art verantwortlich ist. Die Handler setzen pprof-Labels, und du liest das gelabelte Profil."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "code",
+      "title": {
+        "en": "Where are the labels applied?",
+        "de": "Wo werden die Labels angewendet?"
+      },
+      "prompt": {
+        "en": "Two handlers build the same labels. Mark the line that makes the CPU samples of the work carry them, and the line that builds labels without applying them.",
+        "de": "Zwei Handler bauen dieselben Labels. Markiere die Zeile, durch die die CPU-Samples der Arbeit sie tragen, und die Zeile, die Labels baut, ohne sie anzuwenden."
+      },
+      "file": "problem/problem.go",
+      "findings": [
+        {
+          "id": "do",
+          "line": 19,
+          "acceptedLines": [
+            19
+          ],
+          "note": {
+            "en": "pprof.Do sets the labels on the goroutine for the duration of the function, and the profiler attaches them to every CPU sample taken while it runs. Goroutines started inside inherit them.",
+            "de": "pprof.Do setzt die Labels für die Dauer der Funktion auf die Goroutine, und der Profiler hängt sie an jedes CPU-Sample, das währenddessen entsteht. Darin gestartete Goroutinen erben sie."
+          }
+        },
+        {
+          "id": "with",
+          "line": 27,
+          "acceptedLines": [
+            27
+          ],
+          "note": {
+            "en": "pprof.WithLabels only returns a new context that holds the labels. The result is discarded, and nothing was applied to the running goroutine, so spin runs unlabelled.",
+            "de": "pprof.WithLabels gibt nur einen neuen Context zurück, der die Labels enthält. Das Ergebnis wird verworfen, und nichts wurde auf die laufende Goroutine angewendet, spin läuft also ohne Label."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "tables",
+      "title": {
+        "en": "Reading the label tables",
+        "de": "Die Label-Tabellen lesen"
+      },
+      "prompt": {
+        "en": "The profile below comes from the weighted request mix of three tenants. Which statements are true?",
+        "de": "Das folgende Profil stammt aus der gewichteten Anfragemischung dreier Mandanten. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "go tool pprof -tags cpu.pprof",
+            "de": "go tool pprof -tags cpu.pprof"
+          },
+          "columns": [
+            "label",
+            "value",
+            "time",
+            "share of profile"
+          ],
+          "rows": [
+            [
+              "tenant",
+              "acme",
+              "1.96s",
+              "59.21%"
+            ],
+            [
+              "tenant",
+              "globex",
+              "1s",
+              "30.21%"
+            ],
+            [
+              "tenant",
+              "(no label)",
+              "0.35s",
+              "10.57%"
+            ],
+            [
+              "query",
+              "search",
+              "1.99s",
+              "60.12%"
+            ],
+            [
+              "query",
+              "report",
+              "970ms",
+              "29.31%"
+            ]
+          ],
+          "source": {
+            "en": "go test -cpuprofile of 250 rounds, 3.31s total samples, then go tool pprof -tags, -tagfocus and -tagignore, Go 1.27.4. Request mix per round: acme 6 units, globex 3, initech 1. The no-label row comes from -tagignore=tenant=.*.",
+            "de": "go test -cpuprofile über 250 Runden, 3,31 s Gesamtmesszeit, dann go tool pprof -tags, -tagfocus und -tagignore, Go 1.27.4. Anfragemischung pro Runde: acme 6 Einheiten, globex 3, initech 1. Die Zeile ohne Label stammt aus -tagignore=tenant=.*."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "tables",
+          "options": [
+            {
+              "id": "top",
+              "correct": true,
+              "text": {
+                "en": "go tool pprof -top cannot answer who is responsible: problem.spin has 98.19% flat, and every tenant and query kind calls it.",
+                "de": "go tool pprof -top kann nicht beantworten, wer verantwortlich ist: problem.spin hat 98,19 % flat, und jeder Mandant und jede Query-Art ruft sie auf."
+              },
+              "why": {
+                "en": "The flame graph has one hot function, and the callers do not differ in code. Only the labels carry the tenant.",
+                "de": "Der Flame Graph hat eine heiße Funktion, und die Aufrufer unterscheiden sich im Code nicht. Nur die Labels tragen den Mandanten."
+              }
+            },
+            {
+              "id": "tagfocus",
+              "correct": true,
+              "text": {
+                "en": "-tagfocus=tenant=acme keeps only the samples with that label. The result is 1.96s, 59.21% of the whole 3.31s profile, matching acme's share of the request mix.",
+                "de": "-tagfocus=tenant=acme behält nur die Samples mit diesem Label. Das Ergebnis sind 1,96 s, 59,21 % des gesamten 3,31-s-Profils, passend zum Anteil von acme an der Anfragemischung."
+              },
+              "why": {
+                "en": "The percentage stays relative to the whole profile, so you can compare tenants directly. -tags lists all values of a label with their totals in one call.",
+                "de": "Die Prozentzahl bleibt relativ zum gesamten Profil, du kannst Mandanten also direkt vergleichen. -tags listet alle Werte eines Labels mit ihren Summen in einem Aufruf."
+              }
+            },
+            {
+              "id": "gap",
+              "correct": true,
+              "text": {
+                "en": "Only 2.96s of 3.31s (89.43%) carry a tenant label. The remaining 0.35s (10.57%) are samples without one, and -tagignore=tenant=.* shows exactly them.",
+                "de": "Nur 2,96 s von 3,31 s (89,43 %) tragen ein Mandanten-Label. Die übrigen 0,35 s (10,57 %) sind Samples ohne Label, und -tagignore=tenant=.* zeigt genau diese."
+              },
+              "why": {
+                "en": "The unlabelled samples are the work of tenant initech, which went through HandleUnlabelled. A gap between the labelled total and the profile total points at a code path without labels.",
+                "de": "Die Samples ohne Label sind die Arbeit des Mandanten initech, der durch HandleUnlabelled lief. Eine Lücke zwischen der Summe mit Label und der Profilsumme zeigt auf einen Codepfad ohne Labels."
+              }
+            },
+            {
+              "id": "sum",
+              "correct": false,
+              "text": {
+                "en": "The two tag lists describe different time, so you have to add search 1.99s and acme 1.96s.",
+                "de": "Die beiden Tag-Listen beschreiben unterschiedliche Zeit, du musst also search 1,99 s und acme 1,96 s addieren."
+              },
+              "why": {
+                "en": "Both lists slice the same 2.96s of labelled samples, once by query kind and once by tenant. Every labelled sample has both labels.",
+                "de": "Beide Listen zerlegen dieselben 2,96 s gelabelter Samples, einmal nach Query-Art und einmal nach Mandant. Jedes gelabelte Sample hat beide Labels."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix the unlabelled handler",
+        "de": "Den Handler ohne Label reparieren"
+      },
+      "prompt": {
+        "en": "Tenant initech is missing from -tags. Which change labels its CPU time?",
+        "de": "Der Mandant initech fehlt in -tags. Welche Änderung labelt seine CPU-Zeit?"
+      },
+      "choices": [
+        {
+          "id": "do",
+          "valid": true,
+          "title": {
+            "en": "Wrap the work in pprof.Do with the labels",
+            "de": "Die Arbeit mit den Labels in pprof.Do einpacken"
+          },
+          "body": {
+            "en": "pprof.Do(ctx, pprof.Labels(\"tenant\", ..., \"query\", ...), func(context.Context) { result = spin(units) })",
+            "de": "pprof.Do(ctx, pprof.Labels(\"tenant\", ..., \"query\", ...), func(context.Context) { result = spin(units) })"
+          },
+          "explanation": {
+            "en": "Right. It is the same pattern as Handle, and Do restores the previous labels when the function returns, so the goroutine does not carry them into the next request.",
+            "de": "Richtig. Es ist dasselbe Muster wie in Handle, und Do stellt beim Rückkehren die vorherigen Labels wieder her, die Goroutine trägt sie also nicht in den nächsten Request."
+          }
+        },
+        {
+          "id": "rate",
+          "valid": false,
+          "title": {
+            "en": "Raise the CPU profile rate",
+            "de": "Die CPU-Profilrate erhöhen"
+          },
+          "body": {
+            "en": "Use runtime.SetCPUProfileRate for more samples.",
+            "de": "Mit runtime.SetCPUProfileRate mehr Samples aufnehmen."
+          },
+          "explanation": {
+            "en": "More samples change the resolution, not the labels. The extra samples would still have no tenant.",
+            "de": "Mehr Samples ändern die Auflösung, nicht die Labels. Die zusätzlichen Samples hätten weiterhin keinen Mandanten."
+          }
+        },
+        {
+          "id": "split",
+          "valid": false,
+          "title": {
+            "en": "Copy spin into one function per tenant",
+            "de": "spin pro Mandant in eine eigene Funktion kopieren"
+          },
+          "body": {
+            "en": "Give every tenant its own function name.",
+            "de": "Jedem Mandanten einen eigenen Funktionsnamen geben."
+          },
+          "explanation": {
+            "en": "That duplicates code to make a profile readable, and it breaks with every new tenant. Labels attach the tenant without touching the code path.",
+            "de": "Das dupliziert Code, nur damit ein Profil lesbar wird, und bricht mit jedem neuen Mandanten. Labels hängen den Mandanten an, ohne den Codepfad anzufassen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Labels split a hot function by who called it",
+        "de": "Labels teilen eine heiße Funktion danach, wer sie aufgerufen hat"
+      },
+      "modelAnswer": {
+        "en": "When one function is hot for every caller, wrap the work in pprof.Do(ctx, pprof.Labels(\"tenant\", name), func(ctx context.Context) {...}). Read the result with go tool pprof -tags for totals per label value, and with -tagfocus=tenant=acme for a full profile of one tenant (1.96s, 59.21% here). pprof.WithLabels alone does not label the goroutine. A gap between the labelled total and the profile total (2.96s of 3.31s) means some path runs without labels.",
+        "de": "Wenn eine Funktion für alle Aufrufer heiß ist, packe die Arbeit in pprof.Do(ctx, pprof.Labels(\"tenant\", name), func(ctx context.Context) {...}). Lies das Ergebnis mit go tool pprof -tags für Summen pro Label-Wert und mit -tagfocus=tenant=acme für ein vollständiges Profil eines Mandanten (hier 1,96 s, 59,21 %). pprof.WithLabels allein labelt die Goroutine nicht. Eine Lücke zwischen der Summe mit Label und der Profilsumme (2,96 s von 3,31 s) bedeutet, dass ein Pfad ohne Labels läuft."
+      },
+      "chart": {
+        "title": {
+          "en": "CPU share per tenant",
+          "de": "CPU-Anteil pro Mandant"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "acme",
+              "de": "acme"
+            },
+            "value": 59.21,
+            "display": "59.21%",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "globex",
+              "de": "globex"
+            },
+            "value": 30.21,
+            "display": "30.21%",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "no label",
+              "de": "ohne Label"
+            },
+            "value": 10.57,
+            "display": "10.57%",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "go tool pprof -tags and -tagignore on cpu.pprof, 3.31s of samples.",
+          "de": "go tool pprof -tags und -tagignore auf cpu.pprof, 3,31 s Messzeit."
+        }
+      }
+    }
+  ]
+}

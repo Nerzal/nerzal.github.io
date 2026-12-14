@@ -1,0 +1,601 @@
+{
+  "id": "zero-value",
+  "track": "api-design",
+  "order": 5,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Is the zero value of your type usable?",
+    "de": "Ist der Zero Value deines Typs benutzbar?"
+  },
+  "description": {
+    "en": "Go interview exercise: make a counter type work as a zero value, stop it from being copied, and decide whether a nil pointer may be used, with go vet and panic tests as proof.",
+    "de": "Go-Interviewübung: einen Counter-Typ als Zero Value benutzbar machen, Kopien verhindern und entscheiden, ob ein nil-Zeiger erlaubt ist, mit go vet und Panic-Tests als Beweis."
+  },
+  "intro": {
+    "en": "A metrics counter is embedded in many services. Review what happens when someone declares it with var, copies it, or leaves it unset.",
+    "de": "Ein Metrik-Counter steckt in vielen Services. Prüfe, was passiert, wenn jemand ihn mit var deklariert, kopiert oder nicht setzt."
+  },
+  "godoc": [
+    "sync.Mutex.Lock"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes this type easy to misuse. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die diesen Typ leicht falsch benutzbar macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/counter.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "zero",
+          "line": 19,
+          "acceptedLines": [
+            14,
+            19
+          ],
+          "note": {
+            "en": "Finding 1: the map exists only after NewCounter, so var c Counter followed by c.Inc panics on a nil map.",
+            "de": "Fund 1: Die Map gibt es erst nach NewCounter, var c Counter gefolgt von c.Inc löst daher eine Panic auf einer nil-Map aus."
+          }
+        },
+        {
+          "id": "copy",
+          "line": 22,
+          "acceptedLines": [
+            22
+          ],
+          "note": {
+            "en": "Finding 2: the value receiver copies the struct, and with it the mutex. go vet reports \"passes lock by value\".",
+            "de": "Fund 2: Der Value Receiver kopiert die Struct und damit den Mutex. go vet meldet \"passes lock by value\"."
+          }
+        },
+        {
+          "id": "nil",
+          "line": 33,
+          "acceptedLines": [
+            31,
+            33
+          ],
+          "note": {
+            "en": "Finding 3: Metrics is optional, but calling a method on a nil *Counter dereferences nil and panics.",
+            "de": "Fund 3: Metrics ist optional, aber eine Methode auf einem nil-*Counter dereferenziert nil und löst eine Panic aus."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "zero",
+          "codeLine": {
+            "file": "problem/counter.go",
+            "line": 19
+          },
+          "options": [
+            {
+              "id": "effective",
+              "correct": true,
+              "text": {
+                "en": "Effective Go asks designers to arrange \"that the zero value of each type can be used without further initialization\".",
+                "de": "Effective Go verlangt, dass \"the zero value of each type can be used without further initialization\"."
+              },
+              "why": {
+                "en": "It names bytes.Buffer and sync.Mutex as examples and notes the property \"works transitively\": a struct of zero-value-ready fields is ready too.",
+                "de": "Es nennt bytes.Buffer und sync.Mutex als Beispiele und stellt fest, die Eigenschaft \"works transitively\": Eine Struct aus sofort nutzbaren Feldern ist es auch."
+              }
+            },
+            {
+              "id": "embed",
+              "correct": true,
+              "text": {
+                "en": "Users embed the type in their own structs, where only a zero value exists until they write a constructor for their wrapper too.",
+                "de": "Nutzer betten den Typ in eigene Structs ein, wo zunächst nur ein Zero Value existiert, bis sie auch für ihren Wrapper einen Konstruktor schreiben."
+              },
+              "why": {
+                "en": "A required constructor spreads to every type that holds the value.",
+                "de": "Ein Pflicht-Konstruktor breitet sich auf jeden Typ aus, der den Wert hält."
+              }
+            },
+            {
+              "id": "silent",
+              "correct": true,
+              "text": {
+                "en": "Nothing at compile time warns about it. The first sign is a nil-map panic in production.",
+                "de": "Zur Compile-Zeit warnt nichts. Das erste Anzeichen ist eine nil-Map-Panic in Produktion."
+              },
+              "why": {
+                "en": "A plain go vet does not know that counts must be initialized. Only a test with var c Counter finds it.",
+                "de": "Ein normales go vet weiß nicht, dass counts initialisiert werden muss. Nur ein Test mit var c Counter findet es."
+              }
+            },
+            {
+              "id": "docs",
+              "correct": false,
+              "text": {
+                "en": "Documenting \"use NewCounter\" is as good as a working zero value.",
+                "de": "\"NewCounter benutzen\" zu dokumentieren ist genauso gut wie ein funktionierender Zero Value."
+              },
+              "why": {
+                "en": "Documentation does not stop var c Counter from compiling, and agents and humans skim docs.",
+                "de": "Dokumentation verhindert nicht, dass var c Counter kompiliert, und Agenten wie Menschen überfliegen Docs."
+              }
+            }
+          ]
+        },
+        {
+          "id": "copy",
+          "codeLine": {
+            "file": "problem/counter.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "lock",
+              "correct": true,
+              "text": {
+                "en": "A copy of a locked or unlocked mutex is a different mutex, so the copy protects nothing.",
+                "de": "Die Kopie eines Mutex ist ein anderer Mutex, die Kopie schützt also nichts."
+              },
+              "why": {
+                "en": "The sync package documentation: \"A Mutex must not be copied after first use.\"",
+                "de": "Die Dokumentation von sync: \"A Mutex must not be copied after first use.\""
+              }
+            },
+            {
+              "id": "vet",
+              "correct": true,
+              "text": {
+                "en": "go vet's copylocks check finds it statically, which the test runs as go vet -tags exercise.",
+                "de": "Der copylocks-Check von go vet findet es statisch, was der Test als go vet -tags exercise ausführt."
+              },
+              "why": {
+                "en": "Run go vet in CI. The message is: Total passes lock by value.",
+                "de": "Führe go vet in der CI aus. Die Meldung lautet: Total passes lock by value."
+              }
+            },
+            {
+              "id": "receiver",
+              "correct": true,
+              "text": {
+                "en": "Go Code Review Comments: \"In general, do not copy a value of type T if its methods are associated with the pointer type, *T.\"",
+                "de": "Go Code Review Comments: \"In general, do not copy a value of type T if its methods are associated with the pointer type, *T.\""
+              },
+              "why": {
+                "en": "Pointer receivers on every method keep the type consistent: \"Don't mix receiver types.\"",
+                "de": "Pointer Receiver bei jeder Methode halten den Typ konsistent: \"Don't mix receiver types.\""
+              }
+            },
+            {
+              "id": "race",
+              "correct": false,
+              "text": {
+                "en": "The value receiver is harmless because Total only reads.",
+                "de": "Der Value Receiver ist harmlos, weil Total nur liest."
+              },
+              "why": {
+                "en": "Total reads the map while Inc may write it. The copy has no lock, so this is a data race on the map.",
+                "de": "Total liest die Map, während Inc sie beschreiben kann. Die Kopie hat kein Lock, das ist ein Data Race auf der Map."
+              }
+            }
+          ]
+        },
+        {
+          "id": "nil",
+          "codeLine": {
+            "file": "problem/counter.go",
+            "line": 33
+          },
+          "options": [
+            {
+              "id": "optional",
+              "correct": true,
+              "text": {
+                "en": "An optional dependency left unset is the normal case for a library option, so the panic reaches users.",
+                "de": "Eine nicht gesetzte optionale Abhängigkeit ist bei Library-Optionen der Normalfall, die Panic trifft also Nutzer."
+              },
+              "why": {
+                "en": "TestZeroValueAndNilPanic shows Handle(Options{}) panics.",
+                "de": "TestZeroValueAndNilPanic zeigt, dass Handle(Options{}) panict."
+              }
+            },
+            {
+              "id": "guard",
+              "correct": true,
+              "text": {
+                "en": "A nil guard inside the method (if c == nil { return }) makes \"no counter\" a valid value without caller checks.",
+                "de": "Ein nil-Guard in der Methode (if c == nil { return }) macht \"kein Counter\" zu einem gültigen Wert, ohne Prüfungen beim Aufrufer."
+              },
+              "why": {
+                "en": "Only do this for types where \"absent\" has an obvious meaning, and document it.",
+                "de": "Mach das nur bei Typen, bei denen \"nicht vorhanden\" eine offensichtliche Bedeutung hat, und dokumentiere es."
+              }
+            },
+            {
+              "id": "choice",
+              "correct": true,
+              "text": {
+                "en": "Alternatively the library can validate Options once and reject a nil Metrics with a clear error.",
+                "de": "Alternativ kann die Library Options einmal prüfen und ein nil-Metrics mit klarem Fehler ablehnen."
+              },
+              "why": {
+                "en": "Either way, the contract must be explicit instead of a nil dereference.",
+                "de": "In beiden Fällen muss der Vertrag explizit sein statt einer nil-Dereferenzierung."
+              }
+            },
+            {
+              "id": "always",
+              "correct": false,
+              "text": {
+                "en": "Every exported pointer method should be nil-safe.",
+                "de": "Jede exportierte Pointer-Methode sollte nil-sicher sein."
+              },
+              "why": {
+                "en": "That hides real bugs, such as a forgotten initialization, and is rarely expected. Choose it per type.",
+                "de": "Das versteckt echte Fehler, etwa eine vergessene Initialisierung, und wird selten erwartet. Entscheide es pro Typ."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "The counter is used as a struct field, from tests and from option structs. Which design should you ship?",
+        "de": "Der Counter wird als Struct-Feld, in Tests und in Option-Structs benutzt. Welches Design lieferst du aus?"
+      },
+      "choices": [
+        {
+          "id": "lazy",
+          "valid": true,
+          "title": {
+            "en": "Zero value ready: lazy map, pointer receivers, nil-safe",
+            "de": "Zero Value nutzbar: Lazy-Map, Pointer Receiver, nil-sicher"
+          },
+          "file": "solution_lazy/counter.go",
+          "explanation": {
+            "en": "The map is created on first use under the lock, every method has a pointer receiver, and a nil *Counter is documented as a no-op. NewCounter stays for old callers. The tests run var c Counter concurrently.",
+            "de": "Die Map entsteht bei der ersten Nutzung unter dem Lock, jede Methode hat einen Pointer Receiver, und ein nil-*Counter ist als No-op dokumentiert. NewCounter bleibt für alte Aufrufer. Die Tests nutzen var c Counter nebenläufig."
+          }
+        },
+        {
+          "id": "constructor",
+          "valid": false,
+          "title": {
+            "en": "Keep NewCounter mandatory, fix only the receiver",
+            "de": "NewCounter bleibt Pflicht, nur den Receiver korrigieren"
+          },
+          "file": "solution_constructor/counter.go",
+          "explanation": {
+            "en": "go vet is happy now, but var c Counter still panics on the first Inc, and nil is still unusable. The test checks the zero value.",
+            "de": "go vet ist jetzt zufrieden, aber var c Counter löst beim ersten Inc weiter eine Panic aus, und nil bleibt unbenutzbar. Der Test prüft den Zero Value."
+          }
+        },
+        {
+          "id": "pointer",
+          "valid": false,
+          "title": {
+            "en": "Hold the mutex and map by pointer so copies are allowed",
+            "de": "Mutex und Map per Zeiger halten, damit Kopien erlaubt sind"
+          },
+          "file": "solution_pointer/counter.go",
+          "explanation": {
+            "en": "go vet is silent because there is no lock value to copy, but var c Counter has a nil mutex and panics. A copy quietly shares counts with the original.",
+            "de": "go vet schweigt, weil es keinen Lock-Wert zu kopieren gibt, aber var c Counter hat einen nil-Mutex und löst eine Panic aus. Eine Kopie teilt still die Zähler mit dem Original."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "lazy": [
+          {
+            "id": "lazy",
+            "options": [
+              {
+                "id": "zero",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "var c Counter just works, as with sync.Mutex and bytes.Buffer, so embedding needs no constructor.",
+                  "de": "var c Counter funktioniert einfach, wie bei sync.Mutex und bytes.Buffer, Einbetten braucht keinen Konstruktor."
+                },
+                "why": {
+                  "en": "TestLazyCounterIsSafeConcurrentlyAndNilSafe runs 50 goroutines on a zero value.",
+                  "de": "TestLazyCounterIsSafeConcurrentlyAndNilSafe lässt 50 Goroutinen auf einem Zero Value laufen."
+                }
+              },
+              {
+                "id": "vet",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "go vet still protects against copies, because the Mutex stays a value field.",
+                  "de": "go vet schützt weiter vor Kopien, weil der Mutex ein Wertfeld bleibt."
+                },
+                "why": {
+                  "en": "That is why the fix is not to switch to a pointer mutex.",
+                  "de": "Deshalb ist die Lösung nicht, auf einen Zeiger-Mutex umzusteigen."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "NewCounter and Inc keep their signatures, so most v1 callers compile unchanged.",
+                  "de": "NewCounter und Inc behalten ihre Signaturen, die meisten v1-Aufrufer kompilieren also unverändert."
+                },
+                "why": {
+                  "en": "Total moves from a value to a pointer receiver. That is the one compatibility cost: a Counter value (not *Counter) no longer has Total in its method set. It is acceptable because copying a Counter was already a go vet error.",
+                  "de": "Total wechselt von Value- zu Pointer-Receiver. Das ist der einzige Kompatibilitätspreis: Ein Counter-Wert (nicht *Counter) hat Total nicht mehr im Methodenset. Das ist vertretbar, weil Counter zu kopieren schon ein go vet-Fehler war."
+                }
+              },
+              {
+                "id": "nil",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Nil-safety is now a documented promise, and hides bugs where a counter was forgotten on purpose.",
+                  "de": "nil-Sicherheit ist jetzt ein dokumentiertes Versprechen und versteckt Fehler, bei denen ein Counter versehentlich fehlt."
+                },
+                "why": {
+                  "en": "Removing the promise later would be a behaviour break, so only add it where \"absent\" has an obvious meaning.",
+                  "de": "Das Versprechen später zu entfernen wäre ein Verhaltensbruch, ergänze es also nur, wo \"nicht vorhanden\" eine klare Bedeutung hat."
+                }
+              },
+              {
+                "id": "copy",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Copying a Counter is now safe, because the zero value is valid.",
+                  "de": "Einen Counter zu kopieren ist jetzt sicher, weil der Zero Value gültig ist."
+                },
+                "why": {
+                  "en": "A zero value being valid says nothing about copies. A copied Counter has its own mutex and its own map and still must not be copied after first use.",
+                  "de": "Ein gültiger Zero Value sagt nichts über Kopien. Ein kopierter Counter hat einen eigenen Mutex und eine eigene Map, und er darf nach der ersten Nutzung weiter nicht kopiert werden."
+                }
+              }
+            ]
+          }
+        ],
+        "constructor": [
+          {
+            "id": "constructor",
+            "options": [
+              {
+                "id": "vet",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The value receiver is gone, so go vet's copylocks check is clean.",
+                  "de": "Der Value Receiver ist weg, der copylocks-Check von go vet ist sauber."
+                },
+                "why": {
+                  "en": "All methods are pointer methods.",
+                  "de": "Alle Methoden sind Pointer-Methoden."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The invariant \"counts is never nil\" is established in one place.",
+                  "de": "Die Invariante \"counts ist nie nil\" wird an einer Stelle hergestellt."
+                },
+                "why": {
+                  "en": "Some types genuinely need a constructor, for example when they open a connection.",
+                  "de": "Manche Typen brauchen wirklich einen Konstruktor, etwa wenn sie eine Verbindung öffnen."
+                }
+              },
+              {
+                "id": "zero",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "var c Counter still panics, and so does a Counter inside a struct that the caller declares with var.",
+                  "de": "var c Counter löst weiter eine Panic aus, ebenso ein Counter in einer Struct, die der Aufrufer mit var deklariert."
+                },
+                "why": {
+                  "en": "Nothing here has changed for the person who forgets the constructor.",
+                  "de": "Für alle, die den Konstruktor vergessen, hat sich nichts geändert."
+                }
+              },
+              {
+                "id": "nil",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Options{} still crashes Handle, so the optional-metrics case is not solved.",
+                  "de": "Options{} bringt Handle weiter zum Absturz, der Fall \"optionale Metriken\" ist also nicht gelöst."
+                },
+                "why": {
+                  "en": "The nil dereference happens at the first method call.",
+                  "de": "Die nil-Dereferenzierung passiert beim ersten Methodenaufruf."
+                }
+              },
+              {
+                "id": "enough",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Since go vet passes, the design is finished.",
+                  "de": "Weil go vet durchläuft, ist das Design fertig."
+                },
+                "why": {
+                  "en": "go vet checks one class of mistakes. It does not know that your zero value panics.",
+                  "de": "go vet prüft eine Klasse von Fehlern. Es weiß nicht, dass dein Zero Value panict."
+                }
+              }
+            ]
+          }
+        ],
+        "pointer": [
+          {
+            "id": "pointer",
+            "options": [
+              {
+                "id": "quiet",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "go vet has nothing to report and copying compiles.",
+                  "de": "go vet hat nichts zu melden, und Kopieren kompiliert."
+                },
+                "why": {
+                  "en": "Because there is no lock value to copy.",
+                  "de": "Weil es keinen Lock-Wert zu kopieren gibt."
+                }
+              },
+              {
+                "id": "alias",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A copy shares the mutex and the map with the original, so counts of the \"copy\" show up in the original.",
+                  "de": "Eine Kopie teilt Mutex und Map mit dem Original, die Zähler der \"Kopie\" tauchen also im Original auf."
+                },
+                "why": {
+                  "en": "TestPointerMutexCopyAliasesState demonstrates it. Silent aliasing is worse than a vet error.",
+                  "de": "TestPointerMutexCopyAliasesState zeigt es. Stilles Aliasing ist schlimmer als ein vet-Fehler."
+                }
+              },
+              {
+                "id": "zero",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "var c Counter has a nil mutex pointer and panics on the first Lock.",
+                  "de": "var c Counter hat einen nil-Mutex-Zeiger und löst beim ersten Lock eine Panic aus."
+                },
+                "why": {
+                  "en": "The zero value is as unusable as before.",
+                  "de": "Der Zero Value ist so unbrauchbar wie vorher."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Each counter needs two extra allocations.",
+                  "de": "Jeder Counter braucht zwei zusätzliche Allokationen."
+                },
+                "why": {
+                  "en": "Small, but it buys nothing.",
+                  "de": "Klein, aber es bringt nichts."
+                }
+              },
+              {
+                "id": "good",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Value semantics with a shared mutex is the idiomatic way to allow copying.",
+                  "de": "Value-Semantik mit geteiltem Mutex ist der idiomatische Weg, Kopieren zu erlauben."
+                },
+                "why": {
+                  "en": "Standard library types with locks are used through pointers and documented as not copyable.",
+                  "de": "Typen der Standardbibliothek mit Locks werden über Zeiger benutzt und als nicht kopierbar dokumentiert."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I ask three questions about every type: does var t T work, is a copy safe, and what does a nil pointer do? Counter fails all three: its map needs NewCounter, the value receiver copies a sync.Mutex (go vet: passes lock by value), and a nil *Counter panics. I follow Effective Go and make the zero value useful, like sync.Mutex and bytes.Buffer: create the map lazily under the lock, use pointer receivers everywhere, and keep the Mutex as a value so go vet keeps catching copies. Switching to a pointer mutex only hides the vet warning and makes copies share state. Whether nil is valid is a per-type decision. For an optional metrics counter I document it as a no-op, for other types I fail with a clear error. Tests pin it down: concurrent use of a zero value, and go vet on the problem file.",
+        "de": "Bei jedem Typ stelle ich drei Fragen: Funktioniert var t T, ist eine Kopie sicher, und was macht ein nil-Zeiger? Counter scheitert an allen dreien: Die Map braucht NewCounter, der Value Receiver kopiert einen sync.Mutex (go vet: passes lock by value), und ein nil-*Counter löst eine Panic aus. Ich folge Effective Go und mache den Zero Value nutzbar, wie sync.Mutex und bytes.Buffer: Die Map entsteht lazy unter dem Lock, alle Methoden bekommen Pointer Receiver, und der Mutex bleibt ein Wert, damit go vet Kopien weiter findet. Auf einen Zeiger-Mutex umzusteigen versteckt nur die vet-Warnung und lässt Kopien den Zustand teilen. Ob nil gültig ist, entscheide ich pro Typ. Bei einem optionalen Metrik-Counter dokumentiere ich es als No-op, bei anderen Typen scheitere ich mit klarem Fehler. Tests halten es fest: nebenläufige Nutzung eines Zero Value und go vet auf der Problem-Datei."
+      }
+    }
+  ]
+}

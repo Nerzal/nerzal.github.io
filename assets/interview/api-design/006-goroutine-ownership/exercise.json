@@ -1,0 +1,591 @@
+{
+  "id": "goroutine-ownership",
+  "track": "api-design",
+  "order": 6,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Who stops the goroutine your constructor starts?",
+    "de": "Wer stoppt die Goroutine, die dein Konstruktor startet?"
+  },
+  "description": {
+    "en": "Go interview exercise: fix a batching writer whose constructor starts a background goroutine that can never stop, using Close, context or caller-driven flushing, with synctest as leak detector.",
+    "de": "Go-Interviewübung: einen Batch-Writer reparieren, dessen Konstruktor eine Hintergrund-Goroutine startet, die nie endet, mit Close, Context oder Flush durch den Aufrufer, und synctest als Leak-Detektor."
+  },
+  "intro": {
+    "en": "Your client batches rows in the background. Thousands of tests and short-lived jobs create writers. Find out what stays behind and fix it without breaking v1 callers.",
+    "de": "Dein Client bündelt Zeilen im Hintergrund. Tausende Tests und kurzlebige Jobs erzeugen Writer. Finde heraus, was zurückbleibt, und behebe es, ohne v1-Aufrufer zu brechen."
+  },
+  "godoc": [
+    "sync.Once.Do",
+    "time.NewTicker"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that gives the library a hidden lifetime. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die der Library eine versteckte Lebensdauer gibt. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/writer.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "start",
+          "line": 16,
+          "acceptedLines": [
+            15,
+            16
+          ],
+          "note": {
+            "en": "Finding 1: the constructor starts a goroutine. Every NewWriter call now has a cost the caller cannot see.",
+            "de": "Fund 1: Der Konstruktor startet eine Goroutine. Jeder NewWriter-Aufruf hat jetzt Kosten, die der Aufrufer nicht sieht."
+          }
+        },
+        {
+          "id": "noexit",
+          "line": 31,
+          "acceptedLines": [
+            9,
+            29,
+            31
+          ],
+          "note": {
+            "en": "Finding 2: the loop has no exit and the type has no Close, so the goroutine and its ticker live until the process ends.",
+            "de": "Fund 2: Die Schleife hat keinen Ausgang und der Typ kein Close, die Goroutine und ihr Ticker leben bis zum Prozessende."
+          }
+        },
+        {
+          "id": "send",
+          "line": 24,
+          "acceptedLines": [
+            24
+          ],
+          "note": {
+            "en": "Finding 3: Write sends on a channel with no way to give up and no way to learn that the writer is gone.",
+            "de": "Fund 3: Write sendet auf einen Channel, ohne aufgeben zu können und ohne zu erfahren, dass der Writer weg ist."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "start",
+          "codeLine": {
+            "file": "problem/writer.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "hidden",
+              "correct": true,
+              "text": {
+                "en": "The caller cannot tell from the signature that a goroutine, a ticker and a channel exist.",
+                "de": "Der Aufrufer sieht an der Signatur nicht, dass es eine Goroutine, einen Ticker und einen Channel gibt."
+              },
+              "why": {
+                "en": "Go Code Review Comments, \"Goroutine Lifetimes\": \"When you spawn goroutines, make it clear when - or whether - they exit.\"",
+                "de": "Go Code Review Comments, \"Goroutine Lifetimes\": \"When you spawn goroutines, make it clear when - or whether - they exit.\""
+              }
+            },
+            {
+              "id": "tests",
+              "correct": true,
+              "text": {
+                "en": "Each test that builds a writer leaves a goroutine behind, which slows later tests and breaks leak checks.",
+                "de": "Jeder Test, der einen Writer baut, hinterlässt eine Goroutine, was spätere Tests verlangsamt und Leak-Checks bricht."
+              },
+              "why": {
+                "en": "TestProblemLeaksOneGoroutinePerWriter creates five writers and counts five extra goroutines.",
+                "de": "TestProblemLeaksOneGoroutinePerWriter erzeugt fünf Writer und zählt fünf zusätzliche Goroutinen."
+              }
+            },
+            {
+              "id": "gc",
+              "correct": true,
+              "text": {
+                "en": "The garbage collector does not collect a running goroutine, so dropping the *Writer frees nothing.",
+                "de": "Der Garbage Collector sammelt keine laufende Goroutine ein, den *Writer wegzuwerfen gibt nichts frei."
+              },
+              "why": {
+                "en": "Code Review Comments: \"the garbage collector will not terminate a goroutine even if the channels it is blocked on are unreachable.\"",
+                "de": "Code Review Comments: \"the garbage collector will not terminate a goroutine even if the channels it is blocked on are unreachable.\""
+              }
+            },
+            {
+              "id": "cheap",
+              "correct": false,
+              "text": {
+                "en": "Goroutines are cheap, so a few leaked ones are not worth fixing.",
+                "de": "Goroutinen sind billig, ein paar geleakte lohnen die Mühe nicht."
+              },
+              "why": {
+                "en": "A leaked goroutine also pins its stack, its ticker and everything it references, including the sink and whatever the sink captured.",
+                "de": "Eine geleakte Goroutine hält außerdem ihren Stack, ihren Ticker und alles, was sie referenziert, darunter den Sink und was der Sink eingefangen hat."
+              }
+            }
+          ]
+        },
+        {
+          "id": "noexit",
+          "codeLine": {
+            "file": "problem/writer.go",
+            "line": 31
+          },
+          "options": [
+            {
+              "id": "close",
+              "correct": true,
+              "text": {
+                "en": "Every type that owns a goroutine needs an explicit way to stop it, usually Close.",
+                "de": "Jeder Typ, der eine Goroutine besitzt, braucht einen expliziten Weg, sie zu stoppen, meist Close."
+              },
+              "why": {
+                "en": "Callers can then write defer w.Close(), which agents and humans both recognise.",
+                "de": "Aufrufer können dann defer w.Close() schreiben, was Agenten wie Menschen wiedererkennen."
+              }
+            },
+            {
+              "id": "flush",
+              "correct": true,
+              "text": {
+                "en": "Rows buffered when the process exits are lost, because nothing flushes on shutdown.",
+                "de": "Beim Prozessende gepufferte Zeilen gehen verloren, weil nichts beim Herunterfahren flusht."
+              },
+              "why": {
+                "en": "Close should flush pending rows before it returns.",
+                "de": "Close soll ausstehende Zeilen flushen, bevor es zurückkehrt."
+              }
+            },
+            {
+              "id": "ticker",
+              "correct": true,
+              "text": {
+                "en": "The ticker is never stopped either, although the time.NewTicker documentation says: \"Stop the ticker to release associated resources.\"",
+                "de": "Auch der Ticker wird nie gestoppt, obwohl die Dokumentation von time.NewTicker sagt: \"Stop the ticker to release associated resources.\""
+              },
+              "why": {
+                "en": "Use defer ticker.Stop() in the loop.",
+                "de": "Nutze defer ticker.Stop() in der Schleife."
+              }
+            },
+            {
+              "id": "runtime",
+              "correct": false,
+              "text": {
+                "en": "The runtime shuts goroutines down when main returns, so there is no problem.",
+                "de": "Die Runtime beendet Goroutinen, wenn main zurückkehrt, also gibt es kein Problem."
+              },
+              "why": {
+                "en": "That is true for the process end only. Servers, test binaries and long jobs create and drop writers all the time.",
+                "de": "Das stimmt nur für das Prozessende. Server, Test-Binaries und lange Jobs erzeugen und verwerfen ständig Writer."
+              }
+            }
+          ]
+        },
+        {
+          "id": "send",
+          "codeLine": {
+            "file": "problem/writer.go",
+            "line": 24
+          },
+          "options": [
+            {
+              "id": "giveup",
+              "correct": true,
+              "text": {
+                "en": "A blocking send needs a way out: a stop channel or a context in a select.",
+                "de": "Ein blockierendes Senden braucht einen Ausweg: einen Stop-Channel oder einen Context in einem select."
+              },
+              "why": {
+                "en": "Otherwise Write hangs as soon as the loop is gone or the sink is slow.",
+                "de": "Sonst hängt Write, sobald die Schleife weg oder der Sink langsam ist."
+              }
+            },
+            {
+              "id": "signal",
+              "correct": true,
+              "text": {
+                "en": "After Close the caller should get an error such as ErrClosed instead of silently losing rows.",
+                "de": "Nach Close soll der Aufrufer einen Fehler wie ErrClosed bekommen, statt still Zeilen zu verlieren."
+              },
+              "why": {
+                "en": "Sending on a closed channel panics, so close a separate stop channel and never the data channel.",
+                "de": "Auf einen geschlossenen Channel zu senden löst eine Panic aus, schließe also einen separaten Stop-Channel und nie den Daten-Channel."
+              }
+            },
+            {
+              "id": "buffer",
+              "correct": false,
+              "text": {
+                "en": "A bigger channel buffer removes the problem.",
+                "de": "Ein größerer Channel-Puffer löst das Problem."
+              },
+              "why": {
+                "en": "It only delays it. The buffer still fills as soon as the consumer stops.",
+                "de": "Er verzögert es nur. Der Puffer läuft trotzdem voll, sobald der Konsument stoppt."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "v1 callers write w := NewWriter(sink) and rely on rows arriving without any other call. Which fix gives the writer an owner?",
+        "de": "v1-Aufrufer schreiben w := NewWriter(sink) und verlassen sich darauf, dass Zeilen ohne weiteren Aufruf ankommen. Welche Korrektur gibt dem Writer einen Besitzer?"
+      },
+      "choices": [
+        {
+          "id": "close",
+          "valid": true,
+          "title": {
+            "en": "Add an idempotent Close that flushes and waits",
+            "de": "Idempotentes Close ergänzen, das flusht und wartet"
+          },
+          "file": "solution_close/writer.go",
+          "explanation": {
+            "en": "NewWriter keeps its signature and timed flushing, and Close (guarded by sync.Once) flushes, stops and waits for the goroutine. A synctest bubble fails the test if anything is left running.",
+            "de": "NewWriter behält Signatur und zeitgesteuertes Flushen, und Close (per sync.Once abgesichert) flusht, stoppt und wartet auf die Goroutine. Eine synctest-Bubble lässt den Test scheitern, wenn etwas weiterläuft."
+          }
+        },
+        {
+          "id": "ctx",
+          "valid": false,
+          "title": {
+            "en": "NewWriter takes a context and stops on cancel",
+            "de": "NewWriter nimmt einen Context und stoppt bei Abbruch"
+          },
+          "file": "solution_ctx/writer.go",
+          "explanation": {
+            "en": "The goroutine now ends, but NewWriter(ctx, sink) no longer compiles for v1 callers. It also offers no way to wait until the final flush has finished.",
+            "de": "Die Goroutine endet jetzt, aber NewWriter(ctx, sink) kompiliert für v1-Aufrufer nicht mehr. Außerdem gibt es keinen Weg, auf das abschließende Flushen zu warten."
+          }
+        },
+        {
+          "id": "sync",
+          "valid": false,
+          "title": {
+            "en": "Remove the goroutine; the caller calls Flush",
+            "de": "Goroutine entfernen, der Aufrufer ruft Flush"
+          },
+          "file": "solution_sync/writer.go",
+          "explanation": {
+            "en": "The constructor compiles unchanged and no goroutine can leak, but rows no longer arrive on their own. The test shows nothing reaches the sink without Flush, so v1 behaviour breaks silently.",
+            "de": "Der Konstruktor kompiliert unverändert, und keine Goroutine kann leaken, aber Zeilen kommen nicht mehr von allein an. Der Test zeigt, dass ohne Flush nichts den Sink erreicht, v1-Verhalten bricht also still."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "close": [
+          {
+            "id": "close",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A new method on a concrete type is a compatible change, and old code keeps compiling and flushing.",
+                  "de": "Eine neue Methode an einem konkreten Typ ist kompatibel, alter Code kompiliert und flusht weiter."
+                },
+                "why": {
+                  "en": "\"Working with concrete types allows you to add methods in the future without breaking users, unlike interfaces.\" (go.dev/blog/module-compatibility)",
+                  "de": "\"Working with concrete types allows you to add methods in the future without breaking users, unlike interfaces.\" (go.dev/blog/module-compatibility)"
+                }
+              },
+              {
+                "id": "once",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "sync.Once makes Close idempotent, so defer plus an explicit Close in an error path is safe.",
+                  "de": "sync.Once macht Close idempotent, defer plus ein explizites Close im Fehlerpfad ist daher sicher."
+                },
+                "why": {
+                  "en": "Closing an already closed channel panics, which is why the Once guards close(w.stop).",
+                  "de": "Einen bereits geschlossenen Channel zu schließen löst eine Panic aus, deshalb schützt das Once close(w.stop)."
+                }
+              },
+              {
+                "id": "wait",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Close waits on the done channel, so after it returns the goroutine has exited and the final flush has happened.",
+                  "de": "Close wartet auf den done-Channel, nach der Rückkehr ist die Goroutine beendet und das letzte Flushen passiert."
+                },
+                "why": {
+                  "en": "That makes tests deterministic. Cancelling a context alone cannot give that guarantee.",
+                  "de": "Das macht Tests deterministisch. Ein Context-Abbruch allein kann diese Garantie nicht geben."
+                }
+              },
+              {
+                "id": "forget",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Callers who never call Close still leak, so the fix depends on documentation and review.",
+                  "de": "Aufrufer, die Close nie aufrufen, leaken weiter, die Lösung hängt also an Dokumentation und Review."
+                },
+                "why": {
+                  "en": "Document Close in the type comment and consider a linter or a leak check in tests.",
+                  "de": "Dokumentiere Close im Typkommentar und erwäge einen Linter oder einen Leak-Check in Tests."
+                }
+              },
+              {
+                "id": "finalizer",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A finalizer that calls Close makes the explicit call unnecessary.",
+                  "de": "Ein Finalizer, der Close aufruft, macht den expliziten Aufruf überflüssig."
+                },
+                "why": {
+                  "en": "The running goroutine references the Writer, so the Writer never becomes unreachable and the finalizer never runs.",
+                  "de": "Die laufende Goroutine referenziert den Writer, er wird also nie unerreichbar, und der Finalizer läuft nie."
+                }
+              }
+            ]
+          }
+        ],
+        "ctx": [
+          {
+            "id": "ctx",
+            "options": [
+              {
+                "id": "idiom",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Tying a goroutine to a context is a common way to bound its lifetime.",
+                  "de": "Eine Goroutine an einen Context zu binden ist ein gängiger Weg, ihre Lebensdauer zu begrenzen."
+                },
+                "why": {
+                  "en": "It fits code that already passes a context everywhere.",
+                  "de": "Es passt zu Code, der ohnehin überall einen Context durchreicht."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The new first parameter breaks every v1 caller of NewWriter.",
+                  "de": "Der neue erste Parameter bricht jeden v1-Aufrufer von NewWriter."
+                },
+                "why": {
+                  "en": "compat_test checks it by compiling the old consumer against the package.",
+                  "de": "Der Test prüft es, indem er den alten Consumer gegen das Package kompiliert."
+                }
+              },
+              {
+                "id": "wait",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Cancelling returns immediately, so the caller cannot know when the last batch has reached the sink.",
+                  "de": "Der Abbruch kehrt sofort zurück, der Aufrufer weiß also nicht, wann der letzte Batch den Sink erreicht hat."
+                },
+                "why": {
+                  "en": "A Close that waits is still needed for orderly shutdown.",
+                  "de": "Für ein geordnetes Herunterfahren braucht es weiter ein Close, das wartet."
+                }
+              },
+              {
+                "id": "addition",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The compatible way to offer it is a second constructor such as NewWriterContext next to NewWriter.",
+                  "de": "Der kompatible Weg ist ein zweiter Konstruktor wie NewWriterContext neben NewWriter."
+                },
+                "why": {
+                  "en": "Same pattern as QueryContext beside Query in database/sql.",
+                  "de": "Gleiches Muster wie QueryContext neben Query in database/sql."
+                }
+              },
+              {
+                "id": "store",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The context makes Close unnecessary for every use case.",
+                  "de": "Der Context macht Close für jeden Anwendungsfall überflüssig."
+                },
+                "why": {
+                  "en": "Flush ordering and waiting for completion still need an explicit call.",
+                  "de": "Reihenfolge des Flushens und Warten auf den Abschluss brauchen weiter einen expliziten Aufruf."
+                }
+              }
+            ]
+          }
+        ],
+        "sync": [
+          {
+            "id": "sync",
+            "options": [
+              {
+                "id": "owner",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The caller decides about concurrency: they can run a ticker goroutine themselves and own its lifetime.",
+                  "de": "Der Aufrufer entscheidet über Nebenläufigkeit: Er kann selbst eine Ticker-Goroutine starten und deren Lebensdauer besitzen."
+                },
+                "why": {
+                  "en": "This is the cleanest design for a new library. There is nothing to leak, and tests need no cleanup.",
+                  "de": "Das ist das sauberste Design für eine neue Library. Es kann nichts leaken, und Tests brauchen kein Aufräumen."
+                }
+              },
+              {
+                "id": "compile",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The old consumer still compiles.",
+                  "de": "Der alte Consumer kompiliert weiter."
+                },
+                "why": {
+                  "en": "Signatures are unchanged.",
+                  "de": "Die Signaturen sind unverändert."
+                }
+              },
+              {
+                "id": "behaviour",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A v1 caller that relied on rows arriving within 10 ms now never delivers them, and nothing reports it.",
+                  "de": "Ein v1-Aufrufer, der sich auf Zeilen innerhalb von 10 ms verlassen hat, bekommt sie jetzt nie, und nichts meldet es."
+                },
+                "why": {
+                  "en": "TestSyncVariantNeedsExplicitFlush shows that waiting does not help. Behaviour is part of the API contract.",
+                  "de": "TestSyncVariantNeedsExplicitFlush zeigt, dass Warten nicht hilft. Verhalten gehört zum API-Vertrag."
+                }
+              },
+              {
+                "id": "major",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It is the right design for v2, together with a documented Flush.",
+                  "de": "Es ist das richtige Design für v2, zusammen mit einem dokumentierten Flush."
+                },
+                "why": {
+                  "en": "Make the change in a new major version and say so in the migration notes.",
+                  "de": "Mach die Änderung in einer neuen Major-Version und nenne sie in den Migrationshinweisen."
+                }
+              },
+              {
+                "id": "silent",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Compile-compatible means behaviour-compatible.",
+                  "de": "Compile-kompatibel heißt verhaltenskompatibel."
+                },
+                "why": {
+                  "en": "The compiler checks signatures, not timing guarantees.",
+                  "de": "Der Compiler prüft Signaturen, keine Zeitgarantien."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I ask who owns every goroutine a constructor starts and how it ends. Here NewWriter starts a loop that has no exit, no Close and no way to learn about shutdown, so every writer leaks a goroutine and a ticker, and unflushed rows are lost at exit. The Go Code Review Comments say to make clear when, or whether, goroutines exit. Because v1 callers rely on timed flushing, I would keep NewWriter and its behaviour and add an idempotent Close: a sync.Once closes a stop channel, the loop flushes and returns, and Close waits for it. Write selects on the stop channel and returns ErrClosed instead of panicking or blocking. A context-taking constructor can be added as a second function. Dropping the goroutine and making callers call Flush is the cleaner design for v2, but today it silently changes behaviour. testing/synctest proves it: the bubble fails if a goroutine is left running, and fake time makes the timer test instant.",
+        "de": "Ich frage bei jeder Goroutine, die ein Konstruktor startet, wem sie gehört und wie sie endet. Hier startet NewWriter eine Schleife ohne Ausgang, ohne Close und ohne Weg, vom Herunterfahren zu erfahren. Jeder Writer leakt eine Goroutine und einen Ticker, und ungeflushte Zeilen gehen beim Beenden verloren. Die Go Code Review Comments verlangen, klarzumachen, wann oder ob Goroutinen enden. Weil v1-Aufrufer sich auf zeitgesteuertes Flushen verlassen, würde ich NewWriter samt Verhalten behalten und ein idempotentes Close ergänzen: Ein sync.Once schließt einen Stop-Channel, die Schleife flusht und kehrt zurück, und Close wartet darauf. Write wartet per select auch auf den Stop-Channel und gibt ErrClosed zurück, statt zu paniken oder zu blockieren. Einen Konstruktor mit Context kann man als zweite Funktion ergänzen. Die Goroutine zu streichen und Aufrufer Flush rufen zu lassen ist das sauberere Design für v2, ändert heute aber still das Verhalten. testing/synctest belegt es: Die Bubble schlägt fehl, wenn eine Goroutine weiterläuft, und die Fake-Zeit macht den Timer-Test sofort fertig."
+      }
+    }
+  ]
+}

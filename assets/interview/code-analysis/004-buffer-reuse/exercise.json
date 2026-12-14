@@ -1,0 +1,639 @@
+{
+  "id": "buffer-reuse",
+  "track": "code-analysis",
+  "order": 4,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does this row encoder create so much garbage?",
+    "de": "Warum erzeugt dieser Row-Encoder so viel Müll?"
+  },
+  "description": {
+    "en": "Go interview exercise: find the per-row bytes.Buffer and temporary strings in a row encoder, and fix them with a reused buffer or sync.Pool, with benchmark numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: den Buffer pro Zeile und die temporären Strings in einem Row-Encoder finden und mit einem wiederverwendeten Buffer oder sync.Pool beheben, mit Benchmark-Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "The encoder writes 10,000 rows as CSV lines and hands each line to a sink that does not keep it. Find what allocates per row.",
+    "de": "Der Encoder schreibt 10.000 Zeilen als CSV und übergibt jede Zeile an eine Senke, die sie nicht aufbewahrt. Finde, was pro Zeile alloziert."
+  },
+  "godoc": [
+    "bytes.Buffer.WriteString",
+    "bytes.Buffer.WriteByte",
+    "bytes.Buffer.Bytes",
+    "bytes.Buffer.Reset",
+    "bytes.Buffer.Cap",
+    "strconv.FormatUint",
+    "strconv.FormatFloat",
+    "strconv.AppendUint",
+    "strconv.AppendFloat",
+    "sync.Pool",
+    "builtin.append"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/encoder.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "buffer",
+          "line": 16,
+          "acceptedLines": [
+            16,
+            15
+          ],
+          "note": {
+            "en": "Finding 1: a new bytes.Buffer is created for every row and allocates its internal array on the first write.",
+            "de": "Fund 1: Für jede Zeile entsteht ein neuer bytes.Buffer, der beim ersten Schreiben sein internes Array alloziert."
+          }
+        },
+        {
+          "id": "strings",
+          "line": 19,
+          "acceptedLines": [
+            19,
+            21
+          ],
+          "note": {
+            "en": "Finding 2: FormatUint and FormatFloat create temporary strings that are only copied into the buffer.",
+            "de": "Fund 2: FormatUint und FormatFloat erzeugen temporäre Strings, die nur in den Buffer kopiert werden."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "buffer",
+          "codeLine": {
+            "file": "problem/encoder.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "per-row",
+              "correct": true,
+              "text": {
+                "en": "Every row gets a fresh buffer and its internal byte array, which is garbage right after the sink call.",
+                "de": "Jede Zeile bekommt einen frischen Buffer samt internem Byte-Array, das direkt nach dem Sink-Aufruf Müll ist."
+              },
+              "why": {
+                "en": "Measured: 29,999 allocations and 0.87 MB per call for 10,000 rows, 3 allocations per row.",
+                "de": "Gemessen: 29.999 Allokationen und 0,87 MB pro Aufruf für 10.000 Zeilen, 3 Allokationen pro Zeile."
+              }
+            },
+            {
+              "id": "reusable",
+              "correct": true,
+              "text": {
+                "en": "One buffer is enough, because the sink finishes with a line before the next one is built.",
+                "de": "Ein Buffer reicht, weil die Senke mit einer Zeile fertig ist, bevor die nächste gebaut wird."
+              },
+              "why": {
+                "en": "Reset (or buf[:0]) keeps the capacity, so later rows cost no allocation.",
+                "de": "Reset (oder buf[:0]) behält die Kapazität, spätere Zeilen kosten keine Allokation."
+              }
+            },
+            {
+              "id": "stack",
+              "correct": false,
+              "text": {
+                "en": "new(bytes.Buffer) is free, because the compiler puts it on the stack.",
+                "de": "new(bytes.Buffer) kostet nichts, weil der Compiler es auf den Stack legt."
+              },
+              "why": {
+                "en": "The struct may stay on the stack, but its internal byte array is allocated on the heap at the first write.",
+                "de": "Das Struct kann auf dem Stack bleiben, aber das interne Byte-Array wird beim ersten Schreiben auf dem Heap alloziert."
+              }
+            },
+            {
+              "id": "bytes-unsafe",
+              "correct": false,
+              "text": {
+                "en": "After buffer.Bytes() the buffer must never be used again.",
+                "de": "Nach buffer.Bytes() darf der Buffer nie wieder benutzt werden."
+              },
+              "why": {
+                "en": "Bytes() is valid until the next change of the buffer. Reset lets you reuse it.",
+                "de": "Bytes() gilt bis zur nächsten Änderung des Buffers. Mit Reset lässt er sich wiederverwenden."
+              }
+            }
+          ]
+        },
+        {
+          "id": "strings",
+          "codeLine": {
+            "file": "problem/encoder.go",
+            "line": 19
+          },
+          "options": [
+            {
+              "id": "temp",
+              "correct": true,
+              "text": {
+                "en": "The temporary strings are allocated, copied into the buffer and thrown away.",
+                "de": "Die temporären Strings werden alloziert, in den Buffer kopiert und weggeworfen."
+              },
+              "why": {
+                "en": "strconv.AppendUint and AppendFloat write the digits straight into the destination.",
+                "de": "strconv.AppendUint und AppendFloat schreiben die Ziffern direkt ins Ziel."
+              }
+            },
+            {
+              "id": "small",
+              "correct": true,
+              "text": {
+                "en": "Only numbers below 100 are returned without allocation.",
+                "de": "Nur Zahlen unter 100 werden ohne Allokation zurückgegeben."
+              },
+              "why": {
+                "en": "strconv uses a static table for those. IDs like 104729 and every float need a new string.",
+                "de": "Dafür nutzt strconv eine statische Tabelle. IDs wie 104729 und jeder Float brauchen einen neuen String."
+              }
+            },
+            {
+              "id": "slow-append",
+              "correct": false,
+              "text": {
+                "en": "The Append variants are slower because they check bounds and grow.",
+                "de": "Die Append-Varianten sind langsamer, weil sie Grenzen prüfen und wachsen."
+              },
+              "why": {
+                "en": "Measured: the version with Append functions needs 0.43 ms instead of 1.14 ms.",
+                "de": "Gemessen: Die Version mit Append-Funktionen braucht 0,43 ms statt 1,14 ms."
+              }
+            },
+            {
+              "id": "cast",
+              "correct": false,
+              "text": {
+                "en": "FormatUint is only a type cast and costs nothing.",
+                "de": "FormatUint ist nur ein Typecast und kostet nichts."
+              },
+              "why": {
+                "en": "It converts digit by digit and allocates the result string.",
+                "de": "Es wandelt Ziffer für Ziffer um und alloziert den Ergebnis-String."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "reuse",
+          "valid": true,
+          "title": {
+            "en": "One []byte per call, reset per row, Append functions",
+            "de": "Ein []byte pro Aufruf, pro Zeile zurückgesetzt, Append-Funktionen"
+          },
+          "file": "solution_reuse/encoder.go",
+          "explanation": {
+            "en": "Removes both allocation sources with a plain local buffer.",
+            "de": "Beseitigt beide Allokationsquellen mit einem einfachen lokalen Puffer."
+          }
+        },
+        {
+          "id": "pool",
+          "valid": true,
+          "title": {
+            "en": "sync.Pool of bytes.Buffer, Reset per row, size limit",
+            "de": "sync.Pool aus bytes.Buffer, Reset pro Zeile, Größenlimit"
+          },
+          "file": "solution_pool/encoder.go",
+          "explanation": {
+            "en": "Shares buffers between calls. Correct, if Reset and the size limit are in place.",
+            "de": "Teilt Puffer zwischen Aufrufen. Korrekt, wenn Reset und Größenlimit vorhanden sind."
+          }
+        },
+        {
+          "id": "nopreset",
+          "valid": false,
+          "title": {
+            "en": "sync.Pool, but without Reset",
+            "de": "sync.Pool, aber ohne Reset"
+          },
+          "file": "solution_nopreset/encoder.go",
+          "explanation": {
+            "en": "Pools the buffer and forgets to clear it before each row.",
+            "de": "Poolt den Buffer und vergisst, ihn vor jeder Zeile zu leeren."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "reuse": [
+          {
+            "id": "reuse",
+            "options": [
+              {
+                "id": "one-alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One allocation per call instead of one per row.",
+                  "de": "Eine Allokation pro Aufruf statt einer pro Zeile."
+                },
+                "why": {
+                  "en": "Measured: 1 allocation and 128 bytes instead of 29,999 allocations and 0.87 MB.",
+                  "de": "Gemessen: 1 Allokation und 128 Byte statt 29.999 Allokationen und 0,87 MB."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about 2.6 times faster than the original.",
+                  "de": "Es ist etwa 2,6 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 0.43 ms against 1.14 ms.",
+                  "de": "Gemessen: 0,43 ms gegen 1,14 ms."
+                }
+              },
+              {
+                "id": "retain",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The sink must not keep the slice, because the next row overwrites it.",
+                  "de": "Die Senke darf den Slice nicht aufbewahren, weil ihn die nächste Zeile überschreibt."
+                },
+                "why": {
+                  "en": "If it needs the line later, it has to copy it. That belongs in the function's documentation.",
+                  "de": "Braucht sie die Zeile später, muss sie kopieren. Das gehört in die Doku der Funktion."
+                }
+              },
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A single very long row grows the buffer, and it stays large until the call ends.",
+                  "de": "Eine einzelne sehr lange Zeile vergrößert den Puffer, und er bleibt bis zum Ende des Aufrufs groß."
+                },
+                "why": {
+                  "en": "For a local buffer that is harmless. It matters once buffers outlive the call, for example in a pool.",
+                  "de": "Für einen lokalen Puffer ist das harmlos. Wichtig wird es, sobald Puffer den Aufruf überleben, etwa in einem Pool."
+                }
+              },
+              {
+                "id": "concurrent",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The shared buffer makes concurrent calls unsafe.",
+                  "de": "Der geteilte Puffer macht parallele Aufrufe unsicher."
+                },
+                "why": {
+                  "en": "The buffer is a local variable of each call, so nothing is shared.",
+                  "de": "Der Puffer ist eine lokale Variable jedes Aufrufs, es wird nichts geteilt."
+                }
+              },
+              {
+                "id": "stale",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Bytes of the previous row appear at the end of the next one.",
+                  "de": "Bytes der vorigen Zeile tauchen am Ende der nächsten auf."
+                },
+                "why": {
+                  "en": "append(buffer[:0], …) resets the length. The sink only sees buffer[:len].",
+                  "de": "append(buffer[:0], …) setzt die Länge zurück. Die Senke sieht nur buffer[:len]."
+                }
+              }
+            ]
+          }
+        ],
+        "pool": [
+          {
+            "id": "pool",
+            "options": [
+              {
+                "id": "zero",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Allocations drop to nearly zero, even across many short calls.",
+                  "de": "Die Allokationen sinken auf nahezu null, auch über viele kurze Aufrufe."
+                },
+                "why": {
+                  "en": "Measured: 0 allocations per call on average after the first call.",
+                  "de": "Gemessen: im Schnitt 0 Allokationen pro Aufruf nach dem ersten Aufruf."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "In this single-threaded benchmark it is slower than a plain local buffer.",
+                  "de": "In diesem Benchmark ist er langsamer als ein einfacher lokaler Puffer."
+                },
+                "why": {
+                  "en": "Measured: 0.61 ms against 0.43 ms. Pool access and the extra copy into bytes.Buffer cost something.",
+                  "de": "Gemessen: 0,61 ms gegen 0,43 ms. Pool-Zugriff und die zusätzliche Kopie in den bytes.Buffer kosten etwas."
+                }
+              },
+              {
+                "id": "limit",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Without a size limit, one huge buffer would sit in the pool and hold its memory.",
+                  "de": "Ohne Größenlimit läge ein riesiger Puffer im Pool und würde seinen Speicher festhalten."
+                },
+                "why": {
+                  "en": "That is why Put is skipped above 64 KB.",
+                  "de": "Deshalb wird Put über 64 KB übersprungen."
+                }
+              },
+              {
+                "id": "dropped",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The garbage collector may drop pooled buffers, so a Get can allocate again.",
+                  "de": "Der Garbage Collector darf gepoolte Puffer verwerfen, ein Get kann also wieder allozieren."
+                },
+                "why": {
+                  "en": "A pool is a cache, not storage. It never gives guarantees about contents or counts.",
+                  "de": "Ein Pool ist ein Cache, kein Speicher. Er garantiert weder Inhalte noch Anzahl."
+                }
+              },
+              {
+                "id": "same",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Get always returns exactly the buffer you put back last.",
+                  "de": "Get liefert immer genau den Buffer, den du zuletzt zurückgelegt hast."
+                },
+                "why": {
+                  "en": "No such guarantee exists. You may get any buffer or a new one.",
+                  "de": "Eine solche Garantie gibt es nicht. Du bekommst irgendeinen oder einen neuen Buffer."
+                }
+              },
+              {
+                "id": "retain",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The sink may keep the slice, because the buffer comes from a pool.",
+                  "de": "Die Senke darf den Slice behalten, weil der Buffer aus einem Pool kommt."
+                },
+                "why": {
+                  "en": "The buffer is reused after Put, so a kept slice would change later.",
+                  "de": "Der Buffer wird nach Put wiederverwendet, ein behaltener Slice würde sich später ändern."
+                }
+              }
+            ]
+          }
+        ],
+        "nopreset": [
+          {
+            "id": "nopreset",
+            "options": [
+              {
+                "id": "grows",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Each line contains all previous lines of the call.",
+                  "de": "Jede Zeile enthält alle vorherigen Zeilen des Aufrufs."
+                },
+                "why": {
+                  "en": "Without Reset the buffer only grows. The test shows that the output differs from the original.",
+                  "de": "Ohne Reset wächst der Buffer nur. Der Test zeigt, dass die Ausgabe vom Original abweicht."
+                }
+              },
+              {
+                "id": "stale-calls",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Leftovers of a previous call leak into the next call.",
+                  "de": "Reste eines früheren Aufrufs landen im nächsten Aufruf."
+                },
+                "why": {
+                  "en": "The pool hands the buffer back with its old content. Reset belongs right after Get or before each use.",
+                  "de": "Der Pool gibt den Buffer mit altem Inhalt zurück. Reset gehört direkt nach Get oder vor jede Nutzung."
+                }
+              },
+              {
+                "id": "nolimit",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The ever-growing buffer is put back without a size check.",
+                  "de": "Der ständig wachsende Buffer wird ohne Größenprüfung zurückgelegt."
+                },
+                "why": {
+                  "en": "The pool then keeps a very large buffer alive.",
+                  "de": "Der Pool hält dann einen sehr großen Buffer am Leben."
+                }
+              },
+              {
+                "id": "looks-fast",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The benchmark time looks fine, so the bug is easy to miss.",
+                  "de": "Die Benchmark-Zeit sieht gut aus, der Fehler fällt leicht nicht auf."
+                },
+                "why": {
+                  "en": "Measured: 0.96 ms, even below the original. Only the output test catches it.",
+                  "de": "Gemessen: 0,96 ms, sogar unter dem Original. Nur der Ausgabetest findet es."
+                }
+              },
+              {
+                "id": "auto",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Put resets the buffer automatically.",
+                  "de": "Put setzt den Buffer automatisch zurück."
+                },
+                "why": {
+                  "en": "sync.Pool never touches the stored value.",
+                  "de": "sync.Pool fasst den gespeicherten Wert nie an."
+                }
+              },
+              {
+                "id": "gc",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The pool is emptied after every call, so stale data cannot occur.",
+                  "de": "Der Pool wird nach jedem Aufruf geleert, veraltete Daten können also nicht auftreten."
+                },
+                "why": {
+                  "en": "Only the garbage collector clears the pool, and not at every call.",
+                  "de": "Nur der Garbage Collector leert den Pool, und nicht bei jedem Aufruf."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Create the buffer outside the loop and reset it per row, and use the strconv Append functions so no temporary strings arise. A local []byte is the simplest and fastest. sync.Pool is for buffers that must survive between calls: always Reset, never pool huge buffers, never keep the slice after Put. Measure allocations with -benchmem before reaching for a pool.",
+        "de": "Den Buffer vor der Schleife anlegen und pro Zeile zurücksetzen, dazu die strconv-Append-Funktionen nutzen, damit keine temporären Strings entstehen. Ein lokales []byte ist am einfachsten und am schnellsten. sync.Pool ist für Puffer, die zwischen Aufrufen leben müssen: immer Reset, nie riesige Puffer poolen, den Slice nach Put nie behalten. Allokationen mit -benchmem messen, bevor man zum Pool greift."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 rows)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Zeilen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 1.14,
+            "display": "1.14 ms, 0.87 MB, 29,999 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: Pool without Reset",
+              "de": "Nicht tragfähig: Pool ohne Reset"
+            },
+            "value": 0.96,
+            "display": "0.96 ms (wrong output)",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: Pool with Reset",
+              "de": "Lösung: Pool mit Reset"
+            },
+            "value": 0.61,
+            "display": "0.61 ms (1.9x), 0 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: local []byte",
+              "de": "Lösung: lokales []byte"
+            },
+            "value": 0.43,
+            "display": "0.43 ms (2.6x), 1 alloc",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, 10,000 rows, Go 1.27.4, windows/amd64, 24 threads. Absolute times change with machine load; an earlier run measured 0.91 ms / 0.30 ms / 0.39 ms for original / reuse / pool, the ratios stayed similar.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 10.000 Zeilen, Go 1.27.4, windows/amd64, 24 Threads. Absolute Zeiten schwanken mit der Last; ein früherer Lauf maß 0,91 ms / 0,30 ms / 0,39 ms für Original / Reuse / Pool, die Verhältnisse blieben ähnlich."
+        }
+      }
+    }
+  ]
+}

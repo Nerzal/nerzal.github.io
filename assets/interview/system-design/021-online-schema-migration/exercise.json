@@ -1,0 +1,866 @@
+{
+  "id": "online-schema-migration",
+  "track": "system-design",
+  "order": 21,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Migrate a column without downtime",
+    "de": "Migriere eine Spalte ohne Ausfall"
+  },
+  "description": {
+    "en": "Go system design exercise: change a column of a 120,000,000-row table while old and new service versions run together, with expand and contract, dual writes, a batched backfill and a rollback path.",
+    "de": "Go-System-Design-Übung: Ändere eine Spalte einer Tabelle mit 120.000.000 Zeilen, während alte und neue Service-Versionen gleichzeitig laufen, mit Expand und Contract, Dual Writes, gebatchtem Backfill und Rollback-Pfad."
+  },
+  "intro": {
+    "en": "Your Go service stores a payment amount as a decimal in the column amount of a table with 120,000,000 rows. You must switch to integer cents in a new column amount_cents. The service runs on 10 instances, takes 400 writes per second and is deployed as a rolling update that replaces one instance every 30 seconds. Nobody may see downtime, and you must be able to go back at every step.",
+    "de": "Dein Go-Service speichert einen Zahlbetrag als Dezimalzahl in der Spalte amount einer Tabelle mit 120.000.000 Zeilen. Du musst auf ganzzahlige Cent in einer neuen Spalte amount_cents umstellen. Der Service läuft auf 10 Instanzen, verarbeitet 400 Schreibvorgänge pro Sekunde und wird per Rolling Update ausgerollt, das alle 30 Sekunden eine Instanz ersetzt. Niemand darf einen Ausfall sehen, und du musst bei jedem Schritt zurückgehen können."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "mixed",
+              "correct": true,
+              "text": {
+                "en": "Do old and new service versions run at the same time during the rollout?",
+                "de": "Laufen alte und neue Service-Versionen während des Rollouts gleichzeitig?"
+              },
+              "why": {
+                "en": "Yes in a rolling update. Every schema state must work for both versions.",
+                "de": "Ja bei einem Rolling Update. Jeder Schema-Zustand muss für beide Versionen funktionieren."
+              }
+            },
+            {
+              "id": "lock",
+              "correct": true,
+              "text": {
+                "en": "Does adding a column or an index lock the table, and for how long?",
+                "de": "Sperrt das Hinzufügen einer Spalte oder eines Index die Tabelle, und wie lange?"
+              },
+              "why": {
+                "en": "Whether a step is online depends on the database. Check it on a copy with production-sized data.",
+                "de": "Ob ein Schritt online läuft, hängt von der Datenbank ab. Prüfe es auf einer Kopie mit Produktionsgröße."
+              }
+            },
+            {
+              "id": "load",
+              "correct": true,
+              "text": {
+                "en": "How much extra write and read load can the database take during a backfill?",
+                "de": "Wie viel zusätzliche Schreib- und Leselast verträgt die Datenbank während eines Backfills?"
+              },
+              "why": {
+                "en": "The backfill competes with live traffic. Its batch size and pause follow from the spare capacity.",
+                "de": "Der Backfill konkurriert mit dem Live-Verkehr. Batchgröße und Pause folgen aus der freien Kapazität."
+              }
+            },
+            {
+              "id": "readers",
+              "correct": true,
+              "text": {
+                "en": "Who else reads the column: reports, exports, other services?",
+                "de": "Wer liest die Spalte sonst noch: Reports, Exporte, andere Services?"
+              },
+              "why": {
+                "en": "The old column may only be dropped when nobody reads it any more.",
+                "de": "Die alte Spalte darf erst weg, wenn sie niemand mehr liest."
+              }
+            },
+            {
+              "id": "orm",
+              "correct": false,
+              "text": {
+                "en": "Which migration tool has the nicest syntax?",
+                "de": "Welches Migrationswerkzeug hat die schönste Syntax?"
+              },
+              "why": {
+                "en": "Tooling taste does not change the order of the steps.",
+                "de": "Werkzeugvorlieben ändern die Reihenfolge der Schritte nicht."
+              }
+            },
+            {
+              "id": "name",
+              "correct": false,
+              "text": {
+                "en": "Should the new column be called amount_cents or cents?",
+                "de": "Soll die neue Spalte amount_cents oder cents heißen?"
+              },
+              "why": {
+                "en": "A naming question that does not affect safety.",
+                "de": "Eine Namensfrage ohne Einfluss auf die Sicherheit."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "You backfill in batches of 10,000 rows. One batch, including the pause that protects live traffic, takes 250 ms. How long does the backfill of 120,000,000 rows take?",
+        "de": "Du führst den Backfill in Batches zu 10.000 Zeilen aus. Ein Batch dauert inklusive der Pause, die den Live-Verkehr schützt, 250 ms. Wie lange dauert der Backfill von 120.000.000 Zeilen?"
+      },
+      "choices": [
+        {
+          "id": "fifty",
+          "valid": true,
+          "title": {
+            "en": "About 50 minutes.",
+            "de": "Etwa 50 Minuten."
+          },
+          "body": {
+            "en": "batches = 120,000,000 / 10,000 = 12,000\ntime = 12,000 x 0.25 s = 3,000 s = 50 minutes",
+            "de": "Batches = 120.000.000 / 10.000 = 12.000\nZeit = 12.000 x 0,25 s = 3.000 s = 50 Minuten"
+          },
+          "explanation": {
+            "en": "Correct. 12,000 batches at 250 ms give 3,000 seconds. That is short enough to run in one go, but the dual write must already be active, or the rows written meanwhile are missing.",
+            "de": "Stimmt. 12.000 Batches zu 250 ms ergeben 3.000 Sekunden. Das ist kurz genug für einen Durchlauf, aber der Dual Write muss schon aktiv sein, sonst fehlen die zwischenzeitlich geschriebenen Zeilen."
+          }
+        },
+        {
+          "id": "five",
+          "valid": false,
+          "title": {
+            "en": "About 5 minutes.",
+            "de": "Etwa 5 Minuten."
+          },
+          "body": {
+            "en": "This divides by ten too often.",
+            "de": "Das teilt einmal zu oft durch zehn."
+          },
+          "explanation": {
+            "en": "The batch count is 12,000, not 1,200. At 250 ms each, that is 50 minutes.",
+            "de": "Die Batch-Zahl ist 12.000, nicht 1.200. Bei je 250 ms sind das 50 Minuten."
+          }
+        },
+        {
+          "id": "threehundred",
+          "valid": false,
+          "title": {
+            "en": "About 200 minutes.",
+            "de": "Etwa 200 Minuten."
+          },
+          "body": {
+            "en": "This assumes 1 second per batch.",
+            "de": "Das nimmt 1 Sekunde pro Batch an."
+          },
+          "explanation": {
+            "en": "The text says 250 ms. 12,000 x 1 s would be 200 minutes.",
+            "de": "Der Text sagt 250 ms. 12.000 x 1 s wären 200 Minuten."
+          }
+        },
+        {
+          "id": "single",
+          "valid": false,
+          "title": {
+            "en": "One minute, because one UPDATE statement is faster.",
+            "de": "Eine Minute, weil ein einzelnes UPDATE schneller ist."
+          },
+          "body": {
+            "en": "One statement over all rows.",
+            "de": "Ein Statement über alle Zeilen."
+          },
+          "explanation": {
+            "en": "A single statement can be faster in total, but it holds locks and log space for the whole run and starves live queries. Batches trade speed for safety.",
+            "de": "Ein einzelnes Statement kann insgesamt schneller sein, hält aber Sperren und Logplatz für die ganze Laufzeit und lässt Live-Abfragen verhungern. Batches tauschen Tempo gegen Sicherheit."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which migration plan do you propose?",
+        "de": "Welchen Migrationsplan schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "expand",
+          "valid": true,
+          "title": {
+            "en": "Expand and contract in separate releases.",
+            "de": "Expand und Contract in getrennten Releases."
+          },
+          "body": {
+            "en": "1. add nullable amount_cents\n2. release: write both columns, read the old one\n3. backfill in batches, then verify\n4. release: read the new column\n5. release: stop writing the old column\n6. much later: drop it",
+            "de": "1. amount_cents nullable anlegen\n2. Release: beide Spalten schreiben, die alte lesen\n3. Backfill in Batches, dann verifizieren\n4. Release: neue Spalte lesen\n5. Release: alte Spalte nicht mehr schreiben\n6. viel später: löschen"
+          },
+          "explanation": {
+            "en": "Correct. Every state works for the old and the new version, and every release can be rolled back because the old column stays complete until the end.",
+            "de": "Stimmt. Jeder Zustand funktioniert für die alte und die neue Version, und jedes Release lässt sich zurückrollen, weil die alte Spalte bis zum Ende vollständig bleibt."
+          },
+          "diagram": {
+            "title": {
+              "en": "Expand and contract",
+              "de": "Expand und Contract"
+            },
+            "layers": [
+              [
+                "v1",
+                "v2",
+                "job"
+              ],
+              [
+                "table"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "v1",
+                "label": {
+                  "en": "App v1",
+                  "de": "App v1"
+                },
+                "note": {
+                  "en": "writes the old column",
+                  "de": "schreibt die alte Spalte"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "v2",
+                "label": {
+                  "en": "App v2",
+                  "de": "App v2"
+                },
+                "note": {
+                  "en": "writes both, reads old",
+                  "de": "schreibt beide, liest alt"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "job",
+                "label": {
+                  "en": "Backfill job",
+                  "de": "Backfill-Job"
+                },
+                "note": {
+                  "en": "10,000 rows per batch",
+                  "de": "10.000 Zeilen pro Batch"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "table",
+                "label": {
+                  "en": "Table",
+                  "de": "Tabelle"
+                },
+                "note": {
+                  "en": "amount and nullable amount_cents",
+                  "de": "amount und nullable amount_cents"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "v1",
+                "to": "table"
+              },
+              {
+                "from": "v2",
+                "to": "table",
+                "label": {
+                  "en": "both columns",
+                  "de": "beide Spalten"
+                }
+              },
+              {
+                "from": "job",
+                "to": "table",
+                "label": {
+                  "en": "only rows still NULL",
+                  "de": "nur Zeilen mit NULL"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "rename",
+          "valid": false,
+          "title": {
+            "en": "Rename the column in place and deploy the new code at the same time.",
+            "de": "Die Spalte direkt umbenennen und gleichzeitig den neuen Code ausrollen."
+          },
+          "body": {
+            "en": "ALTER TABLE ... RENAME COLUMN amount TO amount_cents",
+            "de": "ALTER TABLE ... RENAME COLUMN amount TO amount_cents"
+          },
+          "explanation": {
+            "en": "During the rollout, the instances that still run the old version query a column that no longer exists. Every one of their requests fails, and a rollback of the code would fail the same way.",
+            "de": "Während des Rollouts fragen die Instanzen mit alter Version eine Spalte ab, die es nicht mehr gibt. Jede ihrer Anfragen scheitert, und ein Rollback des Codes würde genauso scheitern."
+          },
+          "diagram": {
+            "title": {
+              "en": "Rename in place",
+              "de": "Umbenennen an Ort und Stelle"
+            },
+            "layers": [
+              [
+                "v1",
+                "v2"
+              ],
+              [
+                "table"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "v1",
+                "label": {
+                  "en": "App v1",
+                  "de": "App v1"
+                },
+                "note": {
+                  "en": "still uses amount",
+                  "de": "nutzt noch amount"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "v2",
+                "label": {
+                  "en": "App v2",
+                  "de": "App v2"
+                },
+                "note": {
+                  "en": "uses amount_cents",
+                  "de": "nutzt amount_cents"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "table",
+                "label": {
+                  "en": "Table",
+                  "de": "Tabelle"
+                },
+                "note": {
+                  "en": "column renamed at once",
+                  "de": "Spalte sofort umbenannt"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "v1",
+                "to": "table",
+                "label": {
+                  "en": "column is gone",
+                  "de": "Spalte ist weg"
+                },
+                "dashed": true
+              },
+              {
+                "from": "v2",
+                "to": "table"
+              }
+            ]
+          }
+        },
+        {
+          "id": "bigupdate",
+          "valid": false,
+          "title": {
+            "en": "Add the column, then run one UPDATE over all 120,000,000 rows inside a transaction.",
+            "de": "Spalte anlegen, dann ein UPDATE über alle 120.000.000 Zeilen in einer Transaktion."
+          },
+          "body": {
+            "en": "BEGIN; UPDATE ... SET amount_cents = ...; COMMIT;",
+            "de": "BEGIN; UPDATE ... SET amount_cents = ...; COMMIT;"
+          },
+          "explanation": {
+            "en": "The transaction holds locks and a huge amount of log for its whole runtime, replicas fall behind, and a failure at the end undoes everything.",
+            "de": "Die Transaktion hält Sperren und sehr viel Log über ihre ganze Laufzeit, Replikas fallen zurück, und ein Fehler am Ende macht alles rückgängig."
+          },
+          "diagram": {
+            "title": {
+              "en": "One big UPDATE",
+              "de": "Ein großes UPDATE"
+            },
+            "layers": [
+              [
+                "app",
+                "job"
+              ],
+              [
+                "table"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "app",
+                "label": {
+                  "en": "App",
+                  "de": "App"
+                },
+                "note": {
+                  "en": "keeps writing",
+                  "de": "schreibt weiter"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "job",
+                "label": {
+                  "en": "UPDATE job",
+                  "de": "UPDATE-Job"
+                },
+                "note": {
+                  "en": "120,000,000 rows, one transaction",
+                  "de": "120.000.000 Zeilen, eine Transaktion"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "table",
+                "label": {
+                  "en": "Table",
+                  "de": "Tabelle"
+                },
+                "note": {
+                  "en": "locks and replica lag",
+                  "de": "Sperren und Replica-Lag"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "app",
+                "to": "table",
+                "label": {
+                  "en": "waits behind the update",
+                  "de": "wartet hinter dem Update"
+                }
+              },
+              {
+                "from": "job",
+                "to": "table",
+                "label": {
+                  "en": "single UPDATE",
+                  "de": "ein einziges UPDATE"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the plan you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Plan zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "expand": [
+          {
+            "id": "expand",
+            "options": [
+              {
+                "id": "rollback",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "You can roll back each release without data loss, because the old column stays complete until the drop.",
+                  "de": "Du kannst jedes Release ohne Datenverlust zurückrollen, weil die alte Spalte bis zum Löschen vollständig bleibt."
+                },
+                "why": {
+                  "en": "Only the final drop is irreversible, so it comes last and waits until nobody reads the column.",
+                  "de": "Nur das endgültige Löschen ist unumkehrbar, deshalb kommt es zuletzt und wartet, bis niemand die Spalte mehr liest."
+                }
+              },
+              {
+                "id": "gap",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The 10 instances replace one every 30 seconds, so versions are mixed for 300 seconds. At 400 writes per second, old instances write 120,000 rows without the new column, and the backfill must run after the dual write is fully rolled out.",
+                  "de": "Die 10 Instanzen werden im Abstand von 30 Sekunden ersetzt, die Versionen sind also 300 Sekunden gemischt. Bei 400 Schreibvorgängen pro Sekunde schreiben alte Instanzen 120.000 Zeilen ohne die neue Spalte, und der Backfill muss laufen, nachdem der Dual Write komplett ausgerollt ist."
+                },
+                "why": {
+                  "en": "Run the backfill and a verification query only after the last old instance is gone.",
+                  "de": "Starte Backfill und Verifikationsabfrage erst, nachdem die letzte alte Instanz weg ist."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It takes at least four releases and weeks of calendar time, and the table stores both columns meanwhile.",
+                  "de": "Es braucht mindestens vier Releases und Wochen Kalenderzeit, und die Tabelle speichert in der Zwischenzeit beide Spalten."
+                },
+                "why": {
+                  "en": "This is the price of safe rollbacks.",
+                  "de": "Das ist der Preis für sichere Rollbacks."
+                }
+              },
+              {
+                "id": "single",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It finishes in one release, so there is nothing to coordinate.",
+                  "de": "Es ist in einem Release fertig, es gibt also nichts zu koordinieren."
+                },
+                "why": {
+                  "en": "It needs the most coordination of all options: the order of releases is the plan.",
+                  "de": "Es braucht die meiste Koordination aller Optionen: Die Reihenfolge der Releases ist der Plan."
+                }
+              }
+            ]
+          }
+        ],
+        "rename": [
+          {
+            "id": "rename",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs one statement and one release.",
+                  "de": "Es braucht ein Statement und ein Release."
+                },
+                "why": {
+                  "en": "That is the whole appeal, and it only holds for a service that may stop during the deploy.",
+                  "de": "Das ist der ganze Reiz, und er gilt nur für einen Service, der beim Deploy anhalten darf."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "For up to 300 seconds of the rolling update, the old instances fail every query that names amount.",
+                  "de": "Bis zu 300 Sekunden des Rolling Updates scheitern die alten Instanzen an jeder Abfrage, die amount nennt."
+                },
+                "why": {
+                  "en": "At 400 writes per second, that is up to 120,000 failed writes.",
+                  "de": "Bei 400 Schreibvorgängen pro Sekunde sind das bis zu 120.000 gescheiterte Schreibvorgänge."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A rollback of the code undoes the change.",
+                  "de": "Ein Rollback des Codes macht die Änderung rückgängig."
+                },
+                "why": {
+                  "en": "The old code would still look for the old name. You also have to rename back, in the right order.",
+                  "de": "Der alte Code sucht weiter den alten Namen. Du musst auch zurückbenennen, in der richtigen Reihenfolge."
+                }
+              }
+            ]
+          }
+        ],
+        "bigupdate": [
+          {
+            "id": "bigupdate",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The data change needs no custom backfill job.",
+                  "de": "Die Datenänderung braucht keinen eigenen Backfill-Job."
+                },
+                "why": {
+                  "en": "The simplicity moves the cost into the database.",
+                  "de": "Die Einfachheit verlagert die Kosten in die Datenbank."
+                }
+              },
+              {
+                "id": "locks",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Locks and log volume grow with the transaction, replicas lag, and live writes to locked rows wait.",
+                  "de": "Sperren und Logvolumen wachsen mit der Transaktion, Replikas hinken hinterher, und Live-Schreibvorgänge auf gesperrte Zeilen warten."
+                },
+                "why": {
+                  "en": "Batches of 10,000 rows bound all three.",
+                  "de": "Batches zu 10.000 Zeilen begrenzen alle drei."
+                }
+              },
+              {
+                "id": "resume",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "If the job stops halfway, it continues where it stopped.",
+                  "de": "Wenn der Job in der Mitte stoppt, macht er dort weiter."
+                },
+                "why": {
+                  "en": "The transaction rolls back completely and starts again from zero.",
+                  "de": "Die Transaktion wird komplett zurückgerollt und beginnt bei null."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the plan handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss der Plan behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "overwrite",
+              "correct": true,
+              "text": {
+                "en": "The backfill overwrites a newer value that the dual write has just stored.",
+                "de": "Der Backfill überschreibt einen neueren Wert, den der Dual Write gerade gespeichert hat."
+              },
+              "why": {
+                "en": "Update only rows where amount_cents is still NULL, or compare a version column.",
+                "de": "Aktualisiere nur Zeilen, in denen amount_cents noch NULL ist, oder vergleiche eine Versionsspalte."
+              }
+            },
+            {
+              "id": "early",
+              "correct": true,
+              "text": {
+                "en": "The read switches to the new column before the backfill and the verification are complete.",
+                "de": "Das Lesen wechselt auf die neue Spalte, bevor Backfill und Verifikation fertig sind."
+              },
+              "why": {
+                "en": "Rows that were missed read as NULL or zero. Gate the switch on a count of rows where the two columns disagree.",
+                "de": "Übersehene Zeilen lesen sich als NULL oder null. Mache den Wechsel von einer Zählung der Zeilen abhängig, in denen beide Spalten abweichen."
+              }
+            },
+            {
+              "id": "drop",
+              "correct": true,
+              "text": {
+                "en": "The old column is dropped, then a bug forces a rollback.",
+                "de": "Die alte Spalte wird gelöscht, dann erzwingt ein Fehler einen Rollback."
+              },
+              "why": {
+                "en": "Without the column the rollback has no data to return to. Wait several release cycles and keep a backup.",
+                "de": "Ohne die Spalte hat der Rollback keine Daten, zu denen er zurückkehren kann. Warte mehrere Release-Zyklen und halte ein Backup."
+              }
+            },
+            {
+              "id": "stall",
+              "correct": true,
+              "text": {
+                "en": "The backfill saturates the database and live queries slow down.",
+                "de": "Der Backfill sättigt die Datenbank, und Live-Abfragen werden langsam."
+              },
+              "why": {
+                "en": "Make batch size and pause adjustable at runtime and stop when replica lag or latency rises.",
+                "de": "Mache Batchgröße und Pause zur Laufzeit einstellbar und stoppe, wenn Replika-Lag oder Latenz steigen."
+              }
+            },
+            {
+              "id": "tool",
+              "correct": false,
+              "text": {
+                "en": "A migration tool with transactional DDL makes the compatibility steps unnecessary.",
+                "de": "Ein Migrationswerkzeug mit transaktionalem DDL macht die Kompatibilitätsschritte überflüssig."
+              },
+              "why": {
+                "en": "Atomic DDL protects the schema change, not the application versions that run against it.",
+                "de": "Atomares DDL schützt die Schemaänderung, nicht die Anwendungsversionen, die darauf laufen."
+              }
+            },
+            {
+              "id": "staging",
+              "correct": false,
+              "text": {
+                "en": "If the migration works on the staging database, production behaves the same.",
+                "de": "Wenn die Migration auf der Staging-Datenbank läuft, verhält sich Produktion genauso."
+              },
+              "why": {
+                "en": "Staging rarely has 120,000,000 rows or live traffic, so lock times and lag differ.",
+                "de": "Staging hat selten 120.000.000 Zeilen oder Live-Verkehr, Sperrzeiten und Lag unterscheiden sich also."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "Instances of both versions run together for 300 seconds, so I use expand and contract. I add a nullable amount_cents, release a version that writes both columns and reads the old one, and wait until the last old instance is gone. During those 300 seconds at 400 writes per second, 120,000 rows were written without the new column, so the backfill runs after the rollout. It works in batches of 10,000 rows, which makes 12,000 batches at 250 ms, about 50 minutes, updates only rows where the new column is still NULL, and stops when replica lag rises. I verify with a count of rows where the columns disagree, switch reads in a second release, stop the old writes in a third and drop the old column only after several release cycles, because the drop is the one step I cannot roll back.",
+        "de": "Instanzen beider Versionen laufen 300 Sekunden lang zusammen, deshalb nutze ich Expand und Contract. Ich lege ein nullable amount_cents an, rolle eine Version aus, die beide Spalten schreibt und die alte liest, und warte, bis die letzte alte Instanz weg ist. In diesen 300 Sekunden wurden bei 400 Schreibvorgängen pro Sekunde 120.000 Zeilen ohne die neue Spalte geschrieben, der Backfill läuft deshalb nach dem Rollout. Er arbeitet in Batches zu 10.000 Zeilen, das sind 12.000 Batches zu 250 ms, etwa 50 Minuten, aktualisiert nur Zeilen, in denen die neue Spalte noch NULL ist, und stoppt, wenn der Replika-Lag steigt. Ich verifiziere mit einer Zählung der Zeilen, in denen die Spalten abweichen, schalte das Lesen in einem zweiten Release um, beende das alte Schreiben in einem dritten und lösche die alte Spalte erst nach mehreren Release-Zyklen, weil das Löschen der einzige Schritt ist, den ich nicht zurückrollen kann."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: three releases",
+          "de": "Referenz: drei Releases"
+        },
+        "layers": [
+          [
+            "v1",
+            "v2",
+            "job"
+          ],
+          [
+            "table"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "v1",
+            "label": {
+              "en": "App v1",
+              "de": "App v1"
+            },
+            "note": {
+              "en": "gone after 300 s",
+              "de": "nach 300 s weg"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "v2",
+            "label": {
+              "en": "App v2",
+              "de": "App v2"
+            },
+            "note": {
+              "en": "writes both, reads old",
+              "de": "schreibt beide, liest alt"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "job",
+            "label": {
+              "en": "Backfill job",
+              "de": "Backfill-Job"
+            },
+            "note": {
+              "en": "12,000 batches, about 50 min",
+              "de": "12.000 Batches, etwa 50 Min."
+            },
+            "kind": "service"
+          },
+          {
+            "id": "table",
+            "label": {
+              "en": "Table",
+              "de": "Tabelle"
+            },
+            "note": {
+              "en": "old column dropped last",
+              "de": "alte Spalte zuletzt gelöscht"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "v1",
+            "to": "table"
+          },
+          {
+            "from": "v2",
+            "to": "table",
+            "label": {
+              "en": "both columns",
+              "de": "beide Spalten"
+            }
+          },
+          {
+            "from": "job",
+            "to": "table",
+            "label": {
+              "en": "stops on replica lag",
+              "de": "stoppt bei Replica-Lag"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

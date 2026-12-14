@@ -1,0 +1,58 @@
+[
+  {
+    "name": "sync.(*Mutex).Unlock",
+    "flat": "1051.81 ms",
+    "flatPercent": "99.6%",
+    "cum": "1051.81 ms",
+    "cumPercent": "99.6%"
+  },
+  {
+    "name": "runtime.unlock",
+    "flat": "3.90 ms",
+    "flatPercent": "0.4%",
+    "cum": "3.90 ms",
+    "cumPercent": "0.4%"
+  },
+  {
+    "name": "027-tail-latency_test.TestGenerate",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.04 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "027-tail-latency_test.analyse",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.04 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "027-tail-latency_test.lockWait time.Duration }]",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.04 ms",
+    "cumPercent": "0.0%"
+  },
+  {
+    "name": "027-tail-latency_test.preciseNanoseconds",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.62 ms",
+    "cumPercent": "0.1%"
+  },
+  {
+    "name": "problem.(*Service).Handle",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "11.04 ms",
+    "cumPercent": "1.0%"
+  },
+  {
+    "name": "problem.(*Service).Maintain",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "1041.17 ms",
+    "cumPercent": "98.6%"
+  }
+]

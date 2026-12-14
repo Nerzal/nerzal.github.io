@@ -1,0 +1,413 @@
+{
+  "id": "timer-in-loop",
+  "track": "code-analysis",
+  "order": 20,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What does time.After cost inside a hot select loop?",
+    "de": "Was kostet time.After in einer heißen select-Schleife?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace time.After in a hot select loop with one reusable time.Timer and Reset, and see why a timer that is never reset breaks the idle timeout, with numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: time.After in einer heißen select-Schleife durch einen wiederverwendeten time.Timer mit Reset ersetzen und sehen, warum ein nie zurückgesetzter Timer den Idle-Timeout kaputt macht, mit Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "Drain processes events from a channel and returns when none arrives for the idle duration. A burst of 10,000 events is waiting in the channel. Find what allocates per event.",
+    "de": "Drain verarbeitet Events aus einem Channel und kehrt zurück, wenn für die Idle-Dauer keins mehr ankommt. Ein Schwung von 10.000 Events wartet im Channel. Finde, was pro Event alloziert."
+  },
+  "godoc": [
+    "time.After",
+    "time.NewTimer",
+    "time.Timer.Reset",
+    "time.Timer.Stop",
+    "time.Duration"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/drain.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "after",
+          "line": 11,
+          "acceptedLines": [
+            11
+          ],
+          "note": {
+            "en": "Finding: time.After creates a new timer and channel on every loop iteration, even though the channel case wins almost every time.",
+            "de": "Fund: time.After erzeugt in jeder Schleifeniteration einen neuen Timer samt Channel, obwohl fast immer der Channel-Case gewinnt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "after",
+          "codeLine": {
+            "file": "problem/drain.go",
+            "line": 11
+          },
+          "options": [
+            {
+              "id": "perloop",
+              "correct": true,
+              "text": {
+                "en": "The select expression evaluates time.After(idle) again for every iteration, so a timer is allocated per event.",
+                "de": "Der select-Ausdruck wertet time.After(idle) in jeder Iteration neu aus, pro Event wird also ein Timer alloziert."
+              },
+              "why": {
+                "en": "Measured: about 3 allocations and 248 B per event, 29,981 allocations and 2.48 MB for the 10,000 events.",
+                "de": "Gemessen: etwa 3 Allokationen und 248 B pro Event, 29.981 Allokationen und 2,48 MB für die 10.000 Events."
+              }
+            },
+            {
+              "id": "nogc",
+              "correct": true,
+              "text": {
+                "en": "Since Go 1.23 the unreferenced timers are garbage collected, so they do not pile up until they fire.",
+                "de": "Seit Go 1.23 werden unreferenzierte Timer vom Garbage Collector eingesammelt, sie sammeln sich also nicht an, bis sie feuern."
+              },
+              "why": {
+                "en": "The pkg.go.dev doc of time.After says so. The cost is the allocation and the timer setup per iteration, not a leak.",
+                "de": "Die Doku von time.After auf pkg.go.dev sagt das. Die Kosten sind Allokation und Timer-Setup pro Iteration, kein Leak."
+              }
+            },
+            {
+              "id": "leak",
+              "correct": false,
+              "text": {
+                "en": "Every timer from time.After stays alive until it fires and leaks memory for the idle duration.",
+                "de": "Jeder Timer aus time.After bleibt bis zum Feuern am Leben und leakt für die Idle-Dauer Speicher."
+              },
+              "why": {
+                "en": "That was the advice before Go 1.23. With Go 1.23 or later the garbage collector can recover unreferenced, unstopped timers.",
+                "de": "Das war der Rat vor Go 1.23. Ab Go 1.23 kann der Garbage Collector unreferenzierte, nicht gestoppte Timer einsammeln."
+              }
+            },
+            {
+              "id": "select",
+              "correct": false,
+              "text": {
+                "en": "A select with three or more cases is slower than a plain receive, which is the actual cost.",
+                "de": "Ein select mit drei oder mehr Cases ist langsamer als ein einfaches Receive, das ist der eigentliche Posten."
+              },
+              "why": {
+                "en": "The select itself is needed here. The avoidable cost is the timer creation inside it.",
+                "de": "Das select selbst wird hier gebraucht. Der vermeidbare Posten ist die Timer-Erzeugung darin."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "timer",
+          "valid": true,
+          "title": {
+            "en": "One time.NewTimer, Reset after every event",
+            "de": "Ein time.NewTimer, nach jedem Event Reset"
+          },
+          "file": "solution_timer/drain.go",
+          "explanation": {
+            "en": "One timer for the whole call. With Go 1.23 semantics Reset needs no draining of the channel.",
+            "de": "Ein Timer für den ganzen Aufruf. Mit den Semantiken ab Go 1.23 braucht Reset kein Leeren des Channels."
+          }
+        },
+        {
+          "id": "noreset",
+          "valid": false,
+          "title": {
+            "en": "One time.NewTimer, never reset",
+            "de": "Ein time.NewTimer, nie zurückgesetzt"
+          },
+          "file": "solution_noreset/drain.go",
+          "explanation": {
+            "en": "Allocation-free, but the timer measures time since the start, not idle time. It stops a busy loop early.",
+            "de": "Ohne Allokation, aber der Timer misst die Zeit seit dem Start, nicht die Leerlaufzeit. Er beendet eine ausgelastete Schleife zu früh."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "timer": [
+          {
+            "id": "timer",
+            "options": [
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The allocations drop from one set per event to a constant 3 per call.",
+                  "de": "Die Allokationen sinken von einem Satz pro Event auf konstant 3 pro Aufruf."
+                },
+                "why": {
+                  "en": "Measured: 249 B and 3 allocations per call against 2.48 MB and 29,981.",
+                  "de": "Gemessen: 249 B und 3 Allokationen pro Aufruf gegen 2,48 MB und 29.981."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "About 1.5 times faster on this burst, and the time includes the final 1 ms idle wait.",
+                  "de": "Etwa 1,5 mal schneller bei diesem Schwung, wobei die Zeit das abschließende 1 ms Warten einschließt."
+                },
+                "why": {
+                  "en": "Measured: 2.45 ms against 3.58 ms. Without the fixed 1 ms wait the per-event difference is larger.",
+                  "de": "Gemessen: 2,45 ms gegen 3,58 ms. Ohne das feste 1 ms Warten ist der Unterschied pro Event größer."
+                }
+              },
+              {
+                "id": "nodrain",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "In Go 1.23 and later you do not need the old Stop-and-drain dance before Reset.",
+                  "de": "Ab Go 1.23 brauchst du den alten Tanz aus Stop und Leeren vor Reset nicht mehr."
+                },
+                "why": {
+                  "en": "The time.Timer.Reset doc: after Reset has returned, no receive from t.C yields a value of the previous timer settings.",
+                  "de": "Die Doku von time.Timer.Reset: Nach der Rückkehr von Reset liefert kein Receive von t.C einen Wert der vorherigen Timer-Einstellungen."
+                }
+              },
+              {
+                "id": "version",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "That guarantee depends on the go line in go.mod being 1.23 or newer.",
+                  "de": "Diese Garantie hängt davon ab, dass die go-Zeile in go.mod mindestens 1.23 ist."
+                },
+                "why": {
+                  "en": "With an older language version the old asynchronous channel behavior stays active. Library code that supports old versions should keep the drain pattern.",
+                  "de": "Mit einer älteren Sprachversion bleibt das alte asynchrone Channel-Verhalten aktiv. Bibliothekscode, der alte Versionen unterstützt, sollte das Drain-Muster behalten."
+                }
+              },
+              {
+                "id": "stop",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A deferred timer.Stop still releases the timer when the function returns early.",
+                  "de": "Ein verzögertes timer.Stop gibt den Timer frei, wenn die Funktion früh zurückkehrt."
+                },
+                "why": {
+                  "en": "Since Go 1.23 it is no longer required for garbage collection, but it keeps the intent explicit.",
+                  "de": "Seit Go 1.23 ist es für die Garbage Collection nicht mehr nötig, hält die Absicht aber explizit."
+                }
+              },
+              {
+                "id": "resetfalse",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Reset must only be called when Stop returned true.",
+                  "de": "Reset darf nur aufgerufen werden, wenn Stop true geliefert hat."
+                },
+                "why": {
+                  "en": "That is pre-1.23 advice. Here Reset is called on a timer that is running, and its return value is not needed.",
+                  "de": "Das ist Rat von vor 1.23. Hier wird Reset auf einem laufenden Timer aufgerufen, und sein Rückgabewert wird nicht gebraucht."
+                }
+              }
+            ]
+          }
+        ],
+        "noreset": [
+          {
+            "id": "noreset",
+            "options": [
+              {
+                "id": "early",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The loop stops after the idle duration since the start, even while events keep coming.",
+                  "de": "Die Schleife endet nach der Idle-Dauer seit dem Start, auch wenn weiter Events eintreffen."
+                },
+                "why": {
+                  "en": "The test sends an event every 30 ms with a 100 ms limit. The Reset variant processes all 10, this one stops early.",
+                  "de": "Der Test sendet alle 30 ms ein Event bei 100 ms Limit. Die Reset-Variante verarbeitet alle 10, diese hier hört früher auf."
+                }
+              },
+              {
+                "id": "name",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It implements a deadline, not an idle timeout.",
+                  "de": "Es implementiert eine Deadline, keinen Idle-Timeout."
+                },
+                "why": {
+                  "en": "For a total deadline that is correct, but then the function needs another name and contract.",
+                  "de": "Für eine Gesamt-Deadline ist das richtig, aber dann braucht die Funktion einen anderen Namen und Vertrag."
+                }
+              },
+              {
+                "id": "burst",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The benchmark with a ready burst would not show the bug.",
+                  "de": "Der Benchmark mit fertig bereitliegendem Schwung würde den Fehler nicht zeigen."
+                },
+                "why": {
+                  "en": "All 10,000 events arrive within the first millisecond. Only a test with spaced events does.",
+                  "de": "Alle 10.000 Events kommen innerhalb der ersten Millisekunde. Nur ein Test mit zeitlich verteilten Events zeigt ihn."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is allocation-free like the Reset variant.",
+                  "de": "Es ist wie die Reset-Variante ohne Allokationen."
+                },
+                "why": {
+                  "en": "The saved allocation is not a reason to drop the behavior.",
+                  "de": "Die gesparte Allokation ist kein Grund, das Verhalten aufzugeben."
+                }
+              },
+              {
+                "id": "fires",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The timer fires repeatedly like a ticker.",
+                  "de": "Der Timer feuert wiederholt wie ein Ticker."
+                },
+                "why": {
+                  "en": "A Timer fires once. After that no more values arrive on its channel unless you Reset it.",
+                  "de": "Ein Timer feuert einmal. Danach kommen keine Werte mehr auf seinem Channel an, außer du setzt ihn zurück."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Do not call time.After in a hot loop: it creates a timer and a channel per iteration. Create one time.NewTimer before the loop and call Reset after each event; from Go 1.23 on (go.mod at 1.23 or newer) Reset needs no prior Stop and drain. The old claim that time.After leaks until it fires no longer holds, the cost is the per-iteration allocation. Never skip the Reset, or the idle timeout turns into a deadline.",
+        "de": "Rufe time.After nicht in einer heißen Schleife auf: Es erzeugt pro Iteration einen Timer und einen Channel. Lege vor der Schleife einen time.NewTimer an und rufe nach jedem Event Reset auf; ab Go 1.23 (go.mod mit 1.23 oder neuer) braucht Reset kein Stop und Leeren davor. Die alte Behauptung, time.After leake bis zum Feuern, gilt nicht mehr, die Kosten sind die Allokation pro Iteration. Lass das Reset nie weg, sonst wird aus dem Idle-Timeout eine Deadline."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 buffered events + 1 ms idle wait)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 gepufferte Events + 1 ms Idle-Wartezeit)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original: time.After per iteration",
+              "de": "Original: time.After pro Iteration"
+            },
+            "value": 3.58,
+            "display": "3.58 ms, 2.48 MB, 29,981 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: one Timer + Reset",
+              "de": "Lösung: ein Timer + Reset"
+            },
+            "value": 2.45,
+            "display": "2.45 ms (1.5x), 249 B, 3 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 10,000 events preloaded into a buffered channel, idle duration 1 ms, channel creation excluded from the timing. The no-Reset variant is not benchmarked because it behaves differently. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 10.000 Events vorab in einen gepufferten Channel gelegt, Idle-Dauer 1 ms, Channel-Erzeugung nicht in der Messung. Die Variante ohne Reset ist nicht im Benchmark, weil sie sich anders verhält. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

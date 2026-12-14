@@ -1,0 +1,921 @@
+{
+  "id": "health-checks",
+  "track": "system-design",
+  "order": 13,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design health checks for a Go service",
+    "de": "Entwirf Health-Checks für einen Go-Service"
+  },
+  "description": {
+    "en": "Go system design exercise: separate liveness, readiness and startup probes for a Go service that talks to an analytical database, and avoid cascading restarts.",
+    "de": "Go-System-Design-Übung: Trenne Liveness-, Readiness- und Startup-Probes für einen Go-Service, der mit einer analytischen Datenbank spricht, und vermeide kaskadierende Neustarts."
+  },
+  "intro": {
+    "en": "Your Go service runs in 20 pods behind an orchestrator such as Kubernetes. Each pod holds 10 connections to the analytical database. The service needs up to 40 seconds to load its caches at startup. Define the health endpoints so a database outage does not turn into a restart storm.",
+    "de": "Dein Go-Service läuft in 20 Pods hinter einem Orchestrator wie Kubernetes. Jeder Pod hält 10 Verbindungen zur analytischen Datenbank. Der Service braucht beim Start bis zu 40 Sekunden, um seine Caches zu laden. Definiere die Health-Endpunkte so, dass ein Datenbankausfall keinen Neustart-Sturm auslöst."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "action",
+              "correct": true,
+              "text": {
+                "en": "What does the orchestrator do when each probe fails?",
+                "de": "Was macht der Orchestrator, wenn die jeweilige Probe fehlschlägt?"
+              },
+              "why": {
+                "en": "A failed liveness probe restarts the pod. A failed readiness probe only removes it from the load balancer. The check content depends on that.",
+                "de": "Eine fehlgeschlagene Liveness-Probe startet den Pod neu. Eine fehlgeschlagene Readiness-Probe nimmt ihn nur aus dem Load Balancer. Davon hängt der Inhalt der Prüfung ab."
+              }
+            },
+            {
+              "id": "startup",
+              "correct": true,
+              "text": {
+                "en": "How long does the service need before it can serve traffic?",
+                "de": "Wie lange braucht der Service, bevor er Traffic bedienen kann?"
+              },
+              "why": {
+                "en": "A slow start needs a startup probe, or the liveness probe kills the pod while it is still loading.",
+                "de": "Ein langsamer Start braucht eine Startup-Probe, sonst tötet die Liveness-Probe den Pod beim Laden."
+              }
+            },
+            {
+              "id": "critical",
+              "correct": true,
+              "text": {
+                "en": "Which dependencies are critical for every request?",
+                "de": "Welche Abhängigkeiten sind für jede Anfrage kritisch?"
+              },
+              "why": {
+                "en": "Only critical dependencies belong into readiness. An optional one should degrade a feature, not remove the pod.",
+                "de": "Nur kritische Abhängigkeiten gehören in die Readiness. Eine optionale sollte ein Feature abschalten, nicht den Pod entfernen."
+              }
+            },
+            {
+              "id": "port",
+              "correct": false,
+              "text": {
+                "en": "Should the health endpoint run on port 8081 or 9000?",
+                "de": "Soll der Health-Endpunkt auf Port 8081 oder 9000 laufen?"
+              },
+              "why": {
+                "en": "A configuration detail, not a design decision.",
+                "de": "Ein Konfigurationsdetail, keine Designentscheidung."
+              }
+            },
+            {
+              "id": "json",
+              "correct": false,
+              "text": {
+                "en": "Should the endpoint return JSON or plain text?",
+                "de": "Soll der Endpunkt JSON oder Klartext liefern?"
+              },
+              "why": {
+                "en": "Probes look at the status code, not the body.",
+                "de": "Probes prüfen den Statuscode, nicht den Body."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Liveness probes run every 10 seconds, and the pod is restarted after 3 failures in a row. How many seconds of continuous failure pass before the restart?",
+        "de": "Liveness-Probes laufen alle 10 Sekunden, und der Pod wird nach 3 Fehlschlägen in Folge neu gestartet. Wie viele Sekunden dauerhaften Fehlers vergehen bis zum Neustart?"
+      },
+      "choices": [
+        {
+          "id": "thirty",
+          "valid": true,
+          "title": {
+            "en": "About 30 seconds.",
+            "de": "Etwa 30 Sekunden."
+          },
+          "body": {
+            "en": "period x failureThreshold\n10 s x 3 = 30 s",
+            "de": "Periode x failureThreshold\n10 s x 3 = 30 s"
+          },
+          "explanation": {
+            "en": "Correct. The startup of 40 seconds is longer than that, so without a startup probe the pod would be killed while it is still loading its caches.",
+            "de": "Stimmt. Der Start dauert 40 Sekunden und damit länger, ohne Startup-Probe würde der Pod beim Laden der Caches getötet."
+          }
+        },
+        {
+          "id": "ten",
+          "valid": false,
+          "title": {
+            "en": "10 seconds.",
+            "de": "10 Sekunden."
+          },
+          "body": {
+            "en": "This counts one probe period.",
+            "de": "Das zählt eine Probe-Periode."
+          },
+          "explanation": {
+            "en": "One failure is not enough. The threshold needs 3 failures in a row.",
+            "de": "Ein Fehlschlag reicht nicht. Der Schwellwert braucht 3 Fehlschläge in Folge."
+          }
+        },
+        {
+          "id": "forty",
+          "valid": false,
+          "title": {
+            "en": "40 seconds.",
+            "de": "40 Sekunden."
+          },
+          "body": {
+            "en": "This mixes up the startup time with the probe settings.",
+            "de": "Das verwechselt die Startzeit mit den Probe-Einstellungen."
+          },
+          "explanation": {
+            "en": "The 40 seconds are the startup time of the service, not part of the probe arithmetic.",
+            "de": "Die 40 Sekunden sind die Startzeit des Services, kein Teil der Probe-Rechnung."
+          }
+        },
+        {
+          "id": "sixty",
+          "valid": false,
+          "title": {
+            "en": "60 seconds.",
+            "de": "60 Sekunden."
+          },
+          "body": {
+            "en": "This adds a second period for the restart itself.",
+            "de": "Das addiert eine zweite Periode für den Neustart selbst."
+          },
+          "explanation": {
+            "en": "The restart is triggered right after the third failed probe.",
+            "de": "Der Neustart wird direkt nach der dritten fehlgeschlagenen Probe ausgelöst."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which probe design do you propose?",
+        "de": "Welches Probe-Design schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "split",
+          "valid": true,
+          "title": {
+            "en": "Three probes: startup waits for the cache load, liveness only answers 200, readiness checks the critical database path.",
+            "de": "Drei Probes: Startup wartet auf das Laden der Caches, Liveness antwortet nur mit 200, Readiness prüft den kritischen Datenbankpfad."
+          },
+          "body": {
+            "en": "/startupz: caches loaded?\n/livez: handler runs, return 200\n/readyz: pool can run SELECT 1 within 500 ms",
+            "de": "/startupz: Caches geladen?\n/livez: Handler läuft, 200 zurückgeben\n/readyz: Pool kann SELECT 1 innerhalb von 500 ms ausführen"
+          },
+          "explanation": {
+            "en": "Correct. Liveness detects only a stuck process. A database outage makes the pods unready and keeps them alive.",
+            "de": "Stimmt. Liveness erkennt nur einen hängenden Prozess. Ein Datenbankausfall macht die Pods nicht bereit, hält sie aber am Leben."
+          },
+          "diagram": {
+            "title": {
+              "en": "Three separate probes",
+              "de": "Drei getrennte Probes"
+            },
+            "layers": [
+              [
+                "kube"
+              ],
+              [
+                "pod"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "kube",
+                "label": {
+                  "en": "Kubelet",
+                  "de": "Kubelet"
+                },
+                "note": {
+                  "en": "restarts on liveness failure",
+                  "de": "startet bei Liveness-Fehler neu"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "pod",
+                "label": {
+                  "en": "Pod",
+                  "de": "Pod"
+                },
+                "note": {
+                  "en": "/livez answers 200",
+                  "de": "/livez antwortet 200"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "not part of liveness",
+                  "de": "nicht Teil der Liveness"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "kube",
+                "to": "pod",
+                "label": {
+                  "en": "startup, live, ready",
+                  "de": "Startup, Live, Ready"
+                }
+              },
+              {
+                "from": "pod",
+                "to": "db",
+                "label": {
+                  "en": "/readyz: SELECT 1, 500 ms",
+                  "de": "/readyz: SELECT 1, 500 ms"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "dbliveness",
+          "valid": false,
+          "title": {
+            "en": "One /health endpoint that pings the database, used for liveness and readiness.",
+            "de": "Ein /health-Endpunkt, der die Datenbank pingt, für Liveness und Readiness."
+          },
+          "body": {
+            "en": "/health: SELECT 1, 500 on error\nused for all probes",
+            "de": "/health: SELECT 1, 500 bei Fehler\nfür alle Probes genutzt"
+          },
+          "explanation": {
+            "en": "A database outage fails liveness on all 20 pods, and the orchestrator restarts them all. Restarting cannot heal the database.",
+            "de": "Ein Datenbankausfall lässt die Liveness aller 20 Pods fehlschlagen, und der Orchestrator startet alle neu. Ein Neustart kann die Datenbank nicht heilen."
+          },
+          "diagram": {
+            "title": {
+              "en": "One /health pings the database",
+              "de": "Ein /health pingt die Datenbank"
+            },
+            "layers": [
+              [
+                "kube"
+              ],
+              [
+                "pod"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "kube",
+                "label": {
+                  "en": "Kubelet",
+                  "de": "Kubelet"
+                },
+                "note": {
+                  "en": "restarts on any failure",
+                  "de": "startet bei jedem Fehler neu"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "pod",
+                "label": {
+                  "en": "Pod",
+                  "de": "Pod"
+                },
+                "note": {
+                  "en": "one /health for all probes",
+                  "de": "ein /health für alle Probes"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "outage restarts all 20 pods",
+                  "de": "Ausfall startet alle 20 Pods neu"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "kube",
+                "to": "pod",
+                "label": {
+                  "en": "all probes",
+                  "de": "alle Probes"
+                }
+              },
+              {
+                "from": "pod",
+                "to": "db",
+                "label": {
+                  "en": "SELECT 1",
+                  "de": "SELECT 1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "nothing",
+          "valid": false,
+          "title": {
+            "en": "Only a TCP check on the port.",
+            "de": "Nur ein TCP-Check auf dem Port."
+          },
+          "body": {
+            "en": "port open = healthy",
+            "de": "Port offen = gesund"
+          },
+          "explanation": {
+            "en": "The port opens before the caches are loaded and stays open while the service returns errors. Traffic reaches pods that cannot serve it.",
+            "de": "Der Port öffnet sich vor dem Laden der Caches und bleibt offen, während der Service Fehler liefert. Traffic erreicht Pods, die ihn nicht bedienen können."
+          },
+          "diagram": {
+            "title": {
+              "en": "TCP check only",
+              "de": "Nur TCP-Check"
+            },
+            "layers": [
+              [
+                "kube"
+              ],
+              [
+                "pod"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "kube",
+                "label": {
+                  "en": "Kubelet",
+                  "de": "Kubelet"
+                },
+                "note": {
+                  "en": "checks that the port is open",
+                  "de": "prüft, ob der Port offen ist"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "pod",
+                "label": {
+                  "en": "Pod",
+                  "de": "Pod"
+                },
+                "note": {
+                  "en": "port open even if stuck",
+                  "de": "Port offen, auch wenn hängend"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "down, pod still looks healthy",
+                  "de": "down, Pod wirkt gesund"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "kube",
+                "to": "pod",
+                "label": {
+                  "en": "TCP connect",
+                  "de": "TCP-Connect"
+                }
+              },
+              {
+                "from": "pod",
+                "to": "db",
+                "label": {
+                  "en": "not checked",
+                  "de": "nicht geprüft"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "split": [
+          {
+            "id": "split",
+            "options": [
+              {
+                "id": "noleak",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "During a database outage no pod restarts, and all 20 pods leave the load balancer cleanly.",
+                  "de": "Bei einem Datenbankausfall startet kein Pod neu, und alle 20 Pods verlassen sauber den Load Balancer."
+                },
+                "why": {
+                  "en": "When the database returns, the pods become ready again without a restart and without reconnect storms.",
+                  "de": "Kehrt die Datenbank zurück, werden die Pods ohne Neustart und ohne Reconnect-Sturm wieder bereit."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The readiness probe adds a small, steady load of one query per pod and period.",
+                  "de": "Die Readiness-Probe erzeugt eine kleine, stetige Last von einer Abfrage pro Pod und Periode."
+                },
+                "why": {
+                  "en": "With 20 pods and a 10 second period that is 2 queries per second. Keep the check cheap and cache its result for a few seconds.",
+                  "de": "Bei 20 Pods und 10 Sekunden Periode sind das 2 Abfragen pro Sekunde. Halte die Prüfung billig und cache das Ergebnis einige Sekunden."
+                }
+              },
+              {
+                "id": "heal",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Liveness fixes a broken database connection by restarting.",
+                  "de": "Liveness behebt eine kaputte Datenbankverbindung durch Neustart."
+                },
+                "why": {
+                  "en": "The pool reconnects on its own. A restart only adds load and loses warm caches.",
+                  "de": "Der Pool verbindet sich selbst neu. Ein Neustart erzeugt nur Last und verliert warme Caches."
+                }
+              }
+            ]
+          }
+        ],
+        "dbliveness": [
+          {
+            "id": "dbliveness",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One endpoint is easy to write and to explain.",
+                  "de": "Ein Endpunkt ist einfach zu schreiben und zu erklären."
+                },
+                "why": {
+                  "en": "That is its only advantage.",
+                  "de": "Das ist sein einziger Vorteil."
+                }
+              },
+              {
+                "id": "storm",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A 2 minute database outage restarts all 20 pods, and the restarted pods reconnect with 20 x 10 = 200 connections at once.",
+                  "de": "Ein Datenbankausfall von 2 Minuten startet alle 20 Pods neu, und die neu gestarteten Pods verbinden sich mit 20 x 10 = 200 Verbindungen gleichzeitig."
+                },
+                "why": {
+                  "en": "The recovery then overloads the database that just came back.",
+                  "de": "Die Erholung überlastet dann die gerade zurückgekehrte Datenbank."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Restarts make the service more resilient against database errors.",
+                  "de": "Neustarts machen den Service robuster gegen Datenbankfehler."
+                },
+                "why": {
+                  "en": "The failure is outside the process. A restart changes nothing about it.",
+                  "de": "Der Fehler liegt außerhalb des Prozesses. Ein Neustart ändert daran nichts."
+                }
+              }
+            ]
+          }
+        ],
+        "nothing": [
+          {
+            "id": "nothing",
+            "options": [
+              {
+                "id": "cheap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is trivial to implement and costs nothing at runtime.",
+                  "de": "Es ist trivial umzusetzen und kostet zur Laufzeit nichts."
+                },
+                "why": {
+                  "en": "A listener check needs no code in the service.",
+                  "de": "Ein Listener-Check braucht keinen Code im Service."
+                }
+              },
+              {
+                "id": "early",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The port opens at second 1, but the caches need 40 seconds. Requests during this time fail.",
+                  "de": "Der Port öffnet sich in Sekunde 1, die Caches brauchen aber 40 Sekunden. Anfragen in dieser Zeit schlagen fehl."
+                },
+                "why": {
+                  "en": "Readiness must reflect that the service can answer, not that it listens.",
+                  "de": "Readiness muss widerspiegeln, dass der Service antworten kann, nicht dass er lauscht."
+                }
+              },
+              {
+                "id": "deps",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It detects a broken database connection.",
+                  "de": "Er erkennt eine kaputte Datenbankverbindung."
+                },
+                "why": {
+                  "en": "A port check knows nothing about dependencies.",
+                  "de": "Ein Port-Check weiß nichts über Abhängigkeiten."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "liveness-blast",
+      "title": {
+        "en": "Blast radius of a restart",
+        "de": "Reichweite eines Neustarts"
+      },
+      "prompt": {
+        "en": "The database goes down for two minutes. Which component must never be part of the liveness probe, because its outage would restart all 20 pods? Tap it.",
+        "de": "Die Datenbank fällt zwei Minuten aus. Welche Komponente darf nie Teil der Liveness-Probe sein, weil ihr Ausfall alle 20 Pods neu starten würde? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Three separate probes",
+          "de": "Drei getrennte Probes"
+        },
+        "layers": [
+          [
+            "kube"
+          ],
+          [
+            "pod"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "kube",
+            "label": {
+              "en": "Kubelet",
+              "de": "Kubelet"
+            },
+            "note": {
+              "en": "restarts on liveness failure",
+              "de": "startet bei Liveness-Fehler neu"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "pod",
+            "label": {
+              "en": "Pod",
+              "de": "Pod"
+            },
+            "note": {
+              "en": "/livez answers 200",
+              "de": "/livez antwortet 200"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "not part of liveness",
+              "de": "nicht Teil der Liveness"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "kube",
+            "to": "pod",
+            "label": {
+              "en": "startup, live, ready",
+              "de": "Startup, Live, Ready"
+            }
+          },
+          {
+            "from": "pod",
+            "to": "db",
+            "label": {
+              "en": "/readyz: SELECT 1, 500 ms",
+              "de": "/readyz: SELECT 1, 500 ms"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "db",
+          "nodes": [
+            "db"
+          ],
+          "note": {
+            "en": "The database. Liveness only proves that the process is stuck or not. A database outage is a readiness matter, so pods stay up and stop receiving traffic.",
+            "de": "Die Datenbank. Liveness belegt nur, ob der Prozess hängt. Ein Datenbank-Ausfall ist Sache der Readiness, die Pods bleiben am Leben und bekommen keinen Traffic mehr."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "kube"
+          ],
+          "text": {
+            "en": "The kubelet only acts on the probe results. What the probe checks decides the damage.",
+            "de": "Das Kubelet handelt nur nach den Probe-Ergebnissen. Was die Probe prüft, entscheidet über den Schaden."
+          }
+        },
+        {
+          "nodes": [
+            "pod"
+          ],
+          "text": {
+            "en": "The pod is what liveness is about. The question is which dependency must stay out of it.",
+            "de": "Der Pod ist der Gegenstand der Liveness. Gefragt ist, welche Abhängigkeit draußen bleiben muss."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which statements about the probes are correct? Select all that apply.",
+        "de": "Welche Aussagen zu den Probes sind richtig? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "startup",
+              "correct": true,
+              "text": {
+                "en": "Without a startup probe, a 40 second cache load can trigger the liveness restart after 30 seconds.",
+                "de": "Ohne Startup-Probe kann das 40 Sekunden lange Laden der Caches nach 30 Sekunden den Liveness-Neustart auslösen."
+              },
+              "why": {
+                "en": "The pod would restart in a loop and never become ready.",
+                "de": "Der Pod würde in einer Schleife neu starten und nie bereit werden."
+              }
+            },
+            {
+              "id": "optional",
+              "correct": true,
+              "text": {
+                "en": "A failing optional dependency should not fail readiness.",
+                "de": "Eine ausfallende optionale Abhängigkeit sollte die Readiness nicht fehlschlagen lassen."
+              },
+              "why": {
+                "en": "If all pods fail readiness together, the service has no endpoint left and returns errors for everything.",
+                "de": "Fallen alle Pods gemeinsam durch die Readiness, bleibt dem Service kein Endpunkt, und er liefert für alles Fehler."
+              }
+            },
+            {
+              "id": "timeout",
+              "correct": true,
+              "text": {
+                "en": "Give the probe handler its own short timeout.",
+                "de": "Gib dem Probe-Handler ein eigenes kurzes Timeout."
+              },
+              "why": {
+                "en": "A readiness check that hangs on a slow database looks like a failure and blocks the probe goroutine.",
+                "de": "Eine Readiness-Prüfung, die an einer langsamen Datenbank hängt, sieht wie ein Fehler aus und blockiert die Probe-Goroutine."
+              }
+            },
+            {
+              "id": "restartready",
+              "correct": false,
+              "text": {
+                "en": "A failed readiness probe restarts the pod.",
+                "de": "Eine fehlgeschlagene Readiness-Probe startet den Pod neu."
+              },
+              "why": {
+                "en": "It only removes the pod from the load balancer until the probe passes again.",
+                "de": "Sie nimmt den Pod nur aus dem Load Balancer, bis die Probe wieder besteht."
+              }
+            },
+            {
+              "id": "deep",
+              "correct": false,
+              "text": {
+                "en": "Liveness should run a full test query against every dependency.",
+                "de": "Liveness sollte eine vollständige Testabfrage gegen jede Abhängigkeit ausführen."
+              },
+              "why": {
+                "en": "Liveness answers one question: is this process stuck? Dependencies are readiness material.",
+                "de": "Liveness beantwortet eine Frage: Hängt dieser Prozess? Abhängigkeiten gehören in die Readiness."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I would use three probes. The startup probe waits until the caches are loaded, which can take 40 seconds, so liveness cannot kill the pod during startup. Liveness is cheap and only proves that the process still answers, for example by returning 200 from a handler. With a 10 second period and 3 failures it restarts a stuck pod after 30 seconds. Readiness checks the critical path, a quick query on the database pool with its own short timeout, and only removes the pod from the load balancer. I keep the database out of liveness because a database outage would restart all 20 pods and make them reconnect with 200 connections at once. Optional dependencies degrade features instead of failing readiness.",
+        "de": "Ich würde drei Probes nutzen. Die Startup-Probe wartet, bis die Caches geladen sind, was 40 Sekunden dauern kann, sodass Liveness den Pod beim Start nicht töten kann. Liveness ist billig und beweist nur, dass der Prozess noch antwortet, zum Beispiel durch 200 aus einem Handler. Mit 10 Sekunden Periode und 3 Fehlschlägen startet sie einen hängenden Pod nach 30 Sekunden neu. Readiness prüft den kritischen Pfad, eine schnelle Abfrage über den Datenbank-Pool mit eigenem kurzem Timeout, und nimmt den Pod nur aus dem Load Balancer. Die Datenbank bleibt aus der Liveness heraus, weil ein Datenbankausfall alle 20 Pods neu starten würde und sie sich mit 200 Verbindungen gleichzeitig neu verbinden. Optionale Abhängigkeiten schalten Features ab, statt die Readiness scheitern zu lassen."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: split probes",
+          "de": "Referenz: getrennte Probes"
+        },
+        "layers": [
+          [
+            "kube"
+          ],
+          [
+            "pod"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "kube",
+            "label": {
+              "en": "Kubelet",
+              "de": "Kubelet"
+            },
+            "note": {
+              "en": "restarts after 3 × 10 s",
+              "de": "Neustart nach 3 × 10 s"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "pod",
+            "label": {
+              "en": "Pod",
+              "de": "Pod"
+            },
+            "note": {
+              "en": "startup waits for the caches",
+              "de": "Startup wartet auf die Caches"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "only readiness depends on it",
+              "de": "nur Readiness hängt daran"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "kube",
+            "to": "pod",
+            "label": {
+              "en": "startup, live, ready",
+              "de": "Startup, Live, Ready"
+            }
+          },
+          {
+            "from": "pod",
+            "to": "db",
+            "label": {
+              "en": "/readyz: quick query",
+              "de": "/readyz: schnelle Query"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

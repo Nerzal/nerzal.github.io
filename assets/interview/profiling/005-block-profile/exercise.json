@@ -1,0 +1,498 @@
+{
+  "id": "block-profile",
+  "track": "profiling",
+  "order": 5,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "The CPU is idle but requests are slow: what does the block profile show that CPU profiles cannot?",
+    "de": "Die CPU ist untätig, aber Requests sind langsam: Was zeigt das Block-Profil, das CPU-Profile nicht zeigen?"
+  },
+  "description": {
+    "en": "Go interview exercise: use runtime.SetBlockProfileRate and the block profile to find goroutines waiting on a channel, and tell it apart from the mutex profile and the CPU profile.",
+    "de": "Go-Interviewübung: mit runtime.SetBlockProfileRate und dem Block-Profil Goroutinen finden, die auf einen Channel warten, und es vom Mutex-Profil und vom CPU-Profil unterscheiden."
+  },
+  "intro": {
+    "en": "A job pipeline is slow, yet top shows the machine nearly idle. You recorded a CPU profile and a block profile of the same run with 8 producers and one consumer.",
+    "de": "Eine Job-Pipeline ist langsam, aber top zeigt die Maschine fast untätig. Du hast ein CPU-Profil und ein Block-Profil desselben Laufs mit 8 Producern und einem Consumer aufgenommen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "read",
+      "title": {
+        "en": "Compare the two profiles",
+        "de": "Die beiden Profile vergleichen"
+      },
+      "prompt": {
+        "en": "A pipeline moves 400 jobs from 8 producers through one channel to a consumer. It takes about a second and feels slow, but the machine is idle. Below are a CPU profile and a block profile of the same run. Which statements are true?",
+        "de": "Eine Pipeline schiebt 400 Jobs von 8 Producern über einen Channel zu einem Consumer. Sie braucht etwa eine Sekunde und fühlt sich langsam an, aber die Maschine ist untätig. Unten stehen ein CPU-Profil und ein Block-Profil desselben Laufs. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "CPU profile of the run",
+            "de": "CPU-Profil des Laufs"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "crypto/internal/fips140/sha256.blockSHANI",
+              "0.03s",
+              "42.9%",
+              "0.03s",
+              "42.9%"
+            ],
+            [
+              "runtime.cgocall",
+              "0.02s",
+              "28.6%",
+              "0.02s",
+              "28.6%"
+            ],
+            [
+              "crypto/internal/fips140/sha256.(*Digest).Write",
+              "0.01s",
+              "14.3%",
+              "0.04s",
+              "57.1%"
+            ],
+            [
+              "problem.process",
+              "0.01s",
+              "14.3%",
+              "0.05s",
+              "71.4%"
+            ],
+            [
+              "crypto/internal/fips140/sha256.(*Digest).Sum",
+              "0.00s",
+              "0.0%",
+              "0.03s",
+              "42.9%"
+            ]
+          ],
+          "source": {
+            "en": "go tool pprof -top on cpu.pprof, Go 1.27.4. 0.07 s of samples in a 1.009 s run; the exact sample count varies a little between runs.",
+            "de": "go tool pprof -top auf cpu.pprof, Go 1.27.4. 0.07 s Samples in einem Lauf von 1.009 s; die genaue Sample-Zahl schwankt zwischen Läufen etwas."
+          }
+        },
+        {
+          "title": {
+            "en": "Block profile of the same run, sample delay",
+            "de": "Block-Profil desselben Laufs, Sample delay"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "runtime.chansend1",
+              "7975.15 ms",
+              "88.8%",
+              "7975.15 ms",
+              "88.8%"
+            ],
+            [
+              "sync.(*WaitGroup).Wait",
+              "1008.89 ms",
+              "11.2%",
+              "1008.89 ms",
+              "11.2%"
+            ],
+            [
+              "runtime.chanrecv1",
+              "1.04 ms",
+              "0.0%",
+              "1.04 ms",
+              "0.0%"
+            ],
+            [
+              "005-block-profile_test.TestGenerate",
+              "0.00 ms",
+              "0.0%",
+              "1009.94 ms",
+              "11.2%"
+            ]
+          ],
+          "source": {
+            "en": "go tool pprof -top -sample_index=delay on block.pprof, runtime.SetBlockProfileRate(1).",
+            "de": "go tool pprof -top -sample_index=delay auf block.pprof, runtime.SetBlockProfileRate(1)."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "read",
+          "options": [
+            {
+              "id": "cpu-low",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The CPU profile collected 0.07 s of samples in a 1.009 s run (7%). Most of the wall-clock time is off-CPU, and the CPU profile cannot show it.",
+                "de": "Das CPU-Profil sammelte 0.07 s an Samples in einem Lauf von 1.009 s (7%). Der Großteil der Wanduhrzeit liegt off-CPU, und das CPU-Profil kann ihn nicht zeigen."
+              },
+              "why": {
+                "en": "A CPU profile samples running goroutines only. Time spent parked on a channel, a lock or a timer never produces a sample. That gap between sample time and duration is the first hint to look at a block profile.",
+                "de": "Ein CPU-Profil sampelt nur laufende Goroutinen. Zeit, die auf einem Channel, einem Lock oder einem Timer geparkt verbracht wird, erzeugt nie ein Sample. Diese Lücke zwischen Sample-Zeit und Dauer ist der erste Hinweis, ein Block-Profil anzusehen."
+              }
+            },
+            {
+              "id": "rate",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "runtime.SetBlockProfileRate(rate) enables the block profile. It aims at one blocking event per rate nanoseconds spent blocked; 1 records every event.",
+                "de": "runtime.SetBlockProfileRate(rate) schaltet das Block-Profil ein. Es zielt auf ein Blockier-Event pro rate Nanosekunden Blockierzeit; 1 erfasst jedes Event."
+              },
+              "why": {
+                "en": "It is off by default. Use a coarse rate in production so recording stays cheap, and rate 1 only in a test or a short experiment like this one.",
+                "de": "Es ist standardmäßig aus. Nimm in Produktion einen groben Wert, damit das Erfassen billig bleibt, und rate 1 nur im Test oder in einem kurzen Experiment wie diesem."
+              }
+            },
+            {
+              "id": "waiter",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The block profile charges the waiter: runtime.chansend1 under problem.Run.func2 (the producers) has 7975.15 ms of delay and 400 contentions, so every job waited once.",
+                "de": "Das Block-Profil belastet den Wartenden: runtime.chansend1 unter problem.Run.func2 (den Producern) hat 7975.15 ms Wartezeit und 400 Contentions, jeder Job hat also einmal gewartet."
+              },
+              "why": {
+                "en": "The mutex profile of the previous exercise charges the Unlock side. Here the stack is the goroutine that sat and waited, which is the one you want to ask why it waited.",
+                "de": "Das Mutex-Profil der vorigen Übung belastet die Unlock-Seite. Hier ist der Stack die Goroutine, die gewartet hat, und die willst du fragen, warum sie wartete."
+              }
+            },
+            {
+              "id": "wait-group",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "sync.(*WaitGroup).Wait with 1008.89 ms is the second bottleneck and has to be fixed too.",
+                "de": "sync.(*WaitGroup).Wait mit 1008.89 ms ist der zweite Engpass und muss ebenfalls behoben werden."
+              },
+              "why": {
+                "en": "That is the main goroutine waiting for the whole run to finish, so it is about as long as the run itself (1.009 s). Block profiles contain benign waiting as well. Ask whether the wait is on the critical path, not how big the number is.",
+                "de": "Das ist die Haupt-Goroutine, die auf das Ende des ganzen Laufs wartet, also etwa so lang wie der Lauf selbst (1.009 s). Block-Profile enthalten auch harmloses Warten. Frage, ob das Warten auf dem kritischen Pfad liegt, nicht wie groß die Zahl ist."
+              }
+            },
+            {
+              "id": "sum",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "A total of 7975.15 ms of delay means the run took more than 8 seconds.",
+                "de": "Insgesamt 7975.15 ms Wartezeit bedeuten, dass der Lauf mehr als 8 Sekunden gedauert hat."
+              },
+              "why": {
+                "en": "Delay is summed over all 8 waiting producers, so it can far exceed the 1.009 s of the run. Use it to rank waits, not as a duration.",
+                "de": "Die Wartezeit wird über alle 8 wartenden Producer summiert und kann die 1.009 s des Laufs weit übersteigen. Nutze sie, um Waits zu ordnen, nicht als Dauer."
+              }
+            },
+            {
+              "id": "process",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "problem.process leads the CPU profile (0.05s, 71.4% of the samples), so optimising the hashing fixes the latency.",
+                "de": "problem.process führt das CPU-Profil an (0.05s, 71.4% der Samples), also behebt die Optimierung des Hashings die Latenz."
+              },
+              "why": {
+                "en": "The percentage is relative to the 0.07 s of CPU samples, not to the 1.009 s of the run. Making the hash infinitely fast would barely change the wall-clock time.",
+                "de": "Der Prozentwert bezieht sich auf die 0.07 s CPU-Samples, nicht auf die 1.009 s des Laufs. Selbst ein unendlich schneller Hash würde die Wanduhrzeit kaum ändern."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "which",
+      "title": {
+        "en": "Pick the profile",
+        "de": "Das Profil wählen"
+      },
+      "prompt": {
+        "en": "In an interview you are asked which profile answers which question. Which statements are true?",
+        "de": "Im Interview wirst du gefragt, welches Profil welche Frage beantwortet. Welche Aussagen stimmen?"
+      },
+      "groups": [
+        {
+          "id": "which",
+          "options": [
+            {
+              "id": "cpu",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Latency with high CPU usage, a hot loop, expensive calls: CPU profile.",
+                "de": "Latenz bei hoher CPU-Auslastung, eine heiße Schleife, teure Aufrufe: CPU-Profil."
+              },
+              "why": {
+                "en": "It answers where running goroutines spend their time.",
+                "de": "Es beantwortet, wo laufende Goroutinen ihre Zeit verbringen."
+              }
+            },
+            {
+              "id": "block",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Latency with an idle CPU, goroutines waiting on channels, selects, WaitGroups or locks: block profile.",
+                "de": "Latenz bei untätiger CPU, Goroutinen warten auf Channels, selects, WaitGroups oder Locks: Block-Profil."
+              },
+              "why": {
+                "en": "It lists every kind of waiting that Go can attribute to a stack, so it is the wide net. Filter out the benign waits, such as the main goroutine in Wait.",
+                "de": "Es listet jede Art von Warten, die Go einem Stack zuordnen kann, ist also das weite Netz. Filtere harmloses Warten heraus, etwa die Haupt-Goroutine in Wait."
+              }
+            },
+            {
+              "id": "mutex",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "You know the waiting is a lock and want to see who holds it too long: mutex profile.",
+                "de": "Du weißt, dass das Warten ein Lock ist, und willst sehen, wer es zu lange hält: Mutex-Profil."
+              },
+              "why": {
+                "en": "It only covers sync.Mutex and sync.RWMutex and points at the unlocking side, so it names the holder.",
+                "de": "Es deckt nur sync.Mutex und sync.RWMutex ab und zeigt auf die Unlock-Seite, nennt also den Halter."
+              }
+            },
+            {
+              "id": "goroutine",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Goroutines that are blocked forever: goroutine profile, not block profile.",
+                "de": "Goroutinen, die für immer blockiert sind: Goroutine-Profil, nicht Block-Profil."
+              },
+              "why": {
+                "en": "A wait is added to the block profile when it ends. A goroutine that is still blocked has no finished wait yet. TestBlockProfileRecordsFinishedWaitsOnly in this folder checks that behaviour.",
+                "de": "Ein Wait kommt ins Block-Profil, wenn er endet. Eine Goroutine, die noch blockiert ist, hat noch keinen beendeten Wait. TestBlockProfileRecordsFinishedWaitsOnly in diesem Ordner prüft das Verhalten."
+              }
+            },
+            {
+              "id": "cpu-all",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "The CPU profile is enough for everything, because slow code always uses CPU.",
+                "de": "Das CPU-Profil reicht für alles, weil langsamer Code immer CPU verbraucht."
+              },
+              "why": {
+                "en": "Here 7% of the run's wall-clock time is on-CPU. Waiting on I/O, locks and channels is slow without using CPU.",
+                "de": "Hier liegen 7% der Wanduhrzeit des Laufs auf der CPU. Warten auf I/O, Locks und Channels ist langsam, ohne CPU zu verbrauchen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "code",
+      "title": {
+        "en": "Find the cause in the code",
+        "de": "Die Ursache im Code finden"
+      },
+      "prompt": {
+        "en": "The block profile says the producers wait in the channel send. Mark the send, and the place where jobs are taken off the channel one at a time.",
+        "de": "Das Block-Profil sagt, dass die Producer im Channel-Send warten. Markiere das Send und die Stelle, an der Jobs einzeln vom Channel genommen werden."
+      },
+      "file": "problem/problem.go",
+      "findings": [
+        {
+          "id": "send",
+          "line": 35,
+          "acceptedLines": [
+            35
+          ],
+          "note": {
+            "en": "The unbuffered send blocks until a consumer is ready. This is the line runtime.chansend1 is called from.",
+            "de": "Das ungepufferte Send blockiert, bis ein Consumer bereit ist. Aus dieser Zeile wird runtime.chansend1 aufgerufen."
+          }
+        },
+        {
+          "id": "consumer",
+          "line": 23,
+          "acceptedLines": [
+            19,
+            23,
+            24
+          ],
+          "note": {
+            "en": "Each consumer handles one job at a time, and process sleeps while it waits for the downstream service. With one consumer the whole pipeline moves at the speed of that wait.",
+            "de": "Jeder Consumer bearbeitet einen Job nach dem anderen, und process schläft, während es auf den nachgelagerten Dienst wartet. Mit einem Consumer läuft die ganze Pipeline im Tempo dieses Wartens."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the fix",
+        "de": "Den Fix wählen"
+      },
+      "prompt": {
+        "en": "How do you reduce the waiting?",
+        "de": "Wie senkst du das Warten?"
+      },
+      "choices": [
+        {
+          "id": "consumers",
+          "valid": true,
+          "title": {
+            "en": "Run more consumers",
+            "de": "Mehr Consumer starten"
+          },
+          "body": {
+            "en": "Call Run(4): four goroutines take jobs off the channel in parallel, so four downstream waits overlap.",
+            "de": "Run(4) aufrufen: Vier Goroutinen nehmen parallel Jobs vom Channel, also überlappen sich vier Wartezeiten des nachgelagerten Dienstes."
+          },
+          "explanation": {
+            "en": "The wall-clock time of the run drops from about 1006 ms to about 249 ms (median of 3 runs, BenchmarkOneConsumer and BenchmarkFourConsumers measure the same). The work is waiting, so parallelism helps even though the CPU was idle.",
+            "de": "Die Wanduhrzeit des Laufs sinkt von etwa 1006 ms auf etwa 249 ms (Median aus 3 Läufen, BenchmarkOneConsumer und BenchmarkFourConsumers messen dasselbe). Die Arbeit ist Warten, also hilft Parallelität, obwohl die CPU untätig war."
+          }
+        },
+        {
+          "id": "buffer",
+          "valid": false,
+          "title": {
+            "en": "Make the channel buffered",
+            "de": "Den Channel puffern"
+          },
+          "body": {
+            "en": "jobs := make(chan int, 1000) so that sends do not block.",
+            "de": "jobs := make(chan int, 1000), damit Sends nicht blockieren."
+          },
+          "explanation": {
+            "en": "The producers stop waiting only until the buffer is full. The consumer still handles one job per wait, so the pipeline takes as long as before. You move the wait, you do not remove it.",
+            "de": "Die Producer warten nur, bis der Puffer voll ist. Der Consumer schafft weiter einen Job pro Wartezeit, die Pipeline braucht also gleich lang. Du verschiebst das Warten, du entfernst es nicht."
+          }
+        },
+        {
+          "id": "hash",
+          "valid": false,
+          "title": {
+            "en": "Optimise the hashing in process",
+            "de": "Das Hashing in process optimieren"
+          },
+          "body": {
+            "en": "Make the checksum loop faster.",
+            "de": "Die Checksummen-Schleife schneller machen."
+          },
+          "explanation": {
+            "en": "It is the top of the CPU profile but only 0.07 s of a 1.009 s run.",
+            "de": "Es steht oben im CPU-Profil, ist aber nur 0.07 s eines Laufs von 1.009 s."
+          }
+        },
+        {
+          "id": "producers",
+          "valid": false,
+          "title": {
+            "en": "Start more producers",
+            "de": "Mehr Producer starten"
+          },
+          "body": {
+            "en": "Increase producerCount so more goroutines feed the channel.",
+            "de": "producerCount erhöhen, damit mehr Goroutinen den Channel füttern."
+          },
+          "explanation": {
+            "en": "The producers are not the bottleneck. More of them just means more goroutines parked in chansend1.",
+            "de": "Die Producer sind nicht der Engpass. Mehr von ihnen bedeuten nur mehr in chansend1 geparkte Goroutinen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "When latency is high and the CPU is idle, a CPU profile does not help: here it collected 0.07 s of samples in a 1.009 s run, because parked goroutines produce none. I switch on the block profile with runtime.SetBlockProfileRate (rate 1 in a test, coarse in production) and read where goroutines waited. It charges the waiter, unlike the mutex profile, which charges the unlocker. Here the producers wait in runtime.chansend1, 7975.15 ms summed delay over 400 sends. I ignore benign waits like the main goroutine in WaitGroup.Wait and I remember that delay is a sum over goroutines, not a duration. Goroutines that are blocked forever are not in the block profile, because a wait is recorded when it ends. I use the goroutine profile for those. The fix was four consumers instead of one: about 1006 ms down to about 249 ms.",
+        "de": "Wenn die Latenz hoch und die CPU untätig ist, hilft ein CPU-Profil nicht: Hier sammelte es 0.07 s an Samples in einem Lauf von 1.009 s, weil geparkte Goroutinen keine erzeugen. Ich schalte das Block-Profil mit runtime.SetBlockProfileRate ein (rate 1 im Test, grob in Produktion) und lese, wo Goroutinen gewartet haben. Es belastet den Wartenden, anders als das Mutex-Profil, das den Unlocker belastet. Hier warten die Producer in runtime.chansend1, 7975.15 ms summierte Wartezeit über 400 Sends. Harmloses Warten wie die Haupt-Goroutine in WaitGroup.Wait ignoriere ich, und ich denke daran, dass delay eine Summe über Goroutinen ist, keine Dauer. Für immer blockierte Goroutinen stehen nicht im Block-Profil, weil ein Wait erst beim Ende erfasst wird. Dafür nehme ich das Goroutine-Profil. Der Fix waren vier Consumer statt einem: von etwa 1006 ms auf etwa 249 ms."
+      },
+      "chart": {
+        "title": {
+          "en": "Wall-clock time of one run, median of 3 (ms)",
+          "de": "Wanduhrzeit eines Laufs, Median aus 3 (ms)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "1 consumer",
+              "de": "1 Consumer"
+            },
+            "value": 1006,
+            "display": "1006 ms",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "4 consumers",
+              "de": "4 Consumer"
+            },
+            "value": 249,
+            "display": "249 ms",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "Go 1.27.4. go generate in profiling/005-block-profile (wall.json). Absolute numbers depend on the machine and its timer resolution.",
+          "de": "Go 1.27.4. go generate in profiling/005-block-profile (wall.json). Absolute Zahlen hängen von der Maschine und ihrer Timer-Auflösung ab."
+        }
+      }
+    }
+  ]
+}

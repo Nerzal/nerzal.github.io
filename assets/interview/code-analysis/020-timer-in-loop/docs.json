@@ -1,0 +1,32 @@
+{
+  "After": {
+    "title": "time.After",
+    "signature": "func After(d Duration) \u003c-chan Time",
+    "text": "After waits for the duration to elapse and then sends the current time on the returned channel. It is equivalent to NewTimer(d).C.\n\nBefore Go 1.23, this documentation warned that the underlying Timer would not be recovered by the garbage collector until the timer fired, and that if efficiency was a concern, code should use NewTimer instead and call Timer.Stop if the timer is no longer needed. As of Go 1.23, the garbage collector can recover unreferenced, unstopped timers. There is no reason to prefer NewTimer when After will do.",
+    "url": "https://pkg.go.dev/time#After"
+  },
+  "Duration": {
+    "title": "time.Duration",
+    "signature": "type Duration int64",
+    "text": "A Duration represents the elapsed time between two instants as an int64 nanosecond count. The representation limits the largest representable duration to approximately 290 years.",
+    "url": "https://pkg.go.dev/time#Duration"
+  },
+  "NewTimer": {
+    "title": "time.NewTimer",
+    "signature": "func NewTimer(d Duration) *Timer",
+    "text": "NewTimer creates a new Timer that will send the current time on its channel after at least duration d.\n\nBefore Go 1.23, the garbage collector did not recover timers that had not yet expired or been stopped, so code often immediately deferred t.Stop after calling NewTimer, to make the timer recoverable when it was no longer needed. As of Go 1.23, the garbage collector can recover unreferenced timers, even if they haven't expired or been stopped. The Stop method is no longer necessary to help the garbage collector. (Code may of course still want to call Stop to stop the timer for other reasons.)",
+    "url": "https://pkg.go.dev/time#NewTimer"
+  },
+  "Reset": {
+    "title": "time.(*Timer).Reset",
+    "signature": "func (t *Timer) Reset(d Duration) bool",
+    "text": "Reset changes the timer to expire after duration d. It returns true if the timer had been active, false if the timer had expired or been stopped.",
+    "url": "https://pkg.go.dev/time#Timer.Reset"
+  },
+  "Stop": {
+    "title": "time.(*Timer).Stop",
+    "signature": "func (t *Timer) Stop() bool",
+    "text": "Stop prevents the Timer from firing. It returns true if the call stops the timer, false if the timer has already expired or been stopped.\n\nFor a func-based timer created with AfterFunc(d, f), if t.Stop returns false, then the timer has already expired and the function f has been started in its own goroutine; Stop does not wait for f to complete before returning. If the caller needs to know whether f is completed, it must coordinate with f explicitly.",
+    "url": "https://pkg.go.dev/time#Timer.Stop"
+  }
+}

@@ -1,0 +1,857 @@
+{
+  "id": "load-balancing",
+  "track": "system-design",
+  "order": 16,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Pick a load balancing strategy for uneven requests",
+    "de": "Wähle eine Load-Balancing-Strategie für ungleiche Anfragen"
+  },
+  "description": {
+    "en": "Go system design exercise: compare round robin, least connections and power of two choices for requests of uneven cost, and weigh client-side balancing against a proxy with a small worked example.",
+    "de": "Go-System-Design-Übung: Vergleiche Round Robin, Least Connections und Power of Two Choices bei Anfragen mit ungleichen Kosten und wäge clientseitiges Balancing gegen einen Proxy ab, mit einem kleinen durchgerechneten Beispiel."
+  },
+  "intro": {
+    "en": "A Go API runs on 4 backends in front of an analytical database. Every 4th request is a heavy report that costs 370 ms. The other requests cost 10 ms. Requests arrive in a steady order. Pick a strategy that spreads the work evenly.",
+    "de": "Eine Go-API läuft auf 4 Backends vor einer analytischen Datenbank. Jede 4. Anfrage ist ein schwerer Report mit 370 ms Kosten. Die übrigen Anfragen kosten 10 ms. Die Anfragen kommen in gleichmäßiger Folge an. Wähle eine Strategie, die die Arbeit gleichmäßig verteilt."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "cost",
+              "correct": true,
+              "text": {
+                "en": "How much do requests differ in cost?",
+                "de": "Wie stark unterscheiden sich die Anfragen in ihren Kosten?"
+              },
+              "why": {
+                "en": "Equal costs make round robin fine. Uneven costs make it unfair.",
+                "de": "Bei gleichen Kosten ist Round Robin in Ordnung. Bei ungleichen Kosten ist es unfair."
+              }
+            },
+            {
+              "id": "state",
+              "correct": true,
+              "text": {
+                "en": "Can the balancer see how busy each backend is?",
+                "de": "Kann der Balancer sehen, wie ausgelastet jedes Backend ist?"
+              },
+              "why": {
+                "en": "Least connections and two choices need the in-flight count per backend.",
+                "de": "Least Connections und Two Choices brauchen die Zahl laufender Anfragen pro Backend."
+              }
+            },
+            {
+              "id": "sticky",
+              "correct": true,
+              "text": {
+                "en": "Do requests need to reach the same backend, for example for a warm cache?",
+                "de": "Müssen Anfragen dasselbe Backend erreichen, etwa wegen eines warmen Caches?"
+              },
+              "why": {
+                "en": "Affinity limits how freely the balancer can choose.",
+                "de": "Affinität schränkt ein, wie frei der Balancer wählen kann."
+              }
+            },
+            {
+              "id": "color",
+              "correct": false,
+              "text": {
+                "en": "What color should the balancer dashboard be?",
+                "de": "Welche Farbe soll das Balancer-Dashboard haben?"
+              },
+              "why": {
+                "en": "Irrelevant to the design.",
+                "de": "Für das Design irrelevant."
+              }
+            },
+            {
+              "id": "vendor",
+              "correct": false,
+              "text": {
+                "en": "Which cloud vendor sells the cheapest balancer?",
+                "de": "Welcher Cloud-Anbieter verkauft den billigsten Balancer?"
+              },
+              "why": {
+                "en": "A purchasing question for later.",
+                "de": "Eine Einkaufsfrage für später."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Round robin sends request 1 to backend 1, request 2 to backend 2, and so on. In one cycle of 4 requests, the 4th is heavy. The even share of work per backend is 100 ms. How much work does backend 4 get per cycle, compared with that even share?",
+        "de": "Round Robin schickt Anfrage 1 an Backend 1, Anfrage 2 an Backend 2 und so weiter. In einem Zyklus von 4 Anfragen ist die 4. schwer. Der gleichmäßige Anteil pro Backend ist 100 ms. Wie viel Arbeit bekommt Backend 4 pro Zyklus im Vergleich zu diesem Anteil?"
+      },
+      "choices": [
+        {
+          "id": "heavy",
+          "valid": true,
+          "title": {
+            "en": "370 ms, which is 3.7 times the even share.",
+            "de": "370 ms, also das 3,7-Fache des gleichmäßigen Anteils."
+          },
+          "body": {
+            "en": "cycle work = 3 x 10 + 370 = 400 ms\neven share = 400 / 4 = 100 ms\nbackend 4 = 370 ms = 3.7 x",
+            "de": "Zyklusarbeit = 3 x 10 + 370 = 400 ms\ngleichmäßiger Anteil = 400 / 4 = 100 ms\nBackend 4 = 370 ms = 3,7 x"
+          },
+          "explanation": {
+            "en": "Correct. Round robin balances the request count, not the work. Backends 1 to 3 get only 10 ms, a tenth of the even share.",
+            "de": "Stimmt. Round Robin verteilt die Anzahl der Anfragen, nicht die Arbeit. Backends 1 bis 3 bekommen nur 10 ms, ein Zehntel des gleichmäßigen Anteils."
+          }
+        },
+        {
+          "id": "even",
+          "valid": false,
+          "title": {
+            "en": "100 ms, because every backend gets 1 request per cycle.",
+            "de": "100 ms, weil jedes Backend 1 Anfrage pro Zyklus bekommt."
+          },
+          "body": {
+            "en": "It counts requests, not cost.",
+            "de": "Es zählt Anfragen, nicht Kosten."
+          },
+          "explanation": {
+            "en": "Each backend gets one request, but backend 4 always gets the expensive one.",
+            "de": "Jedes Backend bekommt eine Anfrage, aber Backend 4 bekommt immer die teure."
+          }
+        },
+        {
+          "id": "ten",
+          "valid": false,
+          "title": {
+            "en": "10 ms.",
+            "de": "10 ms."
+          },
+          "body": {
+            "en": "This is the cost of a normal request.",
+            "de": "Das sind die Kosten einer normalen Anfrage."
+          },
+          "explanation": {
+            "en": "Backend 4 receives the heavy request every cycle, so it works 370 ms.",
+            "de": "Backend 4 bekommt in jedem Zyklus die schwere Anfrage und arbeitet 370 ms."
+          }
+        },
+        {
+          "id": "all",
+          "valid": false,
+          "title": {
+            "en": "400 ms, the whole cycle.",
+            "de": "400 ms, der ganze Zyklus."
+          },
+          "body": {
+            "en": "This puts all work on one backend.",
+            "de": "Das legt die gesamte Arbeit auf ein Backend."
+          },
+          "explanation": {
+            "en": "Backends 1 to 3 still serve the three cheap requests. Only the heavy one lands on backend 4.",
+            "de": "Backends 1 bis 3 bedienen weiter die drei billigen Anfragen. Nur die schwere landet auf Backend 4."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which strategy do you propose?",
+        "de": "Welche Strategie schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "p2c",
+          "valid": true,
+          "title": {
+            "en": "Power of two choices: pick 2 random backends and send the request to the one with fewer in-flight requests.",
+            "de": "Power of Two Choices: 2 zufällige Backends wählen und die Anfrage an das mit weniger laufenden Anfragen schicken."
+          },
+          "body": {
+            "en": "a, b := two distinct random backends\nif inflight[a] <= inflight[b] { use a } else { use b }",
+            "de": "a, b := zwei verschiedene zufällige Backends\nif inflight[a] <= inflight[b] { nimm a } else { nimm b }"
+          },
+          "explanation": {
+            "en": "Correct. It avoids a busy backend almost always, and needs no global scan or lock over all backends.",
+            "de": "Stimmt. Es meidet ein ausgelastetes Backend fast immer und braucht keinen globalen Scan oder Lock über alle Backends."
+          },
+          "diagram": {
+            "title": {
+              "en": "Power of two choices",
+              "de": "Power of Two Choices"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "backends"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "pick 2 random, take fewer in flight",
+                  "de": "2 zufällig, weniger In-Flight nehmen"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "backends",
+                "label": {
+                  "en": "Backends ×4",
+                  "de": "Backends ×4"
+                },
+                "note": {
+                  "en": "in-flight counter each",
+                  "de": "je ein In-Flight-Zähler"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "backends",
+                "label": {
+                  "en": "less loaded of two",
+                  "de": "der weniger ausgelastete"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "leastconn",
+          "valid": true,
+          "title": {
+            "en": "Least connections at a central proxy.",
+            "de": "Least Connections an einem zentralen Proxy."
+          },
+          "body": {
+            "en": "pick the backend with the fewest in-flight requests",
+            "de": "wähle das Backend mit den wenigsten laufenden Anfragen"
+          },
+          "explanation": {
+            "en": "Also valid. The proxy sees all in-flight counts and sends new work away from the backend that is stuck with the heavy report.",
+            "de": "Ebenfalls gültig. Der Proxy sieht alle laufenden Anfragen und schickt neue Arbeit weg von dem Backend, das am schweren Report hängt."
+          },
+          "diagram": {
+            "title": {
+              "en": "Least connections at a proxy",
+              "de": "Least Connections am Proxy"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "proxy"
+              ],
+              [
+                "backends"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "proxy",
+                "label": {
+                  "en": "Central proxy",
+                  "de": "Zentraler Proxy"
+                },
+                "note": {
+                  "en": "counters for all backends",
+                  "de": "Zähler für alle Backends"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "backends",
+                "label": {
+                  "en": "Backends ×4",
+                  "de": "Backends ×4"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "proxy",
+                "label": {
+                  "en": "all traffic",
+                  "de": "gesamter Traffic"
+                }
+              },
+              {
+                "from": "proxy",
+                "to": "backends",
+                "label": {
+                  "en": "fewest in flight",
+                  "de": "wenigste In-Flight"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "rr",
+          "valid": false,
+          "title": {
+            "en": "Round robin.",
+            "de": "Round Robin."
+          },
+          "body": {
+            "en": "Request n goes to backend n mod 4.",
+            "de": "Request n geht an Backend n mod 4."
+          },
+          "explanation": {
+            "en": "With a regular pattern like this one, every heavy request hits the same backend. It is fine only when requests cost about the same.",
+            "de": "Bei einem regelmäßigen Muster wie diesem trifft jede schwere Anfrage dasselbe Backend. Es passt nur, wenn Anfragen etwa gleich viel kosten."
+          },
+          "diagram": {
+            "title": {
+              "en": "Round robin",
+              "de": "Round Robin"
+            },
+            "layers": [
+              [
+                "lb"
+              ],
+              [
+                "fast",
+                "slow"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "lb",
+                "label": {
+                  "en": "Load balancer",
+                  "de": "Load Balancer"
+                },
+                "note": {
+                  "en": "request n goes to n mod 4",
+                  "de": "Request n geht an n mod 4"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "fast",
+                "label": {
+                  "en": "Backends 1 to 3",
+                  "de": "Backends 1 bis 3"
+                },
+                "note": {
+                  "en": "10 ms each per cycle",
+                  "de": "je 10 ms pro Zyklus"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "slow",
+                "label": {
+                  "en": "Backend 4",
+                  "de": "Backend 4"
+                },
+                "note": {
+                  "en": "370 ms per cycle",
+                  "de": "370 ms pro Zyklus"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "lb",
+                "to": "fast",
+                "label": {
+                  "en": "even share",
+                  "de": "gleicher Anteil"
+                }
+              },
+              {
+                "from": "lb",
+                "to": "slow",
+                "label": {
+                  "en": "every 4th, 370 ms",
+                  "de": "jeder 4., 370 ms"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "p2c": [
+          {
+            "id": "p2c",
+            "options": [
+              {
+                "id": "local",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Each client or proxy only compares two counters, so choosing costs O(1) instead of a scan over all backends.",
+                  "de": "Jeder Client oder Proxy vergleicht nur zwei Zähler, die Wahl kostet also O(1) statt eines Scans über alle Backends."
+                },
+                "why": {
+                  "en": "It scales to hundreds of backends without a shared lock.",
+                  "de": "Es skaliert auf Hunderte Backends ohne gemeinsamen Lock."
+                }
+              },
+              {
+                "id": "pairs",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With 4 backends there are 6 possible pairs. The busiest backend is in 3 of them, and loses every comparison.",
+                  "de": "Bei 4 Backends gibt es 6 mögliche Paare. Das ausgelastetste Backend steckt in 3 davon und verliert jeden Vergleich."
+                },
+                "why": {
+                  "en": "So it receives new work only when it is no longer the busiest.",
+                  "de": "Es bekommt also nur dann neue Arbeit, wenn es nicht mehr das ausgelastetste ist."
+                }
+              },
+              {
+                "id": "fresh",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A client-side balancer always sees the exact load of every backend.",
+                  "de": "Ein clientseitiger Balancer sieht immer die exakte Last jedes Backends."
+                },
+                "why": {
+                  "en": "Each client only knows its own in-flight requests. The counters are a partial view, which is a real limit of client-side balancing.",
+                  "de": "Jeder Client kennt nur seine eigenen laufenden Anfragen. Die Zähler sind eine Teilsicht, eine echte Grenze des clientseitigen Balancings."
+                }
+              }
+            ]
+          }
+        ],
+        "leastconn": [
+          {
+            "id": "leastconn",
+            "options": [
+              {
+                "id": "accurate",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The proxy has the full picture, so it balances well even for uneven requests.",
+                  "de": "Der Proxy hat das volle Bild und verteilt daher auch bei ungleichen Anfragen gut."
+                },
+                "why": {
+                  "en": "It counts every in-flight request of every client.",
+                  "de": "Er zählt jede laufende Anfrage jedes Clients."
+                }
+              },
+              {
+                "id": "hop",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The proxy adds a network hop and can become a bottleneck or a single point of failure.",
+                  "de": "Der Proxy fügt einen Netzwerksprung hinzu und kann zum Engpass oder Single Point of Failure werden."
+                },
+                "why": {
+                  "en": "Run several proxy instances and health-check them.",
+                  "de": "Betreibe mehrere Proxy-Instanzen und prüfe sie per Health-Check."
+                }
+              },
+              {
+                "id": "cold",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A new backend with 0 connections is handled gracefully.",
+                  "de": "Ein neues Backend mit 0 Verbindungen wird sanft behandelt."
+                },
+                "why": {
+                  "en": "It receives every new request at once until its count catches up. Use a slow start.",
+                  "de": "Es bekommt sofort jede neue Anfrage, bis sein Zähler aufschließt. Nutze einen Slow Start."
+                }
+              }
+            ]
+          }
+        ],
+        "rr": [
+          {
+            "id": "rr",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is trivial to implement and needs no state about the backends.",
+                  "de": "Es ist trivial zu implementieren und braucht keinen Zustand über die Backends."
+                },
+                "why": {
+                  "en": "It works well when requests cost about the same.",
+                  "de": "Es funktioniert gut, wenn Anfragen etwa gleich viel kosten."
+                }
+              },
+              {
+                "id": "hot",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Backend 4 works 370 ms per cycle, backends 1 to 3 only 10 ms each. One backend is 3.7 times overloaded while three idle.",
+                  "de": "Backend 4 arbeitet 370 ms pro Zyklus, Backends 1 bis 3 nur je 10 ms. Ein Backend ist 3,7-fach überlastet, während drei leerlaufen."
+                },
+                "why": {
+                  "en": "The tail latency of all requests on backend 4 rises.",
+                  "de": "Die Tail Latency aller Anfragen auf Backend 4 steigt."
+                }
+              },
+              {
+                "id": "random",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Round robin is random, so heavy requests spread out.",
+                  "de": "Round Robin ist zufällig, schwere Anfragen verteilen sich also."
+                },
+                "why": {
+                  "en": "It is perfectly regular, which is exactly the problem here.",
+                  "de": "Es ist vollkommen regelmäßig, genau das ist hier das Problem."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "lb-spof",
+      "title": {
+        "en": "Single point of failure",
+        "de": "Single Point of Failure"
+      },
+      "prompt": {
+        "en": "In the least-connections design, one component sees all traffic and holds all counters. Which one fails everyone if it goes down? Tap it.",
+        "de": "Im Least-Connections-Design sieht eine Komponente den gesamten Traffic und hält alle Zähler. Welche reißt bei einem Ausfall alle mit? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Least connections at a proxy",
+          "de": "Least Connections am Proxy"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "proxy"
+          ],
+          [
+            "backends"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "proxy",
+            "label": {
+              "en": "Central proxy",
+              "de": "Zentraler Proxy"
+            },
+            "note": {
+              "en": "counters for all backends",
+              "de": "Zähler für alle Backends"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "backends",
+            "label": {
+              "en": "Backends ×4",
+              "de": "Backends ×4"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "proxy",
+            "label": {
+              "en": "all traffic",
+              "de": "gesamter Traffic"
+            }
+          },
+          {
+            "from": "proxy",
+            "to": "backends",
+            "label": {
+              "en": "fewest in flight",
+              "de": "wenigste In-Flight"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "proxy",
+          "nodes": [
+            "proxy"
+          ],
+          "note": {
+            "en": "The central proxy. All requests pass through it, so it is a single point of failure and needs its own redundancy. Power of two choices avoids it by deciding on the client.",
+            "de": "Der zentrale Proxy. Alle Requests laufen durch ihn, er ist ein Single Point of Failure und braucht eigene Redundanz. Power of Two Choices vermeidet das, weil der Client entscheidet."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "backends"
+          ],
+          "text": {
+            "en": "Four backends can lose one and keep serving, and a balancer routes around it.",
+            "de": "Vier Backends vertragen den Verlust eines Knotens, der Balancer routet drumherum."
+          }
+        },
+        {
+          "nodes": [
+            "clients"
+          ],
+          "text": {
+            "en": "The clients are many and independent. One failing client does not take the others down.",
+            "de": "Die Clients sind viele und unabhängig. Ein ausfallender Client reißt die anderen nicht mit."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which problems can a load balancer cause? Select all that apply.",
+        "de": "Welche Probleme kann ein Load Balancer verursachen? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "dead",
+              "correct": true,
+              "text": {
+                "en": "It keeps sending traffic to a backend that has died, because its health information is stale.",
+                "de": "Er schickt weiter Traffic an ein ausgefallenes Backend, weil seine Health-Information veraltet ist."
+              },
+              "why": {
+                "en": "Combine active health checks with passive ejection after failed requests.",
+                "de": "Kombiniere aktive Health-Checks mit passivem Auswerfen nach fehlgeschlagenen Anfragen."
+              }
+            },
+            {
+              "id": "spof",
+              "correct": true,
+              "text": {
+                "en": "The balancer is a single point of failure.",
+                "de": "Der Balancer ist ein Single Point of Failure."
+              },
+              "why": {
+                "en": "Run it redundantly, or move the logic into the clients.",
+                "de": "Betreibe ihn redundant oder verlagere die Logik in die Clients."
+              }
+            },
+            {
+              "id": "retry",
+              "correct": true,
+              "text": {
+                "en": "A retry lands on the same slow backend again.",
+                "de": "Ein Retry landet wieder auf demselben langsamen Backend."
+              },
+              "why": {
+                "en": "Pick a different backend for the retry, within a retry budget.",
+                "de": "Wähle für den Retry ein anderes Backend, innerhalb eines Retry-Budgets."
+              }
+            },
+            {
+              "id": "equal",
+              "correct": false,
+              "text": {
+                "en": "Least connections gives every backend exactly the same CPU load.",
+                "de": "Least Connections gibt jedem Backend exakt dieselbe CPU-Last."
+              },
+              "why": {
+                "en": "It balances in-flight requests. Their CPU cost can still differ.",
+                "de": "Es gleicht laufende Anfragen aus. Deren CPU-Kosten können weiter abweichen."
+              }
+            },
+            {
+              "id": "cache",
+              "correct": false,
+              "text": {
+                "en": "Random balancing keeps every backend cache warm for every user.",
+                "de": "Zufälliges Balancing hält jeden Backend-Cache für jeden Nutzer warm."
+              },
+              "why": {
+                "en": "It spreads a user over all backends, so each cache sees only part of the traffic.",
+                "de": "Es verteilt einen Nutzer über alle Backends, jeder Cache sieht also nur einen Teil des Traffics."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "Round robin balances the number of requests, not the work. With every 4th request costing 370 ms and the others 10 ms, one cycle costs 400 ms, so the even share is 100 ms per backend. Backend 4 receives 370 ms, which is 3.7 times that share, while the other three get 10 ms each. I would use power of two choices, or least connections at a central proxy: both send new work to the backend with fewer in-flight requests. Power of two choices needs only two counters per decision, so it also works client-side without a shared lock. The busiest of 4 backends is in 3 of the 6 possible pairs and loses each of them. I would add health checks, a slow start for new backends and retries that pick a different backend within a retry budget.",
+        "de": "Round Robin gleicht die Anzahl der Anfragen aus, nicht die Arbeit. Kostet jede 4. Anfrage 370 ms und die anderen 10 ms, kostet ein Zyklus 400 ms, der gleichmäßige Anteil beträgt also 100 ms pro Backend. Backend 4 bekommt 370 ms, das 3,7-Fache dieses Anteils, die anderen drei je 10 ms. Ich würde Power of Two Choices oder Least Connections an einem zentralen Proxy nutzen: Beide schicken neue Arbeit an das Backend mit weniger laufenden Anfragen. Power of Two Choices braucht nur zwei Zähler pro Entscheidung und funktioniert daher auch clientseitig ohne gemeinsamen Lock. Das ausgelastetste von 4 Backends steckt in 3 der 6 möglichen Paare und verliert jedes. Ich würde Health-Checks, einen Slow Start für neue Backends und Retries ergänzen, die innerhalb eines Retry-Budgets ein anderes Backend wählen."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: power of two choices",
+          "de": "Referenz: Power of Two Choices"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "backends"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "note": {
+              "en": "no shared lock",
+              "de": "ohne gemeinsame Sperre"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "backends",
+            "label": {
+              "en": "Backends ×4",
+              "de": "Backends ×4"
+            },
+            "note": {
+              "en": "health checks, slow start",
+              "de": "Health-Checks, Slow Start"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "backends",
+            "label": {
+              "en": "less loaded of two",
+              "de": "der weniger ausgelastete"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

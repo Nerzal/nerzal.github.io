@@ -1,0 +1,191 @@
+{
+  "totalSeconds": 1.54,
+  "durationSeconds": 1.502,
+  "command": "pprof.StartCPUProfile around problem.BatchUnbounded(4000) plus 1,500 requests, GOMAXPROCS 4",
+  "frames": [
+    {
+      "id": "problem-batchunbounded-func1",
+      "name": "problem.BatchUnbounded.func1",
+      "parent": null,
+      "seconds": 0.93,
+      "own": true
+    },
+    {
+      "id": "problem-crunch",
+      "name": "problem.Crunch",
+      "parent": "problem-batchunbounded-func1",
+      "seconds": 0.93,
+      "own": true
+    },
+    {
+      "id": "hash-crc32-checksumieee",
+      "name": "hash/crc32.ChecksumIEEE",
+      "parent": "problem-crunch",
+      "seconds": 0.08,
+      "own": true
+    },
+    {
+      "id": "hash-crc32-archupdateieee",
+      "name": "hash/crc32.archUpdateIEEE",
+      "parent": "hash-crc32-checksumieee",
+      "seconds": 0.08,
+      "own": true
+    },
+    {
+      "id": "hash-crc32-ieeeclmul",
+      "name": "hash/crc32.ieeeCLMUL",
+      "parent": "hash-crc32-archupdateieee",
+      "seconds": 0.08,
+      "own": true
+    },
+    {
+      "id": "runtime-mcall",
+      "name": "runtime.mcall",
+      "parent": null,
+      "seconds": 0.35,
+      "own": false
+    },
+    {
+      "id": "runtime-goexit0",
+      "name": "runtime.goexit0",
+      "parent": "runtime-mcall",
+      "seconds": 0.19,
+      "own": false
+    },
+    {
+      "id": "runtime-schedule",
+      "name": "runtime.schedule",
+      "parent": "runtime-goexit0",
+      "seconds": 0.18,
+      "own": false
+    },
+    {
+      "id": "runtime-resetspinning",
+      "name": "runtime.resetspinning",
+      "parent": "runtime-schedule",
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "runtime-wakep",
+      "name": "runtime.wakep",
+      "parent": "runtime-resetspinning",
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "runtime-startm",
+      "name": "runtime.startm",
+      "parent": "runtime-wakep",
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "runtime-notewakeup",
+      "name": "runtime.notewakeup",
+      "parent": "runtime-startm",
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "runtime-semawakeup",
+      "name": "runtime.semawakeup",
+      "parent": "runtime-notewakeup",
+      "seconds": 0.09,
+      "own": false
+    },
+    {
+      "id": "runtime-gosched-m",
+      "name": "runtime.gosched_m",
+      "parent": "runtime-mcall",
+      "seconds": 0.1,
+      "own": false
+    },
+    {
+      "id": "runtime-goschedimpl",
+      "name": "runtime.goschedImpl",
+      "parent": "runtime-gosched-m",
+      "seconds": 0.09,
+      "own": false
+    },
+    {
+      "id": "runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": null,
+      "seconds": 0.09,
+      "own": false
+    },
+    {
+      "id": "testing-trunner",
+      "name": "testing.tRunner",
+      "parent": null,
+      "seconds": 0.09,
+      "own": true
+    },
+    {
+      "id": "025-scheduler-latency-test-testgenerate",
+      "name": "025-scheduler-latency_test.TestGenerate",
+      "parent": "testing-trunner",
+      "seconds": 0.09,
+      "own": true
+    },
+    {
+      "id": "025-scheduler-latency-test-measure",
+      "name": "025-scheduler-latency_test.measure",
+      "parent": "025-scheduler-latency-test-testgenerate",
+      "seconds": 0.09,
+      "own": true
+    },
+    {
+      "id": "025-scheduler-latency-test-serverequests",
+      "name": "025-scheduler-latency_test.serveRequests",
+      "parent": "025-scheduler-latency-test-measure",
+      "seconds": 0.09,
+      "own": true
+    }
+  ],
+  "top": [
+    {
+      "name": "problem.Crunch",
+      "flat": "0.80s",
+      "flatPercent": "51.9%",
+      "cum": "0.93s",
+      "cumPercent": "60.4%"
+    },
+    {
+      "name": "runtime.semawakeup",
+      "flat": "0.24s",
+      "flatPercent": "15.6%",
+      "cum": "0.24s",
+      "cumPercent": "15.6%"
+    },
+    {
+      "name": "hash/crc32.ieeeCLMUL",
+      "flat": "0.08s",
+      "flatPercent": "5.2%",
+      "cum": "0.08s",
+      "cumPercent": "5.2%"
+    },
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.05s",
+      "flatPercent": "3.2%",
+      "cum": "0.09s",
+      "cumPercent": "5.8%"
+    },
+    {
+      "name": "runtime.netpollQueueTimer",
+      "flat": "0.04s",
+      "flatPercent": "2.6%",
+      "cum": "0.04s",
+      "cumPercent": "2.6%"
+    },
+    {
+      "name": "runtime.semasleep",
+      "flat": "0.04s",
+      "flatPercent": "2.6%",
+      "cum": "0.04s",
+      "cumPercent": "2.6%"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+Type: cpu
+Time: 2026-12-14 22:29:05 CET
+Duration: 31.81s, Total samples = 12.87s (40.46%)
+Active filters:
+   focus=problem\.(Parse|Validate|Handle|Encode)$
+Showing nodes accounting for 5.05s, 39.24% of 12.87s total
+Dropped 12 nodes (cum <= 0.06s)
+Showing top 12 nodes out of 19
+      flat  flat%   sum%        cum   cum%
+    -0.01s 0.078% 0.078%      5.17s 40.17%  crypto/sha256.Sum256
+         0     0% 0.078%      5.16s 40.09%  nerzal.github.io/interview/profiling/029-continuous-profiling-diff/problem.Serve
+    -0.01s 0.078%  0.16%      5.16s 40.09%  nerzal.github.io/interview/profiling/029-continuous-profiling-diff/problem.spin
+         0     0%  0.16%      5.16s 40.09%  nerzal.github.io/interview/profiling/029-continuous-profiling-diff_test.TestGenerate
+         0     0%  0.16%      5.16s 40.09%  nerzal.github.io/interview/profiling/029-continuous-profiling-diff_test.TestGenerate.func1
+         0     0%  0.16%      5.16s 40.09%  nerzal.github.io/interview/profiling/029-continuous-profiling-diff_test.recordProfile
+         0     0%  0.16%      5.16s 40.09%  testing.tRunner
+     0.01s 0.078% 0.078%      5.07s 39.39%  crypto/internal/fips140/sha256.(*Digest).Write
+     0.02s  0.16% 0.078%      5.06s 39.32%  crypto/internal/fips140/sha256.block
+     5.04s 39.16% 39.24%      5.04s 39.16%  crypto/internal/fips140/sha256.blockSHANI
+         0     0% 39.24%      2.21s 17.17%  nerzal.github.io/interview/profiling/029-continuous-profiling-diff/problem.Validate (inline)
+         0     0% 39.24%         2s 15.54%  nerzal.github.io/interview/profiling/029-continuous-profiling-diff/problem.Handle (inline)

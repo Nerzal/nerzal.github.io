@@ -1,0 +1,44 @@
+{
+  "Buffer": {
+    "title": "bufio.(*Scanner).Buffer",
+    "signature": "func (s *Scanner) Buffer(buf []byte, max int)",
+    "text": "Buffer controls memory allocation by the Scanner. It sets the initial buffer to use when scanning and the maximum size of buffer that may be allocated during scanning. The contents of the buffer are ignored.\n\nThe maximum token size must be less than the larger of max and cap(buf). If max \u003c= cap(buf), Scanner.Scan will use this buffer only and do no allocation.",
+    "url": "https://pkg.go.dev/bufio#Scanner.Buffer"
+  },
+  "Err": {
+    "title": "bufio.(*Scanner).Err",
+    "signature": "func (s *Scanner) Err() error",
+    "text": "Err returns the first non-EOF error that was encountered by the Scanner.",
+    "url": "https://pkg.go.dev/bufio#Scanner.Err"
+  },
+  "HasPrefix": {
+    "title": "bytes.HasPrefix",
+    "signature": "func HasPrefix(s, prefix []byte) bool",
+    "text": "HasPrefix reports whether the byte slice s begins with prefix.",
+    "url": "https://pkg.go.dev/bytes#HasPrefix"
+  },
+  "NewScanner": {
+    "title": "bufio.NewScanner",
+    "signature": "func NewScanner(r io.Reader) *Scanner",
+    "text": "NewScanner returns a new Scanner to read from r. The split function defaults to ScanLines.",
+    "url": "https://pkg.go.dev/bufio#NewScanner"
+  },
+  "ReadAll": {
+    "title": "io.ReadAll",
+    "signature": "func ReadAll(r Reader) ([]byte, error)",
+    "text": "ReadAll reads from r until an error or EOF and returns the data it read. A successful call returns err == nil, not err == EOF. Because ReadAll is defined to read from src until EOF, it does not treat an EOF from Read as an error to be reported.",
+    "url": "https://pkg.go.dev/io#ReadAll"
+  },
+  "ReadLine": {
+    "title": "bufio.(*Reader).ReadLine",
+    "signature": "func (b *Reader) ReadLine() (line []byte, isPrefix bool, err error)",
+    "text": "ReadLine is a low-level line-reading primitive. Most callers should use Reader.ReadBytes('\\n') or Reader.ReadString('\\n') instead or use a Scanner.\n\nReadLine tries to return a single line, not including the end-of-line bytes. If the line was too long for the buffer then isPrefix is set and the beginning of the line is returned. The rest of the line will be returned from future calls. isPrefix will be false when returning the last fragment of the line. The returned buffer is only valid until the next call to ReadLine. ReadLine either returns a non-nil line or it returns an error, never both.",
+    "url": "https://pkg.go.dev/bufio#Reader.ReadLine"
+  },
+  "Split": {
+    "title": "strings.Split",
+    "signature": "func Split(s, sep string) []string",
+    "text": "Split slices s into all substrings separated by sep and returns a slice of the substrings between those separators.\n\nIf s does not contain sep and sep is not empty, Split returns a slice of length 1 whose only element is s.",
+    "url": "https://pkg.go.dev/strings#Split"
+  }
+}

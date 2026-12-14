@@ -1,0 +1,610 @@
+{
+  "id": "tail-latency",
+  "track": "profiling",
+  "order": 27,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "The mean looks fine and p99 does not: which profile explains the tail?",
+    "de": "Der Mittelwert sieht gut aus, die p99 nicht: Welches Profil erklärt den Tail?"
+  },
+  "description": {
+    "en": "Go interview exercise: read percentiles and a latency histogram, see why CPU and mutex profiles average away the tail, and use per-request evidence to attribute p99 and p99.9 to different causes.",
+    "de": "Go-Interviewübung: Perzentile und ein Latenz-Histogramm lesen, sehen, warum CPU- und Mutex-Profil den Tail wegmitteln, und mit Evidenz pro Request p99 und p99.9 verschiedenen Ursachen zuordnen."
+  },
+  "intro": {
+    "en": "A handler with a 32 µs mean has a p99 of 251 µs and a p99.9 above 2 ms. Two things are slow: an expensive code path for one request in 50 and a maintenance task that holds the shared lock for 2 ms. You decide what a profile can and cannot tell you and which fix matches which SLO.",
+    "de": "Ein Handler mit 32 µs Mittelwert hat eine p99 von 251 µs und eine p99.9 über 2 ms. Zwei Dinge sind langsam: ein teurer Codepfad bei jedem 50. Request und eine Wartungsaufgabe, die das gemeinsame Lock 2 ms hält. Du entscheidest, was ein Profil dir sagen kann und was nicht und welcher Fix zu welchem SLO passt."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "shape",
+      "title": {
+        "en": "The shape of the latency",
+        "de": "Die Form der Latenz"
+      },
+      "prompt": {
+        "en": "A handler reports a mean of 32 µs and looks healthy. The percentiles and the histogram of the same 120,000 requests are below. Which statements are true?",
+        "de": "Ein Handler meldet einen Mittelwert von 32 µs und sieht gesund aus. Perzentile und Histogramm derselben 120.000 Requests stehen darunter. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Latency in µs, three runs per variant",
+            "de": "Latenz in µs, drei Läufe je Variante"
+          },
+          "columns": [
+            "variant",
+            "mean",
+            "p50",
+            "p90",
+            "p99",
+            "p99.9"
+          ],
+          "rows": [
+            [
+              "both sources",
+              "32 to 33",
+              "20 to 21",
+              "21 to 22",
+              "251 to 254",
+              "2078 to 2092"
+            ],
+            [
+              "no heavy path",
+              "26",
+              "16",
+              "21",
+              "29 to 32",
+              "2048 to 2055"
+            ],
+            [
+              "no lock hold",
+              "22 to 24",
+              "16 to 17",
+              "22 to 24",
+              "200 to 224",
+              "263 to 299"
+            ],
+            [
+              "neither",
+              "19",
+              "16",
+              "21 to 24",
+              "29 to 34",
+              "88 to 94"
+            ]
+          ],
+          "source": {
+            "en": "run-<variant>.json. 3 workers x 40,000 requests, closed loop, GOMAXPROCS 4, fine-grained clock. Go 1.27.4. A closed loop understates queueing under real arrival rates.",
+            "de": "run-<variant>.json. 3 Worker x 40.000 Requests, Closed Loop, GOMAXPROCS 4, feingranulare Uhr. Go 1.27.4. Ein Closed Loop unterschätzt Queueing bei echten Ankunftsraten."
+          }
+        },
+        {
+          "title": {
+            "en": "Latency histogram, third baseline run",
+            "de": "Latenz-Histogramm, dritter Baseline-Lauf"
+          },
+          "columns": [
+            "bucket",
+            "requests",
+            "share"
+          ],
+          "rows": [
+            [
+              "<= 16 µs",
+              "30,830",
+              "25.69%"
+            ],
+            [
+              "<= 32 µs",
+              "85,231",
+              "71.03%"
+            ],
+            [
+              "<= 64 µs",
+              "916",
+              "0.76%"
+            ],
+            [
+              "<= 128 µs",
+              "124",
+              "0.10%"
+            ],
+            [
+              "<= 256 µs",
+              "2,003",
+              "1.67%"
+            ],
+            [
+              "<= 512 µs",
+              "366",
+              "0.30%"
+            ],
+            [
+              "<= 1024 µs",
+              "2",
+              "0.00%"
+            ],
+            [
+              "<= 2048 µs",
+              "188",
+              "0.16%"
+            ],
+            [
+              "<= 4096 µs",
+              "340",
+              "0.28%"
+            ]
+          ],
+          "source": {
+            "en": "histogram-baseline.json: power-of-two buckets, 120,000 requests, so a percentile read from it is an upper bound.",
+            "de": "histogram-baseline.json: Zweierpotenz-Buckets, 120.000 Requests, ein daraus gelesenes Perzentil ist also eine obere Grenze."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "shape",
+          "options": [
+            {
+              "id": "mean",
+              "correct": true,
+              "text": {
+                "en": "The mean (31.8 to 32.9 µs) hides the tail: p90 is 21.4 to 22.2 µs, p99 is 250.7 to 254.5 µs and p99.9 is 2,078 to 2,092 µs, about 65 times the mean.",
+                "de": "Der Mittelwert (31,8 bis 32,9 µs) versteckt den Tail: Die p90 liegt bei 21,4 bis 22,2 µs, die p99 bei 250,7 bis 254,5 µs und die p99.9 bei 2.078 bis 2.092 µs, etwa das 65-Fache des Mittelwerts."
+              },
+              "why": {
+                "en": "Even the p90 looks fine. The tail begins between p90 and p99, so a dashboard with p50 and p90 would show the service as healthy.",
+                "de": "Selbst die p90 sieht gut aus. Der Tail beginnt zwischen p90 und p99, ein Dashboard mit p50 und p90 würde den Dienst also als gesund zeigen."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "modes",
+              "correct": true,
+              "text": {
+                "en": "The histogram has three modes: the bulk up to 32 µs (96.7% of requests), a cluster at 129 to 256 µs (2,003 requests, 1.7%) and a cluster at 1 to 4 ms (528 requests, 0.44%).",
+                "de": "Das Histogramm hat drei Modi: den Großteil bis 32 µs (96,7 % der Requests), ein Cluster bei 129 bis 256 µs (2.003 Requests, 1,7 %) und ein Cluster bei 1 bis 4 ms (528 Requests, 0,44 %)."
+              },
+              "why": {
+                "en": "Several modes mean several mechanisms. p99 falls into the second cluster, p99.9 into the third, so the two percentiles can have different causes and need different fixes.",
+                "de": "Mehrere Modi bedeuten mehrere Mechanismen. Die p99 fällt in das zweite Cluster, die p99.9 in das dritte, die beiden Perzentile können also verschiedene Ursachen haben und verschiedene Fixes brauchen."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "bucket",
+              "correct": true,
+              "text": {
+                "en": "A percentile read from a power-of-two histogram is an upper bound: 'p99 is in the bucket up to 256 µs' means somewhere in 129 to 256 µs.",
+                "de": "Ein aus einem Zweierpotenz-Histogramm gelesenes Perzentil ist eine obere Grenze: 'p99 liegt im Bucket bis 256 µs' heißt irgendwo in 129 bis 256 µs."
+              },
+              "why": {
+                "en": "The percentiles in the table above are exact; the histogram is only for the shape. runtime/metrics histograms and most monitoring systems store buckets, so their percentiles carry this limit.",
+                "de": "Die Perzentile in der Tabelle oben sind exakt; das Histogramm dient nur der Form. runtime/metrics-Histogramme und die meisten Monitoring-Systeme speichern Buckets, ihre Perzentile tragen also diese Grenze."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "avg",
+              "correct": false,
+              "text": {
+                "en": "The p99 is the average latency of the slowest 1% of requests.",
+                "de": "Die p99 ist die mittlere Latenz der langsamsten 1 % der Requests."
+              },
+              "why": {
+                "en": "It is the value that 99% of requests stay under. The average of the slowest 1% is a different, larger number; here the p99 is 251 µs and the slowest 1% start at that value and reach 3,718 µs.",
+                "de": "Sie ist der Wert, unter dem 99 % der Requests bleiben. Der Durchschnitt der langsamsten 1 % ist eine andere, größere Zahl; hier liegt die p99 bei 251 µs, und die langsamsten 1 % beginnen bei diesem Wert und reichen bis 3.718 µs."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "fleet",
+              "correct": false,
+              "text": {
+                "en": "With several instances you can average their p99 values to get the fleet's p99.",
+                "de": "Bei mehreren Instanzen kannst du deren p99-Werte mitteln, um die p99 der Flotte zu erhalten."
+              },
+              "why": {
+                "en": "Percentiles do not average. Merge the histograms of the instances and read the percentile from the merged buckets.",
+                "de": "Perzentile lassen sich nicht mitteln. Führe die Histogramme der Instanzen zusammen und lies das Perzentil aus den zusammengeführten Buckets."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "profiles",
+      "title": {
+        "en": "Which profile explains which percentile?",
+        "de": "Welches Profil erklärt welches Perzentil?"
+      },
+      "prompt": {
+        "en": "You have a CPU profile, a mutex profile and a per-request decomposition of the tail. Which statements are true?",
+        "de": "Du hast ein CPU-Profil, ein Mutex-Profil und eine Zerlegung des Tails pro Request. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "CPU profile, baseline",
+            "de": "CPU-Profil, Baseline"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "crypto/internal/fips140/sha256.blockSHANI",
+              "2.77s",
+              "85.2%",
+              "2.77s",
+              "85.2%"
+            ],
+            [
+              "runtime.cgocall",
+              "0.24s",
+              "7.4%",
+              "0.33s",
+              "10.2%"
+            ],
+            [
+              "runtime.osPreemptExtEnter",
+              "0.05s",
+              "1.5%",
+              "0.05s",
+              "1.5%"
+            ]
+          ],
+          "source": {
+            "en": "flame-cpu.json, third baseline run: 3.25 s of samples in 1.31 s.",
+            "de": "flame-cpu.json, dritter Baseline-Lauf: 3,25 s Samples in 1,31 s."
+          }
+        },
+        {
+          "title": {
+            "en": "Mutex profile, sample delay, baseline",
+            "de": "Mutex-Profil, Sample delay, Baseline"
+          },
+          "columns": [
+            "function",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "sync.(*Mutex).Unlock",
+              "1051.81 ms",
+              "99.6%"
+            ],
+            [
+              "problem.(*Service).Maintain",
+              "1041.17 ms",
+              "98.6%"
+            ],
+            [
+              "problem.(*Service).Handle",
+              "11.04 ms",
+              "1.0%"
+            ]
+          ],
+          "source": {
+            "en": "mutex-top.json: same run, runtime.SetMutexProfileFraction(1). The mutex profile attributes delay to the goroutine that unlocks.",
+            "de": "mutex-top.json: derselbe Lauf, runtime.SetMutexProfileFraction(1). Das Mutex-Profil ordnet das Delay der Goroutine zu, die entsperrt."
+          }
+        },
+        {
+          "title": {
+            "en": "Which requests sit in the tail (baseline)",
+            "de": "Welche Requests im Tail liegen (Baseline)"
+          },
+          "columns": [
+            "tail",
+            "requests",
+            "heavy path only",
+            "lock wait >= 200 µs only",
+            "both",
+            "neither"
+          ],
+          "rows": [
+            [
+              "at or above p99",
+              "1207 to 1226",
+              "624 to 695",
+              "417 to 438",
+              "99 to 106",
+              "8 to 40"
+            ],
+            [
+              "at or above p99.9",
+              "121",
+              "0",
+              "31 to 38",
+              "83 to 89",
+              "0 to 1"
+            ]
+          ],
+          "source": {
+            "en": "run-baseline.json: every request is tagged by the harness with whether it took the heavy path and how long it waited for the lock.",
+            "de": "run-baseline.json: Der Harness markiert jeden Request danach, ob er den schweren Pfad nahm und wie lange er auf das Lock wartete."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "profiles",
+          "options": [
+            {
+              "id": "cpu",
+              "correct": true,
+              "text": {
+                "en": "The CPU profile cannot tell the heavy path from the light one. Both go through problem.(*Service).Handle into SHA-256, which is 85.2% flat. A heavy request is 2% of the requests but about 20% of the hashing work, and the profile shows that as one bar, not as a slow few.",
+                "de": "Das CPU-Profil kann den schweren vom leichten Pfad nicht unterscheiden. Beide laufen über problem.(*Service).Handle in SHA-256, das 85,2 % flat ausmacht. Ein schwerer Request ist 2 % der Requests, aber etwa 20 % der Hash-Arbeit, und das Profil zeigt das als einen Balken, nicht als wenige langsame."
+              },
+              "why": {
+                "en": "A profile aggregates over all requests. Tail causes that are rare per request need a per-request view: a tag, a trace task or a log of slow requests.",
+                "de": "Ein Profil aggregiert über alle Requests. Tail-Ursachen, die pro Request selten sind, brauchen eine Sicht pro Request: ein Tag, einen Trace-Task oder ein Log langsamer Requests."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "mutex",
+              "correct": true,
+              "text": {
+                "en": "The mutex profile blames the holder, not the waiters: 98.6% of the 1,052 ms delay sits under problem.(*Service).Maintain, which unlocks, and 1.0% under Handle.",
+                "de": "Das Mutex-Profil beschuldigt den Halter, nicht die Wartenden: 98,6 % der 1.052 ms Delay liegen unter problem.(*Service).Maintain, das entsperrt, und 1,0 % unter Handle."
+              },
+              "why": {
+                "en": "That is exactly the cause of the 1 to 4 ms cluster: a 2 ms hold every few milliseconds. The profile does not say how many requests it hurt; the decomposition does.",
+                "de": "Das ist genau die Ursache des Clusters bei 1 bis 4 ms: ein Halten von 2 ms alle paar Millisekunden. Das Profil sagt nicht, wie viele Requests es traf; die Zerlegung tut es."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "p999",
+              "correct": true,
+              "text": {
+                "en": "Every one of the 121 requests at or above p99.9 waited at least 200 µs for the lock (0 to 1 of them did not), while none took only the heavy path.",
+                "de": "Jeder der 121 Requests bei oder über der p99.9 wartete mindestens 200 µs auf das Lock (0 bis 1 davon nicht), während keiner nur den schweren Pfad nahm."
+              },
+              "why": {
+                "en": "In the baseline, p99.9 belongs to the lock. At p99, 52 to 57% of the 1,207 to 1,226 requests took the heavy path only and 34 to 36% waited for the lock only.",
+                "de": "In der Baseline gehört die p99.9 dem Lock. Bei der p99 nahmen 52 bis 57 % der 1.207 bis 1.226 Requests nur den schweren Pfad und 34 bis 36 % warteten nur auf das Lock."
+              },
+              "tag": {
+                "en": "True",
+                "de": "Richtig"
+              }
+            },
+            {
+              "id": "hash",
+              "correct": false,
+              "text": {
+                "en": "The CPU profile says SHA-256 is 85.2% of the time, so the hash explains the tail.",
+                "de": "Das CPU-Profil sagt, SHA-256 mache 85,2 % der Zeit aus, der Hash erklärt also den Tail."
+              },
+              "why": {
+                "en": "The hash explains where the CPU goes. In the neither variant, which has the same hash, p99.9 is 87.6 to 94.5 µs, so the hash on its own does not produce the 2 ms tail.",
+                "de": "Der Hash erklärt, wohin die CPU geht. In der Variante neither, mit demselben Hash, liegt die p99.9 bei 87,6 bis 94,5 µs, der Hash allein erzeugt den 2-ms-Tail also nicht."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            },
+            {
+              "id": "delay",
+              "correct": false,
+              "text": {
+                "en": "1,052 ms of mutex delay in a 1.3 s run means the lock is the big problem for every user.",
+                "de": "1.052 ms Mutex-Delay in einem 1,3-s-Lauf bedeuten, dass das Lock für jeden Nutzer das große Problem ist."
+              },
+              "why": {
+                "en": "The delay is concentrated: about 0.44% of the requests sit in the 1 to 4 ms cluster. A large sum over few requests moves p99.9 and leaves p90 untouched (21.4 to 22.2 µs).",
+                "de": "Das Delay ist konzentriert: Etwa 0,44 % der Requests liegen im Cluster bei 1 bis 4 ms. Eine große Summe über wenige Requests bewegt die p99.9 und lässt die p90 unberührt (21,4 bis 22,2 µs)."
+              },
+              "tag": {
+                "en": "False",
+                "de": "Falsch"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "first",
+      "title": {
+        "en": "Choose by the SLO",
+        "de": "Nach dem SLO entscheiden"
+      },
+      "prompt": {
+        "en": "The SLO says p99 below 100 µs. Which change do you make first?",
+        "de": "Das SLO verlangt p99 unter 100 µs. Welche Änderung machst du zuerst?"
+      },
+      "choices": [
+        {
+          "id": "heavy",
+          "valid": true,
+          "title": {
+            "en": "Take the heavy path out of the request path",
+            "de": "Den schweren Pfad aus dem Request-Pfad nehmen"
+          },
+          "body": {
+            "en": "For example answer the 2% of requests from a precomputed result or hand them to a separate queue.",
+            "de": "Zum Beispiel die 2 % der Requests aus einem vorberechneten Ergebnis beantworten oder an eine eigene Queue geben."
+          },
+          "explanation": {
+            "en": "p99 fell from 250.7-254.5 µs to 29.0-32.3 µs, under the 100 µs target. p99.9 stayed at 2,048-2,055 µs, because the lock hold was not touched. The price: whatever replaces the heavy path (a cache, a queue) must be correct and bounded, and it belongs to a different SLO.",
+            "de": "Die p99 sank von 250,7-254,5 µs auf 29,0-32,3 µs, unter das Ziel von 100 µs. Die p99.9 blieb bei 2.048-2.055 µs, weil das Halten des Locks nicht angefasst wurde. Der Preis: Was den schweren Pfad ersetzt (ein Cache, eine Queue), muss korrekt und begrenzt sein und gehört zu einem anderen SLO."
+          }
+        },
+        {
+          "id": "lock",
+          "valid": false,
+          "title": {
+            "en": "Shorten the lock hold in maintenance",
+            "de": "Das Halten des Locks in der Wartung verkürzen"
+          },
+          "body": {
+            "en": "Do the maintenance work outside the lock and only publish the result under it.",
+            "de": "Die Wartungsarbeit außerhalb des Locks erledigen und nur das Ergebnis unter dem Lock veröffentlichen."
+          },
+          "explanation": {
+            "en": "p99.9 fell from 2,078-2,092 µs to 263-299 µs, but p99 only to 200.4-224 µs, still twice the target. This is the right first change for a p99.9 SLO. For this one it is the second change.",
+            "de": "Die p99.9 sank von 2.078-2.092 µs auf 263-299 µs, die p99 aber nur auf 200,4-224 µs, noch das Doppelte des Ziels. Für ein p99.9-SLO ist das die richtige erste Änderung. Für dieses ist es die zweite."
+          }
+        },
+        {
+          "id": "scale",
+          "valid": false,
+          "title": {
+            "en": "Add instances",
+            "de": "Instanzen hinzufügen"
+          },
+          "body": {
+            "en": "Spread the load so each instance handles fewer requests.",
+            "de": "Die Last verteilen, damit jede Instanz weniger Requests bearbeitet."
+          },
+          "explanation": {
+            "en": "Both causes are per request, not load-dependent: the heavy path costs the same on a quiet instance and the maintenance still holds the lock for 2 ms. The harness here is closed loop and does not measure queueing under rising load, so this exercise cannot show a benefit.",
+            "de": "Beide Ursachen gelten pro Request und sind nicht lastabhängig: Der schwere Pfad kostet auf einer ruhigen Instanz dasselbe, und die Wartung hält das Lock weiterhin 2 ms. Der Harness hier ist ein Closed Loop und misst kein Queueing bei steigender Last, diese Übung kann also keinen Nutzen zeigen."
+          }
+        },
+        {
+          "id": "average",
+          "valid": false,
+          "title": {
+            "en": "Optimise the hash for a better mean",
+            "de": "Den Hash für einen besseren Mittelwert optimieren"
+          },
+          "body": {
+            "en": "The mean is 32 µs, so make every request faster.",
+            "de": "Der Mittelwert liegt bei 32 µs, also jeden Request schneller machen."
+          },
+          "explanation": {
+            "en": "The bulk of requests (up to 32 µs) is not the problem. A faster hash helps all three modes a little; the neither variant has p99 29.2-34.2 µs with the same hash, so the tail is not caused by hash speed.",
+            "de": "Der Großteil der Requests (bis 32 µs) ist nicht das Problem. Ein schnellerer Hash hilft allen drei Modi ein wenig; die Variante neither hat mit demselben Hash eine p99 von 29,2-34,2 µs, der Tail kommt also nicht von der Hash-Geschwindigkeit."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Mean 32 µs, p50 20 µs, p99 251 µs, p99.9 2,085 µs: the mean hides the tail, and the histogram has three modes, so I expect several causes. A profile averages over requests, so neither profile gives the tail: the CPU profile shows SHA-256 at 85.2% for light and heavy requests alike, and the mutex profile blames the holder, problem.(*Service).Maintain, for 98.6% of 1,052 ms. I tag each request with the heavy path and with its lock wait. Result: p99 is mostly the heavy path (52-57% of the slowest 1%), p99.9 is entirely lock waits. I fix by SLO. For p99 below 100 µs the heavy path goes first: p99 falls to 29-32 µs and p99.9 stays at 2.05 ms. For a p99.9 target the lock hold goes first: p99.9 falls to 263-299 µs. Both together: p99 29-34 µs, p99.9 88-95 µs. Tails need per-request evidence such as tags, trace tasks or logs, and histograms that I can merge across instances; my closed-loop harness would understate queueing under real arrivals.",
+        "de": "Mittelwert 32 µs, p50 20 µs, p99 251 µs, p99.9 2.085 µs: Der Mittelwert versteckt den Tail, und das Histogramm hat drei Modi, ich erwarte also mehrere Ursachen. Ein Profil mittelt über Requests, daher liefert keins der Profile den Tail: Das CPU-Profil zeigt SHA-256 mit 85,2 % für leichte und schwere Requests gleichermaßen, und das Mutex-Profil beschuldigt den Halter, problem.(*Service).Maintain, mit 98,6 % von 1.052 ms. Ich markiere jeden Request mit dem schweren Pfad und seiner Lock-Wartezeit. Ergebnis: Die p99 ist überwiegend der schwere Pfad (52-57 % der langsamsten 1 %), die p99.9 besteht ganz aus Lock-Wartezeiten. Ich behebe nach SLO. Für p99 unter 100 µs kommt der schwere Pfad zuerst: Die p99 sinkt auf 29-32 µs, die p99.9 bleibt bei 2,05 ms. Für ein p99.9-Ziel kommt das Halten des Locks zuerst: Die p99.9 sinkt auf 263-299 µs. Beides zusammen: p99 29-34 µs, p99.9 88-95 µs. Tails brauchen Evidenz pro Request wie Tags, Trace-Tasks oder Logs und Histogramme, die ich über Instanzen zusammenführen kann; mein Closed-Loop-Harness würde Queueing unter echten Ankünften unterschätzen."
+      },
+      "chart": {
+        "title": {
+          "en": "Median latency per variant (µs)",
+          "de": "Median-Latenz pro Variante (µs)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "p99, both sources",
+              "de": "p99, beide Quellen"
+            },
+            "value": 251.1,
+            "display": "251 µs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "p99, no heavy path",
+              "de": "p99, ohne schweren Pfad"
+            },
+            "value": 29.8,
+            "display": "29.8 µs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "p99, no lock hold",
+              "de": "p99, ohne Lock-Halten"
+            },
+            "value": 215.9,
+            "display": "216 µs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "p99.9, both sources",
+              "de": "p99.9, beide Quellen"
+            },
+            "value": 2085.2,
+            "display": "2,085 µs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "p99.9, no heavy path",
+              "de": "p99.9, ohne schweren Pfad"
+            },
+            "value": 2055.4,
+            "display": "2,055 µs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "p99.9, no lock hold",
+              "de": "p99.9, ohne Lock-Halten"
+            },
+            "value": 297.5,
+            "display": "298 µs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "p99.9, neither",
+              "de": "p99.9, keine von beiden"
+            },
+            "value": 89.2,
+            "display": "89 µs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "run-<variant>.json, median of three runs, GOMAXPROCS 4, Go 1.27.4.",
+          "de": "run-<variant>.json, Median aus drei Läufen, GOMAXPROCS 4, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

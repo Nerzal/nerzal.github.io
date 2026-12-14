@@ -1,0 +1,14 @@
+{
+  "Sleep": {
+    "title": "time.Sleep",
+    "signature": "func Sleep(d Duration)",
+    "text": "Sleep pauses the current goroutine for at least the duration d. A negative or zero duration causes Sleep to return immediately.",
+    "url": "https://pkg.go.dev/time#Sleep"
+  },
+  "Test": {
+    "title": "synctest.Test",
+    "signature": "func Test(t *testing.T, f func(*testing.T))",
+    "text": "Test executes f in a new bubble.\n\nTest waits for all goroutines in the bubble to exit before returning. If the goroutines in the bubble become deadlocked, the test fails.",
+    "url": "https://pkg.go.dev/testing/synctest#Test"
+  }
+}

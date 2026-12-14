@@ -1,0 +1,686 @@
+{
+  "id": "iterators",
+  "track": "api-design",
+  "order": 10,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Which result API releases the cursor when callers stop early?",
+    "de": "Welche Ergebnis-API gibt den Cursor frei, wenn Aufrufer früher aufhören?"
+  },
+  "description": {
+    "en": "Go interview exercise: compare Next/Scan/Err, callbacks and a range-over-func iter.Seq2 for query results, and prove with a cursor counter which designs release resources on early break and report errors.",
+    "de": "Go-Interviewübung: Next/Scan/Err, Callbacks und ein Range-over-func iter.Seq2 für Abfrageergebnisse vergleichen und mit einem Cursor-Zähler belegen, welche Designs bei frühem Abbruch Ressourcen freigeben und Fehler melden."
+  },
+  "intro": {
+    "en": "Your client streams rows from a server-side cursor that holds a connection. Review the current Rows type, then pick a result API that is hard to misuse.",
+    "de": "Dein Client streamt Zeilen von einem serverseitigen Cursor, der eine Verbindung hält. Prüfe den aktuellen Rows-Typ und wähle eine Ergebnis-API, die schwer falsch zu benutzen ist."
+  },
+  "godoc": [
+    "iter.Pull2",
+    "errors.Is"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line where a caller can leak the cursor or lose an error. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, an der ein Aufrufer den Cursor leaken oder einen Fehler verlieren kann. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "noclose",
+          "line": 24,
+          "acceptedLines": [
+            24,
+            25,
+            26,
+            27,
+            28
+          ],
+          "note": {
+            "en": "Finding 1: Next returns false at the end or on an error but never closes the cursor, so every caller must remember Close.",
+            "de": "Fund 1: Next gibt am Ende oder bei einem Fehler false zurück, schließt den Cursor aber nie, jeder Aufrufer muss also an Close denken."
+          }
+        },
+        {
+          "id": "err",
+          "line": 33,
+          "acceptedLines": [
+            26,
+            33
+          ],
+          "note": {
+            "en": "Finding 2: a failure is only stored. The loop ends exactly like a normal end, and the caller learns about it only by calling Err.",
+            "de": "Fund 2: Ein Fehler wird nur gespeichert. Die Schleife endet genau wie ein normales Ende, und der Aufrufer erfährt es nur über einen Err-Aufruf."
+          }
+        },
+        {
+          "id": "query",
+          "line": 20,
+          "acceptedLines": [
+            20,
+            21
+          ],
+          "note": {
+            "en": "Finding 3: Query opens the cursor immediately, returns no error and takes no context, so connecting problems and cancellation have no place to go.",
+            "de": "Fund 3: Query öffnet den Cursor sofort, gibt keinen Fehler zurück und nimmt keinen Context, Verbindungsprobleme und Abbruch haben also keinen Platz."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "noclose",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 24
+          },
+          "options": [
+            {
+              "id": "leak",
+              "correct": true,
+              "text": {
+                "en": "A caller that returns or breaks out of the loop early without Close leaves the cursor and its connection open.",
+                "de": "Ein Aufrufer, der die Schleife früh verlässt, ohne Close aufzurufen, lässt Cursor und Verbindung offen."
+              },
+              "why": {
+                "en": "TestProblemLeaksAndHidesErrors reads every row and still finds one open cursor.",
+                "de": "TestProblemLeaksAndHidesErrors liest alle Zeilen und findet trotzdem einen offenen Cursor."
+              }
+            },
+            {
+              "id": "auto",
+              "correct": true,
+              "text": {
+                "en": "database/sql closes Rows itself when Next returns false, so a fully read result cannot leak. Close then only matters for early exits.",
+                "de": "database/sql schließt Rows selbst, wenn Next false liefert, ein vollständig gelesenes Ergebnis kann also nicht leaken. Close ist dann nur für frühe Ausstiege wichtig."
+              },
+              "why": {
+                "en": "That halves the discipline a caller needs, but not all of it.",
+                "de": "Das halbiert die nötige Disziplin des Aufrufers, aber nicht ganz."
+              }
+            },
+            {
+              "id": "gc",
+              "correct": false,
+              "text": {
+                "en": "The garbage collector will close the cursor once the Rows value is unreachable.",
+                "de": "Der Garbage Collector schließt den Cursor, sobald der Rows-Wert unerreichbar ist."
+              },
+              "why": {
+                "en": "Server-side cursors and connections are not Go memory. Without a finalizer or Close nothing releases them, and finalizers are no contract.",
+                "de": "Serverseitige Cursor und Verbindungen sind kein Go-Speicher. Ohne Finalizer oder Close gibt sie nichts frei, und Finalizer sind kein Vertrag."
+              }
+            }
+          ]
+        },
+        {
+          "id": "err",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 33
+          },
+          "options": [
+            {
+              "id": "silent",
+              "correct": true,
+              "text": {
+                "en": "Forgetting rows.Err() turns a broken connection into a result that looks complete but is truncated.",
+                "de": "Err zu vergessen macht aus einer abgebrochenen Verbindung ein Ergebnis, das vollständig aussieht, aber abgeschnitten ist."
+              },
+              "why": {
+                "en": "The compiler does not force the call, and linters only catch it for known types.",
+                "de": "Der Compiler erzwingt den Aufruf nicht, und Linter finden es nur bei bekannten Typen."
+              }
+            },
+            {
+              "id": "pair",
+              "correct": true,
+              "text": {
+                "en": "A Seq2[Row, error] makes the error part of the loop variable, so an unused err variable is a compile error.",
+                "de": "Ein Seq2[Row, error] macht den Fehler zur Schleifenvariable, eine ungenutzte err-Variable ist also ein Compile-Fehler."
+              },
+              "why": {
+                "en": "With for row, err := range seq the compiler flags an err that is declared and not used.",
+                "de": "Bei for row, err := range seq meldet der Compiler ein err, das deklariert und nicht benutzt wird."
+              }
+            },
+            {
+              "id": "panic",
+              "correct": false,
+              "text": {
+                "en": "Next should panic on an error so nobody can ignore it.",
+                "de": "Next sollte bei einem Fehler paniken, damit ihn niemand ignorieren kann."
+              },
+              "why": {
+                "en": "A network failure is a normal runtime outcome and belongs in the error flow, not in a panic.",
+                "de": "Ein Netzwerkfehler ist ein normales Laufzeitergebnis und gehört in den Fehlerfluss, nicht in eine Panic."
+              }
+            }
+          ]
+        },
+        {
+          "id": "query",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 20
+          },
+          "options": [
+            {
+              "id": "ctx",
+              "correct": true,
+              "text": {
+                "en": "Anything that does I/O should take a context.Context, so a caller can cancel a slow query.",
+                "de": "Alles mit I/O sollte einen context.Context nehmen, damit ein Aufrufer eine langsame Abfrage abbrechen kann."
+              },
+              "why": {
+                "en": "database/sql offers QueryContext for the same reason.",
+                "de": "database/sql bietet aus demselben Grund QueryContext."
+              }
+            },
+            {
+              "id": "lazy",
+              "correct": true,
+              "text": {
+                "en": "With a lazy iterator the cursor is opened when the loop starts, not when Query is called, so an unused result cannot leak.",
+                "de": "Bei einem lazy Iterator wird der Cursor geöffnet, wenn die Schleife beginnt, nicht beim Aufruf von Query, ein ungenutztes Ergebnis kann also nicht leaken."
+              },
+              "why": {
+                "en": "solution_seq opens the cursor inside the returned function.",
+                "de": "solution_seq öffnet den Cursor in der zurückgegebenen Funktion."
+              }
+            },
+            {
+              "id": "early",
+              "correct": false,
+              "text": {
+                "en": "Opening the cursor in Query is better because errors show up early.",
+                "de": "Den Cursor in Query zu öffnen ist besser, weil Fehler früh auffallen."
+              },
+              "why": {
+                "en": "Here Query has no error result at all, so an early failure cannot even be reported.",
+                "de": "Hier hat Query gar kein Fehlerergebnis, ein früher Fehler lässt sich also nicht einmal melden."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Callers must be able to stop early without leaking and must not lose errors. Which result API do you add next to Query?",
+        "de": "Aufrufer müssen früh aufhören können, ohne zu leaken, und dürfen keine Fehler verlieren. Welche Ergebnis-API ergänzt du neben Query?"
+      },
+      "choices": [
+        {
+          "id": "rows",
+          "valid": true,
+          "title": {
+            "en": "database/sql style: Next closes at the end, Close is idempotent",
+            "de": "database/sql-Stil: Next schließt am Ende, Close ist idempotent"
+          },
+          "file": "solution_rows/client.go",
+          "explanation": {
+            "en": "Rows now closes itself at the end of the data or on an error, and Close can be called twice. Callers still write defer rows.Close() for early exits and must check Err.",
+            "de": "Rows schließt sich jetzt am Ende der Daten oder bei einem Fehler selbst, und Close darf zweimal aufgerufen werden. Aufrufer schreiben für frühe Ausstiege weiter defer rows.Close() und müssen Err prüfen."
+          }
+        },
+        {
+          "id": "callback",
+          "valid": true,
+          "title": {
+            "en": "Callback: Each(query, fn) with ErrStop",
+            "de": "Callback: Each(query, fn) mit ErrStop"
+          },
+          "file": "solution_callback/client.go",
+          "explanation": {
+            "en": "Each owns the cursor and always releases it, and the error is a normal return value. The price is inverted control: no break, return or defer inside the callback acts on the caller's function.",
+            "de": "Each besitzt den Cursor und gibt ihn immer frei, und der Fehler ist ein normaler Rückgabewert. Der Preis ist umgekehrter Kontrollfluss: Weder break noch return noch defer im Callback wirken auf die Funktion des Aufrufers."
+          }
+        },
+        {
+          "id": "seq",
+          "valid": true,
+          "title": {
+            "en": "Range-over-func: All returns iter.Seq2[string, error]",
+            "de": "Range-over-func: All gibt iter.Seq2[string, error] zurück"
+          },
+          "file": "solution_seq/client.go",
+          "explanation": {
+            "en": "The iterator opens the cursor, defers Close and stops when yield returns false. A caller can break freely and the error arrives as the last pair. The tests in iterators_test.go check early break, a mid-stream error and Pull2.",
+            "de": "Der Iterator öffnet den Cursor, deferred Close und stoppt, sobald yield false liefert. Ein Aufrufer kann frei breaken, und der Fehler kommt als letztes Paar. Die Tests in iterators_test.go prüfen frühen Abbruch, einen Fehler mitten im Strom und Pull2."
+          }
+        },
+        {
+          "id": "seqbug",
+          "valid": false,
+          "title": {
+            "en": "Seq2 that ignores yield's result and closes at the end",
+            "de": "Seq2, das das Ergebnis von yield ignoriert und am Ende schließt"
+          },
+          "file": "solution_seqbug/client.go",
+          "explanation": {
+            "en": "It looks like the previous choice, but the loop keeps calling yield after the caller broke out, which panics, and the Close at the end never runs. The test shows the panic and one leaked cursor.",
+            "de": "Es sieht aus wie die vorige Wahl, aber die Schleife ruft yield weiter auf, nachdem der Aufrufer gebreakt hat. Das löst eine Panic aus, und das Close am Ende läuft nie. Der Test zeigt die Panic und einen geleakten Cursor."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "rows": [
+          {
+            "id": "rows",
+            "options": [
+              {
+                "id": "known",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Every Go developer knows the shape from database/sql, and generated code and agents reproduce it well.",
+                  "de": "Jeder Go-Entwickler kennt die Form aus database/sql, und generierter Code und Agenten reproduzieren sie gut."
+                },
+                "why": {
+                  "en": "It needs no new concepts for existing users.",
+                  "de": "Es braucht für bestehende Nutzer keine neuen Konzepte."
+                }
+              },
+              {
+                "id": "auto",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A fully read result closes itself, and a failed read closes too.",
+                  "de": "Ein vollständig gelesenes Ergebnis schließt sich selbst, und ein fehlgeschlagenes Lesen ebenfalls."
+                },
+                "why": {
+                  "en": "The documented pattern with defer rows.Close() leaves zero open cursors in the test.",
+                  "de": "Das dokumentierte Muster mit defer rows.Close() lässt im Test null offene Cursor zurück."
+                }
+              },
+              {
+                "id": "discipline",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Callers who skip defer rows.Close() and break early still leak.",
+                  "de": "Aufrufer, die defer rows.Close() weglassen und früh breaken, leaken weiter."
+                },
+                "why": {
+                  "en": "TestRowsStyleStillLeaksWhenCallerBreaksWithoutClose proves it. The design relies on convention, not on the compiler.",
+                  "de": "TestRowsStyleStillLeaksWhenCallerBreaksWithoutClose belegt es. Das Design verlässt sich auf Konvention, nicht auf den Compiler."
+                }
+              },
+              {
+                "id": "err",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Err is still a separate call that can be forgotten.",
+                  "de": "Err bleibt ein eigener Aufruf, den man vergessen kann."
+                },
+                "why": {
+                  "en": "database/sql has the same trade-off and documents it.",
+                  "de": "database/sql hat denselben Kompromiss und dokumentiert ihn."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "With auto-close, Close is no longer needed at all.",
+                  "de": "Mit Auto-Close wird Close gar nicht mehr gebraucht."
+                },
+                "why": {
+                  "en": "Auto-close covers reading to the end. An early return or break still needs Close.",
+                  "de": "Auto-Close deckt das Lesen bis zum Ende ab. Ein frühes return oder break braucht weiter Close."
+                }
+              }
+            ]
+          }
+        ],
+        "callback": [
+          {
+            "id": "callback",
+            "options": [
+              {
+                "id": "owner",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The library owns the whole lifetime of the cursor, so callers cannot leak it.",
+                  "de": "Die Library besitzt die gesamte Lebensdauer des Cursors, Aufrufer können ihn nicht leaken."
+                },
+                "why": {
+                  "en": "Callers have nothing to forget.",
+                  "de": "Aufrufer können nichts vergessen."
+                }
+              },
+              {
+                "id": "err",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The error is a normal return value, so go vet and linters see an unused result.",
+                  "de": "Der Fehler ist ein normaler Rückgabewert, go vet und Linter sehen ein ungenutztes Ergebnis."
+                },
+                "why": {
+                  "en": "Callback errors and read errors share one channel.",
+                  "de": "Callback-Fehler und Lesefehler teilen sich einen Kanal."
+                }
+              },
+              {
+                "id": "control",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "break, continue and return inside the callback do not act on the caller's loop. Stopping needs a sentinel such as ErrStop.",
+                  "de": "break, continue und return im Callback wirken nicht auf die Schleife des Aufrufers. Zum Stoppen braucht es einen Sentinel wie ErrStop."
+                },
+                "why": {
+                  "en": "This is the main complaint that led to range-over-func.",
+                  "de": "Das ist die Hauptkritik, die zu Range-over-func geführt hat."
+                }
+              },
+              {
+                "id": "closure",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Results must be collected through captured variables, which makes simple code noisier.",
+                  "de": "Ergebnisse müssen über eingefangene Variablen gesammelt werden, was einfachen Code verrauschter macht."
+                },
+                "why": {
+                  "en": "TestValidFlagsMatchBehaviour has to append to an outer slice inside the closure.",
+                  "de": "TestValidFlagsMatchBehaviour muss in der Closure an einen äußeren Slice anhängen."
+                }
+              },
+              {
+                "id": "goroutine",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A callback API allows the caller to hand each row to another goroutine safely.",
+                  "de": "Eine Callback-API erlaubt es dem Aufrufer, jede Zeile sicher an eine andere Goroutine zu übergeben."
+                },
+                "why": {
+                  "en": "Nothing about the shape provides safety. Row ownership and cursor lifetime in other goroutines are still the caller's problem.",
+                  "de": "An der Form hängt keine Sicherheit. Zeilen-Besitz und Cursor-Lebensdauer in anderen Goroutinen bleiben Sache des Aufrufers."
+                }
+              }
+            ]
+          }
+        ],
+        "seq": [
+          {
+            "id": "seq",
+            "options": [
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "break, return and panics in the loop body all make yield return false or unwind, and the deferred Close runs.",
+                  "de": "break, return und Panics im Schleifenrumpf lassen yield false liefern oder abrollen, und das deferte Close läuft."
+                },
+                "why": {
+                  "en": "The Go blog: \"If the yield function returns false, no more values are needed\", and the iterator \"can just return, doing any cleanup that may be required.\"",
+                  "de": "Der Go-Blog: \"If the yield function returns false, no more values are needed\", und der Iterator \"can just return, doing any cleanup that may be required.\""
+                }
+              },
+              {
+                "id": "pair",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The error is the last pair, so the caller handles it inside the loop with the usual if err != nil.",
+                  "de": "Der Fehler ist das letzte Paar, der Aufrufer behandelt ihn in der Schleife mit dem üblichen if err != nil."
+                },
+                "why": {
+                  "en": "An unused err variable does not compile, which makes forgetting it harder than with Err().",
+                  "de": "Eine ungenutzte err-Variable kompiliert nicht, das Vergessen ist schwerer als bei Err()."
+                }
+              },
+              {
+                "id": "lazy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Nothing is opened until the loop starts, so an unused iterator costs nothing.",
+                  "de": "Nichts wird geöffnet, bis die Schleife startet, ein ungenutzter Iterator kostet also nichts."
+                },
+                "why": {
+                  "en": "That also makes it safe to return the iterator from functions.",
+                  "de": "Das macht es auch sicher, den Iterator aus Funktionen zurückzugeben."
+                }
+              },
+              {
+                "id": "rules",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The iterator author must obey the rule: stop when yield returns false. iter's documentation says \"Yield panics if called after it returns false.\"",
+                  "de": "Der Autor des Iterators muss die Regel einhalten: aufhören, wenn yield false liefert. Die Dokumentation von iter sagt: \"Yield panics if called after it returns false.\""
+                },
+                "why": {
+                  "en": "The last choice breaks this rule.",
+                  "de": "Die letzte Wahl verletzt diese Regel."
+                }
+              },
+              {
+                "id": "pull",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Callers who need pull-style access use iter.Pull2 and must call stop, or the cursor stays open.",
+                  "de": "Aufrufer, die Pull-Zugriff brauchen, nutzen iter.Pull2 und müssen stop aufrufen, sonst bleibt der Cursor offen."
+                },
+                "why": {
+                  "en": "TestPullNeedsStop shows one open cursor until stop runs. The iter docs: \"Typically, callers should defer stop().\"",
+                  "de": "TestPullNeedsStop zeigt einen offenen Cursor, bis stop läuft. Die iter-Doku: \"Typically, callers should defer stop().\""
+                }
+              },
+              {
+                "id": "compat",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Adding the iterator needs a new major version.",
+                  "de": "Den Iterator zu ergänzen braucht eine neue Major-Version."
+                },
+                "why": {
+                  "en": "A new method on a concrete type is compatible. Old Query callers are untouched.",
+                  "de": "Eine neue Methode an einem konkreten Typ ist kompatibel. Alte Query-Aufrufer sind unberührt."
+                }
+              }
+            ]
+          }
+        ],
+        "seqbug": [
+          {
+            "id": "seqbug",
+            "options": [
+              {
+                "id": "looks",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "At a glance it looks right: it has the Seq2 signature, it closes on the happy path and on errors.",
+                  "de": "Auf den ersten Blick sieht es richtig aus: Es hat die Seq2-Signatur und schließt im Normalfall und bei Fehlern."
+                },
+                "why": {
+                  "en": "Only a test with an early break reveals it.",
+                  "de": "Nur ein Test mit frühem break deckt ihn auf."
+                }
+              },
+              {
+                "id": "panic",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "After a break the loop calls yield again, and the runtime panics. TestBuggySeqPanicsAndLeaks catches it.",
+                  "de": "Nach einem break ruft die Schleife yield erneut auf, und die Runtime löst eine Panic aus. TestBuggySeqPanicsAndLeaks fängt es."
+                },
+                "why": {
+                  "en": "The rule from the iter package: yield must not be called after it returned false.",
+                  "de": "Die Regel aus dem Package iter: yield darf nach false nicht mehr aufgerufen werden."
+                }
+              },
+              {
+                "id": "leak",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The Close sits after the loop, not in a defer, so a stop leaves the cursor open even without the panic.",
+                  "de": "Das Close steht nach der Schleife, nicht in einem defer, ein Stopp lässt den Cursor also auch ohne die Panic offen."
+                },
+                "why": {
+                  "en": "Always defer cleanup in iterators.",
+                  "de": "Räume in Iteratoren immer per defer auf."
+                }
+              },
+              {
+                "id": "fix",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The fix is two lines: defer cursor.Close() and if !yield(row, nil) { return }.",
+                  "de": "Die Korrektur sind zwei Zeilen: defer cursor.Close() und if !yield(row, nil) { return }."
+                },
+                "why": {
+                  "en": "Test every iterator with an early break.",
+                  "de": "Teste jeden Iterator mit einem frühen break."
+                }
+              },
+              {
+                "id": "fine",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is fine as long as callers never break out of the loop.",
+                  "de": "Es ist in Ordnung, solange Aufrufer nie aus der Schleife ausbrechen."
+                },
+                "why": {
+                  "en": "A library cannot rely on that. A return or panic in the loop body ends iteration just like break.",
+                  "de": "Eine Library kann sich darauf nicht verlassen. Ein return oder eine Panic im Schleifenrumpf beendet die Iteration genau wie break."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I judge a result API by what happens when the caller stops early and when the connection fails. The current Rows never closes its cursor and only stores the error. The database/sql shape fixes the first half with auto-close at the end and an idempotent Close, but callers still need defer Close and an Err call. A callback owns the lifetime completely, but inverts control, so break and return no longer work. A range-over-func iter.Seq2[Row, error] gives both: the iterator opens the cursor lazily, defers Close and returns as soon as yield returns false, and the error is the last pair, so the loop variable has to be handled. The rule is on the iterator author: never call yield after it returned false, and always defer cleanup. I would add the iterator next to Query as a compatible addition, take a context, and test every iterator with an early break, a mid-stream error and a leak counter, plus iter.Pull2 with stop for pull-style users.",
+        "de": "Ich beurteile eine Ergebnis-API danach, was passiert, wenn der Aufrufer früher aufhört und wenn die Verbindung ausfällt. Das heutige Rows schließt seinen Cursor nie und speichert den Fehler nur. Die database/sql-Form behebt die erste Hälfte mit Auto-Close am Ende und einem idempotenten Close, aber Aufrufer brauchen weiter defer Close und einen Err-Aufruf. Ein Callback besitzt die Lebensdauer komplett, kehrt aber den Kontrollfluss um, break und return funktionieren dann nicht mehr. Ein Range-over-func iter.Seq2[Row, error] liefert beides: Der Iterator öffnet den Cursor lazy, deferred Close und kehrt zurück, sobald yield false liefert, und der Fehler ist das letzte Paar, die Schleifenvariable muss also behandelt werden. Die Regel liegt beim Autor des Iterators: yield nie aufrufen, nachdem es false geliefert hat, und Aufräumen immer per defer. Ich würde den Iterator als kompatible Ergänzung neben Query anbieten, einen Context aufnehmen und jeden Iterator mit frühem break, Fehler mitten im Strom und einem Leak-Zähler testen, dazu iter.Pull2 mit stop für Pull-Nutzer."
+      }
+    }
+  ]
+}

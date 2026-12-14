@@ -1,0 +1,14 @@
+{
+  "RLock": {
+    "title": "sync.(*RWMutex).RLock",
+    "signature": "func (rw *RWMutex) RLock()",
+    "text": "RLock locks rw for reading.\n\nIt should not be used for recursive read locking; a blocked Lock call excludes new readers from acquiring the lock. See the documentation on the RWMutex type.",
+    "url": "https://pkg.go.dev/sync#RWMutex.RLock"
+  },
+  "String": {
+    "title": "time.Duration.String",
+    "signature": "func (d Duration) String() string",
+    "text": "String returns a string representing the duration in the form \"72h3m0.5s\". Leading zero units are omitted. As a special case, durations less than one second format use a smaller unit (milli-, micro-, or nanoseconds) to ensure that the leading digit is non-zero. The zero duration formats as 0s.",
+    "url": "https://pkg.go.dev/time#Duration.String"
+  }
+}

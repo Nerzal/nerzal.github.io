@@ -1,0 +1,565 @@
+{
+  "id": "naming",
+  "track": "api-design",
+  "order": 11,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Do these names follow Go conventions?",
+    "de": "Folgen diese Namen den Go-Konventionen?"
+  },
+  "description": {
+    "en": "Go interview exercise: fix getter prefixes, ALL_CAPS constants, wrong initialisms and package-name stutter in a published client, with compile tests that old callers keep working.",
+    "de": "Go-Interviewübung: Getter-Präfixe, ALL_CAPS-Konstanten, falsche Initialismen und Package-Stutter in einem veröffentlichten Client beheben, mit Compile-Tests, dass alte Aufrufer weiter funktionieren."
+  },
+  "intro": {
+    "en": "A small database client is already imported by many teams. Review its names against Effective Go and the Code Review Comments, then fix them without breaking anyone.",
+    "de": "Ein kleiner Datenbank-Client wird schon von vielen Teams importiert. Prüfe seine Namen gegen Effective Go und die Code Review Comments und korrigiere sie, ohne jemanden zu brechen."
+  },
+  "godoc": [
+    "strings.ToLower"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line whose name breaks a Go naming convention. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, deren Name eine Go-Namenskonvention verletzt. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/db.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "getter",
+          "line": 20,
+          "acceptedLines": [
+            18,
+            20
+          ],
+          "note": {
+            "en": "Finding 1: GetTimeout and GetUrl use a Get prefix. In Go the getter for a field timeout is called Timeout.",
+            "de": "Fund 1: GetTimeout und GetUrl tragen ein Get-Präfix. In Go heißt der Getter für ein Feld timeout einfach Timeout."
+          }
+        },
+        {
+          "id": "casing",
+          "line": 6,
+          "acceptedLines": [
+            6,
+            18
+          ],
+          "note": {
+            "en": "Finding 2: MAX_RETRIES uses underscores and capitals, and Url should be URL. Go uses MixedCaps and keeps initialisms in one case.",
+            "de": "Fund 2: MAX_RETRIES nutzt Unterstriche und Großbuchstaben, und Url müsste URL heißen. Go nutzt MixedCaps und schreibt Initialismen einheitlich."
+          }
+        },
+        {
+          "id": "stutter",
+          "line": 14,
+          "acceptedLines": [
+            14
+          ],
+          "note": {
+            "en": "Finding 3: db.DBNewClient repeats the package name at the call site. db.NewClient says the same thing once.",
+            "de": "Fund 3: db.DBNewClient wiederholt den Package-Namen an der Aufrufstelle. db.NewClient sagt dasselbe einmal."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "getter",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 20
+          },
+          "options": [
+            {
+              "id": "noget",
+              "correct": true,
+              "text": {
+                "en": "Effective Go: the getter for a field timeout is Timeout, not GetTimeout. Only the setter keeps a prefix: SetTimeout.",
+                "de": "Effective Go: Der Getter für ein Feld timeout heißt Timeout, nicht GetTimeout. Nur der Setter behält ein Präfix: SetTimeout."
+              },
+              "why": {
+                "en": "Effective Go, section \"Getters\": \"it's neither idiomatic nor necessary to put Get into the getter's name.\"",
+                "de": "Effective Go, Abschnitt \"Getters\": \"it's neither idiomatic nor necessary to put Get into the getter's name.\""
+              }
+            },
+            {
+              "id": "sorted",
+              "correct": true,
+              "text": {
+                "en": "client.Timeout() and client.SetTimeout() sort next to each other in go doc, so the pair is easy to find.",
+                "de": "client.Timeout() und client.SetTimeout() stehen in go doc nebeneinander, das Paar ist leicht zu finden."
+              },
+              "why": {
+                "en": "go doc lists methods alphabetically. GetTimeout would land far away from SetTimeout.",
+                "de": "go doc listet Methoden alphabetisch. GetTimeout stünde weit von SetTimeout entfernt."
+              }
+            },
+            {
+              "id": "reflect",
+              "correct": false,
+              "text": {
+                "en": "The Get prefix is needed so tools and reflection can discover properties.",
+                "de": "Das Get-Präfix ist nötig, damit Tools und Reflection Properties finden."
+              },
+              "why": {
+                "en": "Nothing in the Go toolchain looks for Get methods. That is a JavaBeans convention, not a Go one.",
+                "de": "Nichts in der Go-Toolchain sucht nach Get-Methoden. Das ist eine JavaBeans-Konvention, keine Go-Konvention."
+              }
+            }
+          ]
+        },
+        {
+          "id": "casing",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 6
+          },
+          "options": [
+            {
+              "id": "mixedcaps",
+              "correct": true,
+              "text": {
+                "en": "Exported constants are MaxRetries. Go uses MixedCaps for multiword names, not underscores.",
+                "de": "Exportierte Konstanten heißen MaxRetries. Go nutzt MixedCaps für mehrteilige Namen, keine Unterstriche."
+              },
+              "why": {
+                "en": "Effective Go, \"MixedCaps\": \"the convention in Go is to use MixedCaps or mixedCaps rather than underscores to write multiword names.\" The standard library does the same: math.MaxInt64.",
+                "de": "Effective Go, \"MixedCaps\": \"the convention in Go is to use MixedCaps or mixedCaps rather than underscores to write multiword names.\" Die Standardbibliothek macht es genauso: math.MaxInt64."
+              }
+            },
+            {
+              "id": "initialism",
+              "correct": true,
+              "text": {
+                "en": "GetUrl should use URL: initialisms keep one case, so URL or url, never Url.",
+                "de": "GetUrl müsste URL enthalten: Initialismen behalten eine einheitliche Schreibweise, also URL oder url, nie Url."
+              },
+              "why": {
+                "en": "Go Code Review Comments, \"Initialisms\": words like URL keep a consistent case, for example \"urlPony\" or \"URLPony\". The same applies to ID, HTTP, API and JSON.",
+                "de": "Go Code Review Comments, \"Initialisms\": Wörter wie URL behalten eine einheitliche Schreibweise, etwa \"urlPony\" oder \"URLPony\". Dasselbe gilt für ID, HTTP, API und JSON."
+              }
+            },
+            {
+              "id": "allcaps",
+              "correct": false,
+              "text": {
+                "en": "ALL_CAPS marks a constant, so keeping it helps readers.",
+                "de": "ALL_CAPS markiert eine Konstante, das Beibehalten hilft Lesern."
+              },
+              "why": {
+                "en": "In Go the first letter decides visibility, and constants are named like everything else. ALL_CAPS carries no meaning here.",
+                "de": "In Go entscheidet der erste Buchstabe über die Sichtbarkeit, und Konstanten heißen wie alles andere. ALL_CAPS hat hier keine Bedeutung."
+              }
+            }
+          ]
+        },
+        {
+          "id": "stutter",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "stutter",
+              "correct": true,
+              "text": {
+                "en": "Callers write db.DBNewClient: the package name is already part of every call.",
+                "de": "Aufrufer schreiben db.DBNewClient: Der Package-Name ist schon Teil jedes Aufrufs."
+              },
+              "why": {
+                "en": "Effective Go, \"Package names\": the importer uses the package name to refer to its contents, so exported names can avoid repeating it.",
+                "de": "Effective Go, \"Package names\": Der Importeur nutzt den Package-Namen, um auf den Inhalt zuzugreifen, deshalb müssen exportierte Namen ihn nicht wiederholen."
+              }
+            },
+            {
+              "id": "new",
+              "correct": true,
+              "text": {
+                "en": "db.NewClient is the usual constructor name. With a single main type, plain db.New is also common.",
+                "de": "db.NewClient ist der übliche Konstruktorname. Bei nur einem Haupttyp ist auch db.New verbreitet."
+              },
+              "why": {
+                "en": "Effective Go: for ring.Ring the constructor is just New, because the package exports only one type.",
+                "de": "Effective Go: Bei ring.Ring heißt der Konstruktor nur New, weil das Package nur einen Typ exportiert."
+              }
+            },
+            {
+              "id": "dot",
+              "correct": false,
+              "text": {
+                "en": "The DB prefix helps callers who dot-import the package.",
+                "de": "Das DB-Präfix hilft Aufrufern, die das Package mit Punkt importieren."
+              },
+              "why": {
+                "en": "Go Code Review Comments, \"Import Dot\": the import . form is for special test cases and should otherwise be avoided.",
+                "de": "Go Code Review Comments, \"Import Dot\": Die Form import . ist für Sonderfälle in Tests gedacht und sollte sonst vermieden werden."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "The library has thousands of callers. How do you introduce idiomatic names without breaking them?",
+        "de": "Die Library hat tausende Aufrufer. Wie führst du idiomatische Namen ein, ohne sie zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "deprecate",
+          "valid": true,
+          "title": {
+            "en": "Add new names, keep old ones as Deprecated wrappers",
+            "de": "Neue Namen ergänzen, alte als Deprecated-Wrapper behalten"
+          },
+          "file": "solution_deprecate/db.go",
+          "explanation": {
+            "en": "NewClient, URL, Timeout and MaxRetries are new. The old names stay and forward to them with a Deprecated paragraph. compat tests: the old consumer and the idiomatic consumer both compile, and no non-deprecated name breaks the rules.",
+            "de": "NewClient, URL, Timeout und MaxRetries sind neu. Die alten Namen bleiben und leiten mit einem Deprecated-Absatz weiter. Compat-Tests: Der alte und der idiomatische Aufrufer kompilieren beide, und kein nicht-deprecated Name verletzt die Regeln."
+          }
+        },
+        {
+          "id": "rename",
+          "valid": false,
+          "title": {
+            "en": "Rename everything in place",
+            "de": "Alles an Ort und Stelle umbenennen"
+          },
+          "file": "solution_rename/db.go",
+          "explanation": {
+            "en": "The API is clean, but the compat test shows the old consumer no longer compiles: DBNewClient, GetUrl and MAX_RETRIES are gone. Removing exported names needs a new major version.",
+            "de": "Die API ist sauber, aber der Compat-Test zeigt, dass der alte Aufrufer nicht mehr kompiliert: DBNewClient, GetUrl und MAX_RETRIES sind weg. Das Entfernen exportierter Namen braucht eine neue Major-Version."
+          }
+        },
+        {
+          "id": "v2",
+          "valid": true,
+          "title": {
+            "en": "Release the clean API as module v2",
+            "de": "Die saubere API als Modul v2 veröffentlichen"
+          },
+          "file": "solution_v2/db.go",
+          "explanation": {
+            "en": "The module path gets a /v2 suffix and carries only the idiomatic names. v1 stays untouched, v2 users opt in by changing their imports. The test checks that v2 compiles the new consumer, that the old one needs the v1 path, and that v1 is unchanged.",
+            "de": "Der Modulpfad bekommt das Suffix /v2 und enthält nur die idiomatischen Namen. v1 bleibt unberührt, v2-Nutzer steigen durch geänderte Imports um. Der Test prüft, dass v2 den neuen Aufrufer kompiliert, der alte den v1-Pfad braucht und v1 unverändert bleibt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "deprecate": [
+          {
+            "id": "deprecate",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Old callers compile unchanged and migrate when they have time.",
+                  "de": "Alte Aufrufer kompilieren unverändert und migrieren, wenn sie Zeit haben."
+                },
+                "why": {
+                  "en": "compat_test.go compiles the old consumer against this package.",
+                  "de": "compat_test.go kompiliert den alten Aufrufer gegen dieses Package."
+                }
+              },
+              {
+                "id": "tooling",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A paragraph starting with Deprecated: is recognised by go doc, pkg.go.dev and gopls. Staticcheck reports uses as SA1019.",
+                  "de": "Ein Absatz, der mit Deprecated: beginnt, wird von go doc, pkg.go.dev und gopls erkannt. Staticcheck meldet Nutzungen als SA1019."
+                },
+                "why": {
+                  "en": "go.dev/doc/comment: \"Paragraphs starting with Deprecated: are treated as deprecation notices. Some tools will warn when deprecated identifiers are used.\"",
+                  "de": "go.dev/doc/comment: \"Paragraphs starting with Deprecated: are treated as deprecation notices. Some tools will warn when deprecated identifiers are used.\""
+                }
+              },
+              {
+                "id": "alias",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "const MAX_RETRIES = MaxRetries keeps one source of truth for the value.",
+                  "de": "const MAX_RETRIES = MaxRetries hält den Wert an einer einzigen Stelle."
+                },
+                "why": {
+                  "en": "A constant declared from another constant cannot drift. Functions forward the same way.",
+                  "de": "Eine aus einer anderen Konstante abgeleitete Konstante kann nicht abweichen. Funktionen leiten genauso weiter."
+                }
+              },
+              {
+                "id": "clutter",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The old names stay in godoc and in the API surface until the next major version.",
+                  "de": "Die alten Namen bleiben in godoc und in der API-Oberfläche bis zur nächsten Major-Version."
+                },
+                "why": {
+                  "en": "Deprecated only marks the name; it stays callable. Plan the removal with a v2 or accept the wrappers.",
+                  "de": "Deprecated markiert den Namen nur, er bleibt aufrufbar. Plane die Entfernung mit einem v2 oder akzeptiere die Wrapper."
+                }
+              },
+              {
+                "id": "remove",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Deprecated names may be deleted in the next minor release.",
+                  "de": "Deprecated Namen dürfen im nächsten Minor-Release gelöscht werden."
+                },
+                "why": {
+                  "en": "Removing exported identifiers breaks importers and needs a new major version. See \"Keeping your modules compatible\" on go.dev/blog/module-compatibility.",
+                  "de": "Das Entfernen exportierter Bezeichner bricht Importeure und braucht eine neue Major-Version. Siehe \"Keeping your modules compatible\" auf go.dev/blog/module-compatibility."
+                }
+              }
+            ]
+          }
+        ],
+        "rename": [
+          {
+            "id": "rename",
+            "options": [
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every v1 caller fails to compile: db.DBNewClient, GetUrl and MAX_RETRIES no longer exist.",
+                  "de": "Jeder v1-Aufrufer kompiliert nicht mehr: db.DBNewClient, GetUrl und MAX_RETRIES existieren nicht mehr."
+                },
+                "why": {
+                  "en": "compat_test.go: the old consumer does not type-check against solution_rename.",
+                  "de": "compat_test.go: Der alte Aufrufer besteht den Typcheck gegen solution_rename nicht."
+                }
+              },
+              {
+                "id": "semver",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Shipping this as v1.x breaks the module compatibility rule, which expects a v1 release to stay compatible.",
+                  "de": "Das als v1.x auszuliefern verletzt die Kompatibilitätsregel für Module, die von einem v1-Release Kompatibilität erwartet."
+                },
+                "why": {
+                  "en": "go.dev/blog/module-compatibility describes removing exported names as a breaking change that needs a new major version.",
+                  "de": "go.dev/blog/module-compatibility beschreibt das Entfernen exportierter Namen als Breaking Change, die eine neue Major-Version braucht."
+                }
+              },
+              {
+                "id": "clean",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The resulting API has no duplicate names and the shortest godoc.",
+                  "de": "Die entstehende API hat keine doppelten Namen und das kürzeste godoc."
+                },
+                "why": {
+                  "en": "That is the one real benefit, and it is paid for by every user.",
+                  "de": "Das ist der einzige echte Vorteil, und ihn bezahlen alle Nutzer."
+                }
+              },
+              {
+                "id": "outside",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "gopls rename and gofmt -r only change code in your workspace. Your users' repositories stay broken.",
+                  "de": "gopls rename und gofmt -r ändern nur Code in deinem Workspace. Die Repositories deiner Nutzer bleiben kaputt."
+                },
+                "why": {
+                  "en": "A library cannot refactor code it cannot see.",
+                  "de": "Eine Library kann keinen Code refactorn, den sie nicht sieht."
+                }
+              },
+              {
+                "id": "cheap",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Automatic rename tools make the break cheap, so a minor version is fine.",
+                  "de": "Automatische Rename-Tools machen den Bruch billig, deshalb reicht eine Minor-Version."
+                },
+                "why": {
+                  "en": "The tools cannot reach callers outside your workspace, and the version number promises compatibility.",
+                  "de": "Die Tools erreichen keine Aufrufer außerhalb deines Workspace, und die Versionsnummer verspricht Kompatibilität."
+                }
+              }
+            ]
+          }
+        ],
+        "v2": [
+          {
+            "id": "v2",
+            "options": [
+              {
+                "id": "optin",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "v1 users are untouched. v2 users opt in by changing the import path.",
+                  "de": "v1-Nutzer bleiben unberührt. v2-Nutzer steigen um, indem sie den Import-Pfad ändern."
+                },
+                "why": {
+                  "en": "go.dev/ref/mod#major-version-suffixes: from v2 on, the module path ends in /v2.",
+                  "de": "go.dev/ref/mod#major-version-suffixes: Ab v2 endet der Modulpfad auf /v2."
+                }
+              },
+              {
+                "id": "coexist",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Both major versions can sit in one build, so large codebases migrate package by package.",
+                  "de": "Beide Major-Versionen können in einem Build stehen, große Codebasen migrieren Package für Package."
+                },
+                "why": {
+                  "en": "They are different import paths, so Go treats them as different packages.",
+                  "de": "Es sind verschiedene Import-Pfade, Go behandelt sie also als verschiedene Packages."
+                }
+              },
+              {
+                "id": "twice",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "You maintain two lines: security fixes must be backported to v1.",
+                  "de": "Du pflegst zwei Linien: Sicherheitsfixes müssen nach v1 zurückportiert werden."
+                },
+                "why": {
+                  "en": "That is the price of not migrating users automatically.",
+                  "de": "Das ist der Preis dafür, Nutzer nicht automatisch zu migrieren."
+                }
+              },
+              {
+                "id": "batch",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Naming alone rarely justifies a major version. Bundle it with other breaking changes you wanted anyway.",
+                  "de": "Namen allein rechtfertigen selten eine Major-Version. Bündle sie mit anderen Breaking Changes, die du ohnehin wolltest."
+                },
+                "why": {
+                  "en": "Every user has to touch every import, so spend a major version once and make it count.",
+                  "de": "Jeder Nutzer muss jeden Import anfassen, also gib eine Major-Version nur einmal aus und nutze sie voll."
+                }
+              },
+              {
+                "id": "gomod",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Users switch by raising the version in go.mod only.",
+                  "de": "Nutzer wechseln, indem sie nur die Version in go.mod erhöhen."
+                },
+                "why": {
+                  "en": "The import path changes as well, so every import statement needs an edit.",
+                  "de": "Auch der Import-Pfad ändert sich, jedes import-Statement muss angepasst werden."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Rename to what Effective Go expects: Timeout instead of GetTimeout, URL instead of Url, MaxRetries instead of MAX_RETRIES, and NewClient instead of DBNewClient, because callers already write db. in front. In a widely used library renaming is a breaking change, so I add the new names, keep the old ones as thin Deprecated wrappers that forward to them, and remove them only with the next major version. I prove it with two compile tests: an old consumer and an idiomatic consumer must both compile.",
+        "de": "Ich benenne so um, wie Effective Go es erwartet: Timeout statt GetTimeout, URL statt Url, MaxRetries statt MAX_RETRIES und NewClient statt DBNewClient, weil Aufrufer schon db. davorschreiben. In einer weit verbreiteten Library ist Umbenennen ein Breaking Change. Deshalb ergänze ich die neuen Namen, behalte die alten als dünne Deprecated-Wrapper, die weiterleiten, und entferne sie erst mit der nächsten Major-Version. Zwei Compile-Tests belegen das: Ein alter und ein idiomatischer Aufrufer müssen beide kompilieren."
+      }
+    }
+  ]
+}

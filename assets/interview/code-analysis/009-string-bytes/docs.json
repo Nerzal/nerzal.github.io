@@ -1,0 +1,20 @@
+{
+  "Equal": {
+    "title": "bytes.Equal",
+    "signature": "func Equal(a, b []byte) bool",
+    "text": "Equal reports whether a and b are the same length and contain the same bytes. A nil argument is equivalent to an empty slice.",
+    "url": "https://pkg.go.dev/bytes#Equal"
+  },
+  "EqualFold": {
+    "title": "bytes.EqualFold",
+    "signature": "func EqualFold(s, t []byte) bool",
+    "text": "EqualFold reports whether s and t, interpreted as UTF-8 strings, are equal under simple Unicode case-folding, which is a more general form of case-insensitivity.",
+    "url": "https://pkg.go.dev/bytes#EqualFold"
+  },
+  "ToLower": {
+    "title": "strings.ToLower",
+    "signature": "func ToLower(s string) string",
+    "text": "ToLower returns s with all Unicode letters mapped to their lower case.",
+    "url": "https://pkg.go.dev/strings#ToLower"
+  }
+}

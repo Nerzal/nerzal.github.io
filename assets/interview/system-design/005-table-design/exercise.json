@@ -1,0 +1,696 @@
+{
+  "id": "table-design",
+  "track": "system-design",
+  "order": 5,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Design a table for log and event analytics",
+    "de": "Entwirf eine Tabelle für Log- und Event-Analysen"
+  },
+  "description": {
+    "en": "Go system design exercise: design a columnar analytics table for logs and events with a partition key, an order key, a TTL and a cardinality check, and estimate the storage with a stated compression assumption.",
+    "de": "Go-System-Design-Übung: Entwirf eine spaltenorientierte Analyse-Tabelle für Logs und Events mit Partitionsschlüssel, Sortierschlüssel, TTL und Kardinalitätsprüfung und schätze den Speicher mit einer ausdrücklich genannten Kompressionsannahme."
+  },
+  "intro": {
+    "en": "Your Go services write 100,000 events per second of about 500 bytes each into an analytical (columnar) database. Most queries ask: what did one tenant's service log in the last 15 minutes? Data older than 30 days is not needed. 1,000 tenants run 50 services each.",
+    "de": "Deine Go-Services schreiben 100.000 Events pro Sekunde zu je etwa 500 Byte in eine analytische (spaltenorientierte) Datenbank. Die meisten Abfragen fragen: Was hat der Service eines Mandanten in den letzten 15 Minuten geloggt? Daten über 30 Tage alt werden nicht gebraucht. 1.000 Mandanten betreiben je 50 Services."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "queries",
+              "correct": true,
+              "text": {
+                "en": "What are the most common queries: which filters, which time ranges?",
+                "de": "Welche Abfragen sind am häufigsten: welche Filter, welche Zeiträume?"
+              },
+              "why": {
+                "en": "Table design follows the queries. The order key must match the filters that appear in almost every query.",
+                "de": "Das Tabellendesign folgt den Abfragen. Der Sortierschlüssel muss zu den Filtern passen, die in fast jeder Abfrage stehen."
+              }
+            },
+            {
+              "id": "retention",
+              "correct": true,
+              "text": {
+                "en": "How long must data stay, and may it be deleted in whole time ranges?",
+                "de": "Wie lange müssen Daten bleiben, und dürfen sie in ganzen Zeiträumen gelöscht werden?"
+              },
+              "why": {
+                "en": "Deleting a whole partition is cheap. Deleting single rows is not.",
+                "de": "Eine ganze Partition zu löschen ist billig. Einzelne Zeilen zu löschen nicht."
+              }
+            },
+            {
+              "id": "updates",
+              "correct": true,
+              "text": {
+                "en": "Are rows ever updated or deleted, for example for privacy requests?",
+                "de": "Werden Zeilen jemals geändert oder gelöscht, etwa wegen Datenschutzanfragen?"
+              },
+              "why": {
+                "en": "Columnar stores favour append-only data. Updates and deletes are expensive and shape the design.",
+                "de": "Spaltenspeicher bevorzugen Append-only-Daten. Updates und Löschungen sind teuer und prägen das Design."
+              }
+            },
+            {
+              "id": "cardinality",
+              "correct": true,
+              "text": {
+                "en": "How many distinct values do tenant, service and the other columns have?",
+                "de": "Wie viele verschiedene Werte haben Mandant, Service und die übrigen Spalten?"
+              },
+              "why": {
+                "en": "Cardinality decides what can be a key and what compresses well.",
+                "de": "Die Kardinalität entscheidet, was Schlüssel sein kann und was gut komprimiert."
+              }
+            },
+            {
+              "id": "engine",
+              "correct": false,
+              "text": {
+                "en": "Which logo does the database vendor have?",
+                "de": "Welches Logo hat der Datenbank-Hersteller?"
+              },
+              "why": {
+                "en": "Irrelevant for the design.",
+                "de": "Für das Design irrelevant."
+              }
+            },
+            {
+              "id": "orm",
+              "correct": false,
+              "text": {
+                "en": "Should the schema be generated from Go structs with reflection?",
+                "de": "Soll das Schema per Reflection aus Go-Structs erzeugt werden?"
+              },
+              "why": {
+                "en": "A tooling detail. The first question is what the table must look like.",
+                "de": "Ein Tooling-Detail. Die erste Frage ist, wie die Tabelle aussehen muss."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "storage",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Assume a compression ratio of 10:1 and 2 replicas. How much storage do 30 days need?",
+        "de": "Nimm ein Kompressionsverhältnis von 10:1 und 2 Replikate an. Wie viel Speicher brauchen 30 Tage?"
+      },
+      "choices": [
+        {
+          "id": "correct",
+          "valid": true,
+          "title": {
+            "en": "About 13 TB compressed, 25.92 TB with 2 replicas.",
+            "de": "Etwa 13 TB komprimiert, 25,92 TB mit 2 Replikaten."
+          },
+          "body": {
+            "en": "100,000 events/s x 500 B = 50 MB/s\n50 MB/s x 86,400 s = 4.32 TB per day raw\n4.32 TB / 10 = 432 GB per day\n432 GB x 30 days = 12.96 TB, x 2 replicas = 25.92 TB",
+            "de": "100.000 Events/s x 500 B = 50 MB/s\n50 MB/s x 86.400 s = 4,32 TB pro Tag roh\n4,32 TB / 10 = 432 GB pro Tag\n432 GB x 30 Tage = 12,96 TB, x 2 Replikate = 25,92 TB"
+          },
+          "explanation": {
+            "en": "Correct. The 10:1 ratio is an assumption: repetitive log fields compress well, random IDs and free text do not. Measure it with real data before you commit to a disk size.",
+            "de": "Stimmt. Das Verhältnis 10:1 ist eine Annahme: Repetitive Log-Felder komprimieren gut, zufällige IDs und Freitext nicht. Miss es an echten Daten, bevor du die Plattengröße festlegst."
+          }
+        },
+        {
+          "id": "raw",
+          "valid": false,
+          "title": {
+            "en": "129.6 TB.",
+            "de": "129,6 TB."
+          },
+          "body": {
+            "en": "4.32 TB x 30 = 129.6 TB: the compression was forgotten.",
+            "de": "4,32 TB x 30 = 129,6 TB: Die Kompression wurde vergessen."
+          },
+          "explanation": {
+            "en": "The raw size is the upper bound, but a columnar store compresses by design. Sizing for raw wastes ten times the disk.",
+            "de": "Die Rohgröße ist die Obergrenze, aber ein Spaltenspeicher komprimiert konstruktionsbedingt. Auf Rohdaten zu dimensionieren verschwendet das Zehnfache an Platte."
+          }
+        },
+        {
+          "id": "one-day",
+          "valid": false,
+          "title": {
+            "en": "432 GB.",
+            "de": "432 GB."
+          },
+          "body": {
+            "en": "This is one day, compressed.",
+            "de": "Das ist ein Tag, komprimiert."
+          },
+          "explanation": {
+            "en": "The retention is 30 days, so the number has to be multiplied.",
+            "de": "Die Aufbewahrung beträgt 30 Tage, die Zahl muss also multipliziert werden."
+          }
+        },
+        {
+          "id": "optimistic",
+          "valid": false,
+          "title": {
+            "en": "About 1.3 TB.",
+            "de": "Etwa 1,3 TB."
+          },
+          "body": {
+            "en": "Assumes a compression ratio of 100:1.",
+            "de": "Setzt ein Kompressionsverhältnis von 100:1 voraus."
+          },
+          "explanation": {
+            "en": "Logs with IDs and free text rarely reach that. Planning with it risks a full disk after a few days.",
+            "de": "Logs mit IDs und Freitext erreichen das selten. Damit zu planen riskiert eine volle Platte nach wenigen Tagen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "keys",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which partition key and order key do you choose?",
+        "de": "Welchen Partitionsschlüssel und welchen Sortierschlüssel wählst du?"
+      },
+      "choices": [
+        {
+          "id": "day-tenant",
+          "valid": true,
+          "title": {
+            "en": "Partition by day, order by (tenant_id, service, timestamp).",
+            "de": "Partition nach Tag, Sortierung nach (tenant_id, service, timestamp)."
+          },
+          "body": {
+            "en": "PARTITION BY day(timestamp)\nORDER BY tenant_id, service, timestamp\nTTL: drop partitions older than 30 days",
+            "de": "PARTITION BY day(timestamp)\nORDER BY tenant_id, service, timestamp\nTTL: Partitionen älter als 30 Tage löschen"
+          },
+          "explanation": {
+            "en": "Correct. The typical query reads one tenant, one service and a short time range, which is one contiguous slice of one partition. Expiry drops whole partitions.",
+            "de": "Stimmt. Die typische Abfrage liest einen Mandanten, einen Service und einen kurzen Zeitraum, also einen zusammenhängenden Ausschnitt einer Partition. Das Ablaufen löscht ganze Partitionen."
+          }
+        },
+        {
+          "id": "by-user",
+          "valid": false,
+          "title": {
+            "en": "Partition by user_id, order by timestamp.",
+            "de": "Partition nach user_id, Sortierung nach timestamp."
+          },
+          "body": {
+            "en": "PARTITION BY user_id",
+            "de": "PARTITION BY user_id"
+          },
+          "explanation": {
+            "en": "With millions of users this creates millions of partitions. The database drowns in small parts and metadata, and every inserted batch touches many of them.",
+            "de": "Bei Millionen Nutzern entstehen Millionen Partitionen. Die Datenbank erstickt in kleinen Teilen und Metadaten, und jeder eingefügte Batch berührt viele davon."
+          }
+        },
+        {
+          "id": "by-minute",
+          "valid": false,
+          "title": {
+            "en": "Partition by minute, order by timestamp.",
+            "de": "Partition nach Minute, Sortierung nach timestamp."
+          },
+          "body": {
+            "en": "30 days x 24 x 60 = 43,200 partitions",
+            "de": "30 Tage x 24 x 60 = 43.200 Partitionen"
+          },
+          "explanation": {
+            "en": "Far too many partitions. Each one holds a small part of the data, queries over an hour touch 60 of them.",
+            "de": "Viel zu viele Partitionen. Jede enthält nur einen kleinen Teil der Daten, Abfragen über eine Stunde berühren 60 davon."
+          }
+        },
+        {
+          "id": "time-only",
+          "valid": false,
+          "title": {
+            "en": "No partitioning, order by timestamp only.",
+            "de": "Keine Partitionierung, Sortierung nur nach timestamp."
+          },
+          "body": {
+            "en": "ORDER BY timestamp",
+            "de": "ORDER BY timestamp"
+          },
+          "explanation": {
+            "en": "A query for one tenant has to read every row of the last 15 minutes of all 1,000 tenants and filter. Cost grows with the total load, not with the answer.",
+            "de": "Eine Abfrage für einen Mandanten muss jede Zeile der letzten 15 Minuten aller 1.000 Mandanten lesen und filtern. Die Kosten wachsen mit der Gesamtlast, nicht mit der Antwort."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "keys",
+      "groupsByChoice": {
+        "day-tenant": [
+          {
+            "id": "day-tenant",
+            "options": [
+              {
+                "id": "prune",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A query for one tenant and 15 minutes reads one partition and one slice of it, instead of all 30 partitions.",
+                  "de": "Eine Abfrage für einen Mandanten und 15 Minuten liest eine Partition und einen Ausschnitt davon, statt aller 30 Partitionen."
+                },
+                "why": {
+                  "en": "Partition pruning plus the sorted order key skip almost all data.",
+                  "de": "Partition-Pruning plus der sortierte Schlüssel überspringen fast alle Daten."
+                }
+              },
+              {
+                "id": "ttl",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Retention is cheap: dropping one 432 GB daily partition replaces deleting billions of rows.",
+                  "de": "Die Aufbewahrung ist billig: Eine tägliche Partition mit 432 GB zu löschen ersetzt das Löschen von Milliarden Zeilen."
+                },
+                "why": {
+                  "en": "The 30 partitions are a small number the database manages easily.",
+                  "de": "Die 30 Partitionen sind eine kleine Zahl, die die Datenbank leicht verwaltet."
+                }
+              },
+              {
+                "id": "cardinality",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "tenant_id x service gives 1,000 x 50 = 50,000 series, which is fine as a key prefix. Putting a high-cardinality column such as trace_id first would destroy the locality.",
+                  "de": "tenant_id x service ergibt 1.000 x 50 = 50.000 Serien, das ist als Schlüsselpräfix in Ordnung. Eine Spalte mit hoher Kardinalität wie trace_id nach vorn zu stellen würde die Lokalität zerstören."
+                },
+                "why": {
+                  "en": "Order the key from low to high cardinality. Lookups by trace_id then need a secondary index or a separate table.",
+                  "de": "Ordne den Schlüssel von niedriger zu hoher Kardinalität. Lookups nach trace_id brauchen dann einen Sekundärindex oder eine eigene Tabelle."
+                }
+              },
+              {
+                "id": "any-filter",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Queries that filter only by service, without tenant, are just as fast.",
+                  "de": "Abfragen, die nur nach Service filtern, ohne Mandant, sind genauso schnell."
+                },
+                "why": {
+                  "en": "The order key starts with tenant_id. A filter on the second column cannot use the sorted prefix.",
+                  "de": "Der Sortierschlüssel beginnt mit tenant_id. Ein Filter auf die zweite Spalte kann das sortierte Präfix nicht nutzen."
+                }
+              }
+            ]
+          }
+        ],
+        "by-user": [
+          {
+            "id": "by-user",
+            "options": [
+              {
+                "id": "user-lookup",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Queries for a single user are very local.",
+                  "de": "Abfragen für einen einzelnen Nutzer sind sehr lokal."
+                },
+                "why": {
+                  "en": "True, but that is not the common query in this brief.",
+                  "de": "Stimmt, aber das ist nicht die häufige Abfrage in dieser Vorgabe."
+                }
+              },
+              {
+                "id": "parts",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every insert batch is split over many partitions, which creates many tiny parts the database must merge later.",
+                  "de": "Jeder Insert-Batch verteilt sich auf viele Partitionen, was viele winzige Teile erzeugt, die die Datenbank später zusammenführen muss."
+                },
+                "why": {
+                  "en": "Batching gets lost: a batch of 100,000 rows may contain 100,000 different users.",
+                  "de": "Das Batching geht verloren: Ein Batch von 100.000 Zeilen kann 100.000 verschiedene Nutzer enthalten."
+                }
+              },
+              {
+                "id": "ttl",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Expiry stays cheap, because every partition is small.",
+                  "de": "Das Ablaufen bleibt billig, weil jede Partition klein ist."
+                },
+                "why": {
+                  "en": "Expiry is by age, and every user partition contains data of many days. Dropping a partition drops data that is still valid.",
+                  "de": "Das Ablaufen richtet sich nach Alter, und jede Nutzer-Partition enthält Daten vieler Tage. Eine Partition zu löschen löscht noch gültige Daten."
+                }
+              }
+            ]
+          }
+        ],
+        "by-minute": [
+          {
+            "id": "by-minute",
+            "options": [
+              {
+                "id": "fresh",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Very fine-grained pruning for short time ranges.",
+                  "de": "Sehr feines Pruning bei kurzen Zeiträumen."
+                },
+                "why": {
+                  "en": "True for a 15-minute query, which reads about 15 partitions.",
+                  "de": "Stimmt für eine 15-Minuten-Abfrage, die etwa 15 Partitionen liest."
+                }
+              },
+              {
+                "id": "count",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "30 days x 1,440 minutes = 43,200 partitions, each with its own metadata and small parts.",
+                  "de": "30 Tage x 1.440 Minuten = 43.200 Partitionen, jede mit eigenen Metadaten und kleinen Teilen."
+                },
+                "why": {
+                  "en": "Merges, startup time and queries over longer ranges all suffer.",
+                  "de": "Merges, Startzeit und Abfragen über längere Zeiträume leiden alle darunter."
+                }
+              },
+              {
+                "id": "tenant",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The tenant filter is still efficient.",
+                  "de": "Der Mandanten-Filter bleibt effizient."
+                },
+                "why": {
+                  "en": "There is no tenant in the order key, so every query reads all tenants of the touched partitions.",
+                  "de": "Im Sortierschlüssel steht kein Mandant, jede Abfrage liest also alle Mandanten der berührten Partitionen."
+                }
+              }
+            ]
+          }
+        ],
+        "time-only": [
+          {
+            "id": "time-only",
+            "options": [
+              {
+                "id": "append",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Inserts are cheap: new data always lands at the end of the sort order.",
+                  "de": "Inserts sind billig: Neue Daten landen immer am Ende der Sortierung."
+                },
+                "why": {
+                  "en": "A pure time order matches the arrival order of the data.",
+                  "de": "Eine reine Zeitsortierung entspricht der Ankunftsreihenfolge der Daten."
+                }
+              },
+              {
+                "id": "scan",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every tenant query reads the data of all tenants for the time range.",
+                  "de": "Jede Mandanten-Abfrage liest die Daten aller Mandanten im Zeitraum."
+                },
+                "why": {
+                  "en": "At 50 MB/s raw, 15 minutes are 45 GB raw of which one tenant is 0.1 percent.",
+                  "de": "Bei 50 MB/s roh sind 15 Minuten 45 GB roh, von denen ein Mandant 0,1 Prozent ausmacht."
+                }
+              },
+              {
+                "id": "ttl",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Retention needs row-level deletes, but they are cheap.",
+                  "de": "Die Aufbewahrung braucht Löschen auf Zeilenebene, das ist aber billig."
+                },
+                "why": {
+                  "en": "Without partitions, deleting old rows is a heavy background rewrite.",
+                  "de": "Ohne Partitionen ist das Löschen alter Zeilen ein schweres Umschreiben im Hintergrund."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Follow-ups",
+        "de": "Nachfragen"
+      },
+      "prompt": {
+        "en": "The interviewer asks what else you would do. Select the measures that belong in the design.",
+        "de": "Der Interviewer fragt, was du sonst noch tust. Markiere die Maßnahmen, die ins Design gehören."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "low-cardinality",
+              "correct": true,
+              "text": {
+                "en": "Store low-cardinality strings such as level or service in a dictionary-encoded column type.",
+                "de": "Strings mit niedriger Kardinalität wie level oder service in einem Wörterbuch-kodierten Spaltentyp speichern."
+              },
+              "why": {
+                "en": "They compress far better and filter faster than plain strings.",
+                "de": "Sie komprimieren weit besser und filtern schneller als einfache Strings."
+              }
+            },
+            {
+              "id": "wide",
+              "correct": true,
+              "text": {
+                "en": "Keep rarely used attributes in one map or JSON column and promote the ones queries filter on to real columns.",
+                "de": "Selten genutzte Attribute in einer Map- oder JSON-Spalte halten und die, nach denen Abfragen filtern, zu echten Spalten befördern."
+              },
+              "why": {
+                "en": "Columnar storage reads only the columns a query names. Real columns are cheap, a blob has to be parsed.",
+                "de": "Spaltenspeicher liest nur die Spalten, die eine Abfrage nennt. Echte Spalten sind billig, ein Blob muss geparst werden."
+              }
+            },
+            {
+              "id": "measure",
+              "correct": true,
+              "text": {
+                "en": "Measure the real compression ratio and the part count after a day of production data.",
+                "de": "Das echte Kompressionsverhältnis und die Zahl der Teile nach einem Tag Produktionsdaten messen."
+              },
+              "why": {
+                "en": "The 10:1 ratio is an assumption. The measured value replaces it in the capacity plan.",
+                "de": "Das Verhältnis 10:1 ist eine Annahme. Der gemessene Wert ersetzt sie im Kapazitätsplan."
+              }
+            },
+            {
+              "id": "batch",
+              "correct": true,
+              "text": {
+                "en": "Insert in batches that fall into few partitions, in the Go client, by grouping rows by day before the insert.",
+                "de": "In Batches einfügen, die in wenige Partitionen fallen, im Go-Client durch Gruppieren der Zeilen nach Tag vor dem Insert."
+              },
+              "why": {
+                "en": "A batch that spans two days is fine. A batch spread over 30 days creates 30 parts.",
+                "de": "Ein Batch über zwei Tage ist in Ordnung. Ein Batch über 30 Tage erzeugt 30 Teile."
+              }
+            },
+            {
+              "id": "row-delete",
+              "correct": false,
+              "text": {
+                "en": "Implement the 30-day TTL with a nightly DELETE of old rows.",
+                "de": "Das 30-Tage-TTL mit einem nächtlichen DELETE alter Zeilen umsetzen."
+              },
+              "why": {
+                "en": "A row-level delete rewrites data and competes with ingestion. Dropping partitions or a built-in TTL is the intended path.",
+                "de": "Ein Löschen auf Zeilenebene schreibt Daten um und konkurriert mit der Ingestion. Partitionen zu löschen oder ein eingebautes TTL ist der vorgesehene Weg."
+              }
+            },
+            {
+              "id": "index-all",
+              "correct": false,
+              "text": {
+                "en": "Add an index on every column to make any query fast.",
+                "de": "Auf jede Spalte einen Index legen, damit jede Abfrage schnell ist."
+              },
+              "why": {
+                "en": "Every index costs write throughput and storage. At 100,000 events per second the write path is the scarce resource.",
+                "de": "Jeder Index kostet Schreibdurchsatz und Speicher. Bei 100.000 Events pro Sekunde ist der Schreibpfad die knappe Ressource."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"I would ask for the common queries, the retention and whether rows are ever updated. At 100,000 events per second and 500 bytes that is 50 MB/s, 4.32 TB per day raw. With an assumed 10:1 compression it is 432 GB per day, 12.96 TB for 30 days and 25.92 TB with two replicas. I would verify the ratio with real data. I partition by day, so retention is a partition drop of 30 partitions, and order by tenant_id, service, timestamp, which has 50,000 series and puts the filter of the typical query into the sorted prefix. Partitioning by user or by minute creates millions or 43,200 partitions. In the client I group rows by day before each batch insert, use compact types for low-cardinality columns and keep rare attributes in one map column.\"",
+        "de": "„Ich frage nach den häufigen Abfragen, der Aufbewahrung und ob Zeilen jemals geändert werden. Bei 100.000 Events pro Sekunde und 500 Byte sind das 50 MB/s, roh 4,32 TB pro Tag. Mit angenommenen 10:1 Kompression sind es 432 GB pro Tag, 12,96 TB für 30 Tage und 25,92 TB mit zwei Replikaten. Das Verhältnis prüfe ich an echten Daten. Ich partitioniere nach Tag, damit die Aufbewahrung ein Löschen von Partitionen bei 30 Partitionen ist, und sortiere nach tenant_id, service, timestamp, was 50.000 Serien ergibt und den Filter der typischen Abfrage ins sortierte Präfix legt. Eine Partitionierung nach Nutzer oder Minute erzeugt Millionen beziehungsweise 43.200 Partitionen. Im Client gruppiere ich Zeilen vor jedem Batch-Insert nach Tag, nutze kompakte Typen für Spalten mit niedriger Kardinalität und halte seltene Attribute in einer Map-Spalte.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: partition by day",
+          "de": "Referenz: nach Tag partitionieren"
+        },
+        "layers": [
+          [
+            "client"
+          ],
+          [
+            "table"
+          ],
+          [
+            "retention"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "label": {
+              "en": "Ingest client",
+              "de": "Ingest-Client"
+            },
+            "note": {
+              "en": "groups rows by day",
+              "de": "gruppiert Zeilen nach Tag"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "table",
+            "label": {
+              "en": "Event table",
+              "de": "Event-Tabelle"
+            },
+            "note": {
+              "en": "by day, order tenant, service, time",
+              "de": "pro Tag, Order Tenant, Service, Zeit"
+            },
+            "kind": "store"
+          },
+          {
+            "id": "retention",
+            "label": {
+              "en": "Retention job",
+              "de": "Retention-Job"
+            },
+            "note": {
+              "en": "drops partitions after 30 days",
+              "de": "löscht Partitionen nach 30 Tagen"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "table",
+            "label": {
+              "en": "batch insert",
+              "de": "Batch-Insert"
+            }
+          },
+          {
+            "from": "retention",
+            "to": "table",
+            "label": {
+              "en": "drop partition",
+              "de": "Partition löschen"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

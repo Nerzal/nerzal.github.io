@@ -1,0 +1,44 @@
+[
+  {
+    "name": "syscall.syscalln",
+    "flat": "1.11 ms",
+    "flatPercent": "100.0%",
+    "cum": "1.11 ms",
+    "cumPercent": "100.0%"
+  },
+  {
+    "name": "006-execution-trace_test.TestGenerate",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.06 ms",
+    "cumPercent": "5.3%"
+  },
+  {
+    "name": "internal/poll.(*FD).Close",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.01 ms",
+    "cumPercent": "0.8%"
+  },
+  {
+    "name": "internal/poll.(*FD).Write",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "1.05 ms",
+    "cumPercent": "94.7%"
+  },
+  {
+    "name": "internal/poll.(*FD).Write.func1",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "1.05 ms",
+    "cumPercent": "94.7%"
+  },
+  {
+    "name": "internal/poll.(*FD).decref",
+    "flat": "0.00 ms",
+    "flatPercent": "0.0%",
+    "cum": "0.01 ms",
+    "cumPercent": "0.8%"
+  }
+]

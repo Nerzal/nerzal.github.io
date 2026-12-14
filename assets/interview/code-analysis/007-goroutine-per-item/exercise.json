@@ -1,0 +1,635 @@
+{
+  "id": "goroutine-per-item",
+  "track": "code-analysis",
+  "order": 7,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Is a goroutine per item really faster?",
+    "de": "Ist eine Goroutine pro Item wirklich schneller?"
+  },
+  "description": {
+    "en": "Go interview exercise: find the goroutine and unbuffered channel per tiny work item in a checksum function, and compare a plain loop, a bounded worker pool and a bigger channel buffer with Go 1.27.4 benchmarks.",
+    "de": "Go-Interviewübung: Goroutine und ungepufferten Channel pro winzigem Arbeitsschritt in einer Checksummen-Funktion finden und eine einfache Schleife, einen begrenzten Worker-Pool und einen größeren Channel-Puffer mit Go-1.27.4-Benchmarks vergleichen."
+  },
+  "intro": {
+    "en": "The function computes a CRC-32 for 10,000 items of 64 bytes each. Find what is expensive about the way the work is spread over goroutines.",
+    "de": "Die Funktion berechnet für 10.000 Items à 64 Byte je eine CRC-32. Finde, was daran teuer ist, wie die Arbeit auf Goroutinen verteilt wird."
+  },
+  "godoc": [
+    "hash/crc32.ChecksumIEEE",
+    "sync.WaitGroup.Go",
+    "sync.WaitGroup.Wait",
+    "runtime.GOMAXPROCS",
+    "builtin.make",
+    "builtin.min"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/checksum.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "goroutine",
+          "line": 13,
+          "acceptedLines": [
+            13,
+            14,
+            15
+          ],
+          "note": {
+            "en": "Finding 1: one goroutine per item, although a CRC of 64 bytes takes far less time than starting a goroutine.",
+            "de": "Fund 1: Eine Goroutine pro Item, obwohl eine CRC über 64 Byte viel weniger Zeit braucht als der Start einer Goroutine."
+          }
+        },
+        {
+          "id": "channel",
+          "line": 11,
+          "acceptedLines": [
+            11,
+            19
+          ],
+          "note": {
+            "en": "Finding 2: every result travels through an unbuffered channel, which synchronises sender and receiver per item.",
+            "de": "Fund 2: Jedes Ergebnis läuft durch einen ungepufferten Channel, der Sender und Empfänger pro Item synchronisiert."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "goroutine",
+          "codeLine": {
+            "file": "problem/checksum.go",
+            "line": 13
+          },
+          "options": [
+            {
+              "id": "cost",
+              "correct": true,
+              "text": {
+                "en": "Starting and scheduling a goroutine costs more than the 64-byte checksum it runs.",
+                "de": "Eine Goroutine zu starten und einzuplanen kostet mehr als die 64-Byte-Checksumme, die sie ausführt."
+              },
+              "why": {
+                "en": "Measured: 8.8 ms for 10,000 items, against 0.16 ms for a plain loop.",
+                "de": "Gemessen: 8,8 ms für 10.000 Items, gegen 0,16 ms bei einer einfachen Schleife."
+              }
+            },
+            {
+              "id": "many",
+              "correct": true,
+              "text": {
+                "en": "Up to 10,000 goroutines exist at the same time, each waiting to send its result.",
+                "de": "Bis zu 10.000 Goroutinen existieren gleichzeitig und warten jeweils darauf, ihr Ergebnis zu senden."
+              },
+              "why": {
+                "en": "Measured: about 10,450 allocations and 0.6 MB per call, against 1 allocation and 40 KB for the loop.",
+                "de": "Gemessen: rund 10.450 Allokationen und 0,6 MB pro Aufruf, gegen 1 Allokation und 40 KB bei der Schleife."
+              }
+            },
+            {
+              "id": "free",
+              "correct": false,
+              "text": {
+                "en": "Goroutines are free in Go, so one per item costs nothing.",
+                "de": "Goroutinen sind in Go gratis, eine pro Item kostet also nichts."
+              },
+              "why": {
+                "en": "They are cheap, not free. Each one needs a stack, a scheduler entry and a wake-up.",
+                "de": "Sie sind billig, nicht gratis. Jede braucht einen Stack, einen Scheduler-Eintrag und ein Aufwecken."
+              }
+            },
+            {
+              "id": "cores",
+              "correct": false,
+              "text": {
+                "en": "More goroutines always means more cores working and therefore more speed.",
+                "de": "Mehr Goroutinen heißen immer mehr arbeitende Kerne und damit mehr Tempo."
+              },
+              "why": {
+                "en": "The useful work per item is tiny. The hand-over between goroutines dominates and makes it 55 times slower.",
+                "de": "Die nützliche Arbeit pro Item ist winzig. Die Übergabe zwischen Goroutinen dominiert und macht es 55 mal langsamer."
+              }
+            }
+          ]
+        },
+        {
+          "id": "channel",
+          "codeLine": {
+            "file": "problem/checksum.go",
+            "line": 11
+          },
+          "options": [
+            {
+              "id": "rendezvous",
+              "correct": true,
+              "text": {
+                "en": "On an unbuffered channel each send waits for the receiver, so the goroutines park and wake one by one.",
+                "de": "Auf einem ungepufferten Channel wartet jedes Senden auf den Empfänger, die Goroutinen parken und wachen also eine nach der anderen auf."
+              },
+              "why": {
+                "en": "The single receiver in the main goroutine becomes the bottleneck.",
+                "de": "Der einzelne Empfänger in der Haupt-Goroutine wird zum Flaschenhals."
+              }
+            },
+            {
+              "id": "order",
+              "correct": true,
+              "text": {
+                "en": "Results come back in random order, so every result has to carry its index.",
+                "de": "Ergebnisse kommen in zufälliger Reihenfolge zurück, jedes Ergebnis muss also seinen Index mitführen."
+              },
+              "why": {
+                "en": "The extra struct and the copy back into sums exist only because of the channel.",
+                "de": "Das zusätzliche Struct und das Zurückkopieren in sums gibt es nur wegen des Channels."
+              }
+            },
+            {
+              "id": "race",
+              "correct": false,
+              "text": {
+                "en": "Several goroutines writing to sums[index] would be a data race, so the channel is required.",
+                "de": "Mehrere Goroutinen, die nach sums[index] schreiben, wären ein Data Race, der Channel ist also nötig."
+              },
+              "why": {
+                "en": "Different elements of a slice can be written concurrently without synchronisation. The pool solution does exactly that.",
+                "de": "Verschiedene Elemente eines Slices dürfen ohne Synchronisation parallel geschrieben werden. Die Pool-Lösung macht genau das."
+              }
+            },
+            {
+              "id": "cheapest",
+              "correct": false,
+              "text": {
+                "en": "A channel is the cheapest way to get results back, so this part is fine.",
+                "de": "Ein Channel ist der billigste Weg, Ergebnisse zurückzubekommen, dieser Teil ist also in Ordnung."
+              },
+              "why": {
+                "en": "Per item it costs a synchronisation. Writing straight into a pre-sized slice costs none.",
+                "de": "Pro Item kostet er eine Synchronisation. Direkt in einen vordimensionierten Slice zu schreiben kostet keine."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "loop",
+          "valid": true,
+          "title": {
+            "en": "Plain loop",
+            "de": "Einfache Schleife"
+          },
+          "file": "solution_loop/checksum.go",
+          "explanation": {
+            "en": "No goroutines, one allocation for the result.",
+            "de": "Keine Goroutinen, eine Allokation für das Ergebnis."
+          }
+        },
+        {
+          "id": "pool",
+          "valid": true,
+          "title": {
+            "en": "Bounded workers, one chunk each",
+            "de": "Begrenzte Worker, je ein Abschnitt"
+          },
+          "file": "solution_pool/checksum.go",
+          "explanation": {
+            "en": "GOMAXPROCS goroutines write disjoint ranges of one slice.",
+            "de": "GOMAXPROCS Goroutinen schreiben disjunkte Bereiche desselben Slices."
+          }
+        },
+        {
+          "id": "buffered",
+          "valid": false,
+          "title": {
+            "en": "Keep the goroutines, buffer the channel",
+            "de": "Goroutinen behalten, Channel puffern"
+          },
+          "file": "solution_buffered/checksum.go",
+          "explanation": {
+            "en": "Only changes the channel capacity to len(items).",
+            "de": "Ändert nur die Channel-Kapazität auf len(items)."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "loop": [
+          {
+            "id": "loop",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about 55 times faster than the original.",
+                  "de": "Es ist etwa 55 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 161 µs against 8.8 ms.",
+                  "de": "Gemessen: 161 µs gegen 8,8 ms."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "There is nothing to synchronise, so no concurrency bug can occur.",
+                  "de": "Es gibt nichts zu synchronisieren, also kann kein Nebenläufigkeitsfehler auftreten."
+                },
+                "why": {
+                  "en": "One allocation remains: the result slice of 40 KB.",
+                  "de": "Eine Allokation bleibt: der Ergebnis-Slice mit 40 KB."
+                }
+              },
+              {
+                "id": "one-core",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It uses a single core.",
+                  "de": "Es nutzt einen einzigen Kern."
+                },
+                "why": {
+                  "en": "Measured: the pool variant needs only 83 µs on 24 threads.",
+                  "de": "Gemessen: Die Pool-Variante braucht auf 24 Threads nur 83 µs."
+                }
+              },
+              {
+                "id": "big-items",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "With expensive items instead of 64-byte ones, parallel work pays off and the loop falls behind.",
+                  "de": "Bei teuren Items statt 64-Byte-Häppchen lohnt sich Parallelität, und die Schleife fällt zurück."
+                },
+                "why": {
+                  "en": "The decision depends on the cost per item. Measure with realistic data.",
+                  "de": "Die Entscheidung hängt von den Kosten pro Item ab. Mit realistischen Daten messen."
+                }
+              },
+              {
+                "id": "goroutines",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It still starts a goroutine per item behind the scenes.",
+                  "de": "Es startet im Hintergrund weiterhin eine Goroutine pro Item."
+                },
+                "why": {
+                  "en": "Nothing starts goroutines here. Measured: 1 allocation per call.",
+                  "de": "Hier startet nichts Goroutinen. Gemessen: 1 Allokation pro Aufruf."
+                }
+              },
+              {
+                "id": "slower",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is slower than the original, because the original uses all cores.",
+                  "de": "Es ist langsamer als das Original, weil das Original alle Kerne nutzt."
+                },
+                "why": {
+                  "en": "Measured: 55 times faster. The original spends its time on scheduling.",
+                  "de": "Gemessen: 55 mal schneller. Das Original verbringt seine Zeit mit Scheduling."
+                }
+              }
+            ]
+          }
+        ],
+        "pool": [
+          {
+            "id": "pool",
+            "options": [
+              {
+                "id": "bounded",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The number of goroutines depends on the cores, not on the number of items.",
+                  "de": "Die Zahl der Goroutinen hängt von den Kernen ab, nicht von der Zahl der Items."
+                },
+                "why": {
+                  "en": "Measured: 50 allocations per call for 10,000 items.",
+                  "de": "Gemessen: 50 Allokationen pro Aufruf bei 10.000 Items."
+                }
+              },
+              {
+                "id": "faster",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about twice as fast as the plain loop.",
+                  "de": "Es ist etwa doppelt so schnell wie die einfache Schleife."
+                },
+                "why": {
+                  "en": "Measured: 83 µs against 161 µs.",
+                  "de": "Gemessen: 83 µs gegen 161 µs."
+                }
+              },
+              {
+                "id": "small-gain",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The gain is only 2x on 24 threads, because the items are so small.",
+                  "de": "Der Gewinn beträgt nur 2x auf 24 Threads, weil die Items so klein sind."
+                },
+                "why": {
+                  "en": "Starting goroutines and waiting for them still costs more than a share of 64-byte checksums.",
+                  "de": "Goroutinen zu starten und auf sie zu warten kostet immer noch mehr als ein Anteil an 64-Byte-Checksummen."
+                }
+              },
+              {
+                "id": "balance",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Static chunks do not rebalance if some items are much more expensive.",
+                  "de": "Statische Abschnitte gleichen sich nicht aus, wenn einzelne Items viel teurer sind."
+                },
+                "why": {
+                  "en": "One slow chunk delays the whole call. A shared work queue handles that better.",
+                  "de": "Ein langsamer Abschnitt hält den ganzen Aufruf auf. Eine gemeinsame Arbeitsschlange regelt das besser."
+                }
+              },
+              {
+                "id": "mutex",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Writing sums[index] from several goroutines needs a mutex.",
+                  "de": "Das Schreiben von sums[index] aus mehreren Goroutinen braucht einen Mutex."
+                },
+                "why": {
+                  "en": "The chunks are disjoint, so no element is written twice. The race detector stays quiet.",
+                  "de": "Die Abschnitte sind disjunkt, kein Element wird zweimal geschrieben. Der Race Detector bleibt still."
+                }
+              },
+              {
+                "id": "per-item",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It still starts one goroutine per item, just in groups.",
+                  "de": "Es startet weiterhin eine Goroutine pro Item, nur in Gruppen."
+                },
+                "why": {
+                  "en": "It starts one goroutine per chunk, at most GOMAXPROCS of them.",
+                  "de": "Es startet eine Goroutine pro Abschnitt, höchstens GOMAXPROCS."
+                }
+              }
+            ]
+          }
+        ],
+        "buffered": [
+          {
+            "id": "buffered",
+            "options": [
+              {
+                "id": "still",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It still starts one goroutine per item.",
+                  "de": "Es startet weiterhin eine Goroutine pro Item."
+                },
+                "why": {
+                  "en": "Measured: 10,004 allocations per call, the same order as the original.",
+                  "de": "Gemessen: 10.004 Allokationen pro Aufruf, dieselbe Größenordnung wie das Original."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is still about 24 times slower than the plain loop.",
+                  "de": "Es ist weiterhin etwa 24 mal langsamer als die einfache Schleife."
+                },
+                "why": {
+                  "en": "Measured: 3.86 ms against 0.16 ms.",
+                  "de": "Gemessen: 3,86 ms gegen 0,16 ms."
+                }
+              },
+              {
+                "id": "helps",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It does help a bit: senders no longer block until the main goroutine receives.",
+                  "de": "Es hilft ein wenig: Sender blockieren nicht mehr, bis die Haupt-Goroutine empfängt."
+                },
+                "why": {
+                  "en": "Measured: 3.86 ms against 8.82 ms. That is not a fix, just less waiting.",
+                  "de": "Gemessen: 3,86 ms gegen 8,82 ms. Das ist keine Lösung, nur weniger Warten."
+                }
+              },
+              {
+                "id": "unbounded",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The number of goroutines is still unbounded.",
+                  "de": "Die Zahl der Goroutinen ist weiterhin unbegrenzt."
+                },
+                "why": {
+                  "en": "A million items would start a million goroutines.",
+                  "de": "Eine Million Items würde eine Million Goroutinen starten."
+                }
+              },
+              {
+                "id": "lockfree",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A buffer as large as the input makes the channel lock-free.",
+                  "de": "Ein Puffer so groß wie die Eingabe macht den Channel lock-frei."
+                },
+                "why": {
+                  "en": "Channels use an internal lock, buffered or not.",
+                  "de": "Channels nutzen einen internen Lock, gepuffert oder nicht."
+                }
+              },
+              {
+                "id": "same",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With the large buffer the code behaves like the plain loop.",
+                  "de": "Mit dem großen Puffer verhält sich der Code wie die einfache Schleife."
+                },
+                "why": {
+                  "en": "The goroutines are still started, scheduled and woken. Measured: 24 times slower.",
+                  "de": "Die Goroutinen werden weiterhin gestartet, eingeplant und aufgeweckt. Gemessen: 24 mal langsamer."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Parallelism has a price per goroutine and per channel hand-over. For tiny items like a 64-byte CRC the plain loop is 55 times faster than a goroutine per item. A bounded pool that writes disjoint ranges of a pre-sized slice is another 2x faster. A bigger channel buffer only reduces the waiting. Before parallelising, compare against the plain loop and measure with realistic item sizes.",
+        "de": "Parallelität hat einen Preis pro Goroutine und pro Channel-Übergabe. Bei winzigen Items wie einer 64-Byte-CRC ist die einfache Schleife 55 mal schneller als eine Goroutine pro Item. Ein begrenzter Pool, der disjunkte Bereiche eines vordimensionierten Slices schreibt, ist nochmal 2x schneller. Ein größerer Channel-Puffer reduziert nur das Warten. Vor dem Parallelisieren gegen die einfache Schleife vergleichen und mit realistischen Item-Größen messen."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 items of 64 bytes)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Items à 64 Byte)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 8.82,
+            "display": "8.82 ms, 10,451 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: buffered channel",
+              "de": "Nicht tragfähig: gepufferter Channel"
+            },
+            "value": 3.86,
+            "display": "3.86 ms, 10,004 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: plain loop",
+              "de": "Lösung: einfache Schleife"
+            },
+            "value": 0.161,
+            "display": "0.16 ms (55x), 1 alloc",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: bounded workers",
+              "de": "Lösung: begrenzte Worker"
+            },
+            "value": 0.083,
+            "display": "0.08 ms (106x), 50 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, 10,000 items of 64 bytes, Go 1.27.4, windows/amd64, 24 threads. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 10.000 Items à 64 Byte, Go 1.27.4, windows/amd64, 24 Threads. Absolute Zeiten schwanken mit der Last."
+        }
+      }
+    }
+  ]
+}

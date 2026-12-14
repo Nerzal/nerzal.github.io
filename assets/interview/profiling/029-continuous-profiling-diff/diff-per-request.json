@@ -1,0 +1,30 @@
+{
+  "requestsAfter": 206352,
+  "requestsBefore": 165084,
+  "stages": [
+    {
+      "function": "Parse",
+      "beforeMicrosecondsPerRequest": 12.05447,
+      "afterMicrosecondsPerRequest": 11.92138,
+      "deltaMicrosecondsPerRequest": -0.13309
+    },
+    {
+      "function": "Validate",
+      "beforeMicrosecondsPerRequest": 0,
+      "afterMicrosecondsPerRequest": 10.70986,
+      "deltaMicrosecondsPerRequest": 10.70986
+    },
+    {
+      "function": "Handle",
+      "beforeMicrosecondsPerRequest": 40.76712,
+      "afterMicrosecondsPerRequest": 42.30635,
+      "deltaMicrosecondsPerRequest": 1.53923
+    },
+    {
+      "function": "Encode",
+      "beforeMicrosecondsPerRequest": 22.23111,
+      "afterMicrosecondsPerRequest": 20.11127,
+      "deltaMicrosecondsPerRequest": -2.11984
+    }
+  ]
+}

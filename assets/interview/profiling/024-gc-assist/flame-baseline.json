@@ -1,0 +1,233 @@
+{
+  "totalSeconds": 6.12,
+  "durationSeconds": 1.63,
+  "command": "pprof.StartCPUProfile around 16 workers x 3,000 problem.HandleAllocating, GOMAXPROCS 4",
+  "frames": [
+    {
+      "id": "024-gc-assist-test-serve-func1",
+      "name": "024-gc-assist_test.serve.func1",
+      "parent": null,
+      "seconds": 4.64,
+      "own": true
+    },
+    {
+      "id": "problem-handleallocating",
+      "name": "problem.HandleAllocating",
+      "parent": "024-gc-assist-test-serve-func1",
+      "seconds": 4.62,
+      "own": true
+    },
+    {
+      "id": "runtime-makeslice",
+      "name": "runtime.makeslice",
+      "parent": "problem-handleallocating",
+      "seconds": 2.67,
+      "own": false
+    },
+    {
+      "id": "runtime-mallocgc",
+      "name": "runtime.mallocgc",
+      "parent": "runtime-makeslice",
+      "seconds": 2.65,
+      "own": false
+    },
+    {
+      "id": "runtime-deductassistcredit",
+      "name": "runtime.deductAssistCredit",
+      "parent": "runtime-mallocgc",
+      "seconds": 1.35,
+      "own": false
+    },
+    {
+      "id": "runtime-gcassistalloc",
+      "name": "runtime.gcAssistAlloc",
+      "parent": "runtime-deductassistcredit",
+      "seconds": 1.35,
+      "own": false
+    },
+    {
+      "id": "runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": "runtime-gcassistalloc",
+      "seconds": 1.35,
+      "own": false
+    },
+    {
+      "id": "runtime-gcassistalloc-func2",
+      "name": "runtime.gcAssistAlloc.func2",
+      "parent": "runtime-systemstack",
+      "seconds": 1.35,
+      "own": false
+    },
+    {
+      "id": "runtime-gcassistalloc1",
+      "name": "runtime.gcAssistAlloc1",
+      "parent": "runtime-gcassistalloc-func2",
+      "seconds": 1.35,
+      "own": false
+    },
+    {
+      "id": "runtime-gcdrainn",
+      "name": "runtime.gcDrainN",
+      "parent": "runtime-gcassistalloc1",
+      "seconds": 1.35,
+      "own": false
+    },
+    {
+      "id": "runtime-scanobject",
+      "name": "runtime.scanObject",
+      "parent": "runtime-gcdrainn",
+      "seconds": 0.81,
+      "own": false
+    },
+    {
+      "id": "runtime-trydefertospanscan",
+      "name": "runtime.tryDeferToSpanScan",
+      "parent": "runtime-scanobject",
+      "seconds": 0.54,
+      "own": false
+    },
+    {
+      "id": "runtime-scanspan",
+      "name": "runtime.scanSpan",
+      "parent": "runtime-gcdrainn",
+      "seconds": 0.53,
+      "own": false
+    },
+    {
+      "id": "runtime-mallocgcsmallnoscan",
+      "name": "runtime.mallocgcSmallNoscan",
+      "parent": "runtime-mallocgc",
+      "seconds": 1.01,
+      "own": false
+    },
+    {
+      "id": "runtime-mcache-nextfree",
+      "name": "runtime.(*mcache).nextFree",
+      "parent": "runtime-mallocgcsmallnoscan",
+      "seconds": 0.8,
+      "own": false
+    },
+    {
+      "id": "runtime-mcache-refill",
+      "name": "runtime.(*mcache).refill",
+      "parent": "runtime-mcache-nextfree",
+      "seconds": 0.79,
+      "own": false
+    },
+    {
+      "id": "runtime-mcentral-cachespan",
+      "name": "runtime.(*mcentral).cacheSpan",
+      "parent": "runtime-mcache-refill",
+      "seconds": 0.7,
+      "own": false
+    },
+    {
+      "id": "problem-fill",
+      "name": "problem.fill",
+      "parent": "problem-handleallocating",
+      "seconds": 1.61,
+      "own": true
+    },
+    {
+      "id": "runtime-gcbgmarkworker",
+      "name": "runtime.gcBgMarkWorker",
+      "parent": null,
+      "seconds": 0.85,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": "runtime-gcbgmarkworker",
+      "seconds": 0.85,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-func2",
+      "name": "runtime.gcBgMarkWorker.func2",
+      "parent": "runtime-gcbgmarkworker-runtime-systemstack",
+      "seconds": 0.85,
+      "own": false
+    },
+    {
+      "id": "runtime-gcdrainmarkworkerdedicated",
+      "name": "runtime.gcDrainMarkWorkerDedicated",
+      "parent": "runtime-gcbgmarkworker-func2",
+      "seconds": 0.8,
+      "own": false
+    },
+    {
+      "id": "runtime-gcdrain",
+      "name": "runtime.gcDrain",
+      "parent": "runtime-gcdrainmarkworkerdedicated",
+      "seconds": 0.8,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "problem.fill",
+      "flat": "1.61s",
+      "flatPercent": "26.3%",
+      "cum": "1.61s",
+      "cumPercent": "26.3%"
+    },
+    {
+      "name": "runtime.tryDeferToSpanScan",
+      "flat": "1.10s",
+      "flatPercent": "18.0%",
+      "cum": "1.27s",
+      "cumPercent": "20.8%"
+    },
+    {
+      "name": "internal/runtime/gc/scan.scanSpanPackedAVX512",
+      "flat": "0.37s",
+      "flatPercent": "6.0%",
+      "cum": "0.37s",
+      "cumPercent": "6.0%"
+    },
+    {
+      "name": "runtime.semasleep",
+      "flat": "0.30s",
+      "flatPercent": "4.9%",
+      "cum": "0.30s",
+      "cumPercent": "4.9%"
+    },
+    {
+      "name": "runtime.scanObject",
+      "flat": "0.20s",
+      "flatPercent": "3.3%",
+      "cum": "1.22s",
+      "cumPercent": "19.9%"
+    },
+    {
+      "name": "runtime.typePointers.next",
+      "flat": "0.19s",
+      "flatPercent": "3.1%",
+      "cum": "0.20s",
+      "cumPercent": "3.3%"
+    },
+    {
+      "name": "problem.HandleAllocating",
+      "flat": "0.04s",
+      "flatPercent": "0.7%",
+      "cum": "4.62s",
+      "cumPercent": "75.5%"
+    },
+    {
+      "name": "runtime.mallocgc",
+      "flat": "0.03s",
+      "flatPercent": "0.5%",
+      "cum": "2.65s",
+      "cumPercent": "43.3%"
+    },
+    {
+      "name": "runtime.gcAssistAlloc",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "1.35s",
+      "cumPercent": "22.1%"
+    }
+  ]
+}

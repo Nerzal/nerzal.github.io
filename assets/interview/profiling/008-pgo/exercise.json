@@ -1,0 +1,531 @@
+{
+  "id": "pgo",
+  "track": "profiling",
+  "order": 8,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Should you enable profile-guided optimisation, and how do you check that it helped?",
+    "de": "Solltest du Profile-Guided Optimization einschalten, und wie prüfst du, ob es geholfen hat?"
+  },
+  "description": {
+    "en": "Go interview exercise: see what default.pgo changes in the compiler's inlining and devirtualisation, and judge a small, noisy PGO benchmark result with benchstat over three repetitions.",
+    "de": "Go-Interviewübung: sehen, was default.pgo bei Inlining und Devirtualisierung des Compilers ändert, und ein kleines, verrauschtes PGO-Benchmark-Ergebnis mit benchstat über drei Wiederholungen beurteilen."
+  },
+  "intro": {
+    "en": "A hot loop calls an interface method and a helper that is too big to be inlined. You built it with and without a default.pgo taken from a CPU profile and measured both with benchstat. The result is not the big win a blog post promised.",
+    "de": "Eine heiße Schleife ruft eine Interface-Methode und einen Helfer auf, der zu groß zum Inlinen ist. Du hast sie mit und ohne default.pgo aus einem CPU-Profil gebaut und beides mit benchstat gemessen. Das Ergebnis ist nicht der große Gewinn, den ein Blogpost versprochen hat."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "what",
+      "title": {
+        "en": "What PGO does",
+        "de": "Was PGO macht"
+      },
+      "prompt": {
+        "en": "A teammate wants to turn on profile-guided optimisation for a service. Which statements about how it works are true?",
+        "de": "Ein Kollege will Profile-Guided Optimization für einen Dienst einschalten. Welche Aussagen dazu, wie es funktioniert, stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "Compiler decisions that only appear with PGO",
+            "de": "Compiler-Entscheidungen, die nur mit PGO erscheinen"
+          },
+          "columns": [
+            "go build -pgo=default.pgo -gcflags=-m=1 (lines missing without PGO)"
+          ],
+          "rows": [
+            [
+              "33:28: PGO devirtualizing interface call shape.Area to Circle.Area"
+            ],
+            [
+              "39:6: can inline score"
+            ],
+            [
+              "30:6: can inline Total"
+            ],
+            [
+              "33:28: inlining call to Circle.Area"
+            ],
+            [
+              "33:17: inlining call to score"
+            ]
+          ],
+          "source": {
+            "en": "Diff of inlining-pgo.txt against inlining-nopgo.txt. Line 33 is in Total. The call in TotalArea (line 67) was not devirtualised with this profile.",
+            "de": "Differenz von inlining-pgo.txt gegen inlining-nopgo.txt. Zeile 33 liegt in Total. Der Aufruf in TotalArea (Zeile 67) wurde mit diesem Profil nicht devirtualisiert."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "what",
+          "options": [
+            {
+              "id": "profile",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The compiler takes a CPU pprof profile as input. A file named default.pgo in the main package directory is picked up automatically by go build; -pgo=off disables it and -pgo=<file> names another profile.",
+                "de": "Der Compiler nimmt ein CPU-pprof-Profil als Eingabe. Eine Datei default.pgo im Verzeichnis des main-Pakets erkennt go build automatisch; -pgo=off schaltet es ab und -pgo=<Datei> nennt ein anderes Profil."
+              },
+              "why": {
+                "en": "This is described at go.dev/doc/pgo. For go test you pass -pgo=default.pgo explicitly, as this exercise does.",
+                "de": "Das steht in go.dev/doc/pgo. Bei go test übergibst du -pgo=default.pgo ausdrücklich, wie in dieser Übung."
+              }
+            },
+            {
+              "id": "inline-devirt",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "With the profile the compiler inlines hot call sites more aggressively and can devirtualise hot interface calls.",
+                "de": "Mit dem Profil inlinet der Compiler heiße Aufrufstellen aggressiver und kann heiße Interface-Aufrufe devirtualisieren."
+              },
+              "why": {
+                "en": "The table shows both in this run: line 33 calls shape.Area through an interface, the compiler turns it into a direct call to Circle.Area because 9 of 10 shapes are circles, and score becomes inlinable.",
+                "de": "Die Tabelle zeigt beides in diesem Lauf: In Zeile 33 ruft shape.Area über ein Interface auf, der Compiler macht daraus einen direkten Aufruf von Circle.Area, weil 9 von 10 Shapes Kreise sind, und score wird inlinebar."
+              }
+            },
+            {
+              "id": "gain",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "The Go documentation reports around 2-14% faster programs for a set of representative Go programs, measured with Go 1.22. It is a typical range, not a promise.",
+                "de": "Die Go-Dokumentation nennt für eine Reihe repräsentativer Go-Programme etwa 2-14% schnellere Programme, gemessen mit Go 1.22. Es ist ein typischer Bereich, kein Versprechen."
+              },
+              "why": {
+                "en": "Source: go.dev/doc/pgo. The gain depends on how much of the run time is call overhead that inlining and devirtualisation can remove.",
+                "de": "Quelle: go.dev/doc/pgo. Der Gewinn hängt davon ab, wie viel der Laufzeit Aufrufaufwand ist, den Inlining und Devirtualisierung entfernen können."
+              }
+            },
+            {
+              "id": "costs",
+              "correct": true,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "PGO has costs: builds take measurably longer, because the profile applies to all packages in the binary and the first build with a new profile rebuilds all of them, and binaries can get slightly larger because of more inlining.",
+                "de": "PGO hat Kosten: Builds dauern messbar länger, weil das Profil für alle Pakete im Binary gilt und der erste Build mit einem neuen Profil alle neu baut, und Binaries können durch mehr Inlining etwas größer werden."
+              },
+              "why": {
+                "en": "Both points are stated in the FAQ of go.dev/doc/pgo. Builds are cached afterwards.",
+                "de": "Beide Punkte stehen in den FAQ von go.dev/doc/pgo. Danach werden Builds gecacht."
+              }
+            },
+            {
+              "id": "jit",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "PGO adapts the running program: the runtime recompiles hot functions while the service runs.",
+                "de": "PGO passt das laufende Programm an: Die Runtime übersetzt heiße Funktionen neu, während der Dienst läuft."
+              },
+              "why": {
+                "en": "Go has no JIT. The profile is an input to the next build, so a new profile only takes effect after a rebuild and redeploy.",
+                "de": "Go hat keinen JIT. Das Profil ist Eingabe für den nächsten Build, ein neues Profil wirkt also erst nach Neubau und Deployment."
+              }
+            },
+            {
+              "id": "semantics",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "PGO can change what the program computes, so results need re-validation.",
+                "de": "PGO kann ändern, was das Programm berechnet, die Ergebnisse müssen also neu validiert werden."
+              },
+              "why": {
+                "en": "It only changes optimisation decisions such as inlining and devirtualisation. The semantics stay the same, which is why the profile can be committed and rebuilt reproducibly.",
+                "de": "Es ändert nur Optimierungsentscheidungen wie Inlining und Devirtualisierung. Die Semantik bleibt gleich, deshalb lässt sich das Profil committen und reproduzierbar neu bauen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "lines",
+      "title": {
+        "en": "Where did PGO act?",
+        "de": "Wo hat PGO eingegriffen?"
+      },
+      "prompt": {
+        "en": "Two loops in problem.go call shape.Area() through the interface. Mark the one whose call the compiler turned into a direct call, and the one it left alone.",
+        "de": "Markiere die beiden Zeilen in problem.go, deren Interface-Aufruf der Compiler in einen direkten Aufruf verwandelt hat."
+      },
+      "file": "problem/problem.go",
+      "findings": [
+        {
+          "id": "total",
+          "line": 33,
+          "acceptedLines": [
+            33
+          ],
+          "note": {
+            "en": "Total: shape.Area() inside the loop. The compiler checks for Circle and calls Circle.Area directly, then inlines it and score.",
+            "de": "Total: shape.Area() in der Schleife. Der Compiler prüft auf Circle und ruft Circle.Area direkt auf, inlinet es und score."
+          }
+        },
+        {
+          "id": "area",
+          "line": 67,
+          "acceptedLines": [
+            67
+          ],
+          "note": {
+            "en": "TotalArea: the same kind of call, but the compiler did not devirtualise it with this profile, and the benchmark shows no gain in any of the three repetitions. Which hot call sites the compiler picks depends on the profile.",
+            "de": "TotalArea: dieselbe Art von Aufruf, aber der Compiler hat ihn mit diesem Profil nicht devirtualisiert, und der Benchmark zeigt in allen drei Wiederholungen keinen Gewinn. Welche heißen Aufrufstellen der Compiler wählt, hängt vom Profil ab."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "measure",
+      "title": {
+        "en": "Read the measurement",
+        "de": "Die Messung lesen"
+      },
+      "prompt": {
+        "en": "You compared PGO off and on with benchstat, three independent repetitions of 10 samples each, with the profile taken from the benchmarks themselves. What do the numbers support?",
+        "de": "Du hast PGO aus und an mit benchstat verglichen, in drei unabhängigen Wiederholungen mit je 10 Messungen, mit einem Profil aus den Benchmarks selbst. Was belegen die Zahlen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "benchstat, PGO off against PGO on, three repetitions of 10 samples each",
+            "de": "benchstat, PGO aus gegen PGO an, drei Wiederholungen mit je 10 Messungen"
+          },
+          "columns": [
+            "repetition",
+            "benchmark",
+            "median without PGO (sec/op)",
+            "median with PGO (sec/op)",
+            "change",
+            "p"
+          ],
+          "rows": [
+            [
+              "repetition 1",
+              "Total",
+              "21.55µ",
+              "20.49µ",
+              "-4.90%",
+              "p=0.000"
+            ],
+            [
+              "repetition 1",
+              "TotalArea",
+              "10.54µ",
+              "10.53µ",
+              "~",
+              "p=0.811"
+            ],
+            [
+              "repetition 2",
+              "Total",
+              "20.93µ",
+              "19.90µ",
+              "-4.91%",
+              "p=0.035"
+            ],
+            [
+              "repetition 2",
+              "TotalArea",
+              "10.52µ",
+              "10.59µ",
+              "~",
+              "p=0.579"
+            ],
+            [
+              "repetition 3",
+              "Total",
+              "20.78µ",
+              "20.49µ",
+              "~",
+              "p=0.315"
+            ],
+            [
+              "repetition 3",
+              "TotalArea",
+              "10.70µ",
+              "10.81µ",
+              "~",
+              "p=0.579"
+            ]
+          ],
+          "source": {
+            "en": "go test -bench=. -count=2 -pgo=off and -pgo=default.pgo, five alternating rounds, then benchstat. Go 1.27.4 (benchstat-1.txt to benchstat-3.txt).",
+            "de": "go test -bench=. -count=2 -pgo=off und -pgo=default.pgo, fünf abwechselnde Runden, danach benchstat. Go 1.27.4 (benchstat-1.txt bis benchstat-3.txt)."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "measure",
+          "options": [
+            {
+              "id": "small",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Total gets a small gain of about 4.9% in two repetitions (p=0.000 and p=0.035) and no detectable change in the third (p=0.315).",
+                "de": "Total gewinnt etwa 4.9% in zwei Wiederholungen (p=0.000 und p=0.035) und zeigt in der dritten keine erkennbare Änderung (p=0.315)."
+              },
+              "why": {
+                "en": "A result that flips between repetitions is a small effect near the noise floor. One single comparison could have told you either story.",
+                "de": "Ein Ergebnis, das zwischen Wiederholungen kippt, ist ein kleiner Effekt nahe am Rauschen. Ein einzelner Vergleich hätte dir beide Geschichten erzählen können."
+              }
+            },
+            {
+              "id": "nogain",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "TotalArea shows ~ in all three repetitions. Its call was not devirtualised with this profile, so nothing was expected there. A profile only helps the call sites it marks hot.",
+                "de": "TotalArea zeigt in allen drei Wiederholungen ~. Sein Aufruf wurde mit diesem Profil nicht devirtualisiert, dort war also nichts zu erwarten. Ein Profil hilft nur den Aufrufstellen, die es als heiß markiert."
+              },
+              "why": {
+                "en": "In an earlier generation of default.pgo from the same benchmarks the call at line 67 was devirtualised too, and the timing was still ~. Profiles from sampling differ from run to run, and so do the compiler's choices.",
+                "de": "Ein wahrscheinlicher Grund ist, dass ein gut vorhergesagter Aufruf neben der Schleife darum ohnehin wenig kostet. Die Daten können diesen Grund nicht beweisen, sie zeigen nur keinen Gewinn."
+              }
+            },
+            {
+              "id": "general",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "PGO gives about 5% on this kind of code, so I would promise 5% for the service.",
+                "de": "PGO bringt bei solchem Code etwa 5%, also würde ich für den Dienst 5% versprechen."
+              },
+              "why": {
+                "en": "The 5% comes from one micro-benchmark whose profile is the benchmark itself. The service has other code, other call sites and a different profile.",
+                "de": "Die 5% stammen aus einem Mikro-Benchmark, dessen Profil der Benchmark selbst ist. Der Dienst hat anderen Code, andere Aufrufstellen und ein anderes Profil."
+              }
+            },
+            {
+              "id": "honest",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "There is no large win here, a small one at best, at the low end of the documented 2-14% range.",
+                "de": "Es gibt hier keinen großen Gewinn, höchstens einen kleinen, am unteren Ende des dokumentierten Bereichs von 2-14%."
+              },
+              "why": {
+                "en": "Time is dominated by the arithmetic in score, which no call optimisation can remove, so Amdahl's law caps the gain.",
+                "de": "Die Zeit wird von der Arithmetik in score bestimmt, die keine Aufruf-Optimierung entfernen kann, das Amdahlsche Gesetz begrenzt den Gewinn also."
+              }
+            },
+            {
+              "id": "profile-before",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "Because PGO needs a profile of the optimised binary, you must profile the PGO build and rebuild in a loop until the numbers stop changing.",
+                "de": "Weil PGO ein Profil des optimierten Binarys braucht, musst du den PGO-Build profilen und in einer Schleife neu bauen, bis sich die Zahlen nicht mehr ändern."
+              },
+              "why": {
+                "en": "The profile of a binary built without PGO is a valid input. The Go documentation also states that PGO is designed to be stable when you profile an already PGO-built binary.",
+                "de": "Das Profil eines Binarys ohne PGO ist eine gültige Eingabe. Die Go-Dokumentation sagt außerdem, dass PGO stabil sein soll, wenn man ein bereits mit PGO gebautes Binary profilt."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "decision",
+      "title": {
+        "en": "Decide",
+        "de": "Entscheiden"
+      },
+      "prompt": {
+        "en": "The team asks whether to enable PGO for the production service. What do you recommend?",
+        "de": "Das Team fragt, ob PGO für den Produktivdienst eingeschaltet werden soll. Was empfiehlst du?"
+      },
+      "choices": [
+        {
+          "id": "production-profile",
+          "valid": true,
+          "title": {
+            "en": "Yes, with a production profile and an A/B check",
+            "de": "Ja, mit einem Produktionsprofil und einem A/B-Test"
+          },
+          "body": {
+            "en": "Collect CPU profiles from production (for example 30 seconds from several instances, merged), commit them as default.pgo in the main package, and compare a canary with PGO against the current build on latency and CPU. Refresh the profile now and then.",
+            "de": "CPU-Profile aus Produktion sammeln (zum Beispiel 30 Sekunden von mehreren Instanzen, zusammengeführt), als default.pgo im main-Paket committen und einen Canary mit PGO gegen den aktuellen Build bei Latenz und CPU vergleichen. Das Profil ab und zu erneuern."
+          },
+          "explanation": {
+            "en": "The profile must represent real traffic, and the gain has to be measured on the real service. Expect a few percent, accept that it can be zero, and watch build time and binary size.",
+            "de": "Das Profil muss echten Traffic abbilden, und der Gewinn muss am echten Dienst gemessen werden. Rechne mit wenigen Prozent, akzeptiere, dass es null sein kann, und beobachte Build-Zeit und Binary-Größe."
+          }
+        },
+        {
+          "id": "benchmark-profile",
+          "valid": false,
+          "title": {
+            "en": "Yes, with the profile from the unit benchmarks",
+            "de": "Ja, mit dem Profil aus den Unit-Benchmarks"
+          },
+          "body": {
+            "en": "It is already in the repository and gave 5%.",
+            "de": "Es liegt schon im Repository und brachte 5%."
+          },
+          "explanation": {
+            "en": "A benchmark profile tells the compiler about the benchmark. Hot paths of production traffic may look different, and the inlining budget is then spent in the wrong places.",
+            "de": "Ein Benchmark-Profil erzählt dem Compiler etwas über den Benchmark. Heiße Pfade im Produktionstraffic können anders aussehen, und das Inlining-Budget wird an den falschen Stellen ausgegeben."
+          }
+        },
+        {
+          "id": "never",
+          "valid": false,
+          "title": {
+            "en": "No, because the benchmark showed ~",
+            "de": "Nein, weil der Benchmark ~ zeigte"
+          },
+          "body": {
+            "en": "PGO does nothing for us.",
+            "de": "PGO bringt uns nichts."
+          },
+          "explanation": {
+            "en": "The micro-benchmark is dominated by arithmetic, so it says little about a service with many call sites and interface calls. It is a reason to measure on the service, not a verdict.",
+            "de": "Der Mikro-Benchmark wird von Arithmetik dominiert und sagt wenig über einen Dienst mit vielen Aufrufstellen und Interface-Aufrufen. Es ist ein Grund, am Dienst zu messen, kein Urteil."
+          }
+        },
+        {
+          "id": "always",
+          "valid": false,
+          "title": {
+            "en": "Yes, always, it is free speed",
+            "de": "Ja, immer, es ist kostenlose Geschwindigkeit"
+          },
+          "body": {
+            "en": "Turn it on everywhere.",
+            "de": "Überall einschalten."
+          },
+          "explanation": {
+            "en": "It costs build time and binary size, and the gain can be zero, as the TotalArea rows show.",
+            "de": "Es kostet Build-Zeit und Binary-Größe, und der Gewinn kann null sein, wie die TotalArea-Zeilen zeigen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "PGO feeds a CPU profile back into the next build, so the compiler can inline hot call sites and devirtualise hot interface calls. The profile is default.pgo in the main package (or -pgo=file), and -pgo=off turns it off. I verify that it did something with go build -gcflags=-m: here line 33 was devirtualised to Circle.Area and score became inlinable. I verify that it helped with benchstat, over several repetitions: Total changed by -4.90% (p=0.000) and -4.91% (p=0.035), but was ~ in the third, and TotalArea, whose call was not devirtualised, was ~ every time. That is the low end of the 2-14% the Go documentation reports for Go 1.22. For a service I would use a production profile, A/B test a canary, and weigh the gain against longer builds and larger binaries.",
+        "de": "PGO speist ein CPU-Profil in den nächsten Build zurück, damit der Compiler heiße Aufrufstellen inlinen und heiße Interface-Aufrufe devirtualisieren kann. Das Profil ist default.pgo im main-Paket (oder -pgo=Datei), und -pgo=off schaltet es ab. Dass es etwas getan hat, prüfe ich mit go build -gcflags=-m: Hier wurde Zeile 33 zu Circle.Area devirtualisiert und score inlinebar. Dass es geholfen hat, prüfe ich mit benchstat über mehrere Wiederholungen: Total änderte sich um -4.90% (p=0.000) und -4.91% (p=0.035), war in der dritten aber ~, und TotalArea, dessen Aufruf nicht devirtualisiert wurde, war jedes Mal ~. Das ist das untere Ende der 2-14%, die die Go-Dokumentation für Go 1.22 nennt. Für einen Dienst würde ich ein Produktionsprofil nehmen, einen Canary per A/B testen und den Gewinn gegen längere Builds und größere Binaries abwägen."
+      },
+      "chart": {
+        "title": {
+          "en": "Time with PGO relative to without (100% = same, lower is better)",
+          "de": "Zeit mit PGO relativ zu ohne (100% = gleich, kleiner ist besser)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Total, repetition 1",
+              "de": "Total, Wiederholung 1"
+            },
+            "value": 95.1,
+            "display": "95.1%",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Total, repetition 2",
+              "de": "Total, Wiederholung 2"
+            },
+            "value": 95.1,
+            "display": "95.1%",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Total, repetition 3 (not significant)",
+              "de": "Total, Wiederholung 3 (nicht signifikant)"
+            },
+            "value": 98.6,
+            "display": "98.6%",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "TotalArea, repetition 1 (not significant)",
+              "de": "TotalArea, Wiederholung 1 (nicht signifikant)"
+            },
+            "value": 99.9,
+            "display": "99.9%",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "TotalArea, repetition 2 (not significant)",
+              "de": "TotalArea, Wiederholung 2 (nicht signifikant)"
+            },
+            "value": 100.7,
+            "display": "100.7%",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "TotalArea, repetition 3 (not significant)",
+              "de": "TotalArea, Wiederholung 3 (nicht signifikant)"
+            },
+            "value": 101.0,
+            "display": "101.0%",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "Go 1.27.4. Ratio of the medians in benchstat-1.txt to benchstat-3.txt (go generate in profiling/008-pgo). Only rows with a p-value below 0.05 count as a change.",
+          "de": "Go 1.27.4. Verhältnis der Mediane in benchstat-1.txt bis benchstat-3.txt (go generate in profiling/008-pgo). Nur Zeilen mit einem p-Wert unter 0,05 zählen als Änderung."
+        }
+      }
+    }
+  ]
+}

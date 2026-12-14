@@ -1,0 +1,1061 @@
+{
+  "id": "cache-stampede",
+  "track": "system-design",
+  "order": 18,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Prevent a cache stampede on expiry",
+    "de": "Verhindere einen Cache-Stampede beim Ablauf"
+  },
+  "description": {
+    "en": "Go system design exercise: prevent a thundering herd when a hot cache entry expires, using request coalescing, probabilistic early refresh and jittered TTLs, and compute the load spike on the analytical database.",
+    "de": "Go-System-Design-Übung: Verhindere eine Thundering Herd, wenn ein heißer Cache-Eintrag abläuft, mit Request-Coalescing, probabilistischem frühem Refresh und TTL-Jitter, und berechne den Lastspitze auf der analytischen Datenbank."
+  },
+  "intro": {
+    "en": "A dashboard summary is requested 5,000 times per second and cached for 60 seconds. Recomputing it on the analytical database takes 200 ms. Every minute, at the moment the entry expires, the database spikes and the dashboard slows down. Fix the expiry behaviour.",
+    "de": "Eine Dashboard-Zusammenfassung wird 5.000-mal pro Sekunde abgefragt und 60 Sekunden gecacht. Die Neuberechnung auf der analytischen Datenbank dauert 200 ms. Jede Minute, wenn der Eintrag abläuft, springt die Datenbank-Last, und das Dashboard wird langsam. Behebe das Ablaufverhalten."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "cost",
+              "correct": true,
+              "text": {
+                "en": "How expensive is a recompute for the database, and does it run in parallel?",
+                "de": "Wie teuer ist eine Neuberechnung für die Datenbank, und läuft sie parallel?"
+              },
+              "why": {
+                "en": "Many parallel heavy queries are the actual risk. A cheap query would not need protection.",
+                "de": "Viele parallele schwere Abfragen sind das eigentliche Risiko. Eine billige Abfrage bräuchte keinen Schutz."
+              }
+            },
+            {
+              "id": "stale",
+              "correct": true,
+              "text": {
+                "en": "May a request see the old value while a refresh runs?",
+                "de": "Darf eine Anfrage den alten Wert sehen, während ein Refresh läuft?"
+              },
+              "why": {
+                "en": "If yes, you can serve stale data and refresh in the background, which removes the waiting entirely.",
+                "de": "Wenn ja, kannst du alte Daten ausliefern und im Hintergrund erneuern, was das Warten ganz beseitigt."
+              }
+            },
+            {
+              "id": "sync",
+              "correct": true,
+              "text": {
+                "en": "Do many keys expire at the same moment, for example after a deploy or warm-up?",
+                "de": "Laufen viele Schlüssel im selben Moment ab, etwa nach Deploy oder Warm-up?"
+              },
+              "why": {
+                "en": "Synchronised expiry multiplies the spike across keys, not only across requests.",
+                "de": "Synchroner Ablauf vervielfacht die Spitze über Schlüssel, nicht nur über Anfragen."
+              }
+            },
+            {
+              "id": "lib",
+              "correct": false,
+              "text": {
+                "en": "Which cache library has the most stars?",
+                "de": "Welche Cache-Bibliothek hat die meisten Sterne?"
+              },
+              "why": {
+                "en": "Popularity does not solve the expiry problem.",
+                "de": "Beliebtheit löst das Ablaufproblem nicht."
+              }
+            },
+            {
+              "id": "ttl",
+              "correct": false,
+              "text": {
+                "en": "Should the TTL be written as a constant or a flag?",
+                "de": "Soll die TTL als Konstante oder Flag stehen?"
+              },
+              "why": {
+                "en": "A style question.",
+                "de": "Eine Stilfrage."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "At the moment of expiry, all requests miss until the first recompute of 200 ms finishes. Requests arrive at 5,000 per second. How many identical queries hit the database?",
+        "de": "Im Moment des Ablaufs sind alle Anfragen Fehlzugriffe, bis die erste Neuberechnung von 200 ms fertig ist. Anfragen kommen mit 5.000 pro Sekunde an. Wie viele identische Abfragen treffen die Datenbank?"
+      },
+      "choices": [
+        {
+          "id": "window",
+          "valid": true,
+          "title": {
+            "en": "1,000 queries, all for the same key.",
+            "de": "1.000 Abfragen, alle für denselben Schlüssel."
+          },
+          "body": {
+            "en": "misses = rate x recompute time\n5,000 per second x 0.200 s = 1,000",
+            "de": "Fehlzugriffe = Rate x Neuberechnungszeit\n5.000 pro Sekunde x 0,200 s = 1.000"
+          },
+          "explanation": {
+            "en": "Correct. Every request in the 200 ms window starts its own identical query. The database does 1,000 times the work it needs, and a slower recompute makes the window and the spike larger.",
+            "de": "Stimmt. Jede Anfrage im 200-ms-Fenster startet ihre eigene identische Abfrage. Die Datenbank leistet das 1.000-Fache der nötigen Arbeit, und eine langsamere Neuberechnung macht Fenster und Spitze größer."
+          }
+        },
+        {
+          "id": "one",
+          "valid": false,
+          "title": {
+            "en": "1 query, because the first one fills the cache.",
+            "de": "1 Abfrage, weil die erste den Cache füllt."
+          },
+          "body": {
+            "en": "This assumes the cache is filled instantly.",
+            "de": "Das nimmt an, dass der Cache sofort gefüllt wird."
+          },
+          "explanation": {
+            "en": "The cache fills only after the 200 ms query ends. Until then every request misses.",
+            "de": "Der Cache füllt sich erst, wenn die 200-ms-Abfrage endet. Bis dahin ist jede Anfrage ein Fehlzugriff."
+          }
+        },
+        {
+          "id": "second",
+          "valid": false,
+          "title": {
+            "en": "5,000 queries.",
+            "de": "5.000 Abfragen."
+          },
+          "body": {
+            "en": "This counts a full second of requests.",
+            "de": "Das zählt eine volle Sekunde an Anfragen."
+          },
+          "explanation": {
+            "en": "The window is 200 ms, not 1 second. 5,000 x 0.2 = 1,000.",
+            "de": "Das Fenster ist 200 ms lang, nicht 1 Sekunde. 5.000 x 0,2 = 1.000."
+          }
+        },
+        {
+          "id": "tenth",
+          "valid": false,
+          "title": {
+            "en": "200 queries.",
+            "de": "200 Abfragen."
+          },
+          "body": {
+            "en": "This reuses the 200 ms as a count.",
+            "de": "Das nimmt die 200 ms als Anzahl."
+          },
+          "explanation": {
+            "en": "The duration must be multiplied by the rate, not read as a number of queries.",
+            "de": "Die Dauer muss mit der Rate multipliziert werden, sie ist keine Abfragezahl."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which fix do you propose?",
+        "de": "Welchen Fix schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "combo",
+          "valid": true,
+          "title": {
+            "en": "Coalesce loads per key, add jitter to the TTL, and refresh popular keys early with some probability.",
+            "de": "Loads pro Schlüssel zusammenfassen, Jitter auf die TTL legen und beliebte Schlüssel mit einer Wahrscheinlichkeit früh erneuern."
+          },
+          "body": {
+            "en": "flight.Group.Do(key, load): one load per key\nttl = 60 s x random(0.9, 1.1)\nrefresh early when now - delta x beta x ln(rand()) >= expiry",
+            "de": "flight.Group.Do(key, load): ein Load pro Schlüssel\nTTL = 60 s x random(0,9, 1,1)\nfrüh erneuern, wenn jetzt - delta x beta x ln(rand()) >= Ablauf"
+          },
+          "explanation": {
+            "en": "Correct. Coalescing cuts the 1,000 queries to 1. Jitter spreads many keys over time. Early refresh avoids the miss altogether.",
+            "de": "Stimmt. Coalescing macht aus 1.000 Abfragen eine. Jitter verteilt viele Schlüssel über die Zeit. Früher Refresh vermeidet den Fehlzugriff ganz."
+          },
+          "diagram": {
+            "title": {
+              "en": "Coalesce, jitter, early refresh",
+              "de": "Coalescing, Jitter, frühes Refresh"
+            },
+            "layers": [
+              [
+                "req"
+              ],
+              [
+                "cache"
+              ],
+              [
+                "flight"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "req",
+                "label": {
+                  "en": "Requests",
+                  "de": "Requests"
+                },
+                "note": {
+                  "en": "5,000/s for one key",
+                  "de": "5.000/s für einen Key"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Cache",
+                  "de": "Cache"
+                },
+                "note": {
+                  "en": "TTL 60 s ± 10%, early refresh",
+                  "de": "TTL 60 s ± 10%, frühes Refresh"
+                },
+                "kind": "cache"
+              },
+              {
+                "id": "flight",
+                "label": {
+                  "en": "Single flight",
+                  "de": "Single Flight"
+                },
+                "note": {
+                  "en": "one load per key",
+                  "de": "ein Load pro Key"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "1 query instead of 1,000",
+                  "de": "1 Query statt 1.000"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "req",
+                "to": "cache",
+                "label": {
+                  "en": "read",
+                  "de": "lesen"
+                }
+              },
+              {
+                "from": "cache",
+                "to": "flight",
+                "label": {
+                  "en": "miss",
+                  "de": "Miss"
+                }
+              },
+              {
+                "from": "flight",
+                "to": "db",
+                "label": {
+                  "en": "1 load per key",
+                  "de": "1 Load pro Key"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "longer",
+          "valid": false,
+          "title": {
+            "en": "Raise the TTL from 60 seconds to 10 minutes.",
+            "de": "Die TTL von 60 Sekunden auf 10 Minuten erhöhen."
+          },
+          "body": {
+            "en": "the spike comes every 10 minutes instead of every minute",
+            "de": "die Spitze kommt alle 10 Minuten statt jede Minute"
+          },
+          "explanation": {
+            "en": "The spike stays exactly as large and only becomes rarer. Data also gets 10 times staler.",
+            "de": "Die Spitze bleibt genauso groß und wird nur seltener. Die Daten werden außerdem 10-mal veralteter."
+          },
+          "diagram": {
+            "title": {
+              "en": "TTL of 10 minutes",
+              "de": "TTL von 10 Minuten"
+            },
+            "layers": [
+              [
+                "req"
+              ],
+              [
+                "cache"
+              ],
+              [
+                "flight"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "req",
+                "label": {
+                  "en": "Requests",
+                  "de": "Requests"
+                },
+                "note": {
+                  "en": "5,000/s for one key",
+                  "de": "5.000/s für einen Key"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Cache",
+                  "de": "Cache"
+                },
+                "note": {
+                  "en": "TTL 10 min",
+                  "de": "TTL 10 min"
+                },
+                "kind": "cache"
+              },
+              {
+                "id": "flight",
+                "label": {
+                  "en": "No coalescing",
+                  "de": "Kein Coalescing"
+                },
+                "note": {
+                  "en": "every miss loads",
+                  "de": "jeder Miss lädt"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "same 1,000 queries, less often",
+                  "de": "dieselben 1.000 Queries, seltener"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "req",
+                "to": "cache",
+                "label": {
+                  "en": "read",
+                  "de": "lesen"
+                }
+              },
+              {
+                "from": "cache",
+                "to": "flight",
+                "label": {
+                  "en": "miss",
+                  "de": "Miss"
+                }
+              },
+              {
+                "from": "flight",
+                "to": "db",
+                "label": {
+                  "en": "1,000 loads",
+                  "de": "1.000 Loads"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "lock",
+          "valid": false,
+          "title": {
+            "en": "One global mutex around every cache load.",
+            "de": "Ein globaler Mutex um jeden Cache-Load."
+          },
+          "body": {
+            "en": "mutex.Lock(); load(); mutex.Unlock()",
+            "de": "mutex.Lock(); load(); mutex.Unlock()"
+          },
+          "explanation": {
+            "en": "The hot key is protected, but all other keys now wait behind each load. One slow recompute stalls the whole service.",
+            "de": "Der heiße Schlüssel ist geschützt, aber alle anderen Schlüssel warten nun hinter jedem Load. Eine langsame Neuberechnung bremst den ganzen Service."
+          },
+          "diagram": {
+            "title": {
+              "en": "One global mutex",
+              "de": "Ein globaler Mutex"
+            },
+            "layers": [
+              [
+                "req"
+              ],
+              [
+                "cache"
+              ],
+              [
+                "flight"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "req",
+                "label": {
+                  "en": "Requests",
+                  "de": "Requests"
+                },
+                "note": {
+                  "en": "5,000/s for one key",
+                  "de": "5.000/s für einen Key"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Cache",
+                  "de": "Cache"
+                },
+                "note": {
+                  "en": "TTL 60 s",
+                  "de": "TTL 60 s"
+                },
+                "kind": "cache"
+              },
+              {
+                "id": "flight",
+                "label": {
+                  "en": "Global mutex",
+                  "de": "Globaler Mutex"
+                },
+                "note": {
+                  "en": "loads of all keys in a row",
+                  "de": "Loads aller Keys hintereinander"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "one load at a time",
+                  "de": "ein Load gleichzeitig"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "req",
+                "to": "cache",
+                "label": {
+                  "en": "read",
+                  "de": "lesen"
+                }
+              },
+              {
+                "from": "cache",
+                "to": "flight",
+                "label": {
+                  "en": "miss",
+                  "de": "Miss"
+                }
+              },
+              {
+                "from": "flight",
+                "to": "db",
+                "label": {
+                  "en": "one key at a time",
+                  "de": "ein Key nach dem anderen"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "combo": [
+          {
+            "id": "combo",
+            "options": [
+              {
+                "id": "one",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A per-key group runs 1 query instead of 1,000 and does not block other keys.",
+                  "de": "Eine Gruppe pro Schlüssel führt 1 Abfrage statt 1.000 aus und blockiert andere Schlüssel nicht."
+                },
+                "why": {
+                  "en": "The other 999 callers wait for the result of the first one.",
+                  "de": "Die anderen 999 Aufrufer warten auf das Ergebnis des ersten."
+                }
+              },
+              {
+                "id": "jitter",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With 10,000 keys filled together and a 10 percent jitter, the TTLs range from 54 to 66 seconds. The first wave of expiries is spread over 12 seconds, about 833 per second instead of 10,000 at once.",
+                  "de": "Bei 10.000 gemeinsam gefüllten Schlüsseln und 10 Prozent Jitter liegen die TTLs zwischen 54 und 66 Sekunden. Die erste Ablaufwelle verteilt sich über 12 Sekunden, etwa 833 pro Sekunde statt 10.000 auf einmal."
+                },
+                "why": {
+                  "en": "Later waves spread out further, because the expiries drift apart.",
+                  "de": "Spätere Wellen verteilen sich weiter, weil die Abläufe auseinanderdriften."
+                }
+              },
+              {
+                "id": "wait",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The 999 waiting callers wait as long as the load runs. If it hangs, they hang too, so the load needs its own timeout.",
+                  "de": "Die 999 wartenden Aufrufer warten so lange wie der Load läuft. Hängt er, hängen sie mit, der Load braucht also ein eigenes Timeout."
+                },
+                "why": {
+                  "en": "Waiters should also respect their own context deadline.",
+                  "de": "Wartende sollten auch ihre eigene Context-Deadline beachten."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Early refresh makes the total database work smaller.",
+                  "de": "Früher Refresh macht die gesamte Datenbankarbeit kleiner."
+                },
+                "why": {
+                  "en": "It adds a few extra loads. It removes the latency of the miss, not the work.",
+                  "de": "Es fügt ein paar zusätzliche Loads hinzu. Es beseitigt die Latenz des Fehlzugriffs, nicht die Arbeit."
+                }
+              }
+            ]
+          }
+        ],
+        "longer": [
+          {
+            "id": "longer",
+            "options": [
+              {
+                "id": "rare",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The expiry happens 10 times less often.",
+                  "de": "Der Ablauf passiert 10-mal seltener."
+                },
+                "why": {
+                  "en": "The cost per expiry is unchanged, so the database must still survive the spike.",
+                  "de": "Die Kosten pro Ablauf bleiben gleich, die Datenbank muss die Spitze also weiter überstehen."
+                }
+              },
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The window still lets 1,000 identical queries through. A longer TTL only delays the problem.",
+                  "de": "Das Fenster lässt weiter 1.000 identische Abfragen durch. Eine längere TTL verschiebt das Problem nur."
+                },
+                "why": {
+                  "en": "The cause is the missing coalescing, not the TTL.",
+                  "de": "Die Ursache ist das fehlende Coalescing, nicht die TTL."
+                }
+              },
+              {
+                "id": "fresh",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The data stays fresher.",
+                  "de": "Die Daten bleiben frischer."
+                },
+                "why": {
+                  "en": "The opposite: they can be 10 minutes old.",
+                  "de": "Das Gegenteil: Sie können 10 Minuten alt sein."
+                }
+              }
+            ]
+          }
+        ],
+        "lock": [
+          {
+            "id": "lock",
+            "options": [
+              {
+                "id": "safe",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Only one load runs at any time, so the database never sees a stampede.",
+                  "de": "Es läuft immer nur ein Load, die Datenbank sieht also nie einen Stampede."
+                },
+                "why": {
+                  "en": "That includes loads for different keys, which is the problem.",
+                  "de": "Das schließt Loads für verschiedene Schlüssel ein, und genau das ist das Problem."
+                }
+              },
+              {
+                "id": "stall",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A 200 ms recompute blocks every other key for 200 ms. At 5,000 requests per second about 1,000 requests wait on a lock they do not need.",
+                  "de": "Eine Neuberechnung von 200 ms blockiert jeden anderen Schlüssel 200 ms lang. Bei 5.000 Anfragen pro Sekunde warten etwa 1.000 Anfragen auf einen Lock, den sie nicht brauchen."
+                },
+                "why": {
+                  "en": "The lock should be per key.",
+                  "de": "Der Lock sollte pro Schlüssel gelten."
+                }
+              },
+              {
+                "id": "scale",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It scales to many keys.",
+                  "de": "Es skaliert auf viele Schlüssel."
+                },
+                "why": {
+                  "en": "All keys share one lock, so it scales worst.",
+                  "de": "Alle Schlüssel teilen sich einen Lock, es skaliert also am schlechtesten."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "coalesce",
+      "title": {
+        "en": "Collapse the herd",
+        "de": "Die Herde bündeln"
+      },
+      "prompt": {
+        "en": "A hot key expires and 1,000 identical requests miss at the same moment. Which component turns those 1,000 loads into one? Tap it.",
+        "de": "Ein heißer Key läuft ab und 1.000 identische Requests laufen gleichzeitig in den Miss. Welche Komponente macht aus den 1.000 Loads einen? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Coalesce, jitter, early refresh",
+          "de": "Coalescing, Jitter, frühes Refresh"
+        },
+        "layers": [
+          [
+            "req"
+          ],
+          [
+            "cache"
+          ],
+          [
+            "flight"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "req",
+            "label": {
+              "en": "Requests",
+              "de": "Requests"
+            },
+            "note": {
+              "en": "5,000/s for one key",
+              "de": "5.000/s für einen Key"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Cache",
+              "de": "Cache"
+            },
+            "note": {
+              "en": "TTL 60 s ± 10%, early refresh",
+              "de": "TTL 60 s ± 10%, frühes Refresh"
+            },
+            "kind": "cache"
+          },
+          {
+            "id": "flight",
+            "label": {
+              "en": "Single flight",
+              "de": "Single Flight"
+            },
+            "note": {
+              "en": "one load per key",
+              "de": "ein Load pro Key"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "1 query instead of 1,000",
+              "de": "1 Query statt 1.000"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "req",
+            "to": "cache",
+            "label": {
+              "en": "read",
+              "de": "lesen"
+            }
+          },
+          {
+            "from": "cache",
+            "to": "flight",
+            "label": {
+              "en": "miss",
+              "de": "Miss"
+            }
+          },
+          {
+            "from": "flight",
+            "to": "db",
+            "label": {
+              "en": "1 load per key",
+              "de": "1 Load pro Key"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "flight",
+          "nodes": [
+            "flight"
+          ],
+          "note": {
+            "en": "The single-flight layer. The first caller loads, the others wait for its result, so the database sees 1 query instead of 1,000.",
+            "de": "Die Single-Flight-Schicht. Der erste Aufrufer lädt, die anderen warten auf sein Ergebnis. Die Datenbank sieht 1 Query statt 1.000."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "cache"
+          ],
+          "text": {
+            "en": "The cache is where the miss happens. A plain cache lets every missing caller through.",
+            "de": "Im Cache entsteht der Miss. Ein einfacher Cache lässt jeden fehlenden Aufrufer durch."
+          }
+        },
+        {
+          "nodes": [
+            "db"
+          ],
+          "text": {
+            "en": "The database is what is endangered, and it cannot merge identical queries itself.",
+            "de": "Die Datenbank ist gefährdet und kann identische Queries nicht selbst zusammenfassen."
+          }
+        },
+        {
+          "nodes": [
+            "req"
+          ],
+          "text": {
+            "en": "The requests are the load. You cannot ask callers to coordinate.",
+            "de": "Die Requests sind die Last. Aufrufer lassen sich nicht zur Abstimmung bewegen."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the fix handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss der Fix behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "error",
+              "correct": true,
+              "text": {
+                "en": "The shared load fails and every waiter gets the same error.",
+                "de": "Der gemeinsame Load schlägt fehl, und jeder Wartende bekommt denselben Fehler."
+              },
+              "why": {
+                "en": "Prefer serving the stale value on error, and do not cache the error for the full TTL.",
+                "de": "Liefere bei einem Fehler lieber den alten Wert aus und cache den Fehler nicht für die volle TTL."
+              }
+            },
+            {
+              "id": "ctx",
+              "correct": true,
+              "text": {
+                "en": "The first caller cancels its request and its context cancels the shared load.",
+                "de": "Der erste Aufrufer bricht seine Anfrage ab, und sein Context bricht den gemeinsamen Load ab."
+              },
+              "why": {
+                "en": "All waiters then fail through no fault of their own. Run the load with a context that does not depend on a single caller.",
+                "de": "Alle Wartenden scheitern dann ohne eigene Schuld. Führe den Load mit einem Context aus, der nicht an einem einzelnen Aufrufer hängt."
+              }
+            },
+            {
+              "id": "panic",
+              "correct": true,
+              "text": {
+                "en": "The load function panics.",
+                "de": "Die Load-Funktion löst eine Panic aus."
+              },
+              "why": {
+                "en": "Waiters must be released with an error, not blocked forever. The flight package in this exercise does that and a test covers it.",
+                "de": "Wartende müssen mit einem Fehler freigegeben werden, nicht für immer blockieren. Das Paket flight in dieser Übung macht das, ein Test deckt es ab."
+              }
+            },
+            {
+              "id": "results",
+              "correct": false,
+              "text": {
+                "en": "Coalescing gives different callers different results.",
+                "de": "Coalescing gibt verschiedenen Aufrufern verschiedene Ergebnisse."
+              },
+              "why": {
+                "en": "They share one result. A shared value that callers modify must be copied.",
+                "de": "Sie teilen ein Ergebnis. Ein geteilter Wert, den Aufrufer ändern, muss kopiert werden."
+              }
+            },
+            {
+              "id": "cold",
+              "correct": false,
+              "text": {
+                "en": "Jitter fixes a cold start of the whole cache.",
+                "de": "Jitter behebt den Kaltstart des gesamten Caches."
+              },
+              "why": {
+                "en": "After a restart nothing is cached, so every key misses once. Coalescing and a warm-up help there, not jitter.",
+                "de": "Nach einem Neustart ist nichts gecacht, jeder Schlüssel verfehlt einmal. Dort helfen Coalescing und Warm-up, nicht Jitter."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "At expiry every request in the recompute window misses: 5,000 requests per second times 0.2 s is 1,000 identical queries for one key. I coalesce loads per key, so the first caller loads and the others wait for its result, which turns 1,000 queries into 1. A small stdlib group with a map, a mutex and a channel does this, and it must release waiters when the load panics. I add jitter to the TTL, for example plus or minus 10 percent, so 10,000 keys that were filled together expire over 12 seconds instead of one. For hot keys I refresh before expiry with a probability that rises near the deadline, an idea from the paper on optimal probabilistic cache stampede prevention by Vattani and others from 2015. On a failed load I serve the stale value, run the load with its own timeout and context, and never cache the error for the whole TTL.",
+        "de": "Beim Ablauf ist jede Anfrage im Neuberechnungsfenster ein Fehlzugriff: 5.000 Anfragen pro Sekunde mal 0,2 s sind 1.000 identische Abfragen für einen Schlüssel. Ich fasse Loads pro Schlüssel zusammen, der erste Aufrufer lädt und die anderen warten auf sein Ergebnis, das macht aus 1.000 Abfragen eine. Eine kleine Stdlib-Gruppe mit Map, Mutex und Channel erledigt das und muss Wartende freigeben, wenn der Load in eine Panic läuft. Ich lege Jitter auf die TTL, etwa plus oder minus 10 Prozent, sodass 10.000 gemeinsam gefüllte Schlüssel über 12 Sekunden statt einer ablaufen. Heiße Schlüssel erneuere ich vor dem Ablauf mit einer Wahrscheinlichkeit, die zur Deadline hin steigt, eine Idee aus dem Paper zu optimaler probabilistischer Cache-Stampede-Vermeidung von Vattani und anderen aus 2015. Bei einem fehlgeschlagenen Load liefere ich den alten Wert aus, führe den Load mit eigenem Timeout und Context aus und cache den Fehler nie für die ganze TTL."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: coalesced loads",
+          "de": "Referenz: gebündelte Loads"
+        },
+        "layers": [
+          [
+            "req"
+          ],
+          [
+            "cache"
+          ],
+          [
+            "flight"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "req",
+            "label": {
+              "en": "Requests",
+              "de": "Requests"
+            },
+            "note": {
+              "en": "5,000/s for one key",
+              "de": "5.000/s für einen Key"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Cache",
+              "de": "Cache"
+            },
+            "note": {
+              "en": "TTL 60 s ± 10%, stale on error",
+              "de": "TTL 60 s ± 10%, stale bei Fehler"
+            },
+            "kind": "cache"
+          },
+          {
+            "id": "flight",
+            "label": {
+              "en": "Single flight",
+              "de": "Single Flight"
+            },
+            "note": {
+              "en": "first caller loads, rest wait",
+              "de": "Erster lädt, Rest wartet"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "1 query instead of 1,000",
+              "de": "1 Query statt 1.000"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "req",
+            "to": "cache",
+            "label": {
+              "en": "read",
+              "de": "lesen"
+            }
+          },
+          {
+            "from": "cache",
+            "to": "flight",
+            "label": {
+              "en": "miss",
+              "de": "Miss"
+            }
+          },
+          {
+            "from": "flight",
+            "to": "db",
+            "label": {
+              "en": "1 load per key",
+              "de": "1 Load pro Key"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,859 @@
+{
+  "id": "observability",
+  "track": "system-design",
+  "order": 10,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Instrument a database client library",
+    "de": "Instrumentiere eine Datenbank-Client-Bibliothek"
+  },
+  "description": {
+    "en": "Go system design exercise: instrument a client library for an analytical database with latency histograms, a cardinality budget, trace context propagation and sensible logging, and compute series counts and log volumes.",
+    "de": "Go-System-Design-Übung: Instrumentiere eine Client-Bibliothek für eine analytische Datenbank mit Latenz-Histogrammen, Kardinalitätsbudget, Weitergabe des Trace-Kontexts und sinnvollem Logging und berechne Serienzahlen und Log-Mengen."
+  },
+  "intro": {
+    "en": "You own a Go client library for an analytical database. Dozens of internal services import it, and 50 instances of the largest one run in production. The library handles 1,000,000 rows per second in batches of 100,000 rows, about 200 bytes per row. Decide what it exposes for metrics, traces and logs without becoming a problem for the services that embed it.",
+    "de": "Du verantwortest eine Go-Client-Bibliothek für eine analytische Datenbank. Dutzende interner Services binden sie ein, und vom größten laufen 50 Instanzen in Produktion. Die Bibliothek verarbeitet 1.000.000 Zeilen pro Sekunde in Batches zu 100.000 Zeilen, etwa 200 Byte pro Zeile. Entscheide, was sie für Metriken, Traces und Logs bereitstellt, ohne für die einbettenden Services zum Problem zu werden."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "stack",
+              "correct": true,
+              "text": {
+                "en": "Which metrics, tracing and logging stacks do the consuming services already use?",
+                "de": "Welche Metrik-, Tracing- und Logging-Stacks nutzen die einbindenden Services schon?"
+              },
+              "why": {
+                "en": "A library must not force a vendor. It should adapt to what the service has.",
+                "de": "Eine Bibliothek darf keinen Anbieter aufzwingen. Sie sollte sich an das anpassen, was der Service hat."
+              }
+            },
+            {
+              "id": "questions",
+              "correct": true,
+              "text": {
+                "en": "Which questions must the metrics answer during an incident?",
+                "de": "Welche Fragen müssen die Metriken bei einem Vorfall beantworten?"
+              },
+              "why": {
+                "en": "Slow, failing or saturated? Each question needs a signal: latency, errors, pool and queue usage.",
+                "de": "Langsam, fehlerhaft oder ausgelastet? Jede Frage braucht ein Signal: Latenz, Fehler, Pool- und Queue-Auslastung."
+              }
+            },
+            {
+              "id": "budget",
+              "correct": true,
+              "text": {
+                "en": "How many time series may a single process export?",
+                "de": "Wie viele Zeitreihen darf ein einzelner Prozess exportieren?"
+              },
+              "why": {
+                "en": "The cardinality budget limits the labels before the first line of code.",
+                "de": "Das Kardinalitätsbudget begrenzt die Labels vor der ersten Codezeile."
+              }
+            },
+            {
+              "id": "overhead",
+              "correct": true,
+              "text": {
+                "en": "How much overhead may instrumentation add on the hot path?",
+                "de": "Wie viel Overhead darf die Instrumentierung im Hot Path erzeugen?"
+              },
+              "why": {
+                "en": "At 10 batches per second a span per batch is cheap. A span or log line per row is not.",
+                "de": "Bei 10 Batches pro Sekunde ist ein Span pro Batch billig. Ein Span oder eine Logzeile pro Zeile nicht."
+              }
+            },
+            {
+              "id": "color",
+              "correct": false,
+              "text": {
+                "en": "Which colours should the Grafana dashboards use?",
+                "de": "Welche Farben sollen die Grafana-Dashboards nutzen?"
+              },
+              "why": {
+                "en": "Irrelevant for the library design.",
+                "de": "Für das Bibliotheksdesign irrelevant."
+              }
+            },
+            {
+              "id": "name",
+              "correct": false,
+              "text": {
+                "en": "What should the metric prefix be, in upper case?",
+                "de": "Wie soll das Metrik-Präfix lauten, in Großbuchstaben?"
+              },
+              "why": {
+                "en": "A naming detail for later.",
+                "de": "Ein Namensdetail für später."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "series",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "A latency histogram has 12 buckets including the overflow bucket, plus a sum and a count, so 14 series per label combination. Labels: operation (6 values), status (3 values), node (10 values). How many series does one process export for it?",
+        "de": "Ein Latenz-Histogramm hat 12 Buckets inklusive Überlauf-Bucket plus Summe und Anzahl, also 14 Serien pro Label-Kombination. Labels: operation (6 Werte), status (3 Werte), node (10 Werte). Wie viele Serien exportiert ein Prozess dafür?"
+      },
+      "choices": [
+        {
+          "id": "correct",
+          "valid": true,
+          "title": {
+            "en": "2,520 series per process, 126,000 for 50 instances.",
+            "de": "2.520 Serien pro Prozess, 126.000 bei 50 Instanzen."
+          },
+          "body": {
+            "en": "6 x 3 x 10 = 180 label combinations\n180 x 14 = 2,520 series\n2,520 x 50 instances = 126,000",
+            "de": "6 x 3 x 10 = 180 Label-Kombinationen\n180 x 14 = 2.520 Serien\n2.520 x 50 Instanzen = 126.000"
+          },
+          "explanation": {
+            "en": "Correct. Series count is the product of the label values, times the series per histogram. With a budget of 5,000 per process, this leaves room for a second metric.",
+            "de": "Stimmt. Die Seriezahl ist das Produkt der Label-Werte mal die Serien pro Histogramm. Bei einem Budget von 5.000 pro Prozess bleibt Platz für eine zweite Metrik."
+          }
+        },
+        {
+          "id": "combos",
+          "valid": false,
+          "title": {
+            "en": "180 series.",
+            "de": "180 Serien."
+          },
+          "body": {
+            "en": "Counts label combinations only.",
+            "de": "Zählt nur Label-Kombinationen."
+          },
+          "explanation": {
+            "en": "Every combination has its own bucket, sum and count series, 14 of them.",
+            "de": "Jede Kombination hat eigene Bucket-, Summen- und Anzahl-Serien, 14 Stück."
+          }
+        },
+        {
+          "id": "no-node",
+          "valid": false,
+          "title": {
+            "en": "252 series.",
+            "de": "252 Serien."
+          },
+          "body": {
+            "en": "6 x 3 x 14: the node label was left out.",
+            "de": "6 x 3 x 14: das Label node wurde weggelassen."
+          },
+          "explanation": {
+            "en": "The node label multiplies by 10. Every label counts.",
+            "de": "Das Label node multipliziert mit 10. Jedes Label zählt."
+          }
+        },
+        {
+          "id": "sum",
+          "valid": false,
+          "title": {
+            "en": "266 series.",
+            "de": "266 Serien."
+          },
+          "body": {
+            "en": "(6 + 3 + 10) x 14: label values added instead of multiplied.",
+            "de": "(6 + 3 + 10) x 14: Label-Werte addiert statt multipliziert."
+          },
+          "explanation": {
+            "en": "Combinations multiply, they do not add. That is why labels explode.",
+            "de": "Kombinationen multiplizieren sich, sie addieren sich nicht. Deshalb explodieren Labels."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "How does the library provide observability?",
+        "de": "Wie stellt die Bibliothek Observability bereit?"
+      },
+      "choices": [
+        {
+          "id": "hooks",
+          "valid": true,
+          "title": {
+            "en": "It takes a recorder interface, the tracer from the context and an slog.Logger as options, defaults to no-ops and uses only bounded labels.",
+            "de": "Sie nimmt ein Recorder-Interface, den Tracer aus dem Context und einen slog.Logger als Optionen, ist standardmäßig ein No-op und nutzt nur begrenzte Labels."
+          },
+          "body": {
+            "en": "labels: operation, status class, node\nno labels: table, query text, user, trace id\nspan per batch, log per batch only on error or debug",
+            "de": "Labels: operation, Status-Klasse, node\nkeine Labels: Tabelle, Abfragetext, Nutzer, Trace-ID\nSpan pro Batch, Log pro Batch nur bei Fehler oder Debug"
+          },
+          "explanation": {
+            "en": "Correct. The service owns the registry, the exporter and the log level. The library only reports what happened.",
+            "de": "Stimmt. Der Service besitzt Registry, Exporter und Log-Level. Die Bibliothek meldet nur, was passiert ist."
+          },
+          "diagram": {
+            "title": {
+              "en": "Hooks the service injects",
+              "de": "Hooks, die der Service injiziert"
+            },
+            "layers": [
+              [
+                "app"
+              ],
+              [
+                "lib"
+              ],
+              [
+                "backend"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "app",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "decides what is exported",
+                  "de": "entscheidet, was exportiert wird"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "lib",
+                "label": {
+                  "en": "Library",
+                  "de": "Bibliothek"
+                },
+                "note": {
+                  "en": "no-op defaults",
+                  "de": "No-Op-Defaults"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "backend",
+                "label": {
+                  "en": "Metrics backend",
+                  "de": "Metrik-Backend"
+                },
+                "note": {
+                  "en": "operation, status class, node",
+                  "de": "Operation, Statusklasse, Node"
+                },
+                "kind": "external"
+              }
+            ],
+            "edges": [
+              {
+                "from": "app",
+                "to": "lib",
+                "label": {
+                  "en": "recorder, tracer, logger",
+                  "de": "Recorder, Tracer, Logger"
+                }
+              },
+              {
+                "from": "lib",
+                "to": "backend",
+                "label": {
+                  "en": "2,520 series per process",
+                  "de": "2.520 Serien pro Prozess"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "global",
+          "valid": false,
+          "title": {
+            "en": "It registers its metrics in the global default registry in init() and logs with the global logger.",
+            "de": "Sie registriert ihre Metriken in der globalen Standard-Registry in init() und loggt mit dem globalen Logger."
+          },
+          "body": {
+            "en": "func init() { registry.MustRegister(latency) }",
+            "de": "func init() { registry.MustRegister(latency) }"
+          },
+          "explanation": {
+            "en": "Importing the package already changes the process. Two versions of the library, or a test that creates two clients, panic with a duplicate registration, and the service cannot control names or output.",
+            "de": "Schon der Import des Pakets verändert den Prozess. Zwei Versionen der Bibliothek oder ein Test mit zwei Clients lösen eine Panik wegen doppelter Registrierung aus, und der Service kann Namen und Ausgabe nicht steuern."
+          },
+          "diagram": {
+            "title": {
+              "en": "Global registry and logger",
+              "de": "Globale Registry und Logger"
+            },
+            "layers": [
+              [
+                "app"
+              ],
+              [
+                "lib"
+              ],
+              [
+                "backend"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "app",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "cannot choose or avoid it",
+                  "de": "kann es weder wählen noch meiden"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "lib",
+                "label": {
+                  "en": "Library",
+                  "de": "Bibliothek"
+                },
+                "note": {
+                  "en": "registers in init()",
+                  "de": "registriert sich in init()"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "backend",
+                "label": {
+                  "en": "Global registry",
+                  "de": "Globale Registry"
+                },
+                "note": {
+                  "en": "shared by every import",
+                  "de": "geteilt von jedem Import"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "app",
+                "to": "lib",
+                "label": {
+                  "en": "nothing to inject",
+                  "de": "nichts zu injizieren"
+                }
+              },
+              {
+                "from": "lib",
+                "to": "backend",
+                "label": {
+                  "en": "registers metrics",
+                  "de": "registriert Metriken"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "rich-labels",
+          "valid": false,
+          "title": {
+            "en": "It labels every metric with table, query text and user for easy debugging.",
+            "de": "Sie versieht jede Metrik mit Tabelle, Abfragetext und Nutzer, zum leichten Debuggen."
+          },
+          "body": {
+            "en": "labels: operation, status, node, table, user",
+            "de": "Labels: operation, status, node, table, user"
+          },
+          "explanation": {
+            "en": "With 500 tables, the series count grows to 6 x 3 x 10 x 500 x 14 = 1,260,000 per process, 252 times the budget of 5,000, before the user label.",
+            "de": "Bei 500 Tabellen wächst die Seriezahl auf 6 x 3 x 10 x 500 x 14 = 1.260.000 pro Prozess, das 252-Fache des Budgets von 5.000, noch vor dem Label user."
+          },
+          "diagram": {
+            "title": {
+              "en": "Rich labels",
+              "de": "Viele Labels"
+            },
+            "layers": [
+              [
+                "app"
+              ],
+              [
+                "lib"
+              ],
+              [
+                "backend"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "app",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "no say over labels",
+                  "de": "kein Einfluss auf Labels"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "lib",
+                "label": {
+                  "en": "Library",
+                  "de": "Bibliothek"
+                },
+                "note": {
+                  "en": "table, query text, user",
+                  "de": "Tabelle, Query-Text, User"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "backend",
+                "label": {
+                  "en": "Metrics backend",
+                  "de": "Metrik-Backend"
+                },
+                "note": {
+                  "en": "cardinality explodes",
+                  "de": "Kardinalität explodiert"
+                },
+                "kind": "external"
+              }
+            ],
+            "edges": [
+              {
+                "from": "app",
+                "to": "lib",
+                "label": {
+                  "en": "nothing to inject",
+                  "de": "nichts zu injizieren"
+                }
+              },
+              {
+                "from": "lib",
+                "to": "backend",
+                "label": {
+                  "en": "one series per label value",
+                  "de": "eine Serie pro Label-Wert"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "hooks": [
+          {
+            "id": "hooks",
+            "options": [
+              {
+                "id": "own",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The service decides about registry, exporter, sampling and log level, so two clients and tests do not collide.",
+                  "de": "Der Service entscheidet über Registry, Exporter, Sampling und Log-Level, zwei Clients und Tests kollidieren also nicht."
+                },
+                "why": {
+                  "en": "No global state in the library means a test can create ten clients in parallel.",
+                  "de": "Kein globaler Zustand in der Bibliothek heißt, ein Test kann zehn Clients parallel erzeugen."
+                }
+              },
+              {
+                "id": "histogram",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Latency goes into a histogram: with 98 requests at 10 ms and 2 at 1,000 ms the mean is 29.8 ms, but the p99 is 1,000 ms.",
+                  "de": "Latenz geht in ein Histogramm: Bei 98 Anfragen mit 10 ms und 2 mit 1.000 ms ist der Mittelwert 29,8 ms, das p99 aber 1.000 ms."
+                },
+                "why": {
+                  "en": "A mean hides the tail. Histograms can be summed across 50 instances, client-side quantiles cannot be aggregated.",
+                  "de": "Ein Mittelwert versteckt den Tail. Histogramme lassen sich über 50 Instanzen aufsummieren, clientseitige Quantile nicht."
+                }
+              },
+              {
+                "id": "trace",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Tracing takes the span from the context and starts a child span per batch: 10 spans per second instead of 1,000,000 per row.",
+                  "de": "Das Tracing nimmt den Span aus dem Context und startet pro Batch einen Kind-Span: 10 Spans pro Sekunde statt 1.000.000 pro Zeile."
+                },
+                "why": {
+                  "en": "The context is the first argument of every call, so the trace continues across the service boundary into the database call.",
+                  "de": "Der Context ist das erste Argument jedes Aufrufs, der Trace setzt sich also über die Servicegrenze bis in den Datenbankaufruf fort."
+                }
+              },
+              {
+                "id": "more-code",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It needs more API surface: option types, a recorder interface and a documented label set.",
+                  "de": "Es braucht mehr API-Oberfläche: Option-Typen, ein Recorder-Interface und ein dokumentiertes Label-Set."
+                },
+                "why": {
+                  "en": "The label set is part of the API. Adding a label later is a breaking change for dashboards.",
+                  "de": "Das Label-Set ist Teil der API. Ein Label später hinzuzufügen ist für Dashboards ein Breaking Change."
+                }
+              },
+              {
+                "id": "debug-all",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A debug log line per row is acceptable, because debug is off by default.",
+                  "de": "Eine Debug-Logzeile pro Zeile ist vertretbar, weil Debug standardmäßig aus ist."
+                },
+                "why": {
+                  "en": "Switched on during an incident, it writes 1,000,000 x 200 B = 200 MB/s and makes the incident worse. Log per batch: 10 lines of 200 B are 2 KB/s.",
+                  "de": "Während eines Vorfalls eingeschaltet, schreibt sie 1.000.000 x 200 B = 200 MB/s und verschlimmert den Vorfall. Log pro Batch: 10 Zeilen zu 200 B sind 2 KB/s."
+                }
+              }
+            ]
+          }
+        ],
+        "global": [
+          {
+            "id": "global",
+            "options": [
+              {
+                "id": "zero-config",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It works without any setup by the service.",
+                  "de": "Es funktioniert ohne jede Einrichtung durch den Service."
+                },
+                "why": {
+                  "en": "True.",
+                  "de": "Stimmt."
+                }
+              },
+              {
+                "id": "collision",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A duplicate registration panics when two clients or two library versions exist in one process, and tests cannot reset it.",
+                  "de": "Eine doppelte Registrierung löst eine Panik aus, wenn zwei Clients oder zwei Bibliotheksversionen in einem Prozess existieren, und Tests können sie nicht zurücksetzen."
+                },
+                "why": {
+                  "en": "The service also cannot choose its metric names, or its logger, or silence the library.",
+                  "de": "Der Service kann außerdem weder Metriknamen noch Logger wählen noch die Bibliothek stummschalten."
+                }
+              },
+              {
+                "id": "harmless",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Registering in init() is harmless, because it only runs once.",
+                  "de": "Das Registrieren in init() ist harmlos, weil es nur einmal läuft."
+                },
+                "why": {
+                  "en": "It runs on every import, even of programs that never create a client, and it gives the library a side effect at startup.",
+                  "de": "Es läuft bei jedem Import, auch in Programmen, die nie einen Client erzeugen, und gibt der Bibliothek einen Seiteneffekt beim Start."
+                }
+              }
+            ]
+          }
+        ],
+        "rich-labels": [
+          {
+            "id": "rich-labels",
+            "options": [
+              {
+                "id": "debug",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "An engineer can see per-table and per-user latency directly in a dashboard.",
+                  "de": "Ein Entwickler sieht Latenz pro Tabelle und pro Nutzer direkt im Dashboard."
+                },
+                "why": {
+                  "en": "True, until the monitoring system rejects or drops the series.",
+                  "de": "Stimmt, bis das Monitoring-System die Serien ablehnt oder verwirft."
+                }
+              },
+              {
+                "id": "explode",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The series count is 1,260,000 per process, 252 times the budget of 5,000, and 50 instances multiply it again.",
+                  "de": "Die Seriezahl liegt bei 1.260.000 pro Prozess, dem 252-Fachen des Budgets von 5.000, und 50 Instanzen multiplizieren sie erneut."
+                },
+                "why": {
+                  "en": "Memory and cost of the monitoring system grow with series. A user label is unbounded and can never be budgeted.",
+                  "de": "Speicher und Kosten des Monitoring-Systems wachsen mit den Serien. Ein user-Label ist unbegrenzt und lässt sich nie budgetieren."
+                }
+              },
+              {
+                "id": "query",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The query text is a good label, since it is precise.",
+                  "de": "Der Abfragetext ist ein gutes Label, weil er präzise ist."
+                },
+                "why": {
+                  "en": "Every distinct text is a new series. Put it into a trace attribute or a log line, which are made for high-cardinality data.",
+                  "de": "Jeder verschiedene Text ist eine neue Serie. Gehört in ein Trace-Attribut oder eine Logzeile, die für Daten mit hoher Kardinalität gemacht sind."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Follow-ups",
+        "de": "Nachfragen"
+      },
+      "prompt": {
+        "en": "The interviewer asks what the library must and must not do. Select the correct rules.",
+        "de": "Der Interviewer fragt, was die Bibliothek tun und lassen muss. Markiere die richtigen Regeln."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "status-class",
+              "correct": true,
+              "text": {
+                "en": "Reduce errors to a small status class such as ok, error, canceled and timeout, instead of the raw error text.",
+                "de": "Fehler auf eine kleine Status-Klasse wie ok, error, canceled und timeout reduzieren, statt den rohen Fehlertext zu nutzen."
+              },
+              "why": {
+                "en": "Error strings contain IDs and addresses. Raw text as a label is unbounded.",
+                "de": "Fehlertexte enthalten IDs und Adressen. Roher Text als Label ist unbegrenzt."
+              }
+            },
+            {
+              "id": "saturation",
+              "correct": true,
+              "text": {
+                "en": "Export pool wait time, in-use connections and queue depth as gauges or histograms.",
+                "de": "Wartezeit des Pools, belegte Verbindungen und Queue-Tiefe als Gauges oder Histogramme ausgeben."
+              },
+              "why": {
+                "en": "Saturation shows up there before latency or errors do.",
+                "de": "Sättigung zeigt sich dort, bevor Latenz oder Fehler sichtbar werden."
+              }
+            },
+            {
+              "id": "log-once",
+              "correct": true,
+              "text": {
+                "en": "Return an error or log it, never both, and let the caller decide.",
+                "de": "Einen Fehler zurückgeben oder loggen, nie beides, und den Aufrufer entscheiden lassen."
+              },
+              "why": {
+                "en": "Logging and returning produces one incident with three log lines at three layers.",
+                "de": "Loggen und Zurückgeben erzeugt einen Vorfall mit drei Logzeilen in drei Schichten."
+              }
+            },
+            {
+              "id": "test-noop",
+              "correct": true,
+              "text": {
+                "en": "Test that the default no-op recorder allocates nothing on the hot path and that two clients can coexist.",
+                "de": "Testen, dass der Standard-No-op-Recorder im Hot Path nichts alloziert und dass zwei Clients koexistieren können."
+              },
+              "why": {
+                "en": "The cost of observability has to be proven, and the absence of global state too.",
+                "de": "Die Kosten der Observability müssen belegt werden, und das Fehlen von globalem Zustand ebenso."
+              }
+            },
+            {
+              "id": "global-default",
+              "correct": false,
+              "text": {
+                "en": "Fall back to http.DefaultServeMux or the default registry when the service passes nothing.",
+                "de": "Auf http.DefaultServeMux oder die Standard-Registry zurückfallen, wenn der Service nichts übergibt."
+              },
+              "why": {
+                "en": "That is the global state again, with a side effect that no one asked for.",
+                "de": "Das ist wieder globaler Zustand, mit einem Seiteneffekt, den niemand wollte."
+              }
+            },
+            {
+              "id": "average",
+              "correct": false,
+              "text": {
+                "en": "Export a mean latency gauge, because it is the easiest to read.",
+                "de": "Ein Gauge für die mittlere Latenz ausgeben, weil es am leichtesten zu lesen ist."
+              },
+              "why": {
+                "en": "It cannot show the p99 and cannot be combined across instances correctly.",
+                "de": "Es kann das p99 nicht zeigen und lässt sich nicht korrekt über Instanzen kombinieren."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"A library reports, the service decides. So it takes a recorder interface, the tracer from the context and an slog.Logger as options, defaults to no-ops, registers nothing in a global registry and never touches the default logger. Latency goes into a histogram, because 98 requests at 10 ms and 2 at 1,000 ms have a mean of 29.8 ms and a p99 of 1,000 ms, and histograms aggregate across instances. I budget cardinality up front: operation, status class and node give 6 x 3 x 10 x 14 = 2,520 series per process, 126,000 for 50 instances. A table label with 500 values would make it 1,260,000, 252 times my budget of 5,000, so tables, query text and user ids go into trace attributes or logs. I use one span per batch, 10 per second instead of 1,000,000, and one log line per batch, 2 KB/s instead of 200 MB/s. I pass the context everywhere so traces continue, and I return errors instead of logging them.\"",
+        "de": "„Eine Bibliothek meldet, der Service entscheidet. Sie nimmt also ein Recorder-Interface, den Tracer aus dem Context und einen slog.Logger als Optionen, ist standardmäßig ein No-op, registriert nichts in einer globalen Registry und fasst nie den Standard-Logger an. Latenz geht in ein Histogramm, denn 98 Anfragen mit 10 ms und 2 mit 1.000 ms haben einen Mittelwert von 29,8 ms und ein p99 von 1.000 ms, und Histogramme lassen sich über Instanzen aggregieren. Die Kardinalität budgetiere ich vorab: operation, Status-Klasse und node ergeben 6 x 3 x 10 x 14 = 2.520 Serien pro Prozess, 126.000 bei 50 Instanzen. Ein Label table mit 500 Werten machte daraus 1.260.000, das 252-Fache meines Budgets von 5.000, also gehören Tabellen, Abfragetext und Nutzer-IDs in Trace-Attribute oder Logs. Ich nutze einen Span pro Batch, 10 pro Sekunde statt 1.000.000, und eine Logzeile pro Batch, 2 KB/s statt 200 MB/s. Den Context reiche ich überall durch, damit Traces weiterlaufen, und gebe Fehler zurück, statt sie zu loggen.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: library reports, service decides",
+          "de": "Referenz: Bibliothek meldet, Service entscheidet"
+        },
+        "layers": [
+          [
+            "app"
+          ],
+          [
+            "lib"
+          ],
+          [
+            "backend"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "picks exporters and sampling",
+              "de": "wählt Exporter und Sampling"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "lib",
+            "label": {
+              "en": "Library",
+              "de": "Bibliothek"
+            },
+            "note": {
+              "en": "span per batch, log on error",
+              "de": "Span pro Batch, Log bei Fehler"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "backend",
+            "label": {
+              "en": "Metrics backend",
+              "de": "Metrik-Backend"
+            },
+            "note": {
+              "en": "126,000 series for 50 instances",
+              "de": "126.000 Serien bei 50 Instanzen"
+            },
+            "kind": "external"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "lib",
+            "label": {
+              "en": "recorder, tracer, logger",
+              "de": "Recorder, Tracer, Logger"
+            }
+          },
+          {
+            "from": "lib",
+            "to": "backend",
+            "label": {
+              "en": "operation, status, node",
+              "de": "Operation, Status, Node"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

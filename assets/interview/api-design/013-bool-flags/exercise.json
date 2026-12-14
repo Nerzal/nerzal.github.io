@@ -1,0 +1,507 @@
+{
+  "id": "bool-flags",
+  "track": "api-design",
+  "order": 13,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What does Query(sql, true, false) mean?",
+    "de": "Was bedeutet Query(sql, true, false)?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace two positional bool parameters with options, typed constants or separate methods, and let the type checker show which variant breaks existing callers.",
+    "de": "Go-Interviewübung: zwei positionale bool-Parameter durch Options, typisierte Konstanten oder getrennte Methoden ersetzen und per Typchecker prüfen, welche Variante bestehende Aufrufer bricht."
+  },
+  "intro": {
+    "en": "A client method takes two bool parameters. Read the call site as a stranger would, then fix it without breaking the teams that already call it.",
+    "de": "Eine Client-Methode nimmt zwei bool-Parameter. Lies die Aufrufstelle wie ein Fremder und korrigiere sie, ohne die Teams zu brechen, die sie schon aufrufen."
+  },
+  "godoc": [
+    "fmt.Sprintf"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes a call to this method hard to read or easy to get wrong. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die einen Aufruf dieser Methode schwer lesbar oder leicht falsch macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "signature",
+          "line": 13,
+          "acceptedLines": [
+            13
+          ],
+          "note": {
+            "en": "Finding 1: Two bool parameters of the same type: the compiler accepts swapped arguments, and the name of each flag is gone at the call site.",
+            "de": "Fund 1: Zwei bool-Parameter desselben Typs: Der Compiler akzeptiert vertauschte Argumente, und der Name jedes Flags fehlt an der Aufrufstelle."
+          }
+        },
+        {
+          "id": "callsite",
+          "line": 18,
+          "acceptedLines": [
+            18
+          ],
+          "note": {
+            "en": "Finding 2: c.Query(\"SELECT 1\", true, false) does not say what true and false switch on.",
+            "de": "Fund 2: c.Query(\"SELECT 1\", true, false) sagt nicht, was true und false einschalten."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "signature",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 13
+          },
+          "options": [
+            {
+              "id": "swap",
+              "correct": true,
+              "text": {
+                "en": "Swapping the two flags still compiles. TestProblemSwapsFlagsSilently shows the behaviour changes without any error.",
+                "de": "Vertauschte Flags kompilieren weiterhin. TestProblemSwapsFlagsSilently zeigt, dass sich das Verhalten ohne Fehler ändert."
+              },
+              "why": {
+                "en": "Both parameters are bool, so the type checker cannot help.",
+                "de": "Beide Parameter sind bool, der Typchecker kann nicht helfen."
+              }
+            },
+            {
+              "id": "grow",
+              "correct": true,
+              "text": {
+                "en": "A third flag changes the signature and breaks every caller.",
+                "de": "Ein drittes Flag ändert die Signatur und bricht jeden Aufrufer."
+              },
+              "why": {
+                "en": "Go has no default parameters or overloading, so every new positional parameter is a breaking change for an exported method.",
+                "de": "Go hat weder Default-Parameter noch Überladung, jeder neue Positionsparameter ist bei einer exportierten Methode ein Breaking Change."
+              }
+            },
+            {
+              "id": "cheap",
+              "correct": false,
+              "text": {
+                "en": "Booleans are the cheapest parameter type, so they are the right choice for on/off settings.",
+                "de": "Booleans sind der billigste Parametertyp, also die richtige Wahl für An/Aus-Einstellungen."
+              },
+              "why": {
+                "en": "Cost at run time is irrelevant here. The cost is paid by every reader of every call site.",
+                "de": "Die Laufzeitkosten spielen hier keine Rolle. Die Kosten zahlt jeder Leser jeder Aufrufstelle."
+              }
+            }
+          ]
+        },
+        {
+          "id": "callsite",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 18
+          },
+          "options": [
+            {
+              "id": "read",
+              "correct": true,
+              "text": {
+                "en": "A reader has to open the declaration to learn that true means async and false means no retry.",
+                "de": "Ein Leser muss die Deklaration öffnen, um zu erfahren, dass true für async und false für kein Retry steht."
+              },
+              "why": {
+                "en": "Code review happens in a diff, where an IDE hint is not shown. Names at the call site make a review possible.",
+                "de": "Code-Review passiert im Diff, wo kein IDE-Hinweis erscheint. Namen an der Aufrufstelle machen das Review möglich."
+              }
+            },
+            {
+              "id": "comment",
+              "correct": false,
+              "text": {
+                "en": "A comment such as /* async */ true fixes this reliably.",
+                "de": "Ein Kommentar wie /* async */ true löst das zuverlässig."
+              },
+              "why": {
+                "en": "Comments are not checked by the compiler and rot when the signature changes.",
+                "de": "Kommentare prüft der Compiler nicht, und sie veralten, wenn sich die Signatur ändert."
+              }
+            },
+            {
+              "id": "dsl",
+              "correct": true,
+              "text": {
+                "en": "The call site should state the setting, as in c.QueryWith(sql, db.Async()).",
+                "de": "Die Aufrufstelle sollte die Einstellung nennen, etwa c.QueryWith(sql, db.Async())."
+              },
+              "why": {
+                "en": "Dave Cheney's \"Functional options for friendly APIs\" (2014) describes this for APIs that will grow.",
+                "de": "Dave Cheney beschreibt das in \"Functional options for friendly APIs\" (2014) für APIs, die wachsen werden."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "You must keep every v1 call compiling. Which design makes the call site readable?",
+        "de": "Jeder v1-Aufruf muss weiter kompilieren. Welches Design macht die Aufrufstelle lesbar?"
+      },
+      "choices": [
+        {
+          "id": "options",
+          "valid": true,
+          "title": {
+            "en": "New method QueryWith(sql, ...QueryOption), old Query deprecated",
+            "de": "Neue Methode QueryWith(sql, ...QueryOption), altes Query deprecated"
+          },
+          "file": "solution_options/client.go",
+          "explanation": {
+            "en": "Async() and Retry() are options. The old Query keeps its signature and forwards to QueryWith. Tests: behaviour matches the old flags, literal and variable callers compile, both settings can be named.",
+            "de": "Async() und Retry() sind Options. Das alte Query behält seine Signatur und leitet an QueryWith weiter. Tests: Verhalten entspricht den alten Flags, Aufrufer mit Literalen und Variablen kompilieren, beide Einstellungen sind benennbar."
+          }
+        },
+        {
+          "id": "typed",
+          "valid": false,
+          "title": {
+            "en": "Replace the bools with typed constants Async and Retry",
+            "de": "Die Bools durch typisierte Konstanten Async und Retry ersetzen"
+          },
+          "file": "solution_typed/client.go",
+          "explanation": {
+            "en": "Query(sql, db.Asynchronous, db.NoRetry) reads well and literals true and false still compile. A caller who passes a bool variable no longer compiles: bool is not assignable to Async. Verified in compat tests.",
+            "de": "Query(sql, db.Asynchronous, db.NoRetry) liest sich gut, und die Literale true und false kompilieren weiter. Ein Aufrufer, der eine bool-Variable übergibt, kompiliert nicht mehr: bool ist nicht zuweisbar an Async. Per Compat-Test geprüft."
+          }
+        },
+        {
+          "id": "methods",
+          "valid": false,
+          "title": {
+            "en": "One method per behaviour: QueryAsync and QueryWithRetry",
+            "de": "Eine Methode pro Verhalten: QueryAsync und QueryWithRetry"
+          },
+          "file": "solution_methods/client.go",
+          "explanation": {
+            "en": "Old callers keep working, but the two flags have four combinations. There is no method for async plus retry, and every new flag doubles the number of names.",
+            "de": "Alte Aufrufer funktionieren weiter, aber die zwei Flags haben vier Kombinationen. Es gibt keine Methode für async plus retry, und jedes neue Flag verdoppelt die Zahl der Namen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "options": [
+          {
+            "id": "options",
+            "options": [
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A new setting is a new function. QueryWith never changes its signature.",
+                  "de": "Eine neue Einstellung ist eine neue Funktion. QueryWith ändert nie seine Signatur."
+                },
+                "why": {
+                  "en": "That is the property compat_test.go checks for old callers.",
+                  "de": "Diese Eigenschaft prüft compat_test.go für alte Aufrufer."
+                }
+              },
+              {
+                "id": "named",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The call site names what it sets: c.QueryWith(sql, db.Async(), db.Retry()).",
+                  "de": "Die Aufrufstelle benennt, was sie setzt: c.QueryWith(sql, db.Async(), db.Retry())."
+                },
+                "why": {
+                  "en": "Defaults need no argument at all.",
+                  "de": "Defaults brauchen gar kein Argument."
+                }
+              },
+              {
+                "id": "wrap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The wrapper maps the old booleans onto options, so there is one implementation.",
+                  "de": "Der Wrapper bildet die alten Booleans auf Options ab, es gibt nur eine Implementierung."
+                },
+                "why": {
+                  "en": "TestOptionsKeepOldBehaviour compares all four flag combinations.",
+                  "de": "TestOptionsKeepOldBehaviour vergleicht alle vier Flag-Kombinationen."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Each call allocates a slice of closures for its options.",
+                  "de": "Jeder Aufruf alloziert einen Slice von Closures für seine Options."
+                },
+                "why": {
+                  "en": "Irrelevant next to a network round trip, but visible in a micro-benchmark of an in-memory call.",
+                  "de": "Neben einem Netzwerkaufruf irrelevant, aber in einem Mikro-Benchmark eines In-Memory-Aufrufs sichtbar."
+                }
+              },
+              {
+                "id": "errors",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Options give compile-time errors for contradicting settings.",
+                  "de": "Options liefern Compile-Zeit-Fehler bei widersprüchlichen Einstellungen."
+                },
+                "why": {
+                  "en": "Options are ordinary values: contradictions show up when QueryWith runs, if you validate there.",
+                  "de": "Options sind gewöhnliche Werte: Widersprüche zeigen sich erst, wenn QueryWith läuft, falls du dort validierst."
+                }
+              }
+            ]
+          }
+        ],
+        "typed": [
+          {
+            "id": "typed",
+            "options": [
+              {
+                "id": "read",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "c.Query(sql, db.Asynchronous, db.NoRetry) names both settings and swapped arguments no longer compile.",
+                  "de": "c.Query(sql, db.Asynchronous, db.NoRetry) benennt beide Einstellungen, und vertauschte Argumente kompilieren nicht mehr."
+                },
+                "why": {
+                  "en": "Async and Retry are different types, so the checker rejects db.Retrying in the first slot.",
+                  "de": "Async und Retry sind verschiedene Typen, der Checker lehnt db.Retrying im ersten Slot ab."
+                }
+              },
+              {
+                "id": "variable",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Callers who pass a bool variable stop compiling.",
+                  "de": "Aufrufer, die eine bool-Variable übergeben, kompilieren nicht mehr."
+                },
+                "why": {
+                  "en": "TestTypedBoolBreaksVariableCallers: untyped constants convert to Async, a variable of type bool does not.",
+                  "de": "TestTypedBoolBreaksVariableCallers: untypisierte Konstanten konvertieren zu Async, eine Variable vom Typ bool nicht."
+                }
+              },
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "A third setting still means a third parameter and another breaking change.",
+                  "de": "Eine dritte Einstellung bedeutet weiterhin einen dritten Parameter und noch einen Breaking Change."
+                },
+                "why": {
+                  "en": "Typed constants fix readability but not growth.",
+                  "de": "Typisierte Konstanten lösen die Lesbarkeit, nicht das Wachstum."
+                }
+              },
+              {
+                "id": "literal",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers who pass the literals true or false keep compiling.",
+                  "de": "Aufrufer, die die Literale true oder false übergeben, kompilieren weiter."
+                },
+                "why": {
+                  "en": "Untyped boolean constants are assignable to any boolean type (go.dev/ref/spec#Assignability).",
+                  "de": "Untypisierte boolesche Konstanten sind jedem booleschen Typ zuweisbar (go.dev/ref/spec#Assignability)."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The change is fully backward compatible.",
+                  "de": "Die Änderung ist vollständig abwärtskompatibel."
+                },
+                "why": {
+                  "en": "The compat test shows a counter-example: Query(\"q\", wantAsync, true) with wantAsync of type bool.",
+                  "de": "Der Compat-Test zeigt ein Gegenbeispiel: Query(\"q\", wantAsync, true) mit wantAsync vom Typ bool."
+                }
+              }
+            ]
+          }
+        ],
+        "methods": [
+          {
+            "id": "methods",
+            "options": [
+              {
+                "id": "combo",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "There is no way to ask for async and retry together without a third method, and a third flag needs eight names.",
+                  "de": "Async und Retry gemeinsam gibt es nur mit einer dritten Methode, und ein drittes Flag braucht acht Namen."
+                },
+                "why": {
+                  "en": "TestSeparateMethodsDoNotScale counts two variants for three non-default combinations.",
+                  "de": "TestSeparateMethodsDoNotScale zählt zwei Varianten für drei Nicht-Default-Kombinationen."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Old callers compile without any change.",
+                  "de": "Alte Aufrufer kompilieren ohne Änderung."
+                },
+                "why": {
+                  "en": "The old Query method is untouched.",
+                  "de": "Die alte Methode Query bleibt unverändert."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Each name is self-explanatory and discoverable in go doc.",
+                  "de": "Jeder Name erklärt sich selbst und ist in go doc auffindbar."
+                },
+                "why": {
+                  "en": "Fine for one or two stable variants, such as Query and QueryRow in database/sql.",
+                  "de": "Gut für eine oder zwei stabile Varianten, etwa Query und QueryRow in database/sql."
+                }
+              },
+              {
+                "id": "surface",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Every method widens the API you must keep forever.",
+                  "de": "Jede Methode vergrößert die API, die du für immer pflegen musst."
+                },
+                "why": {
+                  "en": "Exported identifiers are promises.",
+                  "de": "Exportierte Bezeichner sind Versprechen."
+                }
+              },
+              {
+                "id": "bool",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Query keeps the bool parameters, so its call-site problem is solved too.",
+                  "de": "Query behält die bool-Parameter, damit ist auch sein Problem an der Aufrufstelle gelöst."
+                },
+                "why": {
+                  "en": "Query(sql, true, false) is exactly as unreadable as before.",
+                  "de": "Query(sql, true, false) ist genauso unlesbar wie vorher."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Two bool parameters make a call site unreadable and swappable, and in Go every extra positional parameter breaks callers. I would add QueryWith(sql, ...QueryOption) with Async() and Retry(), and keep Query as a deprecated wrapper over it. A typed bool such as Async reads well and rejects swaps, but code that passes a bool variable stops compiling, as the type checker shows. Separate methods per flag work for one or two stable variants and explode combinatorially after that.",
+        "de": "Zwei bool-Parameter machen eine Aufrufstelle unlesbar und vertauschbar, und in Go bricht jeder zusätzliche Positionsparameter die Aufrufer. Ich würde QueryWith(sql, ...QueryOption) mit Async() und Retry() ergänzen und Query als deprecated Wrapper darüber behalten. Ein typisiertes bool wie Async liest sich gut und lehnt Vertauschungen ab, aber Code, der eine bool-Variable übergibt, kompiliert nicht mehr, wie der Typchecker zeigt. Getrennte Methoden pro Flag funktionieren für eine oder zwei stabile Varianten und explodieren danach kombinatorisch."
+      }
+    }
+  ]
+}

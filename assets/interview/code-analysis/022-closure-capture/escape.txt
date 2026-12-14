@@ -1,0 +1,22 @@
+# go build -gcflags=-m ./problem (Go 1.27.4, windows/amd64)
+# nerzal.github.io/interview/code-analysis/022-closure-capture/problem
+problem/tasks.go:15:6: can inline BuildTasks
+problem/tasks.go:18:25: can inline BuildTasks.func1
+problem/tasks.go:15:17: rows does not escape
+problem/tasks.go:16:15: make([]Task, 0, len(rows)) escapes to heap
+problem/tasks.go:18:25: func literal escapes to heap
+problem/tasks.go:18:17: append escapes to heap
+# go build -gcflags=-m ./solution_fields (Go 1.27.4, windows/amd64)
+# nerzal.github.io/interview/code-analysis/022-closure-capture/solution_fields
+solution_fields/tasks.go:14:6: can inline BuildTasks
+solution_fields/tasks.go:18:25: can inline BuildTasks.func1
+solution_fields/tasks.go:14:17: rows does not escape
+solution_fields/tasks.go:15:15: make([]Task, 0, len(rows)) escapes to heap
+solution_fields/tasks.go:18:25: func literal escapes to heap
+solution_fields/tasks.go:18:17: append escapes to heap
+# go build -gcflags=-m ./solution_index (Go 1.27.4, windows/amd64)
+# nerzal.github.io/interview/code-analysis/022-closure-capture/solution_index
+solution_index/tasks.go:15:6: can inline BuildTask
+solution_index/tasks.go:16:9: can inline BuildTask.func1
+solution_index/tasks.go:15:16: leaking param: rows
+solution_index/tasks.go:16:9: func literal escapes to heap

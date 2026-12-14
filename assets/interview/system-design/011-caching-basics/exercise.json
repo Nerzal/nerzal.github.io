@@ -1,0 +1,897 @@
+{
+  "id": "caching-basics",
+  "track": "system-design",
+  "order": 11,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Add a cache in front of a database",
+    "de": "Setze einen Cache vor eine Datenbank"
+  },
+  "description": {
+    "en": "Go system design exercise: put a cache in front of an analytical database, compare cache-aside with read-through, choose a TTL and compute the database load from the hit rate.",
+    "de": "Go-System-Design-Übung: Setze einen Cache vor eine analytische Datenbank, vergleiche Cache-Aside mit Read-Through, wähle eine TTL und berechne die Datenbanklast aus der Trefferquote."
+  },
+  "intro": {
+    "en": "A Go service answers 2,000 requests per second for dashboard summaries. Every request runs a query on the analytical database. The database is at its limit. Add a cache so the database load drops without showing wrong data for long.",
+    "de": "Ein Go-Service beantwortet 2.000 Anfragen pro Sekunde für Dashboard-Zusammenfassungen. Jede Anfrage führt eine Abfrage auf der analytischen Datenbank aus. Die Datenbank ist am Limit. Setze einen Cache davor, damit die Last sinkt und keine lange falschen Daten erscheinen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "staleness",
+              "correct": true,
+              "text": {
+                "en": "How old may a dashboard value be before users complain?",
+                "de": "Wie alt darf ein Dashboard-Wert sein, bevor sich Nutzer beschweren?"
+              },
+              "why": {
+                "en": "The answer sets the TTL. A value that may be 60 seconds old needs a very different cache than one that must be live.",
+                "de": "Die Antwort legt die TTL fest. Ein Wert, der 60 Sekunden alt sein darf, braucht einen ganz anderen Cache als ein Live-Wert."
+              }
+            },
+            {
+              "id": "repeat",
+              "correct": true,
+              "text": {
+                "en": "How many requests ask for the same data?",
+                "de": "Wie viele Anfragen fragen dieselben Daten ab?"
+              },
+              "why": {
+                "en": "A cache only helps when keys repeat. The expected hit rate comes from this.",
+                "de": "Ein Cache hilft nur, wenn sich Schlüssel wiederholen. Die erwartete Trefferquote ergibt sich daraus."
+              }
+            },
+            {
+              "id": "size",
+              "correct": true,
+              "text": {
+                "en": "How many distinct keys and how large is each value?",
+                "de": "Wie viele verschiedene Schlüssel gibt es, und wie groß ist jeder Wert?"
+              },
+              "why": {
+                "en": "Memory is finite. The key count times the value size must fit, or the cache evicts what it should keep.",
+                "de": "Speicher ist begrenzt. Schlüsselanzahl mal Wertgröße muss passen, sonst verdrängt der Cache, was er behalten soll."
+              }
+            },
+            {
+              "id": "brand",
+              "correct": false,
+              "text": {
+                "en": "Which cache product has the nicest dashboard?",
+                "de": "Welches Cache-Produkt hat das schönste Dashboard?"
+              },
+              "why": {
+                "en": "Tooling taste does not shape the design.",
+                "de": "Der Werkzeuggeschmack formt das Design nicht."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Should the cache key be a string or a byte slice?",
+                "de": "Soll der Cache-Schlüssel ein String oder ein Byte-Slice sein?"
+              },
+              "why": {
+                "en": "An implementation detail for later.",
+                "de": "Ein Implementierungsdetail für später."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Dashboard requests are 2,000 per second. The cache hit rate is 90 percent. How many queries per second reach the database?",
+        "de": "Dashboard-Anfragen sind 2.000 pro Sekunde. Die Cache-Trefferquote liegt bei 90 Prozent. Wie viele Abfragen pro Sekunde erreichen die Datenbank?"
+      },
+      "choices": [
+        {
+          "id": "misses",
+          "valid": true,
+          "title": {
+            "en": "200 queries per second.",
+            "de": "200 Abfragen pro Sekunde."
+          },
+          "body": {
+            "en": "database load = requests x miss rate\n2,000 x (1 - 0.90) = 200",
+            "de": "Datenbanklast = Anfragen x Fehlerquote\n2.000 x (1 - 0,90) = 200"
+          },
+          "explanation": {
+            "en": "Correct. Only misses reach the database. At a 95 percent hit rate the load halves to 100 per second.",
+            "de": "Stimmt. Nur Fehlzugriffe erreichen die Datenbank. Bei 95 Prozent Trefferquote halbiert sich die Last auf 100 pro Sekunde."
+          }
+        },
+        {
+          "id": "hits",
+          "valid": false,
+          "title": {
+            "en": "1,800 queries per second.",
+            "de": "1.800 Abfragen pro Sekunde."
+          },
+          "body": {
+            "en": "This is the number of cache hits.",
+            "de": "Das ist die Zahl der Cache-Treffer."
+          },
+          "explanation": {
+            "en": "Hits are served from memory. They never touch the database.",
+            "de": "Treffer kommen aus dem Speicher. Sie erreichen die Datenbank nie."
+          }
+        },
+        {
+          "id": "all",
+          "valid": false,
+          "title": {
+            "en": "2,000 queries per second.",
+            "de": "2.000 Abfragen pro Sekunde."
+          },
+          "body": {
+            "en": "This ignores the cache completely.",
+            "de": "Das ignoriert den Cache vollständig."
+          },
+          "explanation": {
+            "en": "A cache with a 90 percent hit rate removes 90 percent of the queries.",
+            "de": "Ein Cache mit 90 Prozent Trefferquote entfernt 90 Prozent der Abfragen."
+          }
+        },
+        {
+          "id": "tenth",
+          "valid": false,
+          "title": {
+            "en": "20 queries per second.",
+            "de": "20 Abfragen pro Sekunde."
+          },
+          "body": {
+            "en": "This is 1 percent of 2,000, a slip in the percent calculation.",
+            "de": "Das sind 1 Prozent von 2.000, ein Fehler bei der Prozentrechnung."
+          },
+          "explanation": {
+            "en": "10 percent misses are 0.10 x 2,000 = 200, not 20.",
+            "de": "10 Prozent Fehlzugriffe sind 0,10 x 2.000 = 200, nicht 20."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which caching approach do you propose?",
+        "de": "Welchen Caching-Ansatz schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "aside",
+          "valid": true,
+          "title": {
+            "en": "Cache-aside with a 60 second TTL and an explicit delete when the data changes.",
+            "de": "Cache-Aside mit 60 Sekunden TTL und explizitem Löschen, wenn sich die Daten ändern."
+          },
+          "body": {
+            "en": "read: look in cache, on miss query the database and store the result\nwrite: update the database, delete the cache key\nTTL 60 s as a safety net",
+            "de": "lesen: im Cache nachsehen, bei Fehlzugriff die Datenbank abfragen und das Ergebnis speichern\nschreiben: Datenbank ändern, Cache-Schlüssel löschen\nTTL 60 s als Sicherheitsnetz"
+          },
+          "explanation": {
+            "en": "Correct. The service controls the cache and the TTL bounds how stale a value can get.",
+            "de": "Stimmt. Der Service steuert den Cache, und die TTL begrenzt, wie veraltet ein Wert werden kann."
+          },
+          "diagram": {
+            "title": {
+              "en": "Cache-aside",
+              "de": "Cache-Aside"
+            },
+            "layers": [
+              [
+                "svc"
+              ],
+              [
+                "cache",
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "owns the cache logic",
+                  "de": "besitzt die Cache-Logik"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Cache",
+                  "de": "Cache"
+                },
+                "note": {
+                  "en": "TTL 60 s, deleted on write",
+                  "de": "TTL 60 s, bei Write gelöscht"
+                },
+                "kind": "cache"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "svc",
+                "to": "cache",
+                "label": {
+                  "en": "read, delete on write",
+                  "de": "lesen, bei Write löschen"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db",
+                "label": {
+                  "en": "on miss, and writes",
+                  "de": "bei Miss und Writes"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "through",
+          "valid": true,
+          "title": {
+            "en": "Read-through: a cache layer loads missing values from the database itself.",
+            "de": "Read-Through: Eine Cache-Schicht lädt fehlende Werte selbst aus der Datenbank."
+          },
+          "body": {
+            "en": "The service asks the cache. On a miss, the cache layer calls the loader and fills itself.",
+            "de": "Der Service fragt den Cache. Bei einem Miss ruft die Cache-Schicht den Loader auf und füllt sich selbst."
+          },
+          "explanation": {
+            "en": "Also valid. The load logic lives in one place. The hit rate and the database load are the same as with cache-aside.",
+            "de": "Ebenfalls gültig. Die Ladelogik liegt an einer Stelle. Trefferquote und Datenbanklast sind dieselben wie bei Cache-Aside."
+          },
+          "diagram": {
+            "title": {
+              "en": "Read-through",
+              "de": "Read-Through"
+            },
+            "layers": [
+              [
+                "svc"
+              ],
+              [
+                "cache"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Cache layer",
+                  "de": "Cache-Schicht"
+                },
+                "note": {
+                  "en": "loads missing values itself",
+                  "de": "lädt fehlende Werte selbst"
+                },
+                "kind": "cache"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "svc",
+                "to": "cache",
+                "label": {
+                  "en": "Get(key)",
+                  "de": "Get(key)"
+                }
+              },
+              {
+                "from": "cache",
+                "to": "db",
+                "label": {
+                  "en": "loader on a miss",
+                  "de": "Loader bei Miss"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "forever",
+          "valid": false,
+          "title": {
+            "en": "Cache every result without a TTL.",
+            "de": "Jedes Ergebnis ohne TTL cachen."
+          },
+          "body": {
+            "en": "never expires, never refreshed",
+            "de": "läuft nie ab, wird nie aktualisiert"
+          },
+          "explanation": {
+            "en": "Values become wrong after the first write and stay wrong. Memory grows with every new key.",
+            "de": "Werte sind nach dem ersten Schreibvorgang falsch und bleiben es. Der Speicher wächst mit jedem neuen Schlüssel."
+          },
+          "diagram": {
+            "title": {
+              "en": "Cache without TTL",
+              "de": "Cache ohne TTL"
+            },
+            "layers": [
+              [
+                "svc"
+              ],
+              [
+                "cache",
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "owns the cache logic",
+                  "de": "besitzt die Cache-Logik"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "cache",
+                "label": {
+                  "en": "Cache",
+                  "de": "Cache"
+                },
+                "note": {
+                  "en": "never expires, never refreshed",
+                  "de": "läuft nie ab, wird nie erneuert"
+                },
+                "kind": "cache"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "changes never reach readers",
+                  "de": "Änderungen erreichen Leser nie"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "svc",
+                "to": "cache",
+                "label": {
+                  "en": "read",
+                  "de": "lesen"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db",
+                "label": {
+                  "en": "on miss only",
+                  "de": "nur bei Miss"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "aside": [
+          {
+            "id": "aside",
+            "options": [
+              {
+                "id": "control",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The service decides what is cached, so a cache outage only costs speed.",
+                  "de": "Der Service entscheidet, was gecacht wird, ein Cache-Ausfall kostet also nur Geschwindigkeit."
+                },
+                "why": {
+                  "en": "On a cache error the service queries the database directly.",
+                  "de": "Bei einem Cache-Fehler fragt der Service direkt die Datenbank ab."
+                }
+              },
+              {
+                "id": "stale",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A reader can see a value that is up to 60 seconds old.",
+                  "de": "Ein Leser kann einen Wert sehen, der bis zu 60 Sekunden alt ist."
+                },
+                "why": {
+                  "en": "The delete on write shrinks the window, but a read between the database update and the delete can still re-fill the old value.",
+                  "de": "Das Löschen beim Schreiben verkleinert das Fenster, aber ein Lesezugriff zwischen Datenbank-Update und Löschen kann den alten Wert erneut einfügen."
+                }
+              },
+              {
+                "id": "exact",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Readers never see an old value.",
+                  "de": "Leser sehen nie einen alten Wert."
+                },
+                "why": {
+                  "en": "A TTL cache trades freshness for load. It is never exact.",
+                  "de": "Ein TTL-Cache tauscht Frische gegen Last. Er ist nie exakt."
+                }
+              }
+            ]
+          }
+        ],
+        "through": [
+          {
+            "id": "through",
+            "options": [
+              {
+                "id": "onelayer",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The loading code exists once in the cache layer, not in every caller.",
+                  "de": "Der Ladecode existiert einmal in der Cache-Schicht, nicht in jedem Aufrufer."
+                },
+                "why": {
+                  "en": "Callers only call Get and cannot forget to fill the cache.",
+                  "de": "Aufrufer rufen nur Get auf und können das Füllen nicht vergessen."
+                }
+              },
+              {
+                "id": "coupling",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The cache layer needs to know how to query the database and becomes part of the critical path.",
+                  "de": "Die Cache-Schicht muss wissen, wie die Datenbank abgefragt wird, und liegt im kritischen Pfad."
+                },
+                "why": {
+                  "en": "A broken loader or cache layer breaks every read, not only the cached ones.",
+                  "de": "Ein defekter Loader oder eine defekte Cache-Schicht bricht jeden Lesezugriff, nicht nur die gecachten."
+                }
+              },
+              {
+                "id": "nottl",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Read-through removes the need for a TTL.",
+                  "de": "Read-Through macht eine TTL überflüssig."
+                },
+                "why": {
+                  "en": "The cache still serves old values after a write. The TTL is still the staleness bound.",
+                  "de": "Der Cache liefert nach einem Schreibvorgang weiter alte Werte. Die TTL bleibt die Obergrenze für Veralterung."
+                }
+              }
+            ]
+          }
+        ],
+        "forever": [
+          {
+            "id": "forever",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The hit rate is very high, so the database load is minimal.",
+                  "de": "Die Trefferquote ist sehr hoch, die Datenbanklast daher minimal."
+                },
+                "why": {
+                  "en": "Nothing ever expires, so only the first read per key misses.",
+                  "de": "Nichts läuft ab, nur der erste Lesezugriff pro Schlüssel ist ein Fehlzugriff."
+                }
+              },
+              {
+                "id": "wrong",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Dashboards show wrong numbers after the data changes, and nobody notices.",
+                  "de": "Dashboards zeigen nach einer Datenänderung falsche Zahlen, und niemand merkt es."
+                },
+                "why": {
+                  "en": "Without TTL or invalidation there is no upper bound for staleness.",
+                  "de": "Ohne TTL oder Invalidierung gibt es keine Obergrenze für Veralterung."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Memory use stays constant.",
+                  "de": "Der Speicherbedarf bleibt konstant."
+                },
+                "why": {
+                  "en": "It grows with every distinct key. An unbounded cache is a memory leak.",
+                  "de": "Er wächst mit jedem verschiedenen Schlüssel. Ein unbegrenzter Cache ist ein Speicherleck."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "miss-owner",
+      "title": {
+        "en": "Who loads on a miss",
+        "de": "Wer lädt bei einem Miss"
+      },
+      "prompt": {
+        "en": "A key is not in the cache. In the cache-aside design, which component goes to the database and stores the result? Tap it.",
+        "de": "Ein Key liegt nicht im Cache. Welche Komponente geht im Cache-Aside-Design zur Datenbank und legt das Ergebnis ab? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Cache-aside",
+          "de": "Cache-Aside"
+        },
+        "layers": [
+          [
+            "svc"
+          ],
+          [
+            "cache",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "svc",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "owns the cache logic",
+              "de": "besitzt die Cache-Logik"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Cache",
+              "de": "Cache"
+            },
+            "note": {
+              "en": "TTL 60 s, deleted on write",
+              "de": "TTL 60 s, bei Write gelöscht"
+            },
+            "kind": "cache"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "svc",
+            "to": "cache",
+            "label": {
+              "en": "read, delete on write",
+              "de": "lesen, bei Write löschen"
+            }
+          },
+          {
+            "from": "svc",
+            "to": "db",
+            "label": {
+              "en": "on miss, and writes",
+              "de": "bei Miss und Writes"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "svc",
+          "nodes": [
+            "svc"
+          ],
+          "note": {
+            "en": "The service. In cache-aside the application owns the logic, so a cache outage costs speed but not correctness.",
+            "de": "Der Service. Bei Cache-Aside besitzt die Anwendung die Logik, ein Cache-Ausfall kostet also Tempo, aber keine Korrektheit."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "cache"
+          ],
+          "text": {
+            "en": "Here the cache is passive storage. A cache that loads by itself is read-through.",
+            "de": "Hier ist der Cache passiver Speicher. Ein Cache, der selbst lädt, ist Read-Through."
+          }
+        },
+        {
+          "nodes": [
+            "db"
+          ],
+          "text": {
+            "en": "The database only answers queries. It does not know a cache exists.",
+            "de": "Die Datenbank beantwortet nur Queries. Sie weiß nichts von einem Cache."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which situations hurt a cache-aside design? Select all that apply.",
+        "de": "Welche Situationen schaden einem Cache-Aside-Design? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "cold",
+              "correct": true,
+              "text": {
+                "en": "The service restarts and the in-memory cache is empty.",
+                "de": "Der Service startet neu, und der Cache im Speicher ist leer."
+              },
+              "why": {
+                "en": "The hit rate is 0 percent, so all 2,000 requests per second reach the database until the cache warms up.",
+                "de": "Die Trefferquote liegt bei 0 Prozent, alle 2.000 Anfragen pro Sekunde erreichen die Datenbank, bis der Cache warm ist."
+              }
+            },
+            {
+              "id": "errors",
+              "correct": true,
+              "text": {
+                "en": "The service caches an error or an empty result from a failed query.",
+                "de": "Der Service cacht einen Fehler oder ein leeres Ergebnis einer fehlgeschlagenen Abfrage."
+              },
+              "why": {
+                "en": "Users keep seeing the failure for the whole TTL after the database has recovered.",
+                "de": "Nutzer sehen den Fehler die ganze TTL lang, obwohl sich die Datenbank erholt hat."
+              }
+            },
+            {
+              "id": "evict",
+              "correct": true,
+              "text": {
+                "en": "The cache has no size limit.",
+                "de": "Der Cache hat kein Größenlimit."
+              },
+              "why": {
+                "en": "Memory grows until the process is killed. Use an eviction policy such as LRU.",
+                "de": "Der Speicher wächst, bis der Prozess beendet wird. Nutze eine Verdrängungsstrategie wie LRU."
+              }
+            },
+            {
+              "id": "hitrate",
+              "correct": false,
+              "text": {
+                "en": "A hit rate of 90 percent makes the database 90 percent slower.",
+                "de": "Eine Trefferquote von 90 Prozent macht die Datenbank um 90 Prozent langsamer."
+              },
+              "why": {
+                "en": "The opposite is true. Hits remove queries from the database.",
+                "de": "Das Gegenteil stimmt. Treffer entfernen Abfragen von der Datenbank."
+              }
+            },
+            {
+              "id": "ttl",
+              "correct": false,
+              "text": {
+                "en": "A TTL of 60 seconds makes writes slower.",
+                "de": "Eine TTL von 60 Sekunden macht Schreibvorgänge langsamer."
+              },
+              "why": {
+                "en": "The TTL only affects when a cached read expires, not the write path.",
+                "de": "Die TTL bestimmt nur, wann ein gecachter Lesewert abläuft, nicht den Schreibpfad."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "I would use cache-aside with a 60 second TTL and delete the key on writes. The service owns the cache, so a cache outage costs speed but not correctness. The database load is requests times miss rate: at 2,000 requests per second and a 90 percent hit rate, 200 queries per second reach the database, and at 95 percent only 100. The TTL bounds staleness: a reader can see data up to 60 seconds old, which I would confirm with the product owner. I would cap the cache size with LRU eviction, never cache errors, and expect a cold start to send the full 2,000 requests per second to the database once, so I would warm the cache or limit concurrency on restart. Read-through is equally valid when several callers share one loader.",
+        "de": "Ich würde Cache-Aside mit 60 Sekunden TTL nutzen und den Schlüssel beim Schreiben löschen. Der Service besitzt den Cache, ein Cache-Ausfall kostet also Geschwindigkeit, aber keine Korrektheit. Die Datenbanklast ist Anfragen mal Fehlerquote: Bei 2.000 Anfragen pro Sekunde und 90 Prozent Trefferquote erreichen 200 Abfragen pro Sekunde die Datenbank, bei 95 Prozent nur 100. Die TTL begrenzt die Veralterung: Ein Leser sieht Daten, die bis zu 60 Sekunden alt sind, das würde ich mit dem Product Owner abstimmen. Ich würde die Cache-Größe per LRU-Verdrängung begrenzen, nie Fehler cachen und beim Kaltstart einmal die vollen 2.000 Anfragen pro Sekunde auf der Datenbank erwarten, also den Cache vorwärmen oder die Nebenläufigkeit beim Neustart begrenzen. Read-Through ist genauso gültig, wenn mehrere Aufrufer einen Loader teilen."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: cache-aside",
+          "de": "Referenz: Cache-Aside"
+        },
+        "layers": [
+          [
+            "svc"
+          ],
+          [
+            "cache",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "svc",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "owns the cache logic",
+              "de": "besitzt die Cache-Logik"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "cache",
+            "label": {
+              "en": "Cache",
+              "de": "Cache"
+            },
+            "note": {
+              "en": "TTL 60 s, LRU eviction",
+              "de": "TTL 60 s, LRU-Verdrängung"
+            },
+            "kind": "cache"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "kind": "store",
+            "note": {
+              "en": "200 queries/s at 90% hits",
+              "de": "200 Queries/s bei 90% Treffern"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "svc",
+            "to": "cache",
+            "label": {
+              "en": "read, delete on write",
+              "de": "lesen, bei Write löschen"
+            }
+          },
+          {
+            "from": "svc",
+            "to": "db",
+            "label": {
+              "en": "200 queries/s at 90% hits",
+              "de": "200 Queries/s bei 90% Hits"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1090 @@
+{
+  "id": "distributed-rate-limiter",
+  "track": "system-design",
+  "order": 24,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Enforce one rate limit across 20 instances",
+    "de": "Erzwinge ein Ratenlimit über 20 Instanzen"
+  },
+  "description": {
+    "en": "Go system design exercise: enforce a limit of 1,000 requests per second per API key across 20 service instances and weigh a central counter, local token batches and sticky routing by accuracy, added latency and availability, with the numbers of each.",
+    "de": "Go-System-Design-Übung: Erzwinge ein Limit von 1.000 Anfragen pro Sekunde und API-Key über 20 Service-Instanzen und wäge zentralen Zähler, lokale Token-Batches und Sticky Routing nach Genauigkeit, zusätzlicher Latenz und Verfügbarkeit ab, jeweils mit Zahlen."
+  },
+  "intro": {
+    "en": "Your Go API gateway runs on 20 instances behind a load balancer and serves about 40,000 requests per second in total. Each API key has a limit of 1,000 requests per second, shared across all instances. Over the limit, the gateway answers 429. The limit protects the analytical database behind it, so overshooting hurts, but wrongly rejecting a paying customer hurts too. Today every instance counts on its own, so a key can use up to 20 times its limit.",
+    "de": "Dein Go-API-Gateway läuft auf 20 Instanzen hinter einem Load Balancer und bedient insgesamt etwa 40.000 Anfragen pro Sekunde. Jeder API-Key hat ein Limit von 1.000 Anfragen pro Sekunde, geteilt über alle Instanzen. Über dem Limit antwortet das Gateway mit 429. Das Limit schützt die analytische Datenbank dahinter, Überschreiten schadet also, aber einen zahlenden Kunden fälschlich abzuweisen schadet auch. Heute zählt jede Instanz für sich, ein Key kann also bis zum 20-Fachen seines Limits nutzen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "strict",
+              "correct": true,
+              "text": {
+                "en": "How exact must the limit be: a hard cap, or a limit that may be exceeded by a few percent?",
+                "de": "Wie genau muss das Limit sein: harte Obergrenze oder ein Limit, das um wenige Prozent überschritten werden darf?"
+              },
+              "why": {
+                "en": "A bound on overshoot of 5 or 10 percent allows local counting. A contractual hard cap does not.",
+                "de": "Eine Überschreitungsgrenze von 5 oder 10 Prozent erlaubt lokales Zählen. Eine vertragliche harte Grenze nicht."
+              }
+            },
+            {
+              "id": "spread",
+              "correct": true,
+              "text": {
+                "en": "How is a key's traffic spread over the instances: evenly, or pinned by long-lived connections?",
+                "de": "Wie verteilt sich der Verkehr eines Keys auf die Instanzen: gleichmäßig oder durch langlebige Verbindungen festgelegt?"
+              },
+              "why": {
+                "en": "A static split of the limit is only fair when traffic is even.",
+                "de": "Eine statische Aufteilung des Limits ist nur fair, wenn der Verkehr gleichmäßig ist."
+              }
+            },
+            {
+              "id": "budget",
+              "correct": true,
+              "text": {
+                "en": "How much added latency per request is acceptable at p99?",
+                "de": "Wie viel zusätzliche Latenz pro Anfrage ist bei p99 akzeptabel?"
+              },
+              "why": {
+                "en": "A network call to a shared store on every request adds its full round trip to every call.",
+                "de": "Ein Netzwerkaufruf zu einem gemeinsamen Speicher bei jeder Anfrage addiert seine volle Round-Trip-Zeit zu jedem Aufruf."
+              }
+            },
+            {
+              "id": "down",
+              "correct": true,
+              "text": {
+                "en": "When the limiter cannot decide, should requests pass or be rejected?",
+                "de": "Wenn der Limiter nicht entscheiden kann, sollen Anfragen durchgehen oder abgewiesen werden?"
+              },
+              "why": {
+                "en": "Fail open protects availability and risks the database. Fail closed does the opposite.",
+                "de": "Fail open schützt die Verfügbarkeit und gefährdet die Datenbank. Fail closed macht das Gegenteil."
+              }
+            },
+            {
+              "id": "alg",
+              "correct": false,
+              "text": {
+                "en": "Should we name the class RateLimiter or Limiter?",
+                "de": "Soll die Klasse RateLimiter oder Limiter heißen?"
+              },
+              "why": {
+                "en": "Go has no classes, and the name does not change the design.",
+                "de": "Das ist eine Namensfrage ohne Einfluss auf das Design."
+              }
+            },
+            {
+              "id": "lib",
+              "correct": false,
+              "text": {
+                "en": "Which token bucket library has the most downloads?",
+                "de": "Welche Token-Bucket-Bibliothek hat die meisten Downloads?"
+              },
+              "why": {
+                "en": "Popularity does not answer the accuracy question.",
+                "de": "Beliebtheit beantwortet die Genauigkeitsfrage nicht."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "You split the limit evenly: 1,000 requests per second divided by 20 instances is 50 per instance. A key with long-lived connections lands on only 4 of the 20 instances. How many of its requests per second does the gateway allow?",
+        "de": "Du teilst das Limit gleichmäßig auf: 1.000 Anfragen pro Sekunde geteilt durch 20 Instanzen sind 50 pro Instanz. Ein Key mit langlebigen Verbindungen landet nur auf 4 der 20 Instanzen. Wie viele seiner Anfragen pro Sekunde lässt das Gateway durch?"
+      },
+      "choices": [
+        {
+          "id": "two",
+          "valid": true,
+          "title": {
+            "en": "200 requests per second, 20 percent of its limit.",
+            "de": "200 Anfragen pro Sekunde, 20 Prozent seines Limits."
+          },
+          "body": {
+            "en": "per instance = 1,000 / 20 = 50\nallowed = 4 x 50 = 200",
+            "de": "pro Instanz = 1.000 / 20 = 50\nerlaubt = 4 x 50 = 200"
+          },
+          "explanation": {
+            "en": "Correct. The customer paid for 1,000 and gets 200, while the other 16 instances hold unused budget. A static split trades accuracy for zero coordination, and skewed traffic makes it wrong by a factor of 5.",
+            "de": "Stimmt. Der Kunde hat 1.000 bezahlt und bekommt 200, während die anderen 16 Instanzen ungenutztes Budget halten. Eine statische Aufteilung tauscht Genauigkeit gegen null Koordination, und schiefer Verkehr macht sie um den Faktor 5 falsch."
+          }
+        },
+        {
+          "id": "full",
+          "valid": false,
+          "title": {
+            "en": "1,000 requests per second, because the limit is global.",
+            "de": "1.000 Anfragen pro Sekunde, weil das Limit global ist."
+          },
+          "body": {
+            "en": "This assumes the instances share the budget.",
+            "de": "Das nimmt an, dass die Instanzen das Budget teilen."
+          },
+          "explanation": {
+            "en": "Each instance only knows its own 50. Nobody lends the unused budget of the other 16.",
+            "de": "Jede Instanz kennt nur ihre eigenen 50. Niemand leiht das ungenutzte Budget der anderen 16."
+          }
+        },
+        {
+          "id": "fifty",
+          "valid": false,
+          "title": {
+            "en": "50 requests per second.",
+            "de": "50 Anfragen pro Sekunde."
+          },
+          "body": {
+            "en": "This is one instance.",
+            "de": "Das ist eine Instanz."
+          },
+          "explanation": {
+            "en": "The key reaches 4 instances, each allowing 50.",
+            "de": "Der Key erreicht 4 Instanzen, jede erlaubt 50."
+          }
+        },
+        {
+          "id": "eight",
+          "valid": false,
+          "title": {
+            "en": "800 requests per second, 4 of 5 parts.",
+            "de": "800 Anfragen pro Sekunde, 4 von 5 Teilen."
+          },
+          "body": {
+            "en": "This mixes up 4 of 20 with 4 of 5.",
+            "de": "Das verwechselt 4 von 20 mit 4 von 5."
+          },
+          "explanation": {
+            "en": "4 of 20 instances is one fifth of the budget, 200.",
+            "de": "4 von 20 Instanzen ist ein Fünftel des Budgets, 200."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which limiter design do you propose?",
+        "de": "Welches Limiter-Design schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "central",
+          "valid": true,
+          "title": {
+            "en": "Count every request in a shared store.",
+            "de": "Jede Anfrage in einem gemeinsamen Speicher zählen."
+          },
+          "body": {
+            "en": "allow = store.IncrBy(key, 1) <= 1000  (per second)",
+            "de": "allow = store.IncrBy(key, 1) <= 1000  (pro Sekunde)"
+          },
+          "explanation": {
+            "en": "Valid when the limit must be exact and the added round trip is affordable. The next step lists its costs.",
+            "de": "Gültig, wenn das Limit exakt sein muss und die zusätzliche Round-Trip-Zeit tragbar ist. Der nächste Schritt listet die Kosten."
+          },
+          "diagram": {
+            "title": {
+              "en": "Central counter",
+              "de": "Zentraler Zähler"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "gw"
+              ],
+              [
+                "store"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "1,000 requests/s per key",
+                  "de": "1.000 Requests/s pro Key"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "gw",
+                "label": {
+                  "en": "Gateways ×20",
+                  "de": "Gateways ×20"
+                },
+                "note": {
+                  "en": "ask the store each time",
+                  "de": "fragen jedes Mal den Store"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "store",
+                "label": {
+                  "en": "Shared store",
+                  "de": "Geteilter Store"
+                },
+                "note": {
+                  "en": "40,000 checks per second",
+                  "de": "40.000 Prüfungen pro Sekunde"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "gw"
+              },
+              {
+                "from": "gw",
+                "to": "store",
+                "label": {
+                  "en": "IncrBy per request",
+                  "de": "IncrBy pro Request"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "batch",
+          "valid": true,
+          "title": {
+            "en": "Each instance leases batches of tokens from the shared store and serves requests locally.",
+            "de": "Jede Instanz least Token-Batches vom gemeinsamen Speicher und bedient Anfragen lokal."
+          },
+          "body": {
+            "en": "batch = 25 tokens\nrefill when the local batch is empty\nfall back to limit / 20 when the store is down",
+            "de": "Batch = 25 Token\nNachfüllen, wenn der lokale Batch leer ist\nZurückfallen auf Limit / 20, wenn der Speicher ausfällt"
+          },
+          "explanation": {
+            "en": "Valid when a bounded overshoot is acceptable. It removes the store from the request path.",
+            "de": "Gültig, wenn ein begrenztes Überschreiten akzeptabel ist. Es nimmt den Speicher aus dem Anfragepfad."
+          },
+          "diagram": {
+            "title": {
+              "en": "Leased token batches",
+              "de": "Geleaste Token-Batches"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "gw"
+              ],
+              [
+                "store"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "1,000 requests/s per key",
+                  "de": "1.000 Requests/s pro Key"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "gw",
+                "label": {
+                  "en": "Gateways ×20",
+                  "de": "Gateways ×20"
+                },
+                "note": {
+                  "en": "serve from a local batch",
+                  "de": "bedienen aus lokalem Batch"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "store",
+                "label": {
+                  "en": "Shared store",
+                  "de": "Geteilter Store"
+                },
+                "note": {
+                  "en": "40 calls/s for a hot key",
+                  "de": "40 Calls/s für einen heißen Key"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "gw"
+              },
+              {
+                "from": "gw",
+                "to": "store",
+                "label": {
+                  "en": "lease 25 tokens",
+                  "de": "25 Tokens leasen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sticky",
+          "valid": true,
+          "title": {
+            "en": "Route all requests of a key to one instance by hashing the key, and count there.",
+            "de": "Alle Anfragen eines Keys per Hash des Keys an eine Instanz leiten und dort zählen."
+          },
+          "body": {
+            "en": "instance = hash(apiKey) mod 20 (or a ring)",
+            "de": "Instanz = hash(apiKey) mod 20 (oder ein Ring)"
+          },
+          "explanation": {
+            "en": "Valid when the gateway can route by key at all. It makes the count exact without a store.",
+            "de": "Gültig, wenn das Gateway überhaupt nach Key routen kann. Es macht das Zählen ohne Speicher exakt."
+          },
+          "diagram": {
+            "title": {
+              "en": "Sticky routing by key",
+              "de": "Sticky Routing nach Key"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "router"
+              ],
+              [
+                "gw"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "router",
+                "label": {
+                  "en": "Router",
+                  "de": "Router"
+                },
+                "note": {
+                  "en": "hash(apiKey) mod 20",
+                  "de": "hash(apiKey) mod 20"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "gw",
+                "label": {
+                  "en": "Gateways ×20",
+                  "de": "Gateways ×20"
+                },
+                "note": {
+                  "en": "count locally, no store",
+                  "de": "zählen lokal, ohne Store"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "router"
+              },
+              {
+                "from": "router",
+                "to": "gw",
+                "label": {
+                  "en": "one key, one gateway",
+                  "de": "ein Key, ein Gateway"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "static",
+          "valid": false,
+          "title": {
+            "en": "Give every instance a fixed share of limit / 20.",
+            "de": "Jeder Instanz einen festen Anteil von Limit / 20 geben."
+          },
+          "body": {
+            "en": "local limit = 1000 / 20 = 50",
+            "de": "lokales Limit = 1.000 / 20 = 50"
+          },
+          "explanation": {
+            "en": "The estimate showed it rejects 80 percent of the allowed traffic of a skewed key.",
+            "de": "Die Schätzung hat gezeigt, dass es 80 Prozent des erlaubten Verkehrs eines schiefen Keys abweist."
+          },
+          "diagram": {
+            "title": {
+              "en": "Static share per instance",
+              "de": "Fester Anteil pro Instanz"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "gw"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients",
+                  "de": "Clients"
+                },
+                "note": {
+                  "en": "key reaches only 4 instances",
+                  "de": "Key erreicht nur 4 Instanzen"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "gw",
+                "label": {
+                  "en": "Gateways ×20",
+                  "de": "Gateways ×20"
+                },
+                "note": {
+                  "en": "each allows 1,000 / 20 = 50",
+                  "de": "je 1.000 / 20 = 50 erlaubt"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "gw",
+                "label": {
+                  "en": "only 200/s allowed",
+                  "de": "nur 200/s erlaubt"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "central": [
+          {
+            "id": "central",
+            "options": [
+              {
+                "id": "exact",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The limit is exact, because one place counts.",
+                  "de": "Das Limit ist exakt, weil eine Stelle zählt."
+                },
+                "why": {
+                  "en": "Exactness is the reason to pay for this design.",
+                  "de": "Genauigkeit ist der Grund, für dieses Design zu zahlen."
+                }
+              },
+              {
+                "id": "load",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The store takes all 40,000 checks per second and adds one round trip, for example 1 ms, to every request, even those far below the limit.",
+                  "de": "Der Speicher nimmt alle 40.000 Prüfungen pro Sekunde entgegen und fügt jeder Anfrage eine Round-Trip-Zeit hinzu, etwa 1 ms, auch denen weit unter dem Limit."
+                },
+                "why": {
+                  "en": "A hot key also concentrates 1,000 writes per second on one entry.",
+                  "de": "Ein heißer Key bündelt außerdem 1.000 Schreibzugriffe pro Sekunde auf einem Eintrag."
+                }
+              },
+              {
+                "id": "avail",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The store becomes a dependency of every request. Fail open risks the database, fail closed turns a store outage into an API outage.",
+                  "de": "Der Speicher wird zur Abhängigkeit jeder Anfrage. Fail open gefährdet die Datenbank, Fail closed macht aus einem Speicherausfall einen API-Ausfall."
+                },
+                "why": {
+                  "en": "Decide per customer tier, or fall back to a local limit.",
+                  "de": "Entscheide pro Kundenstufe, oder falle auf ein lokales Limit zurück."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It adds no latency, because the store is fast.",
+                  "de": "Es fügt keine Latenz hinzu, weil der Speicher schnell ist."
+                },
+                "why": {
+                  "en": "Even a fast store adds a network round trip to every request.",
+                  "de": "Auch ein schneller Speicher fügt jeder Anfrage einen Netzwerk-Round-Trip hinzu."
+                }
+              }
+            ]
+          }
+        ],
+        "batch": [
+          {
+            "id": "batch",
+            "options": [
+              {
+                "id": "calls",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With batches of 25, a hot key needs 1,000 / 25 = 40 store calls per second instead of 1,000 checks.",
+                  "de": "Mit Batches zu 25 braucht ein heißer Key 1.000 / 25 = 40 Speicheraufrufe pro Sekunde statt 1.000 Prüfungen."
+                },
+                "why": {
+                  "en": "Larger batches mean fewer calls and a larger error.",
+                  "de": "Größere Batches bedeuten weniger Aufrufe und einen größeren Fehler."
+                }
+              },
+              {
+                "id": "over",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Up to 20 instances x 25 tokens = 500 tokens can sit unused in local batches, half a second of the limit, so the limit is exact only on average.",
+                  "de": "Bis zu 20 Instanzen x 25 Token = 500 Token können ungenutzt in lokalen Batches liegen, eine halbe Sekunde des Limits, das Limit ist also nur im Mittel exakt."
+                },
+                "why": {
+                  "en": "Lease tokens with a short expiry so that stranded tokens return.",
+                  "de": "Gib Token mit kurzer Gültigkeit aus, damit gestrandete Token zurückkommen."
+                }
+              },
+              {
+                "id": "degrade",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "When the store is down, instances keep serving from their local batch and then fall back to a static share, so availability survives.",
+                  "de": "Fällt der Speicher aus, bedienen Instanzen weiter aus dem lokalen Batch und fallen dann auf einen statischen Anteil zurück, die Verfügbarkeit bleibt also erhalten."
+                },
+                "why": {
+                  "en": "During the fallback the accuracy drops to that of a static split.",
+                  "de": "Im Fallback sinkt die Genauigkeit auf die einer statischen Aufteilung."
+                }
+              },
+              {
+                "id": "hard",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It enforces a contractual hard cap.",
+                  "de": "Es erzwingt eine vertragliche harte Obergrenze."
+                },
+                "why": {
+                  "en": "The overshoot bound is in tokens, not zero.",
+                  "de": "Die Überschreitungsgrenze liegt in Token, nicht bei null."
+                }
+              }
+            ]
+          }
+        ],
+        "sticky": [
+          {
+            "id": "sticky",
+            "options": [
+              {
+                "id": "exact",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One instance counts all requests of a key, so the limit is exact and needs no store.",
+                  "de": "Eine Instanz zählt alle Anfragen eines Keys, das Limit ist also exakt und braucht keinen Speicher."
+                },
+                "why": {
+                  "en": "The routing layer must already hash by API key.",
+                  "de": "Die Routing-Schicht muss schon nach API-Key hashen."
+                }
+              },
+              {
+                "id": "hot",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A very hot key lands on one instance and can saturate it, while the others idle.",
+                  "de": "Ein sehr heißer Key landet auf einer Instanz und kann sie sättigen, während die anderen leer laufen."
+                },
+                "why": {
+                  "en": "Nothing in this design spreads one key over several instances.",
+                  "de": "Nichts in diesem Design verteilt einen Key auf mehrere Instanzen."
+                }
+              },
+              {
+                "id": "remap",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "When one instance dies, its 5 percent of the keys (1 of 20) move and start counting from zero, and with plain modulo hashing, changing 20 to 19 instances moves most keys.",
+                  "de": "Stirbt eine Instanz, wandern ihre 5 Prozent der Keys (1 von 20) und zählen bei null neu, und mit einfachem Modulo-Hashing verschiebt der Wechsel von 20 auf 19 Instanzen die meisten Keys."
+                },
+                "why": {
+                  "en": "Use consistent hashing so that only the dead instance's keys move.",
+                  "de": "Nutze Consistent Hashing, damit nur die Keys der toten Instanz wandern."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It survives instance loss without a loss of counts.",
+                  "de": "Es übersteht den Verlust einer Instanz ohne Zählerverlust."
+                },
+                "why": {
+                  "en": "The counts of the dead instance are gone, and the new owner restarts from zero.",
+                  "de": "Die Zähler der toten Instanz sind weg, und der neue Besitzer beginnt bei null."
+                }
+              }
+            ]
+          }
+        ],
+        "static": [
+          {
+            "id": "static",
+            "options": [
+              {
+                "id": "nocoord",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no coordination, no store and no extra latency.",
+                  "de": "Es braucht keine Koordination, keinen Speicher und keine zusätzliche Latenz."
+                },
+                "why": {
+                  "en": "This is its only strength.",
+                  "de": "Das ist seine einzige Stärke."
+                }
+              },
+              {
+                "id": "skew",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A key that reaches only 4 of 20 instances gets 200 requests per second instead of 1,000.",
+                  "de": "Ein Key, der nur 4 von 20 Instanzen erreicht, bekommt 200 Anfragen pro Sekunde statt 1.000."
+                },
+                "why": {
+                  "en": "Customers see 429 responses while their budget is mostly unused.",
+                  "de": "Kunden sehen 429-Antworten, obwohl ihr Budget größtenteils ungenutzt ist."
+                }
+              },
+              {
+                "id": "fair",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is fair because every instance gets the same share.",
+                  "de": "Es ist fair, weil jede Instanz denselben Anteil bekommt."
+                },
+                "why": {
+                  "en": "Fair for instances means unfair for customers whose traffic is uneven.",
+                  "de": "Fair für Instanzen heißt unfair für Kunden mit ungleichem Verkehr."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "limiter-spof",
+      "title": {
+        "en": "Single point of failure",
+        "de": "Single Point of Failure"
+      },
+      "prompt": {
+        "en": "In the central-counter design, every request needs one answer. Which component turns its own outage into a gateway outage? Tap it.",
+        "de": "Im Design mit zentralem Zähler braucht jeder Request eine Antwort. Welche Komponente macht ihren eigenen Ausfall zum Gateway-Ausfall? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Central counter",
+          "de": "Zentraler Zähler"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "gw"
+          ],
+          [
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "note": {
+              "en": "1,000 requests/s per key",
+              "de": "1.000 Requests/s pro Key"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "gw",
+            "label": {
+              "en": "Gateways ×20",
+              "de": "Gateways ×20"
+            },
+            "note": {
+              "en": "ask the store each time",
+              "de": "fragen jedes Mal den Store"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "store",
+            "label": {
+              "en": "Shared store",
+              "de": "Geteilter Store"
+            },
+            "note": {
+              "en": "40,000 checks per second",
+              "de": "40.000 Prüfungen pro Sekunde"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "gw"
+          },
+          {
+            "from": "gw",
+            "to": "store",
+            "label": {
+              "en": "IncrBy per request",
+              "de": "IncrBy pro Request"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "store",
+          "nodes": [
+            "store"
+          ],
+          "note": {
+            "en": "The shared store. Every request waits for its count, so when the store is down the gateways cannot decide. Leased batches or a local fallback share remove that dependency.",
+            "de": "Der geteilte Store. Jeder Request wartet auf seinen Zählerstand, fällt der Store aus, können die Gateways nicht entscheiden. Geleaste Batches oder ein lokaler Fallback-Anteil entfernen diese Abhängigkeit."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "gw"
+          ],
+          "text": {
+            "en": "There are 20 gateways, so losing one does not stop the limiter. The shared dependency is the issue.",
+            "de": "Es gibt 20 Gateways, der Verlust eines einzelnen stoppt den Limiter nicht. Das Problem ist die gemeinsame Abhängigkeit."
+          }
+        },
+        {
+          "nodes": [
+            "clients"
+          ],
+          "text": {
+            "en": "The clients only send requests. They are not part of the limiter.",
+            "de": "Die Clients senden nur Requests. Sie sind nicht Teil des Limiters."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the design handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss das Design behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "window",
+              "correct": true,
+              "text": {
+                "en": "A fixed one-second window lets a key send the full limit at the end of one window and again at the start of the next.",
+                "de": "Ein festes Ein-Sekunden-Fenster lässt einen Key das volle Limit am Ende eines Fensters und erneut am Anfang des nächsten senden."
+              },
+              "why": {
+                "en": "That is up to 2,000 requests within one second. Use a sliding window or a token bucket with a burst size.",
+                "de": "Das sind bis zu 2.000 Anfragen innerhalb einer Sekunde. Nutze ein gleitendes Fenster oder einen Token Bucket mit Burst-Größe."
+              }
+            },
+            {
+              "id": "store",
+              "correct": true,
+              "text": {
+                "en": "The shared store fails or becomes slow.",
+                "de": "Der gemeinsame Speicher fällt aus oder wird langsam."
+              },
+              "why": {
+                "en": "Put a short timeout on the call and degrade to a local limit. A slow store without a timeout stalls every request.",
+                "de": "Setze ein kurzes Timeout auf den Aufruf und falle auf ein lokales Limit zurück. Ein langsamer Speicher ohne Timeout bremst jede Anfrage."
+              }
+            },
+            {
+              "id": "storm",
+              "correct": true,
+              "text": {
+                "en": "Rejected clients retry immediately and add load.",
+                "de": "Abgewiesene Clients wiederholen sofort und erzeugen Last."
+              },
+              "why": {
+                "en": "Send Retry-After with the 429 and make clients back off with jitter.",
+                "de": "Sende Retry-After mit der 429 und lass Clients mit Jitter zurückweichen."
+              }
+            },
+            {
+              "id": "restart",
+              "correct": true,
+              "text": {
+                "en": "An instance restarts and loses the tokens it had leased.",
+                "de": "Eine Instanz startet neu und verliert die Token, die sie geleast hatte."
+              },
+              "why": {
+                "en": "Expiry of leases returns them. Accept the small loss or write leases with an owner id.",
+                "de": "Der Ablauf der Leases gibt sie zurück. Nimm den kleinen Verlust hin oder schreibe Leases mit Besitzer-ID."
+              }
+            },
+            {
+              "id": "clock",
+              "correct": false,
+              "text": {
+                "en": "Synchronised clocks make the windows of all instances identical, so no further care is needed.",
+                "de": "Synchronisierte Uhren machen die Fenster aller Instanzen identisch, weitere Sorgfalt ist nicht nötig."
+              },
+              "why": {
+                "en": "Small offsets shift window edges, and a central store can use its own clock to avoid the issue.",
+                "de": "Kleine Abweichungen verschieben Fenstergrenzen, und ein zentraler Speicher kann seine eigene Uhr nutzen, um das Problem zu umgehen."
+              }
+            },
+            {
+              "id": "bucket",
+              "correct": false,
+              "text": {
+                "en": "A token bucket never allows bursts.",
+                "de": "Ein Token Bucket erlaubt nie Bursts."
+              },
+              "why": {
+                "en": "A bucket allows a burst up to its capacity by design. Size the capacity as the burst you accept.",
+                "de": "Ein Bucket erlaubt konstruktionsbedingt einen Burst bis zu seiner Kapazität. Wähle die Kapazität als den Burst, den du akzeptierst."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "There is no single right answer, so I state the trade-off per design. A static split of 1,000 / 20 = 50 per instance needs no coordination, but a key that reaches only 4 instances gets 200 requests per second, 20 percent of its limit, so I reject it. A central counter is exact, adds a round trip such as 1 ms to every request, puts 40,000 checks per second on the store and makes its outage a gateway outage. Sticky routing by key is exact without a store, but it needs routing by key, concentrates a hot key on one instance, and moves 5 percent of the keys when an instance dies. My default is leased token batches of 25: a hot key costs 40 store calls per second instead of 1,000, the overshoot is bounded by 20 x 25 = 500 tokens, half a second of the limit, and when the store is down the instances fall back to a local share. I choose the central counter only for keys with a contractual hard cap. I use a token bucket or sliding window, because a fixed window allows 2,000 requests across a window boundary, and I send Retry-After with every 429.",
+        "de": "Es gibt keine einzige richtige Antwort, deshalb nenne ich den Trade-off pro Design. Eine statische Aufteilung von 1.000 / 20 = 50 pro Instanz braucht keine Koordination, aber ein Key, der nur 4 Instanzen erreicht, bekommt 200 Anfragen pro Sekunde, 20 Prozent seines Limits, also lehne ich sie ab. Ein zentraler Zähler ist exakt, fügt jeder Anfrage eine Round-Trip-Zeit wie 1 ms hinzu, legt 40.000 Prüfungen pro Sekunde auf den Speicher und macht dessen Ausfall zum Gateway-Ausfall. Sticky Routing nach Key ist ohne Speicher exakt, braucht aber Routing nach Key, bündelt einen heißen Key auf einer Instanz und verschiebt 5 Prozent der Keys, wenn eine Instanz stirbt. Mein Standard sind geleaste Token-Batches zu 25: Ein heißer Key kostet 40 Speicheraufrufe pro Sekunde statt 1.000, das Überschreiten ist durch 20 x 25 = 500 Token begrenzt, eine halbe Sekunde des Limits, und fällt der Speicher aus, fallen die Instanzen auf einen lokalen Anteil zurück. Den zentralen Zähler wähle ich nur für Keys mit vertraglicher harter Obergrenze. Ich nutze einen Token Bucket oder ein gleitendes Fenster, weil ein festes Fenster an einer Fenstergrenze 2.000 Anfragen erlaubt, und sende mit jeder 429 ein Retry-After."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: leased token batches",
+          "de": "Referenz: geleaste Token-Batches"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "gw"
+          ],
+          [
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients",
+              "de": "Clients"
+            },
+            "note": {
+              "en": "1,000 requests/s per key",
+              "de": "1.000 Requests/s pro Key"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "gw",
+            "label": {
+              "en": "Gateways ×20",
+              "de": "Gateways ×20"
+            },
+            "note": {
+              "en": "local share if the store is down",
+              "de": "lokaler Anteil bei Store-Ausfall"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "store",
+            "label": {
+              "en": "Shared store",
+              "de": "Geteilter Store"
+            },
+            "note": {
+              "en": "overshoot at most 500 tokens",
+              "de": "Überschuss höchstens 500 Tokens"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "gw"
+          },
+          {
+            "from": "gw",
+            "to": "store",
+            "label": {
+              "en": "lease 25 tokens",
+              "de": "25 Tokens leasen"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

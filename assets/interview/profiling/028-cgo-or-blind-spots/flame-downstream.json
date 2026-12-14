@@ -1,0 +1,121 @@
+{
+  "totalSeconds": 0.1,
+  "durationSeconds": 0.275,
+  "command": "pprof.StartCPUProfile around problem.CallDownstream(8, 100, 2ms)",
+  "frames": [
+    {
+      "id": "problem-calldownstream-func1",
+      "name": "problem.CallDownstream.func1",
+      "parent": null,
+      "seconds": 0.05,
+      "own": true
+    },
+    {
+      "id": "problem-burn",
+      "name": "problem.Burn",
+      "parent": "problem-calldownstream-func1",
+      "seconds": 0.05,
+      "own": true
+    },
+    {
+      "id": "crypto-sha256-sum256",
+      "name": "crypto/sha256.Sum256",
+      "parent": "problem-burn",
+      "seconds": 0.05,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-digest-write",
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "parent": "crypto-sha256-sum256",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-block",
+      "name": "crypto/internal/fips140/sha256.block",
+      "parent": "crypto-internal-fips140-sha256-digest-write",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "crypto-internal-fips140-sha256-blockshani",
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "parent": "crypto-internal-fips140-sha256-block",
+      "seconds": 0.04,
+      "own": true
+    },
+    {
+      "id": "runtime-pprof-profilewriter",
+      "name": "runtime/pprof.profileWriter",
+      "parent": null,
+      "seconds": 0.04,
+      "own": false
+    },
+    {
+      "id": "runtime-pprof-newprofilebuilder",
+      "name": "runtime/pprof.newProfileBuilder",
+      "parent": "runtime-pprof-profilewriter",
+      "seconds": 0.04,
+      "own": false
+    },
+    {
+      "id": "runtime-pprof-profilebuilder-readmapping",
+      "name": "runtime/pprof.(*profileBuilder).readMapping",
+      "parent": "runtime-pprof-newprofilebuilder",
+      "seconds": 0.04,
+      "own": false
+    },
+    {
+      "id": "runtime-pprof-pebuildid",
+      "name": "runtime/pprof.peBuildID",
+      "parent": "runtime-pprof-profilebuilder-readmapping",
+      "seconds": 0.04,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "crypto/internal/fips140/sha256.blockSHANI",
+      "flat": "0.04s",
+      "flatPercent": "40.0%",
+      "cum": "0.04s",
+      "cumPercent": "40.0%"
+    },
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.04s",
+      "flatPercent": "40.0%",
+      "cum": "0.04s",
+      "cumPercent": "40.0%"
+    },
+    {
+      "name": "crypto/internal/fips140/sha256.(*Digest).Sum",
+      "flat": "0.01s",
+      "flatPercent": "10.0%",
+      "cum": "0.01s",
+      "cumPercent": "10.0%"
+    },
+    {
+      "name": "runtime.(*listHeadManual).pop",
+      "flat": "0.01s",
+      "flatPercent": "10.0%",
+      "cum": "0.01s",
+      "cumPercent": "10.0%"
+    },
+    {
+      "name": "crypto/internal/fips140/sha256.(*Digest).Write",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.04s",
+      "cumPercent": "40.0%"
+    },
+    {
+      "name": "crypto/internal/fips140/sha256.block",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.04s",
+      "cumPercent": "40.0%"
+    }
+  ]
+}

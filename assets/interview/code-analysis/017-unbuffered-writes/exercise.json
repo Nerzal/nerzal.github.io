@@ -1,0 +1,527 @@
+{
+  "id": "unbuffered-writes",
+  "track": "code-analysis",
+  "order": 17,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does exporting 2,000 rows to a file take 18 ms?",
+    "de": "Warum braucht der Export von 2.000 Zeilen in eine Datei 18 ms?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace many small writes to an os.File with bufio.Writer, and see how a forgotten Flush silently truncates the file, with numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: viele kleine Schreibzugriffe auf eine os.File durch bufio.Writer ersetzen und sehen, wie ein vergessenes Flush die Datei still abschneidet, mit Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "The function writes rows as CSV straight to an *os.File, field by field. Find what makes each row so expensive and how to fix it without losing data.",
+    "de": "Die Funktion schreibt Zeilen als CSV direkt in eine *os.File, Feld für Feld. Finde, was jede Zeile so teuer macht, und wie du es ohne Datenverlust behebst."
+  },
+  "godoc": [
+    "os.File.Write",
+    "bufio.NewWriter",
+    "bufio.Writer.Flush",
+    "bufio.Writer.WriteString",
+    "strconv.AppendInt",
+    "strconv.FormatInt"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/export.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "writes",
+          "line": 16,
+          "acceptedLines": [
+            16,
+            19,
+            22,
+            25,
+            28
+          ],
+          "note": {
+            "en": "Finding: every WriteString on an *os.File is its own write call to the operating system, five per row.",
+            "de": "Fund: Jedes WriteString auf einer *os.File ist ein eigener Schreibaufruf ans Betriebssystem, fünf pro Zeile."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "writes",
+          "codeLine": {
+            "file": "problem/export.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "syscall",
+              "correct": true,
+              "text": {
+                "en": "*os.File has no buffer, so each WriteString becomes a system call, here 10,000 for 2,000 rows.",
+                "de": "*os.File hat keinen Puffer, jedes WriteString wird also zum Systemaufruf, hier 10.000 für 2.000 Zeilen."
+              },
+              "why": {
+                "en": "A system call costs far more than copying a few bytes in memory. Measured: 18.1 ms for the export, 0.56 ms buffered.",
+                "de": "Ein Systemaufruf kostet weit mehr, als ein paar Bytes im Speicher zu kopieren. Gemessen: 18,1 ms für den Export, 0,56 ms gepuffert."
+              }
+            },
+            {
+              "id": "batch",
+              "correct": true,
+              "text": {
+                "en": "Collecting small pieces in memory and writing them in large blocks removes most of these calls.",
+                "de": "Kleine Stücke im Speicher zu sammeln und in großen Blöcken zu schreiben entfernt die meisten dieser Aufrufe."
+              },
+              "why": {
+                "en": "bufio.Writer does that with a 4096 byte buffer by default.",
+                "de": "bufio.Writer macht das standardmäßig mit einem 4096-Byte-Puffer."
+              }
+            },
+            {
+              "id": "disk",
+              "correct": false,
+              "text": {
+                "en": "The time is spent waiting for the disk on every write.",
+                "de": "Die Zeit geht dafür drauf, bei jedem Schreiben auf die Platte zu warten."
+              },
+              "why": {
+                "en": "A normal write goes to the operating system's cache, not to the disk. The overhead is the call itself.",
+                "de": "Ein normales Write geht in den Cache des Betriebssystems, nicht auf die Platte. Der Overhead ist der Aufruf selbst."
+              }
+            },
+            {
+              "id": "string",
+              "correct": false,
+              "text": {
+                "en": "The string concatenation in the last write is the main cost.",
+                "de": "Die String-Verkettung im letzten Write ist der Hauptposten."
+              },
+              "why": {
+                "en": "It is one small allocation per row. The five system calls per row dominate.",
+                "de": "Es ist eine kleine Allokation pro Zeile. Die fünf Systemaufrufe pro Zeile dominieren."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "bufio",
+          "valid": true,
+          "title": {
+            "en": "bufio.NewWriter around the file, Flush at the end",
+            "de": "bufio.NewWriter um die Datei, Flush am Ende"
+          },
+          "file": "solution_bufio/export.go",
+          "explanation": {
+            "en": "Small writes land in memory, the file receives them in 4 KiB blocks, and Flush returns the final error.",
+            "de": "Kleine Schreibzugriffe landen im Speicher, die Datei bekommt sie in 4-KiB-Blöcken, und Flush liefert den letzten Fehler."
+          }
+        },
+        {
+          "id": "perrow",
+          "valid": false,
+          "title": {
+            "en": "Build one line per row and call Write once per row",
+            "de": "Pro Zeile eine Zeile bauen und einmal Write pro Zeile aufrufen"
+          },
+          "file": "solution_perrow/export.go",
+          "explanation": {
+            "en": "A real improvement, but still one system call per row. It only half solves the problem.",
+            "de": "Eine echte Verbesserung, aber weiterhin ein Systemaufruf pro Zeile. Es löst das Problem nur zur Hälfte."
+          }
+        },
+        {
+          "id": "noflush",
+          "valid": false,
+          "title": {
+            "en": "bufio.NewWriter, but no Flush",
+            "de": "bufio.NewWriter, aber kein Flush"
+          },
+          "file": "solution_noflush/export.go",
+          "explanation": {
+            "en": "Looks like the fix and is fast, but the last partial buffer never reaches the file and no error is reported.",
+            "de": "Sieht aus wie der Fix und ist schnell, aber der letzte Teilpuffer erreicht die Datei nie, und kein Fehler wird gemeldet."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "bufio": [
+          {
+            "id": "bufio",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "About 32 times faster than the original.",
+                  "de": "Etwa 32 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 0.56 ms against 18.1 ms, with file creation included in both.",
+                  "de": "Gemessen: 0,56 ms gegen 18,1 ms, die Dateierzeugung ist in beiden enthalten."
+                }
+              },
+              {
+                "id": "flush",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Flush must be called, and its error must be returned.",
+                  "de": "Flush muss aufgerufen und sein Fehler zurückgegeben werden."
+                },
+                "why": {
+                  "en": "Errors of buffered writes often show up only at Flush, for example a full disk.",
+                  "de": "Fehler gepufferter Schreibzugriffe zeigen sich oft erst bei Flush, zum Beispiel eine volle Platte."
+                }
+              },
+              {
+                "id": "ignored",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The write calls on the Writer return errors that this code ignores.",
+                  "de": "Die Write-Aufrufe am Writer liefern Fehler, die dieser Code ignoriert."
+                },
+                "why": {
+                  "en": "bufio.Writer is sticky: after the first error all later writes fail and Flush returns that error, so checking Flush is enough.",
+                  "de": "bufio.Writer merkt sich Fehler: Nach dem ersten Fehler scheitern alle späteren Schreibzugriffe und Flush liefert diesen Fehler, die Prüfung von Flush genügt."
+                }
+              },
+              {
+                "id": "crash",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "If the process crashes before Flush, buffered data is lost.",
+                  "de": "Stürzt der Prozess vor Flush ab, sind gepufferte Daten verloren."
+                },
+                "why": {
+                  "en": "For data that must survive a crash, flush at defined points and think about File.Sync.",
+                  "de": "Für Daten, die einen Absturz überleben müssen, flusht du an definierten Stellen und denkst an File.Sync."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The buffer makes the function allocate per row.",
+                  "de": "Der Puffer lässt die Funktion pro Zeile allozieren."
+                },
+                "why": {
+                  "en": "The buffer is one allocation of 4 KiB. The remaining allocations come from FormatInt and FormatFloat.",
+                  "de": "Der Puffer ist eine Allokation von 4 KiB. Die übrigen Allokationen stammen von FormatInt und FormatFloat."
+                }
+              },
+              {
+                "id": "close",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Flush also closes the file.",
+                  "de": "Flush schließt auch die Datei."
+                },
+                "why": {
+                  "en": "Flush only writes the buffered bytes to the underlying writer. Closing is the caller's job.",
+                  "de": "Flush schreibt nur die gepufferten Bytes in den darunterliegenden Writer. Schließen ist Sache des Aufrufers."
+                }
+              }
+            ]
+          }
+        ],
+        "perrow": [
+          {
+            "id": "perrow",
+            "options": [
+              {
+                "id": "better",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is about 4.5 times faster than the original.",
+                  "de": "Es ist etwa 4,5 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 4.0 ms against 18.1 ms. One call per row instead of five.",
+                  "de": "Gemessen: 4,0 ms gegen 18,1 ms. Ein Aufruf pro Zeile statt fünf."
+                }
+              },
+              {
+                "id": "still",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It is still about 7 times slower than the buffered version.",
+                  "de": "Es ist immer noch etwa 7 mal langsamer als die gepufferte Version."
+                },
+                "why": {
+                  "en": "Measured: 4.0 ms against 0.56 ms. 2,000 system calls remain.",
+                  "de": "Gemessen: 4,0 ms gegen 0,56 ms. Es bleiben 2.000 Systemaufrufe."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It allocates very little: the line buffer is reused.",
+                  "de": "Es alloziert sehr wenig: Der Zeilenpuffer wird wiederverwendet."
+                },
+                "why": {
+                  "en": "Measured: 11 allocations per call, thanks to strconv.AppendInt into line[:0].",
+                  "de": "Gemessen: 11 Allokationen pro Aufruf dank strconv.AppendInt in line[:0]."
+                }
+              },
+              {
+                "id": "error",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Every write error is visible right at the failing row.",
+                  "de": "Jeder Schreibfehler ist direkt an der fehlerhaften Zeile sichtbar."
+                },
+                "why": {
+                  "en": "Buffered code reports errors later. Per-row writes keep the error close to its cause.",
+                  "de": "Gepufferter Code meldet Fehler später. Schreiben pro Zeile hält den Fehler nah an der Ursache."
+                }
+              },
+              {
+                "id": "atomic",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A single Write per row makes the file crash-safe.",
+                  "de": "Ein einzelnes Write pro Zeile macht die Datei absturzsicher."
+                },
+                "why": {
+                  "en": "A write can still be partial, and without Sync the data may sit in the OS cache.",
+                  "de": "Ein Write kann trotzdem teilweise erfolgen, und ohne Sync liegen die Daten womöglich im OS-Cache."
+                }
+              }
+            ]
+          }
+        ],
+        "noflush": [
+          {
+            "id": "noflush",
+            "options": [
+              {
+                "id": "lost",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The end of the file is missing.",
+                  "de": "Das Ende der Datei fehlt."
+                },
+                "why": {
+                  "en": "The test compares the file with the correct output: it is a strict prefix of it, shorter by up to one buffer.",
+                  "de": "Der Test vergleicht die Datei mit der korrekten Ausgabe: Sie ist ein echtes Präfix davon, um bis zu einen Puffer kürzer."
+                }
+              },
+              {
+                "id": "silent",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "No error is returned and no panic happens.",
+                  "de": "Es gibt weder einen Fehler noch einen Panic."
+                },
+                "why": {
+                  "en": "The function returns nil, the file closes fine, and the data is gone without a trace.",
+                  "de": "Die Funktion liefert nil, die Datei schließt sauber, und die Daten fehlen ohne Spur."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is the fastest variant because the last write never happens.",
+                  "de": "Es ist die schnellste Variante, weil der letzte Schreibzugriff nie stattfindet."
+                },
+                "why": {
+                  "en": "Speed alone is no proof of correctness. Always compare the output.",
+                  "de": "Tempo allein ist kein Beweis für Korrektheit. Vergleiche immer die Ausgabe."
+                }
+              },
+              {
+                "id": "defer",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The fix is one line: return writer.Flush().",
+                  "de": "Der Fix ist eine Zeile: return writer.Flush()."
+                },
+                "why": {
+                  "en": "That also turns the final write error into the function's return value.",
+                  "de": "Das macht außerdem den letzten Schreibfehler zum Rückgabewert der Funktion."
+                }
+              },
+              {
+                "id": "gc",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The garbage collector flushes the buffer when the writer is collected.",
+                  "de": "Der Garbage Collector flusht den Puffer, wenn der Writer eingesammelt wird."
+                },
+                "why": {
+                  "en": "bufio.Writer has no finalizer. Unflushed bytes are simply dropped.",
+                  "de": "bufio.Writer hat keinen Finalizer. Nicht geflushte Bytes werden einfach verworfen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "An *os.File is unbuffered: every Write is a system call. Wrap it in a bufio.Writer, write through the wrapper and return the error of Flush, because buffered data that is never flushed disappears silently. Larger writes without a buffer only reduce the number of calls, they do not remove the cost.",
+        "de": "Eine *os.File ist ungepuffert: Jedes Write ist ein Systemaufruf. Umhülle sie mit einem bufio.Writer, schreibe über den Wrapper und gib den Fehler von Flush zurück, denn gepufferte Daten ohne Flush verschwinden still. Größere Schreibzugriffe ohne Puffer verringern nur die Zahl der Aufrufe, die Kosten bleiben."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 2,000 rows, file created per call)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 2.000 Zeilen, Datei pro Aufruf angelegt)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original: 5 writes per row",
+              "de": "Original: 5 Writes pro Zeile"
+            },
+            "value": 18.11,
+            "display": "18.1 ms, 135 KB, 6,007 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: one write per row",
+              "de": "Nicht tragfähig: ein Write pro Zeile"
+            },
+            "value": 4.0,
+            "display": "4.0 ms (4.5x), 67 KB, 11 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: bufio.Writer + Flush",
+              "de": "Lösung: bufio.Writer + Flush"
+            },
+            "value": 0.56,
+            "display": "0.56 ms (32x), 113 KB, 4,009 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 2,000 rows written to a file in b.TempDir(), file creation and Close included. The no-Flush variant is not benchmarked because its output is wrong. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 2.000 Zeilen in eine Datei in b.TempDir() geschrieben, Erzeugen und Close eingeschlossen. Die Variante ohne Flush ist nicht im Benchmark, weil ihre Ausgabe falsch ist. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

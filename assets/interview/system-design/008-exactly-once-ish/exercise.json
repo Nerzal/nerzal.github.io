@@ -1,0 +1,1124 @@
+{
+  "id": "exactly-once-ish",
+  "track": "system-design",
+  "order": 8,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Get \"exactly-once\" semantics into an analytical database",
+    "de": "Exactly-once-Semantik in eine analytische Datenbank bringen"
+  },
+  "description": {
+    "en": "Go system design exercise: combine at-least-once delivery with deduplication tokens, idempotent inserts and an outbox to get effectively-once results in an analytical database, and compute duplicates, token memory and replay windows.",
+    "de": "Go-System-Design-Übung: Kombiniere At-least-once-Zustellung mit Dedup-Token, idempotenten Inserts und einem Outbox-Muster, um wirksam genau einmal verarbeitete Ergebnisse in einer analytischen Datenbank zu erhalten, und berechne Duplikate, Token-Speicher und Replay-Fenster."
+  },
+  "intro": {
+    "en": "A Go consumer reads 1,000,000 rows per second from a queue and writes them in batches of 100,000 rows, 10 inserts per second, into an analytical database. The business says: no row may be lost, and no row may be counted twice. About 0.1 percent of the inserts end in a timeout, where the client does not know whether the database applied the batch.",
+    "de": "Ein Go-Consumer liest 1.000.000 Zeilen pro Sekunde aus einer Queue und schreibt sie in Batches zu 100.000 Zeilen, 10 Inserts pro Sekunde, in eine analytische Datenbank. Das Business sagt: Keine Zeile darf verloren gehen, und keine Zeile darf doppelt zählen. Etwa 0,1 Prozent der Inserts enden in einem Timeout, bei dem der Client nicht weiß, ob die Datenbank den Batch angewendet hat."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "meaning",
+              "correct": true,
+              "text": {
+                "en": "What does \"exactly once\" mean for the business: visible once in the results, or processed once?",
+                "de": "Was bedeutet \"genau einmal\" für das Business: einmal in den Ergebnissen sichtbar oder einmal verarbeitet?"
+              },
+              "why": {
+                "en": "End-to-end exactly-once processing is impossible with failures. Exactly-once effect, achieved by deduplication, is possible.",
+                "de": "Genau einmal verarbeitet ist End-to-End bei Fehlern unmöglich. Genau einmal wirksam, erreicht durch Deduplizierung, ist möglich."
+              }
+            },
+            {
+              "id": "identity",
+              "correct": true,
+              "text": {
+                "en": "Does every row have a stable unique identity, or only the batch?",
+                "de": "Hat jede Zeile eine stabile eindeutige Identität, oder nur der Batch?"
+              },
+              "why": {
+                "en": "Deduplication needs a key that is the same on every retry.",
+                "de": "Deduplizierung braucht einen Schlüssel, der bei jedem Retry derselbe ist."
+              }
+            },
+            {
+              "id": "window",
+              "correct": true,
+              "text": {
+                "en": "How long after the first attempt can a duplicate arrive?",
+                "de": "Wie lange nach dem ersten Versuch kann ein Duplikat eintreffen?"
+              },
+              "why": {
+                "en": "It sets the size of the dedup window. A duplicate after the window passes unnoticed.",
+                "de": "Es bestimmt die Größe des Dedup-Fensters. Ein Duplikat nach dem Fenster geht unbemerkt durch."
+              }
+            },
+            {
+              "id": "source",
+              "correct": true,
+              "text": {
+                "en": "Where do the rows originate: a transactional database that could use an outbox, or a stream?",
+                "de": "Woher stammen die Zeilen: aus einer transaktionalen Datenbank, die eine Outbox nutzen kann, oder aus einem Stream?"
+              },
+              "why": {
+                "en": "The outbox pattern applies at the point where state change and event must happen together.",
+                "de": "Das Outbox-Muster greift dort, wo Zustandsänderung und Event gemeinsam passieren müssen."
+              }
+            },
+            {
+              "id": "speed",
+              "correct": false,
+              "text": {
+                "en": "How fast is the fastest queue in the market?",
+                "de": "Wie schnell ist die schnellste Queue am Markt?"
+              },
+              "why": {
+                "en": "Product comparison before the semantics are clear.",
+                "de": "Produktvergleich, bevor die Semantik klar ist."
+              }
+            },
+            {
+              "id": "naming",
+              "correct": false,
+              "text": {
+                "en": "What should the dedup table be called?",
+                "de": "Wie soll die Dedup-Tabelle heißen?"
+              },
+              "why": {
+                "en": "Irrelevant for the design.",
+                "de": "Für das Design irrelevant."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "duplicates",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "Worst case, every one of the ambiguous inserts was applied and is then retried. How many duplicate rows per day does that create without any deduplication?",
+        "de": "Im schlechtesten Fall wurde jeder der unklaren Inserts angewendet und wird dann wiederholt. Wie viele doppelte Zeilen pro Tag entstehen so ohne jede Deduplizierung?"
+      },
+      "choices": [
+        {
+          "id": "correct",
+          "valid": true,
+          "title": {
+            "en": "86,400,000 rows per day.",
+            "de": "86.400.000 Zeilen pro Tag."
+          },
+          "body": {
+            "en": "10 inserts/s x 86,400 s = 864,000 inserts per day\n0.1 percent = 864 ambiguous inserts\n864 x 100,000 rows = 86,400,000 duplicate rows",
+            "de": "10 Inserts/s x 86.400 s = 864.000 Inserts pro Tag\n0,1 Prozent = 864 unklare Inserts\n864 x 100.000 Zeilen = 86.400.000 doppelte Zeilen"
+          },
+          "explanation": {
+            "en": "Correct. 864 retried batches look harmless as a count and cost 86.4 million wrong rows. Each of them double-counts 100,000 rows in every sum.",
+            "de": "Stimmt. 864 wiederholte Batches wirken als Zahl harmlos und kosten 86,4 Millionen falsche Zeilen. Jeder doppelt 100.000 Zeilen in jeder Summe."
+          }
+        },
+        {
+          "id": "batches",
+          "valid": false,
+          "title": {
+            "en": "864.",
+            "de": "864."
+          },
+          "body": {
+            "en": "Counts batches, not rows.",
+            "de": "Zählt Batches, nicht Zeilen."
+          },
+          "explanation": {
+            "en": "The unit of the damage is the row. A batch duplicates all its 100,000 rows at once.",
+            "de": "Die Einheit des Schadens ist die Zeile. Ein Batch dupliziert alle seine 100.000 Zeilen auf einmal."
+          }
+        },
+        {
+          "id": "none",
+          "valid": false,
+          "title": {
+            "en": "None, because the database detects duplicates on its own.",
+            "de": "Keine, weil die Datenbank Duplikate selbst erkennt."
+          },
+          "body": {
+            "en": "Assumes unique constraints.",
+            "de": "Setzt Unique-Constraints voraus."
+          },
+          "explanation": {
+            "en": "Analytical databases generally do not enforce uniqueness at insert time. Without a token or a key, a repeated insert is just more rows.",
+            "de": "Analytische Datenbanken erzwingen Eindeutigkeit beim Insert in der Regel nicht. Ohne Token oder Schlüssel sind wiederholte Inserts einfach mehr Zeilen."
+          }
+        },
+        {
+          "id": "all",
+          "valid": false,
+          "title": {
+            "en": "86.4 billion rows.",
+            "de": "86,4 Milliarden Zeilen."
+          },
+          "body": {
+            "en": "Counts every row of the day as duplicated.",
+            "de": "Zählt jede Zeile des Tages als doppelt."
+          },
+          "explanation": {
+            "en": "Only the 0.1 percent of ambiguous inserts are retried.",
+            "de": "Nur die 0,1 Prozent unklarer Inserts werden wiederholt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which design do you choose?",
+        "de": "Welches Design wählst du?"
+      },
+      "choices": [
+        {
+          "id": "idempotent",
+          "valid": true,
+          "title": {
+            "en": "At-least-once delivery, deterministic batches with a dedup token, and offsets committed only after the insert.",
+            "de": "At-least-once-Zustellung, deterministische Batches mit Dedup-Token und Offsets, die erst nach dem Insert committet werden."
+          },
+          "body": {
+            "en": "token = source + first offset + last offset\ninsert(batch, token): the same token is applied once\ncommit offset after the insert returned",
+            "de": "Token = Quelle + erster Offset + letzter Offset\nInsert(Batch, Token): dasselbe Token wird einmal angewendet\nOffset committen, nachdem der Insert zurückkam"
+          },
+          "explanation": {
+            "en": "Correct. Retries and crashes cause repeats, and the token makes every repeat harmless. The effect is exactly-once, the delivery is at-least-once.",
+            "de": "Stimmt. Retries und Abstürze verursachen Wiederholungen, und das Token macht jede Wiederholung harmlos. Die Wirkung ist genau einmal, die Zustellung at-least-once."
+          },
+          "diagram": {
+            "title": {
+              "en": "At-least-once with dedup token",
+              "de": "At-least-once mit Dedup-Token"
+            },
+            "layers": [
+              [
+                "queue"
+              ],
+              [
+                "ingester"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue",
+                  "de": "Queue"
+                },
+                "note": {
+                  "en": "replays what is not committed",
+                  "de": "spielt Uncommittetes erneut ab"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "ingester",
+                "label": {
+                  "en": "Ingester",
+                  "de": "Ingester"
+                },
+                "note": {
+                  "en": "token = source + offsets",
+                  "de": "Token = Quelle + Offsets"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "applies each token once",
+                  "de": "wendet jedes Token einmal an"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "queue",
+                "to": "ingester",
+                "label": {
+                  "en": "same batches on replay",
+                  "de": "gleiche Batches beim Replay"
+                }
+              },
+              {
+                "from": "ingester",
+                "to": "db",
+                "label": {
+                  "en": "insert(batch, token)",
+                  "de": "insert(batch, token)"
+                }
+              },
+              {
+                "from": "ingester",
+                "to": "queue",
+                "label": {
+                  "en": "commit after insert",
+                  "de": "Commit nach Insert"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "at-most-once",
+          "valid": false,
+          "title": {
+            "en": "On a timeout, do not retry. Log the batch and carry on.",
+            "de": "Bei einem Timeout nicht wiederholen. Den Batch loggen und weitermachen."
+          },
+          "body": {
+            "en": "no retry, no duplicates",
+            "de": "kein Retry, keine Duplikate"
+          },
+          "explanation": {
+            "en": "That is at-most-once. The 864 uncertain batches per day either lose up to 86.4 million rows or are applied, and nobody knows which.",
+            "de": "Das ist at-most-once. Die 864 unklaren Batches pro Tag verlieren entweder bis zu 86,4 Millionen Zeilen oder wurden angewendet, und niemand weiß, welche."
+          },
+          "diagram": {
+            "title": {
+              "en": "At-most-once",
+              "de": "At-most-once"
+            },
+            "layers": [
+              [
+                "queue"
+              ],
+              [
+                "ingester"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue",
+                  "de": "Queue"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "ingester",
+                "label": {
+                  "en": "Ingester",
+                  "de": "Ingester"
+                },
+                "note": {
+                  "en": "logs the batch and moves on",
+                  "de": "loggt den Batch und macht weiter"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "may miss the batch",
+                  "de": "verpasst evtl. den Batch"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "queue",
+                "to": "ingester"
+              },
+              {
+                "from": "ingester",
+                "to": "db",
+                "label": {
+                  "en": "no retry on timeout",
+                  "de": "kein Retry bei Timeout"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "two-phase",
+          "valid": false,
+          "title": {
+            "en": "A distributed transaction (two-phase commit) between the queue and the database.",
+            "de": "Eine verteilte Transaktion (Two-Phase-Commit) zwischen Queue und Datenbank."
+          },
+          "body": {
+            "en": "prepare on both, then commit on both",
+            "de": "Prepare auf beiden, dann Commit auf beiden"
+          },
+          "explanation": {
+            "en": "Analytical databases rarely offer it, it blocks on coordinator failure and it limits throughput. Idempotent writes give the same result without the coupling.",
+            "de": "Analytische Datenbanken bieten es selten an, es blockiert beim Ausfall des Koordinators und begrenzt den Durchsatz. Idempotente Schreibvorgänge liefern dasselbe Ergebnis ohne die Kopplung."
+          },
+          "diagram": {
+            "title": {
+              "en": "Two-phase commit",
+              "de": "Two-Phase-Commit"
+            },
+            "layers": [
+              [
+                "queue"
+              ],
+              [
+                "coord"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue",
+                  "de": "Queue"
+                },
+                "note": {
+                  "en": "takes part in the commit",
+                  "de": "nimmt am Commit teil"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "coord",
+                "label": {
+                  "en": "Coordinator",
+                  "de": "Koordinator"
+                },
+                "note": {
+                  "en": "prepare, then commit",
+                  "de": "Prepare, dann Commit"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "locks held until commit",
+                  "de": "Sperren bis zum Commit"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "coord",
+                "to": "queue",
+                "label": {
+                  "en": "prepare, commit",
+                  "de": "Prepare, Commit"
+                }
+              },
+              {
+                "from": "coord",
+                "to": "db",
+                "label": {
+                  "en": "prepare, commit",
+                  "de": "Prepare, Commit"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "query-time",
+          "valid": false,
+          "title": {
+            "en": "Write everything and remove duplicates in every query with DISTINCT.",
+            "de": "Alles schreiben und Duplikate in jeder Abfrage mit DISTINCT entfernen."
+          },
+          "body": {
+            "en": "SELECT DISTINCT ... on every dashboard",
+            "de": "SELECT DISTINCT ... in jedem Dashboard"
+          },
+          "explanation": {
+            "en": "Every reader pays for it and every new query can forget it. One missing DISTINCT is a wrong number on a dashboard.",
+            "de": "Jeder Leser zahlt dafür, und jede neue Abfrage kann es vergessen. Ein fehlendes DISTINCT ist eine falsche Zahl im Dashboard."
+          },
+          "diagram": {
+            "title": {
+              "en": "Dedup at query time",
+              "de": "Dedup zur Abfragezeit"
+            },
+            "layers": [
+              [
+                "ingester"
+              ],
+              [
+                "db"
+              ],
+              [
+                "dashboards"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "ingester",
+                "label": {
+                  "en": "Ingester",
+                  "de": "Ingester"
+                },
+                "note": {
+                  "en": "retries blindly",
+                  "de": "wiederholt blind"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "stores the duplicates",
+                  "de": "speichert die Duplikate"
+                },
+                "kind": "store"
+              },
+              {
+                "id": "dashboards",
+                "label": {
+                  "en": "Dashboards",
+                  "de": "Dashboards"
+                },
+                "note": {
+                  "en": "DISTINCT on every query",
+                  "de": "DISTINCT in jeder Abfrage"
+                },
+                "kind": "client"
+              }
+            ],
+            "edges": [
+              {
+                "from": "ingester",
+                "to": "db",
+                "label": {
+                  "en": "retry may duplicate",
+                  "de": "Retry dupliziert evtl."
+                }
+              },
+              {
+                "from": "dashboards",
+                "to": "db",
+                "label": {
+                  "en": "SELECT DISTINCT",
+                  "de": "SELECT DISTINCT"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "idempotent": [
+          {
+            "id": "idempotent",
+            "options": [
+              {
+                "id": "crash",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "After a crash the consumer replays from the last committed offset. With a commit every 5 s that can be 5,000,000 rows.",
+                  "de": "Nach einem Absturz spielt der Consumer ab dem letzten committeten Offset neu ab. Bei einem Commit alle 5 s können das 5.000.000 Zeilen sein."
+                },
+                "why": {
+                  "en": "The replayed batches must be cut identically, so that their tokens match and the database drops them.",
+                  "de": "Die wiederholten Batches müssen identisch geschnitten werden, damit ihre Token passen und die Datenbank sie verwirft."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The dedup window is small: 1 hour is 36,000 tokens of 16 bytes, 576 KB.",
+                  "de": "Das Dedup-Fenster ist klein: 1 Stunde sind 36.000 Token zu 16 Byte, 576 KB."
+                },
+                "why": {
+                  "en": "The window must be longer than the longest possible retry or replay. After it, a duplicate is accepted.",
+                  "de": "Das Fenster muss länger sein als der längste mögliche Retry oder Replay. Danach wird ein Duplikat akzeptiert."
+                }
+              },
+              {
+                "id": "deterministic",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Batch boundaries must be deterministic, for example derived from offsets, never from a timer.",
+                  "de": "Batch-Grenzen müssen deterministisch sein, etwa aus Offsets abgeleitet, nie aus einem Timer."
+                },
+                "why": {
+                  "en": "A timer-cut batch after a replay holds different rows and gets a different token, so its rows are inserted twice.",
+                  "de": "Ein per Timer geschnittener Batch enthält nach einem Replay andere Zeilen und bekommt ein anderes Token, seine Zeilen werden also doppelt eingefügt."
+                }
+              },
+              {
+                "id": "proof",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "This makes the pipeline exactly-once end to end, including the producer.",
+                  "de": "Das macht die Pipeline End-to-End exactly-once, den Producer eingeschlossen."
+                },
+                "why": {
+                  "en": "The guarantee covers the path from the queue to the database. A producer that publishes the same event twice needs its own identity and dedup.",
+                  "de": "Die Garantie deckt den Weg von der Queue zur Datenbank ab. Ein Producer, der dasselbe Event zweimal veröffentlicht, braucht eine eigene Identität und Deduplizierung."
+                }
+              }
+            ]
+          }
+        ],
+        "at-most-once": [
+          {
+            "id": "at-most-once",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No duplicates and the simplest code.",
+                  "de": "Keine Duplikate und der einfachste Code."
+                },
+                "why": {
+                  "en": "True, at the price of losing data.",
+                  "de": "Stimmt, zum Preis verlorener Daten."
+                }
+              },
+              {
+                "id": "loss",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every ambiguous batch is a coin flip between losing and keeping 100,000 rows.",
+                  "de": "Jeder unklare Batch ist ein Münzwurf zwischen Verlust und Behalten von 100.000 Zeilen."
+                },
+                "why": {
+                  "en": "The brief says no row may be lost. At-most-once violates that by design.",
+                  "de": "Die Vorgabe sagt, keine Zeile darf verloren gehen. At-most-once verletzt das konstruktionsbedingt."
+                }
+              },
+              {
+                "id": "detect",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The loss is visible in metrics, so it is harmless.",
+                  "de": "Der Verlust ist in Metriken sichtbar, also harmlos."
+                },
+                "why": {
+                  "en": "A metric tells you that data is missing, not which rows. It cannot be repaired without replay.",
+                  "de": "Eine Metrik sagt dir, dass Daten fehlen, nicht welche Zeilen. Ohne Replay lässt es sich nicht reparieren."
+                }
+              }
+            ]
+          }
+        ],
+        "two-phase": [
+          {
+            "id": "two-phase",
+            "options": [
+              {
+                "id": "strict",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "In theory it ties the offset and the insert together atomically.",
+                  "de": "In der Theorie bindet es Offset und Insert atomar aneinander."
+                },
+                "why": {
+                  "en": "True where both systems support it.",
+                  "de": "Stimmt, wo beide Systeme es unterstützen."
+                }
+              },
+              {
+                "id": "block",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A crashed coordinator leaves prepared batches blocked, and throughput drops with every extra round trip.",
+                  "de": "Ein abgestürzter Koordinator lässt vorbereitete Batches blockiert zurück, und der Durchsatz sinkt mit jeder zusätzlichen Runde."
+                },
+                "why": {
+                  "en": "At 10 inserts per second the cost might be acceptable, but the availability coupling is not.",
+                  "de": "Bei 10 Inserts pro Sekunde mag der Preis tragbar sein, die Verfügbarkeitskopplung nicht."
+                }
+              },
+              {
+                "id": "available",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The analytical database supports it just like a transactional one.",
+                  "de": "Die analytische Datenbank unterstützt es genauso wie eine transaktionale."
+                },
+                "why": {
+                  "en": "Most do not. Check the documentation before designing around it.",
+                  "de": "Die meisten nicht. Prüfe die Dokumentation, bevor du darum herum entwirfst."
+                }
+              }
+            ]
+          }
+        ],
+        "query-time": [
+          {
+            "id": "query-time",
+            "options": [
+              {
+                "id": "no-write-logic",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The write path needs no dedup state at all.",
+                  "de": "Der Schreibpfad braucht gar keinen Dedup-Zustand."
+                },
+                "why": {
+                  "en": "True, so ingestion stays at full speed.",
+                  "de": "Stimmt, die Ingestion bleibt also bei voller Geschwindigkeit."
+                }
+              },
+              {
+                "id": "cost",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every reader pays the cost of deduplication, and storage keeps the 86,400,000 duplicate rows per day.",
+                  "de": "Jeder Leser zahlt die Kosten der Deduplizierung, und der Speicher behält die 86.400.000 doppelten Zeilen pro Tag."
+                },
+                "why": {
+                  "en": "Background deduplication on the table side can limit the storage cost, but not the risk of an unfiltered query.",
+                  "de": "Hintergrund-Deduplizierung auf der Tabellenseite kann die Speicherkosten begrenzen, nicht aber das Risiko einer ungefilterten Abfrage."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Dashboards are always correct, because DISTINCT is a standard keyword.",
+                  "de": "Dashboards sind immer korrekt, weil DISTINCT ein Standard-Schlüsselwort ist."
+                },
+                "why": {
+                  "en": "It works only if everybody uses it everywhere, including ad-hoc queries and exports.",
+                  "de": "Es funktioniert nur, wenn es jeder überall nutzt, auch in Ad-hoc-Abfragen und Exporten."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "dedup-place",
+      "title": {
+        "en": "Where duplicates die",
+        "de": "Wo Duplikate enden"
+      },
+      "prompt": {
+        "en": "An insert times out and the ingester retries the same batch with the same token. Which component makes the second attempt a no-op? Tap it.",
+        "de": "Ein Insert läuft in den Timeout und der Ingester wiederholt denselben Batch mit demselben Token. Welche Komponente macht den zweiten Versuch wirkungslos? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "At-least-once with dedup token",
+          "de": "At-least-once mit Dedup-Token"
+        },
+        "layers": [
+          [
+            "queue"
+          ],
+          [
+            "ingester"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue",
+              "de": "Queue"
+            },
+            "note": {
+              "en": "replays what is not committed",
+              "de": "spielt Uncommittetes erneut ab"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "ingester",
+            "label": {
+              "en": "Ingester",
+              "de": "Ingester"
+            },
+            "note": {
+              "en": "token = source + offsets",
+              "de": "Token = Quelle + Offsets"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "applies each token once",
+              "de": "wendet jedes Token einmal an"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "queue",
+            "to": "ingester",
+            "label": {
+              "en": "same batches on replay",
+              "de": "gleiche Batches beim Replay"
+            }
+          },
+          {
+            "from": "ingester",
+            "to": "db",
+            "label": {
+              "en": "insert(batch, token)",
+              "de": "insert(batch, token)"
+            }
+          },
+          {
+            "from": "ingester",
+            "to": "queue",
+            "label": {
+              "en": "commit after insert",
+              "de": "Commit nach Insert"
+            },
+            "dashed": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "db",
+          "nodes": [
+            "db"
+          ],
+          "note": {
+            "en": "The database. It remembers the token and applies a repeated one only once, so the retry is safe even if the first attempt had landed.",
+            "de": "Die Datenbank. Sie merkt sich das Token und wendet ein wiederholtes nur einmal an. Der Retry ist sicher, auch wenn der erste Versuch angekommen war."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "ingester"
+          ],
+          "text": {
+            "en": "The ingester builds the same token again, but it cannot know whether the first attempt landed.",
+            "de": "Der Ingester baut dasselbe Token neu, kann aber nicht wissen, ob der erste Versuch angekommen ist."
+          }
+        },
+        {
+          "nodes": [
+            "queue"
+          ],
+          "text": {
+            "en": "The queue replays rows after a crash. It has no idea what the database already holds.",
+            "de": "Die Queue spielt Zeilen nach einem Crash erneut ab. Sie weiß nicht, was die Datenbank schon hat."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which of these belong into a test plan and the design? Select the correct ones.",
+        "de": "Was gehört in einen Testplan und ins Design? Markiere die richtigen."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "crash-between",
+              "correct": true,
+              "text": {
+                "en": "Test a crash between the successful insert and the offset commit, and assert the row count afterwards.",
+                "de": "Einen Absturz zwischen erfolgreichem Insert und Offset-Commit testen und danach die Zeilenzahl prüfen."
+              },
+              "why": {
+                "en": "This is the window that creates duplicates. The count must equal the number of distinct source rows.",
+                "de": "Das ist das Fenster, das Duplikate erzeugt. Die Zahl muss der Zahl verschiedener Quellzeilen entsprechen."
+              }
+            },
+            {
+              "id": "outbox",
+              "correct": true,
+              "text": {
+                "en": "When a service writes state and publishes an event, write both in one transaction (outbox) and let a relay publish from the outbox table.",
+                "de": "Schreibt ein Service Zustand und veröffentlicht ein Event, beides in einer Transaktion schreiben (Outbox) und ein Relay aus der Outbox-Tabelle veröffentlichen lassen."
+              },
+              "why": {
+                "en": "It replaces the dual write, which can lose the event or the state, with one atomic write plus at-least-once relay.",
+                "de": "Es ersetzt den Doppelschreibvorgang, der Event oder Zustand verlieren kann, durch einen atomaren Schreibvorgang plus At-least-once-Relay."
+              }
+            },
+            {
+              "id": "window-metric",
+              "correct": true,
+              "text": {
+                "en": "Alert when the oldest uncommitted offset gets close to the dedup window.",
+                "de": "Alarmieren, wenn der älteste nicht committete Offset dem Dedup-Fenster nahekommt."
+              },
+              "why": {
+                "en": "A consumer that is down longer than the window turns every replay into duplicates.",
+                "de": "Ein Consumer, der länger ausfällt als das Fenster, macht jeden Replay zu Duplikaten."
+              }
+            },
+            {
+              "id": "poison",
+              "correct": true,
+              "text": {
+                "en": "Send rows that are rejected permanently to a dead-letter queue instead of retrying them forever.",
+                "de": "Dauerhaft abgelehnte Zeilen in eine Dead-Letter-Queue schicken, statt sie ewig zu wiederholen."
+              },
+              "why": {
+                "en": "A poison batch blocks every batch behind it, because offsets are committed in order.",
+                "de": "Ein Giftbatch blockiert jeden Batch dahinter, weil Offsets der Reihe nach committet werden."
+              }
+            },
+            {
+              "id": "commit-first",
+              "correct": false,
+              "text": {
+                "en": "Commit the offset before the insert, to avoid replays.",
+                "de": "Den Offset vor dem Insert committen, um Replays zu vermeiden."
+              },
+              "why": {
+                "en": "A crash after the commit loses the batch. That swaps duplicates for data loss.",
+                "de": "Ein Absturz nach dem Commit verliert den Batch. Das tauscht Duplikate gegen Datenverlust."
+              }
+            },
+            {
+              "id": "random-token",
+              "correct": false,
+              "text": {
+                "en": "Generate a fresh random UUID per attempt as dedup token.",
+                "de": "Pro Versuch eine frische zufällige UUID als Dedup-Token erzeugen."
+              },
+              "why": {
+                "en": "A retry would carry a different token and not be recognised. The token must be derived from the content or the offsets, not from the attempt.",
+                "de": "Ein Retry trüge ein anderes Token und würde nicht erkannt. Das Token muss aus Inhalt oder Offsets abgeleitet sein, nicht aus dem Versuch."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"Exactly-once delivery does not exist end to end, but an exactly-once effect does: at-least-once delivery plus idempotent processing. With 10 inserts per second and 0.1 percent ambiguous timeouts, 864 batches per day are in doubt, and retrying them blindly would add up to 86,400,000 duplicate rows. So every batch gets a deterministic dedup token derived from the source and its offset range, never from a timer or a random value, and the database applies a repeated token once. The offset is committed only after the insert returned, so a crash replays at most the uncommitted rows, for example 5,000,000 at a 5 s commit interval, and the replay produces the same batches and the same tokens. The token window must outlive the longest retry or replay: one hour is only 36,000 tokens, 576 KB. Where a service must change state and publish an event, I use an outbox. I test it by crashing between insert and commit.\"",
+        "de": "„Exactly-once-Zustellung gibt es End-to-End nicht, aber eine exactly-once-Wirkung: At-least-once-Zustellung plus idempotente Verarbeitung. Bei 10 Inserts pro Sekunde und 0,1 Prozent unklaren Timeouts sind pro Tag 864 Batches fraglich, und sie blind zu wiederholen ergäbe bis zu 86.400.000 doppelte Zeilen. Jeder Batch bekommt deshalb ein deterministisches Dedup-Token, abgeleitet aus Quelle und Offset-Bereich, nie aus einem Timer oder Zufallswert, und die Datenbank wendet ein wiederholtes Token nur einmal an. Der Offset wird erst committet, nachdem der Insert zurückkam, ein Absturz spielt also höchstens die nicht committeten Zeilen neu ab, etwa 5.000.000 bei einem Commit-Intervall von 5 s, und der Replay erzeugt dieselben Batches und dieselben Token. Das Token-Fenster muss den längsten Retry oder Replay überdauern: Eine Stunde sind nur 36.000 Token, 576 KB. Muss ein Service Zustand ändern und ein Event veröffentlichen, nutze ich eine Outbox. Getestet wird mit einem Absturz zwischen Insert und Commit.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: idempotent ingestion",
+          "de": "Referenz: idempotente Ingestion"
+        },
+        "layers": [
+          [
+            "queue"
+          ],
+          [
+            "ingester"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue",
+              "de": "Queue"
+            },
+            "note": {
+              "en": "offset committed after insert",
+              "de": "Offset nach Insert committet"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "ingester",
+            "label": {
+              "en": "Ingester",
+              "de": "Ingester"
+            },
+            "note": {
+              "en": "token = source + offset range",
+              "de": "Token = Quelle + Offset-Bereich"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "token window outlives retries",
+              "de": "Token-Fenster überdauert Retries"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "queue",
+            "to": "ingester",
+            "label": {
+              "en": "deterministic batches",
+              "de": "deterministische Batches"
+            }
+          },
+          {
+            "from": "ingester",
+            "to": "db",
+            "label": {
+              "en": "insert(batch, token)",
+              "de": "insert(batch, token)"
+            }
+          },
+          {
+            "from": "ingester",
+            "to": "queue",
+            "label": {
+              "en": "commit offset",
+              "de": "Offset committen"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

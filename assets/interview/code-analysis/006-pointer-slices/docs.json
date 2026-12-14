@@ -1,0 +1,26 @@
+{
+  "GC": {
+    "title": "runtime.GC",
+    "signature": "func GC()",
+    "text": "GC runs a garbage collection and blocks the caller until the garbage collection is complete. It may also block the entire program.",
+    "url": "https://pkg.go.dev/runtime#GC"
+  },
+  "KeepAlive": {
+    "title": "runtime.KeepAlive",
+    "signature": "func KeepAlive(x any)",
+    "text": "KeepAlive marks its argument as currently reachable. This ensures that the object is not freed, and its finalizer is not run, before the point in the program where KeepAlive is called.\n\nA very simplified example showing where KeepAlive is required:",
+    "url": "https://pkg.go.dev/runtime#KeepAlive"
+  },
+  "append": {
+    "title": "append (builtin)",
+    "signature": "func append(slice []Type, elems ...Type) []Type",
+    "text": "The append built-in function appends elements to the end of a slice. If it has sufficient capacity, the destination is resliced to accommodate the new elements. If it does not, a new underlying array will be allocated. Append returns the updated slice. It is therefore necessary to store the result of append, often in the variable holding the slice itself:\n\n    slice = append(slice, elem1, elem2)\n    slice = append(slice, anotherSlice...)",
+    "url": "https://pkg.go.dev/builtin#append"
+  },
+  "make": {
+    "title": "make (builtin)",
+    "signature": "func make(t Type, size ...IntegerType) Type",
+    "text": "The make built-in function allocates and initializes an object of type slice, map, or chan (only). Like new, the first argument is a type, not a value. Unlike new, make's return type is the same as the type of its argument, not a pointer to it. The specification of the result depends on the type:",
+    "url": "https://pkg.go.dev/builtin#make"
+  }
+}

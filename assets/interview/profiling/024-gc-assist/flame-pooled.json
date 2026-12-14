@@ -1,0 +1,135 @@
+{
+  "totalSeconds": 2.45,
+  "durationSeconds": 0.646,
+  "command": "",
+  "frames": [
+    {
+      "id": "024-gc-assist-test-serve-func1",
+      "name": "024-gc-assist_test.serve.func1",
+      "parent": null,
+      "seconds": 2.36,
+      "own": true
+    },
+    {
+      "id": "problem-handlepooled",
+      "name": "problem.HandlePooled",
+      "parent": "024-gc-assist-test-serve-func1",
+      "seconds": 2.36,
+      "own": true
+    },
+    {
+      "id": "problem-fill",
+      "name": "problem.fill",
+      "parent": "problem-handlepooled",
+      "seconds": 2.22,
+      "own": true
+    },
+    {
+      "id": "runtime-asyncpreempt",
+      "name": "runtime.asyncPreempt",
+      "parent": "problem-fill",
+      "seconds": 0.06,
+      "own": false
+    },
+    {
+      "id": "hash-crc32-checksumieee",
+      "name": "hash/crc32.ChecksumIEEE",
+      "parent": "problem-handlepooled",
+      "seconds": 0.11,
+      "own": true
+    },
+    {
+      "id": "hash-crc32-archupdateieee",
+      "name": "hash/crc32.archUpdateIEEE",
+      "parent": "hash-crc32-checksumieee",
+      "seconds": 0.1,
+      "own": true
+    },
+    {
+      "id": "hash-crc32-ieeeclmul",
+      "name": "hash/crc32.ieeeCLMUL",
+      "parent": "hash-crc32-archupdateieee",
+      "seconds": 0.1,
+      "own": true
+    },
+    {
+      "id": "runtime-gcbgmarkworker",
+      "name": "runtime.gcBgMarkWorker",
+      "parent": null,
+      "seconds": 0.05,
+      "own": false
+    },
+    {
+      "id": "runtime-systemstack",
+      "name": "runtime.systemstack",
+      "parent": "runtime-gcbgmarkworker",
+      "seconds": 0.05,
+      "own": false
+    },
+    {
+      "id": "runtime-gcbgmarkworker-func2",
+      "name": "runtime.gcBgMarkWorker.func2",
+      "parent": "runtime-systemstack",
+      "seconds": 0.05,
+      "own": false
+    },
+    {
+      "id": "runtime-gcdrainmarkworkerdedicated",
+      "name": "runtime.gcDrainMarkWorkerDedicated",
+      "parent": "runtime-gcbgmarkworker-func2",
+      "seconds": 0.05,
+      "own": false
+    },
+    {
+      "id": "runtime-gcdrain",
+      "name": "runtime.gcDrain",
+      "parent": "runtime-gcdrainmarkworkerdedicated",
+      "seconds": 0.05,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "problem.fill",
+      "flat": "2.16s",
+      "flatPercent": "88.2%",
+      "cum": "2.22s",
+      "cumPercent": "90.6%"
+    },
+    {
+      "name": "hash/crc32.ieeeCLMUL",
+      "flat": "0.10s",
+      "flatPercent": "4.1%",
+      "cum": "0.10s",
+      "cumPercent": "4.1%"
+    },
+    {
+      "name": "runtime.asyncPreempt",
+      "flat": "0.06s",
+      "flatPercent": "2.4%",
+      "cum": "0.06s",
+      "cumPercent": "2.4%"
+    },
+    {
+      "name": "problem.HandlePooled",
+      "flat": "0.03s",
+      "flatPercent": "1.2%",
+      "cum": "2.36s",
+      "cumPercent": "96.3%"
+    },
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.03s",
+      "flatPercent": "1.2%",
+      "cum": "0.03s",
+      "cumPercent": "1.2%"
+    },
+    {
+      "name": "runtime.tryDeferToSpanScan",
+      "flat": "0.03s",
+      "flatPercent": "1.2%",
+      "cum": "0.03s",
+      "cumPercent": "1.2%"
+    }
+  ]
+}

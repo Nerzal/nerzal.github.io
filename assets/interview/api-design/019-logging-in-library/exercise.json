@@ -1,0 +1,576 @@
+{
+  "id": "logging-in-library",
+  "track": "api-design",
+  "order": 19,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Who decides what your library prints?",
+    "de": "Wer entscheidet, was deine Library ausgibt?"
+  },
+  "description": {
+    "en": "Go interview exercise: remove log.Printf from a database client and compare an injected *slog.Logger, the global slog default and returning errors only, with a capturing slog.Handler as proof.",
+    "de": "Go-Interviewübung: log.Printf aus einem Datenbank-Client entfernen und einen injizierten *slog.Logger, den globalen slog-Default und reine Fehlerrückgabe vergleichen, mit einem aufzeichnenden slog.Handler als Beweis."
+  },
+  "intro": {
+    "en": "A client prints a line for every query, for empty queries and for retries, straight to the process-wide logger. Users complain about noise, secrets in logs and duplicated error lines.",
+    "de": "Ein Client gibt für jede Query, für leere Queries und für Retries eine Zeile direkt an den prozessweiten Logger aus. Nutzer beschweren sich über Rauschen, Geheimnisse in Logs und doppelte Fehlerzeilen."
+  },
+  "godoc": [
+    "log/slog.Logger.LogAttrs",
+    "log.Printf"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line where the library makes a logging decision that belongs to the application. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, in der die Library eine Logging-Entscheidung trifft, die der Anwendung gehört. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "query",
+          "line": 20,
+          "acceptedLines": [
+            20
+          ],
+          "note": {
+            "en": "Finding 1: Every query is printed to the process-wide logger with the full statement, which may contain customer data.",
+            "de": "Fund 1: Jede Query wird samt vollem Statement an den prozessweiten Logger ausgegeben, das kann Kundendaten enthalten."
+          }
+        },
+        {
+          "id": "empty",
+          "line": 22,
+          "acceptedLines": [
+            22
+          ],
+          "note": {
+            "en": "Finding 2: The library logs an error and also returns it. The caller then logs it again, so one failure appears twice.",
+            "de": "Fund 2: Die Library loggt einen Fehler und gibt ihn zusätzlich zurück. Der Aufrufer loggt ihn dann nochmal, ein Fehler erscheint zweimal."
+          }
+        },
+        {
+          "id": "retry",
+          "line": 26,
+          "acceptedLines": [
+            26
+          ],
+          "note": {
+            "en": "Finding 3: The retry line is useful to an operator, but the library has no way to be told to stay silent or to log elsewhere.",
+            "de": "Fund 3: Die Retry-Zeile hilft Betreibern, aber die Library kann weder still gestellt werden noch woanders loggen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "query",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 20
+          },
+          "options": [
+            {
+              "id": "global",
+              "correct": true,
+              "text": {
+                "en": "log.Printf writes to the standard logger of the whole process, so every importer's output is mixed with the library's.",
+                "de": "log.Printf schreibt an den Standard-Logger des ganzen Prozesses, die Ausgabe jedes Importeurs vermischt sich mit der der Library."
+              },
+              "why": {
+                "en": "Callers can only change it with log.SetOutput, which changes it for everyone.",
+                "de": "Aufrufer können es nur mit log.SetOutput ändern, was es für alle ändert."
+              }
+            },
+            {
+              "id": "secrets",
+              "correct": true,
+              "text": {
+                "en": "The SQL text can carry credentials or personal data, and there is no level that keeps it out of the log.",
+                "de": "Der SQL-Text kann Zugangsdaten oder personenbezogene Daten enthalten, und kein Level hält ihn aus dem Log."
+              },
+              "why": {
+                "en": "Log lengths or statement names instead, and let the caller opt in to more.",
+                "de": "Logge Längen oder Statement-Namen und lass den Aufrufer für mehr bewusst zustimmen."
+              }
+            },
+            {
+              "id": "level",
+              "correct": true,
+              "text": {
+                "en": "The standard log package has no levels, so the library cannot tell debug noise from a warning.",
+                "de": "Das Standard-Package log kennt keine Level, die Library kann Debug-Rauschen nicht von einer Warnung unterscheiden."
+              },
+              "why": {
+                "en": "log/slog has Debug, Info, Warn and Error, and handlers filter by level.",
+                "de": "log/slog kennt Debug, Info, Warn und Error, und Handler filtern nach Level."
+              }
+            },
+            {
+              "id": "safe",
+              "correct": false,
+              "text": {
+                "en": "Printing is harmless because stderr is only read by humans.",
+                "de": "Ausgeben ist harmlos, weil stderr nur von Menschen gelesen wird."
+              },
+              "why": {
+                "en": "Log pipelines ingest it, store it and bill by volume.",
+                "de": "Log-Pipelines nehmen es auf, speichern es und rechnen nach Volumen ab."
+              }
+            }
+          ]
+        },
+        {
+          "id": "empty",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "twice",
+              "correct": true,
+              "text": {
+                "en": "Log and return handles the error twice, and every layer above adds a third and fourth line.",
+                "de": "Loggen und Zurückgeben behandelt den Fehler zweimal, und jede Schicht darüber fügt eine dritte und vierte Zeile hinzu."
+              },
+              "why": {
+                "en": "TestInjectedLoggerReceivesLevelsAndErrorsAreReturned asserts that no record has Error level for a returned error.",
+                "de": "TestInjectedLoggerReceivesLevelsAndErrorsAreReturned prüft, dass für einen zurückgegebenen Fehler kein Record Error-Level hat."
+              }
+            },
+            {
+              "id": "owner",
+              "correct": true,
+              "text": {
+                "en": "Only the caller knows whether an error is expected, retried, user-facing or fatal.",
+                "de": "Nur der Aufrufer weiß, ob ein Fehler erwartet, wiederholt, nutzersichtbar oder fatal ist."
+              },
+              "why": {
+                "en": "The same ErrEmpty may be a bug in one program and normal input in another.",
+                "de": "Derselbe ErrEmpty kann in einem Programm ein Bug und in einem anderen normale Eingabe sein."
+              }
+            },
+            {
+              "id": "context",
+              "correct": false,
+              "text": {
+                "en": "The library has the best context, so it should log the error with details.",
+                "de": "Die Library hat den besten Kontext, sie sollte den Fehler also mit Details loggen."
+              },
+              "why": {
+                "en": "Put the context into the returned error, for example with fmt.Errorf and %w, and the caller logs it once.",
+                "de": "Packe den Kontext in den zurückgegebenen Fehler, etwa mit fmt.Errorf und %w, und der Aufrufer loggt ihn einmal."
+              }
+            }
+          ]
+        },
+        {
+          "id": "retry",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 26
+          },
+          "options": [
+            {
+              "id": "useful",
+              "correct": true,
+              "text": {
+                "en": "Retries are exactly what operators want to see, so the diagnostic is worth keeping, at a level they can choose.",
+                "de": "Retries will ein Betreiber genau sehen, die Diagnose ist also behaltenswert, auf einem Level, das er wählen kann."
+              },
+              "why": {
+                "en": "Warn is the usual level for something that recovered but was not normal.",
+                "de": "Warn ist das übliche Level für etwas, das sich erholt hat, aber nicht normal war."
+              }
+            },
+            {
+              "id": "inject",
+              "correct": true,
+              "text": {
+                "en": "The logger should come in through the constructor, so each client can log to a different place.",
+                "de": "Der Logger sollte über den Konstruktor hereinkommen, damit jeder Client an einen anderen Ort loggen kann."
+              },
+              "why": {
+                "en": "A test can pass a handler that records, without touching global state.",
+                "de": "Ein Test kann einen aufzeichnenden Handler übergeben, ohne globalen Zustand anzufassen."
+              }
+            },
+            {
+              "id": "always",
+              "correct": false,
+              "text": {
+                "en": "A library should always log, so that problems are never lost.",
+                "de": "Eine Library sollte immer loggen, damit Probleme nie verloren gehen."
+              },
+              "why": {
+                "en": "Problems are not lost when they are returned as errors. Logging is the application's call.",
+                "de": "Probleme gehen nicht verloren, wenn sie als Fehler zurückgegeben werden. Logging ist Sache der Anwendung."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "v1 callers use db.New().Query(sql) and some rely on nothing being printed. How should the library handle diagnostics?",
+        "de": "v1-Aufrufer nutzen db.New().Query(sql), und manche verlassen sich darauf, dass nichts ausgegeben wird. Wie soll die Library mit Diagnosen umgehen?"
+      },
+      "choices": [
+        {
+          "id": "slog",
+          "valid": true,
+          "title": {
+            "en": "Accept *slog.Logger through an option, discard by default",
+            "de": "*slog.Logger über eine Option annehmen, standardmäßig verwerfen"
+          },
+          "file": "solution_slog/client.go",
+          "explanation": {
+            "en": "New(options ...Option) keeps old calls compiling. Without WithLogger a discarding logger is used, so nothing is printed. With a logger, queries log at Debug without the SQL text, retries at Warn, and errors are returned, not logged. Verified with a capturing slog.Handler.",
+            "de": "New(options ...Option) lässt alte Aufrufe kompilieren. Ohne WithLogger wird ein verwerfender Logger genutzt, es wird nichts ausgegeben. Mit Logger loggen Queries auf Debug ohne SQL-Text, Retries auf Warn, und Fehler werden zurückgegeben statt geloggt. Mit einem aufzeichnenden slog.Handler geprüft."
+          }
+        },
+        {
+          "id": "default",
+          "valid": false,
+          "title": {
+            "en": "Switch to slog.Default() with levels",
+            "de": "Auf slog.Default() mit Leveln wechseln"
+          },
+          "file": "solution_default/client.go",
+          "explanation": {
+            "en": "Levels and structured fields improve the output, but the library still writes to a process-wide logger the caller did not hand it. A handler installed with slog.SetDefault receives its records, so it is not silent by default.",
+            "de": "Level und strukturierte Felder verbessern die Ausgabe, aber die Library schreibt weiter an einen prozessweiten Logger, den der Aufrufer ihr nicht übergeben hat. Ein per slog.SetDefault installierter Handler erhält ihre Records, sie ist also nicht standardmäßig still."
+          }
+        },
+        {
+          "id": "return",
+          "valid": true,
+          "title": {
+            "en": "Remove all logging and return richer errors",
+            "de": "Das gesamte Logging entfernen und reichhaltigere Fehler zurückgeben"
+          },
+          "file": "solution_return/client.go",
+          "explanation": {
+            "en": "The library never logs. A failed retry is returned as a wrapped error with both causes. Silent and compatible, but a retry that succeeds leaves no trace, so operators lose that signal.",
+            "de": "Die Library loggt nie. Ein fehlgeschlagener Retry wird als eingewickelter Fehler mit beiden Ursachen zurückgegeben. Still und kompatibel, aber ein erfolgreicher Retry hinterlässt keine Spur, Betreiber verlieren dieses Signal."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "slog": [
+          {
+            "id": "slog",
+            "options": [
+              {
+                "id": "silent",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A client built with db.New() prints nothing, which keeps old programs quiet.",
+                  "de": "Ein mit db.New() gebauter Client gibt nichts aus, alte Programme bleiben ruhig."
+                },
+                "why": {
+                  "en": "TestValidFlagsMatchSilenceByDefault installs a capturing default logger and sees zero records.",
+                  "de": "TestValidFlagsMatchSilenceByDefault installiert einen aufzeichnenden Default-Logger und sieht null Records."
+                }
+              },
+              {
+                "id": "testable",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Tests inject a handler and read the records. No global state, so t.Parallel works.",
+                  "de": "Tests injizieren einen Handler und lesen die Records. Kein globaler Zustand, t.Parallel funktioniert."
+                },
+                "why": {
+                  "en": "log/slog documents the Handler interface for exactly this: Enabled, Handle, WithAttrs and WithGroup.",
+                  "de": "log/slog dokumentiert dafür das Handler-Interface: Enabled, Handle, WithAttrs und WithGroup."
+                }
+              },
+              {
+                "id": "levels",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Debug for per-query detail, Warn for retries, and no Error for errors that are returned anyway.",
+                  "de": "Debug für Details pro Query, Warn für Retries und kein Error für Fehler, die ohnehin zurückgegeben werden."
+                },
+                "why": {
+                  "en": "The handler decides which levels are emitted at all.",
+                  "de": "Der Handler entscheidet, welche Level überhaupt ausgegeben werden."
+                }
+              },
+              {
+                "id": "api",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "WithLogger is another exported name, and *slog.Logger becomes part of the API surface.",
+                  "de": "WithLogger ist ein weiterer exportierter Name, und *slog.Logger wird Teil der API-Oberfläche."
+                },
+                "why": {
+                  "en": "That ties the library to Go 1.21 or newer, which is when log/slog arrived.",
+                  "de": "Das bindet die Library an Go 1.21 oder neuer, seit dort log/slog existiert."
+                }
+              },
+              {
+                "id": "behaviour",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Silencing the output is not a behaviour change, so no release note is needed.",
+                  "de": "Die Ausgabe still zu stellen ist keine Verhaltensänderung, eine Release-Notiz ist nicht nötig."
+                },
+                "why": {
+                  "en": "Anyone who scraped those lines loses them. Mention it in the release notes.",
+                  "de": "Wer diese Zeilen ausgewertet hat, verliert sie. Erwähne es in den Release-Notes."
+                }
+              }
+            ]
+          }
+        ],
+        "default": [
+          {
+            "id": "default",
+            "options": [
+              {
+                "id": "global",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A handler set with slog.SetDefault receives the library's records, so the application cannot tell the library to stay silent.",
+                  "de": "Ein per slog.SetDefault gesetzter Handler erhält die Records der Library, die Anwendung kann der Library nicht sagen, still zu sein."
+                },
+                "why": {
+                  "en": "The test sees records although no logger was passed in.",
+                  "de": "Der Test sieht Records, obwohl kein Logger übergeben wurde."
+                }
+              },
+              {
+                "id": "levels",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Levels and structured fields are an improvement over log.Printf strings.",
+                  "de": "Level und strukturierte Felder sind eine Verbesserung gegenüber log.Printf-Strings."
+                },
+                "why": {
+                  "en": "The Debug record disappears with the default Info level, the Warn does not.",
+                  "de": "Der Debug-Record verschwindet beim Default-Level Info, der Warn-Record nicht."
+                }
+              },
+              {
+                "id": "tests",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "A test must replace the global default and restore it, and cannot run in parallel.",
+                  "de": "Ein Test muss den globalen Default ersetzen und wiederherstellen und kann nicht parallel laufen."
+                },
+                "why": {
+                  "en": "That is what the test in this exercise has to do to observe it.",
+                  "de": "Genau das muss der Test in dieser Übung tun, um es zu beobachten."
+                }
+              },
+              {
+                "id": "stdlib",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "net/http does something similar with log, so it matches common practice.",
+                  "de": "net/http macht mit log etwas Ähnliches, es entspricht also gängiger Praxis."
+                },
+                "why": {
+                  "en": "That is also why net/http gives Server an ErrorLog field: the global is the fallback, not the design.",
+                  "de": "Deshalb gibt net/http dem Server ein Feld ErrorLog: Das Globale ist der Fallback, nicht das Design."
+                }
+              },
+              {
+                "id": "quiet",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The default level Info hides the output, so the library is quiet anyway.",
+                  "de": "Das Default-Level Info versteckt die Ausgabe, die Library ist also ohnehin still."
+                },
+                "why": {
+                  "en": "The Warn on retry is above Info and is printed.",
+                  "de": "Das Warn bei Retry liegt über Info und wird ausgegeben."
+                }
+              }
+            ]
+          }
+        ],
+        "return": [
+          {
+            "id": "return",
+            "options": [
+              {
+                "id": "silent",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The library emits nothing, so there is nothing to configure or filter.",
+                  "de": "Die Library gibt nichts aus, es gibt nichts zu konfigurieren oder zu filtern."
+                },
+                "why": {
+                  "en": "The test finds zero records, as for the logger variant.",
+                  "de": "Der Test findet null Records, wie bei der Logger-Variante."
+                }
+              },
+              {
+                "id": "single",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Each failure is reported once, by the caller, in the format of its choice.",
+                  "de": "Jeder Fehler wird einmal gemeldet, vom Aufrufer, im Format seiner Wahl."
+                },
+                "why": {
+                  "en": "That is the \"handle the error once\" rule: log it or return it, not both.",
+                  "de": "Das ist die Regel \"Fehler einmal behandeln\": loggen oder zurückgeben, nicht beides."
+                }
+              },
+              {
+                "id": "signal",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "A retry that succeeds leaves no trace, so operators cannot see a flaky connection.",
+                  "de": "Ein erfolgreicher Retry hinterlässt keine Spur, Betreiber sehen eine instabile Verbindung nicht."
+                },
+                "why": {
+                  "en": "TestReturnVariantHidesSuccessfulRetries returns nil. Metrics or a hook would be the next step.",
+                  "de": "TestReturnVariantHidesSuccessfulRetries gibt nil zurück. Metriken oder ein Hook wären der nächste Schritt."
+                }
+              },
+              {
+                "id": "errors",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Packing both causes into one error makes messages long, and callers must use errors.Is on a multi-wrapped error.",
+                  "de": "Beide Ursachen in einen Fehler zu packen macht Meldungen lang, und Aufrufer müssen errors.Is auf einem mehrfach eingewickelten Fehler nutzen."
+                },
+                "why": {
+                  "en": "fmt.Errorf accepts several %w verbs since Go 1.20.",
+                  "de": "fmt.Errorf akzeptiert seit Go 1.20 mehrere %w."
+                }
+              },
+              {
+                "id": "enough",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is the only design that never needs a logger, so it is always the best one.",
+                  "de": "Es ist das einzige Design, das nie einen Logger braucht, also immer das beste."
+                },
+                "why": {
+                  "en": "Libraries with background work or retries usually need to report events that are not errors.",
+                  "de": "Libraries mit Hintergrundarbeit oder Retries müssen meist Ereignisse melden, die keine Fehler sind."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "A library should not decide where its output goes. I would remove log.Printf, take an optional *slog.Logger through New(options ...Option), and discard by default, so old programs stay quiet and the application controls levels and destinations. Queries log at Debug without statement text, retries at Warn, and errors are returned and never logged, because the caller handles them once. Using slog.Default is better formatted but still global, and returning errors only is fine for simple libraries but hides successful retries. A test injects a capturing slog.Handler and asserts the levels, and a second test asserts silence under the default logger. Silencing the old output belongs in the release notes.",
+        "de": "Eine Library sollte nicht entscheiden, wohin ihre Ausgabe geht. Ich würde log.Printf entfernen, einen optionalen *slog.Logger über New(options ...Option) annehmen und standardmäßig verwerfen, damit alte Programme ruhig bleiben und die Anwendung Level und Ziele steuert. Queries loggen auf Debug ohne Statement-Text, Retries auf Warn, und Fehler werden zurückgegeben und nie geloggt, weil der Aufrufer sie einmal behandelt. slog.Default ist besser formatiert, aber weiter global, und nur Fehler zurückzugeben genügt für einfache Libraries, versteckt aber erfolgreiche Retries. Ein Test injiziert einen aufzeichnenden slog.Handler und prüft die Level, und ein zweiter prüft Stille unter dem Default-Logger. Die stillgelegte alte Ausgabe gehört in die Release-Notes."
+      }
+    }
+  ]
+}

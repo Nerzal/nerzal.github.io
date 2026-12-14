@@ -1,0 +1,13 @@
+File: 017-diff-base.test.exe
+Type: alloc_space
+Active filters:
+   focus=problem
+Showing nodes accounting for -29474.84kB, 99.17% of 29721.87kB total
+Showing top 6 nodes out of 22
+      flat  flat%   sum%        cum   cum%
+-29446.27kB 99.07% 99.07% -29474.89kB 99.17%  nerzal.github.io/interview/profiling/017-diff-base/problem.Report
+      32kB  0.11% 98.97%       32kB  0.11%  internal/bytealg.MakeNoZero
+  -31.25kB  0.11% 99.07%   -60.62kB   0.2%  fmt.Sprintf
+  -28.20kB 0.095% 99.17%   -28.20kB 0.095%  sync.(*Pool).pinSlow
+   -1.03kB 0.0035% 99.17%    -1.03kB 0.0035%  fmt.init.func1
+   -0.09kB 0.00032% 99.17%    -0.09kB 0.00032%  fmt.(*buffer).writeString

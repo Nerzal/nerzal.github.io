@@ -1,0 +1,8 @@
+# go build -gcflags=-d=ssa/check_bce/debug=1 ./problem (Go 1.27.4, windows/amd64)
+problem/add.go:6:13: Found IsInBounds
+problem/add.go:6:20: Found IsInBounds
+# go build -gcflags=-d=ssa/check_bce/debug=1 ./solution_hint (Go 1.27.4, windows/amd64)
+# go build -gcflags=-d=ssa/check_bce/debug=1 ./solution_reslice (Go 1.27.4, windows/amd64)
+solution_reslice/add.go:5:7: Found IsSliceInBounds
+solution_reslice/add.go:6:7: Found IsSliceInBounds
+# go build -gcflags=-d=ssa/check_bce/debug=1 ./solution_min (Go 1.27.4, windows/amd64)

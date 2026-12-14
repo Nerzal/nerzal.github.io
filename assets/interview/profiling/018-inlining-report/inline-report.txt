@@ -1,0 +1,8 @@
+# nerzal.github.io/interview/profiling/018-inlining-report/problem/before
+problem/before/clamp.go:5:6: can inline Clamp with cost 14 as: func(int, int, int) int { if value < low { return low }; if value > high { return high }; return value }
+problem/before/clamp.go:19:17: inlining call to Clamp
+# nerzal.github.io/interview/profiling/018-inlining-report/problem/after
+problem/after/clamp.go:7:6: cannot inline Clamp: function too complex: cost 86 exceeds budget 80
+# nerzal.github.io/interview/profiling/018-inlining-report/problem/fixed
+problem/fixed/clamp.go:12:6: can inline Clamp with cost 79 as: func(int, int, int) int { if low > high { failEmptyRange(low, high) }; if value < low { return low }; if value > high { return high }; return value }
+problem/fixed/clamp.go:29:17: inlining call to Clamp

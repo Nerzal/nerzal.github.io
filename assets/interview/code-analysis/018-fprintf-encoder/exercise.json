@@ -1,0 +1,602 @@
+{
+  "id": "fprintf-encoder",
+  "track": "code-analysis",
+  "order": 18,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Where does this CSV encoder lose time per field?",
+    "de": "Wo verliert dieser CSV-Encoder pro Feld Zeit?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace fmt.Fprintf per field in a row encoder with strconv.Append functions on one reusable byte slice, and check that the output stays identical, with numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: fmt.Fprintf pro Feld in einem Row-Encoder durch strconv.Append-Funktionen auf einem wiederverwendeten Byte-Slice ersetzen und prüfen, dass die Ausgabe identisch bleibt, mit Zahlen aus Go 1.27.4."
+  },
+  "intro": {
+    "en": "The encoder writes 10,000 rows as CSV into one byte slice. Find what allocates per field and why simply merging the three Fprintf calls does not fix it.",
+    "de": "Der Encoder schreibt 10.000 Zeilen als CSV in einen Byte-Slice. Finde, was pro Feld alloziert und warum es nicht reicht, die drei Fprintf-Aufrufe einfach zusammenzufassen."
+  },
+  "godoc": [
+    "fmt.Fprintf",
+    "bytes.Buffer.WriteByte",
+    "strconv.AppendInt",
+    "strconv.AppendFloat",
+    "builtin.append",
+    "builtin.make"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/encode.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "fprintf",
+          "line": 17,
+          "acceptedLines": [
+            17,
+            19,
+            21
+          ],
+          "note": {
+            "en": "Finding 1: every fmt.Fprintf boxes its argument into an interface and goes through the generic formatting code.",
+            "de": "Fund 1: Jedes fmt.Fprintf verpackt sein Argument in ein Interface und läuft durch den generischen Formatierungscode."
+          }
+        },
+        {
+          "id": "buffer",
+          "line": 15,
+          "acceptedLines": [
+            15
+          ],
+          "note": {
+            "en": "Finding 2: the bytes.Buffer starts empty and regrows while the output builds up, although 10,000 rows of about 30 bytes are expected.",
+            "de": "Fund 2: Der bytes.Buffer startet leer und wächst, während die Ausgabe entsteht, obwohl rund 10.000 Zeilen zu etwa 30 Byte erwartet werden."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "fprintf",
+          "codeLine": {
+            "file": "problem/encode.go",
+            "line": 17
+          },
+          "options": [
+            {
+              "id": "boxing",
+              "correct": true,
+              "text": {
+                "en": "The values are converted to any, and numbers that do not fit an interface word are allocated on the heap.",
+                "de": "Die Werte werden zu any, und Zahlen, die nicht in ein Interface-Wort passen, landen auf dem Heap."
+              },
+              "why": {
+                "en": "Measured: 30,015 allocations per call for 10,000 rows, 3 per row, one per Fprintf.",
+                "de": "Gemessen: 30.015 Allokationen pro Aufruf für 10.000 Zeilen, 3 pro Zeile, eine je Fprintf."
+              }
+            },
+            {
+              "id": "generic",
+              "correct": true,
+              "text": {
+                "en": "fmt parses the format string and inspects the type at run time. strconv.AppendInt already knows the type.",
+                "de": "fmt parst den Format-String und prüft den Typ zur Laufzeit. strconv.AppendInt kennt den Typ schon."
+              },
+              "why": {
+                "en": "The Append functions write directly into your slice and allocate nothing themselves.",
+                "de": "Die Append-Funktionen schreiben direkt in deinen Slice und allozieren selbst nichts."
+              }
+            },
+            {
+              "id": "write",
+              "correct": false,
+              "text": {
+                "en": "Fprintf is slow because it writes to the buffer byte by byte.",
+                "de": "Fprintf ist langsam, weil es Byte für Byte in den Buffer schreibt."
+              },
+              "why": {
+                "en": "It formats into an internal buffer and writes once per call. The cost is formatting and boxing.",
+                "de": "Es formatiert in einen internen Puffer und schreibt einmal pro Aufruf. Die Kosten liegen in Formatierung und Boxing."
+              }
+            },
+            {
+              "id": "merge",
+              "correct": false,
+              "text": {
+                "en": "Merging the three calls into one Fprintf removes the overhead.",
+                "de": "Die drei Aufrufe zu einem Fprintf zusammenzufassen beseitigt den Overhead."
+              },
+              "why": {
+                "en": "Measured: it saves almost nothing, 1.80 ms against 2.14 ms, and keeps 30,015 allocations, since the boxing remains.",
+                "de": "Gemessen: Es spart kaum etwas, 1,80 ms gegen 2,14 ms, und behält 30.015 Allokationen, denn das Boxing bleibt."
+              }
+            }
+          ]
+        },
+        {
+          "id": "buffer",
+          "codeLine": {
+            "file": "problem/encode.go",
+            "line": 15
+          },
+          "options": [
+            {
+              "id": "grow",
+              "correct": true,
+              "text": {
+                "en": "The buffer doubles when full and copies its content each time.",
+                "de": "Der Buffer verdoppelt sich, wenn er voll ist, und kopiert jedes Mal seinen Inhalt."
+              },
+              "why": {
+                "en": "The final size is predictable (rows x bytes per row), so one make with capacity avoids it.",
+                "de": "Die Endgröße ist absehbar (Zeilen x Bytes pro Zeile), ein make mit Kapazität vermeidet das."
+              }
+            },
+            {
+              "id": "estimate",
+              "correct": true,
+              "text": {
+                "en": "An estimate is enough. If it is too small the slice still grows correctly.",
+                "de": "Eine Schätzung genügt. Ist sie zu klein, wächst der Slice trotzdem korrekt."
+              },
+              "why": {
+                "en": "append handles it. The capacity is an optimization, not a limit.",
+                "de": "append regelt das. Die Kapazität ist eine Optimierung, keine Grenze."
+              }
+            },
+            {
+              "id": "zero",
+              "correct": false,
+              "text": {
+                "en": "A zero bytes.Buffer cannot be used before calling a constructor.",
+                "de": "Ein bytes.Buffer als Nullwert ist ohne Konstruktor nicht benutzbar."
+              },
+              "why": {
+                "en": "The zero value is ready to use. That is not the problem, but it starts with no capacity.",
+                "de": "Der Nullwert ist sofort nutzbar. Das ist nicht das Problem, aber er startet ohne Kapazität."
+              }
+            },
+            {
+              "id": "bytes",
+              "correct": false,
+              "text": {
+                "en": "out.Bytes() copies the whole buffer.",
+                "de": "out.Bytes() kopiert den ganzen Buffer."
+              },
+              "why": {
+                "en": "It returns a slice of the internal storage without copying. The buffer must not be used afterwards.",
+                "de": "Es liefert einen Slice des internen Speichers ohne Kopie. Der Buffer darf danach nicht weiter genutzt werden."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "append",
+          "valid": true,
+          "title": {
+            "en": "make with capacity + strconv.Append* into one slice",
+            "de": "make mit Kapazität + strconv.Append* in einen Slice"
+          },
+          "file": "solution_append/encode.go",
+          "explanation": {
+            "en": "One slice, no boxing, no format parsing. Output is byte-identical to the original.",
+            "de": "Ein Slice, kein Boxing, kein Parsen des Formats. Die Ausgabe ist Byte für Byte identisch zum Original."
+          }
+        },
+        {
+          "id": "perrow",
+          "valid": false,
+          "title": {
+            "en": "One Fprintf per row with a combined format",
+            "de": "Ein Fprintf pro Zeile mit zusammengefasstem Format"
+          },
+          "file": "solution_perrow/encode.go",
+          "explanation": {
+            "en": "Tidier, but the arguments are still boxed and formatted generically. The measurement shows no real gain.",
+            "de": "Aufgeräumter, aber die Argumente werden weiter geboxt und generisch formatiert. Die Messung zeigt keinen echten Gewinn."
+          }
+        },
+        {
+          "id": "fixed",
+          "valid": false,
+          "title": {
+            "en": "strconv.Append* but floats as 'f' with 3 decimals",
+            "de": "strconv.Append*, aber Floats als 'f' mit 3 Nachkommastellen"
+          },
+          "file": "solution_floatfixed/encode.go",
+          "explanation": {
+            "en": "Fast, but it rounds every value, which changes the output. A different contract, not an optimization.",
+            "de": "Schnell, aber es rundet jeden Wert und ändert damit die Ausgabe. Ein anderer Vertrag, keine Optimierung."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "append": [
+          {
+            "id": "append",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "About 3.3 times faster than the original.",
+                  "de": "Etwa 3,3 mal schneller als das Original."
+                },
+                "why": {
+                  "en": "Measured: 0.65 ms against 2.14 ms.",
+                  "de": "Gemessen: 0,65 ms gegen 2,14 ms."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A single allocation per call, the output slice.",
+                  "de": "Eine einzige Allokation pro Aufruf, der Ausgabe-Slice."
+                },
+                "why": {
+                  "en": "Measured: 1 allocation and 328 KB instead of 30,015 allocations and 1.37 MB.",
+                  "de": "Gemessen: 1 Allokation und 328 KB statt 30.015 Allokationen und 1,37 MB."
+                }
+              },
+              {
+                "id": "identical",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The output is byte-identical to the original, including exponent forms.",
+                  "de": "Die Ausgabe ist Byte für Byte identisch zum Original, auch bei Exponentialformen."
+                },
+                "why": {
+                  "en": "%g and strconv.AppendFloat with 'g' and precision -1 produce the same text. The test uses values like 1e-9 and 1e12 to cover it.",
+                  "de": "%g und strconv.AppendFloat mit 'g' und Präzision -1 erzeugen denselben Text. Der Test nutzt Werte wie 1e-9 und 1e12, um das abzudecken."
+                }
+              },
+              {
+                "id": "estimate",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The 32 byte estimate per row is a guess.",
+                  "de": "Die Schätzung von 32 Byte pro Zeile ist geraten."
+                },
+                "why": {
+                  "en": "If real rows are longer the slice grows once or twice more. Measure typical row sizes if it matters.",
+                  "de": "Sind echte Zeilen länger, wächst der Slice ein- bis zweimal mehr. Miss typische Zeilengrößen, wenn es darauf ankommt."
+                }
+              },
+              {
+                "id": "quoting",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Names with commas or quotes would corrupt the CSV, in the original as well.",
+                  "de": "Namen mit Kommas oder Anführungszeichen würden das CSV zerstören, auch im Original."
+                },
+                "why": {
+                  "en": "Neither version escapes. For real CSV use encoding/csv or add escaping, which this exercise leaves out.",
+                  "de": "Keine Version maskiert. Für echtes CSV nutzt du encoding/csv oder baust Maskierung ein, was diese Übung weglässt."
+                }
+              },
+              {
+                "id": "unsafe",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Appending to a slice with spare capacity is not safe.",
+                  "de": "Anhängen an einen Slice mit freier Kapazität ist nicht sicher."
+                },
+                "why": {
+                  "en": "append is the standard way to fill a slice. It is only unsafe if two slices share one backing array.",
+                  "de": "append ist der Standardweg, einen Slice zu füllen. Unsicher wird es nur, wenn zwei Slices ein Backing-Array teilen."
+                }
+              }
+            ]
+          }
+        ],
+        "perrow": [
+          {
+            "id": "perrow",
+            "options": [
+              {
+                "id": "clean",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It reads better than three calls and a WriteByte.",
+                  "de": "Es liest sich besser als drei Aufrufe und ein WriteByte."
+                },
+                "why": {
+                  "en": "One format string shows the row layout at a glance.",
+                  "de": "Ein Format-String zeigt das Zeilenlayout auf einen Blick."
+                }
+              },
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The output is identical to the original.",
+                  "de": "Die Ausgabe ist identisch zum Original."
+                },
+                "why": {
+                  "en": "The test compares the bytes.",
+                  "de": "Der Test vergleicht die Bytes."
+                }
+              },
+              {
+                "id": "noalloc",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It does not remove a single allocation.",
+                  "de": "Es entfernt keine einzige Allokation."
+                },
+                "why": {
+                  "en": "Measured: 30,015 allocations and 1.37 MB, the same as the original.",
+                  "de": "Gemessen: 30.015 Allokationen und 1,37 MB, wie beim Original."
+                }
+              },
+              {
+                "id": "noise",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "The speed gain is within noise.",
+                  "de": "Der Tempogewinn liegt im Rauschen."
+                },
+                "why": {
+                  "en": "Measured: 1.80 ms against 2.14 ms, with runs between 1.4 and 2.8 ms.",
+                  "de": "Gemessen: 1,80 ms gegen 2,14 ms, bei Läufen zwischen 1,4 und 2,8 ms."
+                }
+              },
+              {
+                "id": "fewer",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One Fprintf allocates once per row, not once per field.",
+                  "de": "Ein Fprintf alloziert einmal pro Zeile, nicht einmal pro Feld."
+                },
+                "why": {
+                  "en": "Every argument boxed into an interface can allocate on its own. Three arguments, three allocations.",
+                  "de": "Jedes in ein Interface verpackte Argument kann für sich allozieren. Drei Argumente, drei Allokationen."
+                }
+              }
+            ]
+          }
+        ],
+        "fixed": [
+          {
+            "id": "fixed",
+            "options": [
+              {
+                "id": "output",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The output differs from the original for most rows.",
+                  "de": "Die Ausgabe weicht für die meisten Zeilen vom Original ab."
+                },
+                "why": {
+                  "en": "0.731 stays 0.731, but 2.193e-09 becomes 0.000. The test asserts that the bytes differ.",
+                  "de": "0.731 bleibt 0.731, aber 2.193e-09 wird zu 0.000. Der Test prüft, dass die Bytes abweichen."
+                }
+              },
+              {
+                "id": "loss",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Small values lose all their digits.",
+                  "de": "Kleine Werte verlieren alle ihre Stellen."
+                },
+                "why": {
+                  "en": "Fixed decimals cannot represent values near 1e-9 or 1e12 faithfully. Data is lost in the export.",
+                  "de": "Feste Nachkommastellen bilden Werte um 1e-9 oder 1e12 nicht korrekt ab. Der Export verliert Daten."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the fastest variant.",
+                  "de": "Es ist die schnellste Variante."
+                },
+                "why": {
+                  "en": "Measured: 0.44 ms. Cheaper formatting is partly the reason, and part of the gain is simply less work.",
+                  "de": "Gemessen: 0,44 ms. Günstigere Formatierung ist ein Grund, ein Teil des Gewinns ist schlicht weniger Arbeit."
+                }
+              },
+              {
+                "id": "compare",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A byte-for-byte comparison against the original found it.",
+                  "de": "Ein Byte-für-Byte-Vergleich mit dem Original hat es gefunden."
+                },
+                "why": {
+                  "en": "Output-equality tests are the safety net for every performance change.",
+                  "de": "Tests auf gleiche Ausgabe sind das Sicherheitsnetz für jede Performance-Änderung."
+                }
+              },
+              {
+                "id": "fine",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Rounding to 3 decimals is always acceptable for analytics exports.",
+                  "de": "Auf 3 Nachkommastellen zu runden ist bei Analytics-Exporten immer akzeptabel."
+                },
+                "why": {
+                  "en": "Only if the schema says so. A column type like Float64 promises full precision.",
+                  "de": "Nur wenn das Schema es sagt. Ein Spaltentyp wie Float64 verspricht volle Genauigkeit."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "fmt.Fprintf is convenient but boxes arguments and parses a format at run time. In a hot encoder, append with strconv.AppendInt and strconv.AppendFloat into one slice with a sensible initial capacity, and keep the output identical, which the test proves. Merging calls to a single Fprintf does not help, and changing the number format is a behavior change, not an optimization.",
+        "de": "fmt.Fprintf ist bequem, verpackt aber Argumente und parst zur Laufzeit ein Format. In einem heißen Encoder hängst du mit strconv.AppendInt und strconv.AppendFloat in einen Slice mit sinnvoller Startkapazität an und hältst die Ausgabe identisch, was der Test belegt. Mehrere Aufrufe zu einem Fprintf zusammenzufassen hilft nicht, und das Zahlenformat zu ändern ist eine Verhaltensänderung, keine Optimierung."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 rows)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Zeilen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original: Fprintf per field",
+              "de": "Original: Fprintf pro Feld"
+            },
+            "value": 2.14,
+            "display": "2.14 ms, 1.37 MB, 30,015 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Merged: one Fprintf per row",
+              "de": "Zusammengefasst: ein Fprintf pro Zeile"
+            },
+            "value": 1.8,
+            "display": "1.80 ms, 1.37 MB, 30,015 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: strconv.Append*",
+              "de": "Lösung: strconv.Append*"
+            },
+            "value": 0.65,
+            "display": "0.65 ms (3.3x), 0.33 MB, 1 alloc",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Invalid: fixed 3 decimals",
+              "de": "Nicht tragfähig: feste 3 Nachkommastellen"
+            },
+            "value": 0.44,
+            "display": "0.44 ms, output changed",
+            "good": false
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 10,000 rows. Noise is large: the original ranged 1.8 to 2.6 ms and the single-Fprintf variant 1.4 to 2.8 ms. Absolute times change with machine load; the ratios are what to compare.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 10.000 Zeilen. Das Rauschen ist groß: Das Original lag zwischen 1,8 und 2,6 ms, die Variante mit einem Fprintf zwischen 1,4 und 2,8 ms. Absolute Zeiten schwanken mit der Last; vergleiche die Verhältnisse."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "events": 1000,
+  "gomaxprocs": 24,
+  "maps": {
+    "nsPerOp": [
+      2587081,
+      2494088,
+      3275291
+    ],
+    "bytesPerOp": 1312136,
+    "allocsPerOp": 26756
+  },
+  "reused": {
+    "nsPerOp": [
+      573211,
+      656740,
+      582977
+    ],
+    "bytesPerOp": 160337,
+    "allocsPerOp": 2000
+  },
+  "structs": {
+    "nsPerOp": [
+      1139017,
+      804935,
+      970200
+    ],
+    "bytesPerOp": 800171,
+    "allocsPerOp": 3021
+  }
+}

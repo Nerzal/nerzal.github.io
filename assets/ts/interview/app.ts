@@ -6,11 +6,13 @@ import type { StepContext } from './steps/context';
 import { renderMarkLines } from './steps/markLines';
 import { renderMultiSelect } from './steps/multiSelect';
 import { renderPickFrames } from './steps/pickFrames';
+import { renderPickNodes } from './steps/pickNodes';
 import { renderSingleChoice } from './steps/singleChoice';
 import { formatScore, renderSummary } from './steps/summary';
 import { button } from './steps/shared';
 import type { Exercise, FlameProfile, Language, Localized, Step } from './types';
 import type { SourceFiles } from './ui/code';
+import { renderDiagram } from './ui/diagram';
 import type { DocPanel } from './ui/docs';
 
 export interface AppDependencies {
@@ -21,6 +23,7 @@ export interface AppDependencies {
   readonly files: SourceFiles;
   readonly docs: DocPanel;
   readonly profile: FlameProfile | undefined;
+  readonly assets: ReadonlyMap<string, string>;
 }
 
 function renderStep(step: Step, context: StepContext): HTMLElement {
@@ -30,6 +33,7 @@ function renderStep(step: Step, context: StepContext): HTMLElement {
     case 'single-choice': return renderSingleChoice(step, context);
     case 'choice-followup': return renderChoiceFollowUp(step, context);
     case 'pick-frames': return renderPickFrames(step, context);
+    case 'pick-nodes': return renderPickNodes(step, context);
     case 'summary': return renderSummary(step, context);
   }
 }
@@ -91,10 +95,13 @@ export function startApp(dependencies: AppDependencies): void {
     nextButton.textContent = steps[index + 1]?.type === 'summary' ? labels.finish : labels.next;
     const context: StepContext = {
       labels,
+      language: dependencies.language,
+      diagram: (value) => value === undefined ? null : renderDiagram(value, { language: dependencies.language, labels }),
       exercise,
       files: dependencies.files,
       docs: dependencies.docs,
       profile: dependencies.profile,
+      assetUrl: (path) => dependencies.assets.get(path),
       results: new Map(progress.results.map((result) => [result.stepId, result])),
       text,
       announce,

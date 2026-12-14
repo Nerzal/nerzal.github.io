@@ -1,0 +1,20 @@
+{
+  "append": {
+    "title": "append (builtin)",
+    "signature": "func append(slice []Type, elems ...Type) []Type",
+    "text": "The append built-in function appends elements to the end of a slice. If it has sufficient capacity, the destination is resliced to accommodate the new elements. If it does not, a new underlying array will be allocated. Append returns the updated slice. It is therefore necessary to store the result of append, often in the variable holding the slice itself:\n\n    slice = append(slice, elem1, elem2)\n    slice = append(slice, anotherSlice...)",
+    "url": "https://pkg.go.dev/builtin#append"
+  },
+  "len": {
+    "title": "len (builtin)",
+    "signature": "func len(v Type) int",
+    "text": "The len built-in function returns the length of v, according to its type:\n\n  - Array: the number of elements in v.\n  - Pointer to array: the number of elements in *v (even if v is nil).\n  - Slice, or map: the number of elements in v; if v is nil, len(v) is zero.\n  - String: the number of bytes in v.\n  - Channel: the number of elements queued (unread) in the channel buffer;\n    if v is nil, len(v) is zero.",
+    "url": "https://pkg.go.dev/builtin#len"
+  },
+  "make": {
+    "title": "make (builtin)",
+    "signature": "func make(t Type, size ...IntegerType) Type",
+    "text": "The make built-in function allocates and initializes an object of type slice, map, or chan (only). Like new, the first argument is a type, not a value. Unlike new, make's return type is the same as the type of its argument, not a pointer to it. The specification of the result depends on the type:",
+    "url": "https://pkg.go.dev/builtin#make"
+  }
+}

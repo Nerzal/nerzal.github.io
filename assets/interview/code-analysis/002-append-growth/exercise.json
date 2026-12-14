@@ -1,0 +1,618 @@
+{
+  "id": "append-growth",
+  "track": "code-analysis",
+  "order": 2,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Where does this row builder waste memory?",
+    "de": "Wo verschwendet dieser Row-Builder Speicher?"
+  },
+  "description": {
+    "en": "Go interview exercise: find the missing slice capacity and the fmt.Sprint calls in a row builder, and fix them with measured numbers from Go 1.27.4.",
+    "de": "Go-Interviewübung: fehlende Slice-Kapazität und fmt.Sprint-Aufrufe in einem Row-Builder finden und mit gemessenen Zahlen aus Go 1.27.4 beheben."
+  },
+  "intro": {
+    "en": "The function turns 10,000 IDs and values into text rows. Find the lines that cause extra allocations.",
+    "de": "Die Funktion macht aus 10.000 IDs und Werten Text-Zeilen. Finde die Zeilen, die zusätzliche Allokationen verursachen."
+  },
+  "godoc": [
+    "fmt.Sprint",
+    "strconv.FormatInt",
+    "strconv.FormatFloat",
+    "builtin.make",
+    "builtin.append",
+    "builtin.len"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Performance kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/rows.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "format",
+          "line": 13,
+          "acceptedLines": [
+            13,
+            14
+          ],
+          "note": {
+            "en": "Finding 1: fmt.Sprint boxes every number in an interface and allocates the result.",
+            "de": "Fund 1: fmt.Sprint verpackt jede Zahl in ein Interface und alloziert das Ergebnis."
+          }
+        },
+        {
+          "id": "growth",
+          "line": 11,
+          "acceptedLines": [
+            11,
+            15
+          ],
+          "note": {
+            "en": "Finding 2: the slice starts without capacity and is regrown and copied while it fills.",
+            "de": "Fund 2: Der Slice startet ohne Kapazität und wird beim Füllen immer wieder vergrößert und kopiert."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "format",
+          "codeLine": {
+            "file": "problem/rows.go",
+            "line": 13
+          },
+          "options": [
+            {
+              "id": "boxing",
+              "correct": true,
+              "text": {
+                "en": "fmt.Sprint takes ...any, so every number is boxed and a result string is allocated on top.",
+                "de": "fmt.Sprint nimmt ...any, also wird jede Zahl verpackt und obendrein ein Ergebnis-String alloziert."
+              },
+              "why": {
+                "en": "Measured: about 4 allocations per row here, 2 per row after switching to strconv.",
+                "de": "Gemessen: hier rund 4 Allokationen pro Zeile, nach dem Wechsel auf strconv 2."
+              }
+            },
+            {
+              "id": "generic",
+              "correct": true,
+              "text": {
+                "en": "fmt has to inspect the type and handle verbs and flags, strconv only converts.",
+                "de": "fmt muss den Typ prüfen sowie Verben und Flags auswerten, strconv konvertiert nur."
+              },
+              "why": {
+                "en": "strconv.FormatInt and FormatFloat know the type at compile time and skip that work.",
+                "de": "strconv.FormatInt und FormatFloat kennen den Typ zur Compile-Zeit und sparen sich das."
+              }
+            },
+            {
+              "id": "locale",
+              "correct": false,
+              "text": {
+                "en": "fmt.Sprint is slow because it looks up the current locale.",
+                "de": "fmt.Sprint ist langsam, weil es die aktuelle Locale nachschlägt."
+              },
+              "why": {
+                "en": "Go's fmt package is not locale aware. The cost comes from boxing, allocation and generic formatting.",
+                "de": "Go's fmt-Paket kennt keine Locale. Die Kosten kommen von Boxing, Allokation und generischer Formatierung."
+              }
+            },
+            {
+              "id": "rewrite",
+              "correct": false,
+              "text": {
+                "en": "The compiler rewrites fmt.Sprint(int) into strconv.Itoa on its own.",
+                "de": "Der Compiler schreibt fmt.Sprint(int) selbständig in strconv.Itoa um."
+              },
+              "why": {
+                "en": "It does not. The allocation counts of the benchmark show the difference.",
+                "de": "Tut er nicht. Die Allokationszahlen im Benchmark zeigen den Unterschied."
+              }
+            }
+          ]
+        },
+        {
+          "id": "growth",
+          "codeLine": {
+            "file": "problem/rows.go",
+            "line": 11
+          },
+          "options": [
+            {
+              "id": "regrow",
+              "correct": true,
+              "text": {
+                "en": "Whenever the backing array is full, append allocates a bigger one and copies all rows.",
+                "de": "Wenn das Backing-Array voll ist, alloziert append ein größeres und kopiert alle Zeilen."
+              },
+              "why": {
+                "en": "The size is known up front (len(ids)), so one make call would avoid every intermediate copy.",
+                "de": "Die Größe ist vorab bekannt (len(ids)), ein einziges make würde jede Zwischenkopie sparen."
+              }
+            },
+            {
+              "id": "garbage",
+              "correct": true,
+              "text": {
+                "en": "The outgrown arrays become garbage that the collector has to clean up.",
+                "de": "Die zu klein gewordenen Arrays werden zu Müll, den der Garbage Collector aufräumen muss."
+              },
+              "why": {
+                "en": "Measured: 1.87 MB allocated per call, while the finished row array needs 10,000 x 32 bytes = 0.32 MB.",
+                "de": "Gemessen: 1,87 MB pro Aufruf, obwohl das fertige Row-Array nur 10.000 x 32 Byte = 0,32 MB braucht."
+              }
+            },
+            {
+              "id": "every-call",
+              "correct": false,
+              "text": {
+                "en": "append copies the whole slice on every call.",
+                "de": "append kopiert bei jedem Aufruf den ganzen Slice."
+              },
+              "why": {
+                "en": "It copies only when the capacity is used up. The cost is the repeated regrowth, not every append.",
+                "de": "Es kopiert nur, wenn die Kapazität aufgebraucht ist. Teuer ist das wiederholte Vergrößern, nicht jedes append."
+              }
+            },
+            {
+              "id": "nil-array",
+              "correct": false,
+              "text": {
+                "en": "var rows []Row reserves a large default array that wastes memory.",
+                "de": "var rows []Row reserviert ein großes Standard-Array, das Speicher verschwendet."
+              },
+              "why": {
+                "en": "A nil slice has no backing array at all. The first append allocates a small one.",
+                "de": "Ein nil-Slice hat gar kein Backing-Array. Das erste append alloziert ein kleines."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "solution",
+      "title": {
+        "en": "Pick a fix",
+        "de": "Lösung wählen"
+      },
+      "prompt": {
+        "en": "Not every proposal holds up. Pick the one you would defend in the interview.",
+        "de": "Nicht jeder Vorschlag taugt. Wähle den, den du im Interview vertreten würdest."
+      },
+      "choices": [
+        {
+          "id": "grow",
+          "valid": true,
+          "title": {
+            "en": "make with capacity + strconv + append",
+            "de": "make mit Kapazität + strconv + append"
+          },
+          "file": "solution_grow/rows.go",
+          "explanation": {
+            "en": "Fixes both problems: one array for all rows, two strings per row.",
+            "de": "Behebt beide Probleme: ein Array für alle Zeilen, zwei Strings pro Zeile."
+          }
+        },
+        {
+          "id": "index",
+          "valid": true,
+          "title": {
+            "en": "make with length + strconv + index assignment",
+            "de": "make mit Länge + strconv + Zuweisung per Index"
+          },
+          "file": "solution_index/rows.go",
+          "explanation": {
+            "en": "Fixes both problems as well and fills row i straight from input i.",
+            "de": "Behebt ebenfalls beide Probleme und füllt Zeile i direkt aus Eingabe i."
+          }
+        },
+        {
+          "id": "overwrite",
+          "valid": false,
+          "title": {
+            "en": "make with length, then append",
+            "de": "make mit Länge, dann append"
+          },
+          "file": "solution_overwrite/rows.go",
+          "explanation": {
+            "en": "Looks like a fix, but returns twice as many rows and the first half is empty.",
+            "de": "Sieht aus wie eine Lösung, liefert aber doppelt so viele Zeilen und die erste Hälfte ist leer."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the code you picked.",
+        "de": "Markiere alle Aussagen, die auf deinen gewählten Code zutreffen."
+      },
+      "choiceStep": "solution",
+      "groupsByChoice": {
+        "grow": [
+          {
+            "id": "grow",
+            "options": [
+              {
+                "id": "one-array",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The rows array is allocated exactly once.",
+                  "de": "Das Row-Array wird genau einmal alloziert."
+                },
+                "why": {
+                  "en": "Measured: 19,999 allocations per call instead of 40,016. What remains are the two strings per row.",
+                  "de": "Gemessen: 19.999 Allokationen pro Aufruf statt 40.016. Übrig bleiben die zwei Strings pro Zeile."
+                }
+              },
+              {
+                "id": "less-memory",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Allocated memory per call drops to about a third.",
+                  "de": "Der allokierte Speicher pro Aufruf sinkt auf rund ein Drittel."
+                },
+                "why": {
+                  "en": "Measured: 0.57 MB instead of 1.87 MB.",
+                  "de": "Gemessen: 0,57 MB statt 1,87 MB."
+                }
+              },
+              {
+                "id": "strings",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Every row still allocates two strings.",
+                  "de": "Jede Zeile alloziert weiterhin zwei Strings."
+                },
+                "why": {
+                  "en": "strconv.FormatInt and FormatFloat return new strings. Only an Append variant into one shared buffer would avoid that.",
+                  "de": "strconv.FormatInt und FormatFloat liefern neue Strings. Nur eine Append-Variante in einen gemeinsamen Puffer würde das sparen."
+                }
+              },
+              {
+                "id": "panic",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "It still panics if values is shorter than ids.",
+                  "de": "Es gibt weiterhin einen panic, wenn values kürzer ist als ids."
+                },
+                "why": {
+                  "en": "values[index] is not checked in the original either. The fix changes performance, not validation.",
+                  "de": "values[index] wird auch im Original nicht geprüft. Der Fix ändert die Performance, nicht die Validierung."
+                }
+              },
+              {
+                "id": "empty-rows",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "make([]Row, 0, n) creates n empty rows that the loop has to overwrite.",
+                  "de": "make([]Row, 0, n) legt n leere Zeilen an, die die Schleife überschreiben muss."
+                },
+                "why": {
+                  "en": "The length stays 0. Capacity only reserves space, it adds no elements.",
+                  "de": "Die Länge bleibt 0. Kapazität reserviert nur Platz, sie fügt keine Elemente hinzu."
+                }
+              },
+              {
+                "id": "doubling",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Preallocating is pointless because append already doubles the capacity.",
+                  "de": "Vorab zu reservieren bringt nichts, weil append die Kapazität ohnehin verdoppelt."
+                },
+                "why": {
+                  "en": "Doubling still means several allocations and copies on the way. The benchmark shows the gap.",
+                  "de": "Verdoppeln heißt trotzdem mehrere Allokationen und Kopien auf dem Weg. Der Benchmark zeigt den Abstand."
+                }
+              }
+            ]
+          }
+        ],
+        "index": [
+          {
+            "id": "index",
+            "options": [
+              {
+                "id": "no-append",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "No append and no growth check: row i is written straight into slot i.",
+                  "de": "Kein append und keine Wachstumsprüfung: Zeile i landet direkt in Slot i."
+                },
+                "why": {
+                  "en": "That also makes it easy to split the work by index ranges later.",
+                  "de": "Das macht es später einfach, die Arbeit nach Index-Bereichen aufzuteilen."
+                }
+              },
+              {
+                "id": "same-speed",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is as fast as the make-with-capacity variant.",
+                  "de": "Es ist so schnell wie die Variante mit Kapazität."
+                },
+                "why": {
+                  "en": "Measured: 0.94 ms against 0.92 ms, within noise.",
+                  "de": "Gemessen: 0,94 ms gegen 0,92 ms, im Rauschen."
+                }
+              },
+              {
+                "id": "filter",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "If rows should be skipped later, you have to trim the slice at the end.",
+                  "de": "Sollen später Zeilen übersprungen werden, muss man den Slice am Ende kürzen."
+                },
+                "why": {
+                  "en": "The length is fixed up front. With a filter, append on a capacity-only slice is the simpler pattern.",
+                  "de": "Die Länge steht vorab fest. Mit Filter ist append auf einem Slice mit reiner Kapazität das einfachere Muster."
+                }
+              },
+              {
+                "id": "early-exit",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "If the loop stops early, the tail contains valid-looking empty rows.",
+                  "de": "Bricht die Schleife früh ab, enthält das Ende leere Zeilen, die gültig aussehen."
+                },
+                "why": {
+                  "en": "Zero values cannot be told apart from real data. With append the length would be honest.",
+                  "de": "Nullwerte lassen sich nicht von echten Daten unterscheiden. Mit append wäre die Länge ehrlich."
+                }
+              },
+              {
+                "id": "bounds",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Indexing is slower than append because of the bounds checks.",
+                  "de": "Indexieren ist wegen der Bounds-Checks langsamer als append."
+                },
+                "why": {
+                  "en": "Measured: both variants within noise of each other.",
+                  "de": "Gemessen: beide Varianten liegen im Rauschen beieinander."
+                }
+              },
+              {
+                "id": "zeroing",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Zeroing the 10,000 rows costs as much as the number formatting.",
+                  "de": "Das Nullen der 10.000 Zeilen kostet so viel wie die Zahlenformatierung."
+                },
+                "why": {
+                  "en": "Clearing memory is one fast pass. Both variants are equally fast, so it does not show.",
+                  "de": "Speicher zu löschen ist ein schneller Durchlauf. Beide Varianten sind gleich schnell, es fällt nicht auf."
+                }
+              }
+            ]
+          }
+        ],
+        "overwrite": [
+          {
+            "id": "overwrite",
+            "options": [
+              {
+                "id": "double",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It returns 2n rows, and the first n are empty.",
+                  "de": "Es liefert 2n Zeilen, und die ersten n sind leer."
+                },
+                "why": {
+                  "en": "make([]Row, n) already has length n. append adds after that.",
+                  "de": "make([]Row, n) hat schon die Länge n. append hängt dahinter an."
+                }
+              },
+              {
+                "id": "memory",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It allocates the most of all variants.",
+                  "de": "Es alloziert von allen Varianten am meisten."
+                },
+                "why": {
+                  "en": "Measured: 2.17 MB per call, more than the original (1.87 MB).",
+                  "de": "Gemessen: 2,17 MB pro Aufruf, mehr als das Original (1,87 MB)."
+                }
+              },
+              {
+                "id": "test",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A test that only checks the last row still passes.",
+                  "de": "Ein Test, der nur die letzte Zeile prüft, läuft trotzdem durch."
+                },
+                "why": {
+                  "en": "The correct rows sit in the second half, so the bug survives weak tests.",
+                  "de": "Die richtigen Zeilen stehen in der zweiten Hälfte, der Fehler überlebt schwache Tests."
+                }
+              },
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It is slightly faster than the original, so the speed hides the bug.",
+                  "de": "Es ist etwas schneller als das Original, die Geschwindigkeit verdeckt den Fehler."
+                },
+                "why": {
+                  "en": "Measured: 1.61 ms against 1.81 ms.",
+                  "de": "Gemessen: 1,61 ms gegen 1,81 ms."
+                }
+              },
+              {
+                "id": "overwrites",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "append overwrites the first n rows.",
+                  "de": "append überschreibt die ersten n Zeilen."
+                },
+                "why": {
+                  "en": "append never overwrites. It writes behind the current length.",
+                  "de": "append überschreibt nie. Es schreibt hinter die aktuelle Länge."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Two fixes: size the slice once with make, and use strconv instead of fmt.Sprint. Either make(…, 0, n) with append or make(…, n) with index assignment works. Never combine make with a length and append. For hot code, check the allocation count with -benchmem before and after.",
+        "de": "Zwei Fixes: den Slice einmal mit make dimensionieren und strconv statt fmt.Sprint nutzen. Entweder make(…, 0, n) mit append oder make(…, n) mit Zuweisung per Index. Nie make mit Länge und append kombinieren. Bei heißem Code vorher und nachher die Allokationen mit -benchmem prüfen."
+      },
+      "chart": {
+        "title": {
+          "en": "Time per call (median of 3 runs, 10,000 rows)",
+          "de": "Laufzeit pro Aufruf (Median aus 3 Läufen, 10.000 Zeilen)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Original",
+              "de": "Original"
+            },
+            "value": 1.81,
+            "display": "1.81 ms, 1.87 MB, 40,016 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Invalid: make length + append",
+              "de": "Nicht tragfähig: make mit Länge + append"
+            },
+            "value": 1.61,
+            "display": "1.61 ms, 2.17 MB, 20,002 allocs",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Fix: index assignment",
+              "de": "Lösung: Zuweisung per Index"
+            },
+            "value": 0.94,
+            "display": "0.94 ms (1.9x), 0.57 MB, 19,999 allocs",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "Fix: capacity + append",
+              "de": "Lösung: Kapazität + append"
+            },
+            "value": 0.92,
+            "display": "0.92 ms (2.0x), 0.57 MB, 19,999 allocs",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, Go 1.27.4, windows/amd64, 24 threads, 10,000 rows. Absolute times change with machine load; earlier runs ranged from 1.6 to 4.0 ms for the original, the ratio stayed near 2x.",
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, Go 1.27.4, windows/amd64, 24 Threads, 10.000 Zeilen. Absolute Zeiten schwanken mit der Last; frühere Läufe lagen für das Original zwischen 1,6 und 4,0 ms, das Verhältnis blieb bei etwa 2x."
+        }
+      }
+    }
+  ]
+}

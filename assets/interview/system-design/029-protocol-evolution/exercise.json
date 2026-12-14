@@ -1,0 +1,904 @@
+{
+  "id": "protocol-evolution",
+  "track": "system-design",
+  "order": 29,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Evolve a wire protocol used by many client versions",
+    "de": "Entwickle ein Wire-Protokoll weiter, das viele Client-Versionen nutzen"
+  },
+  "description": {
+    "en": "Go system design exercise: evolve the wire protocol between a Go client library and an analytical database server with version negotiation in the handshake, capability flags, a compatibility window and deprecation telemetry, and compute the test matrix and the time until an old version can be switched off.",
+    "de": "Go-System-Design-Übung: Entwickle das Wire-Protokoll zwischen einer Go-Client-Bibliothek und einem Analytik-Datenbankserver weiter, mit Versionsverhandlung im Handshake, Capability-Flags, Kompatibilitätsfenster und Deprecation-Telemetrie, und berechne Testmatrix und Zeit bis zum Abschalten einer alten Version."
+  },
+  "intro": {
+    "en": "Your team ships a Go client library and the server it talks to. Customers upgrade the library at their own pace. The server sees 5,000 customer deployments. Protocol version 1 is still used by 400 of them (8 percent), and about 40 deployments move to a newer version per month. You release a new protocol version every 3 months and today support the last 4 versions. The new release must add compressed result blocks, and 6 optional features are planned for the next year.",
+    "de": "Dein Team liefert eine Go-Client-Bibliothek und den Server, mit dem sie spricht. Kunden aktualisieren die Bibliothek in ihrem eigenen Tempo. Der Server sieht 5.000 Kunden-Deployments. Protokollversion 1 nutzen noch 400 davon (8 Prozent), und etwa 40 Deployments wechseln pro Monat auf eine neuere Version. Du veröffentlichst alle 3 Monate eine neue Protokollversion und unterstützt heute die letzten 4 Versionen. Das neue Release soll komprimierte Ergebnisblöcke bringen, und für das nächste Jahr sind 6 optionale Features geplant."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "direction",
+              "correct": true,
+              "text": {
+                "en": "Must new clients work with old servers, old clients with new servers, or both?",
+                "de": "Müssen neue Clients mit alten Servern funktionieren, alte Clients mit neuen Servern oder beides?"
+              },
+              "why": {
+                "en": "During a rolling server upgrade and a customer rollback both directions occur.",
+                "de": "Bei einem Rolling Upgrade des Servers und einem Kunden-Rollback kommen beide Richtungen vor."
+              }
+            },
+            {
+              "id": "usage",
+              "correct": true,
+              "text": {
+                "en": "Do we know which deployments use which version, and who owns them?",
+                "de": "Wissen wir, welche Deployments welche Version nutzen und wem sie gehören?"
+              },
+              "why": {
+                "en": "Without telemetry a deprecation is a guess, and you cannot contact the last users.",
+                "de": "Ohne Telemetrie ist eine Abkündigung geraten, und du erreichst die letzten Nutzer nicht."
+              }
+            },
+            {
+              "id": "break",
+              "correct": true,
+              "text": {
+                "en": "Which changes are breaking, and which are additive?",
+                "de": "Welche Änderungen sind brechend, und welche sind additiv?"
+              },
+              "why": {
+                "en": "Additive changes with ignored unknown fields need no new version. Only breaking ones do.",
+                "de": "Additive Änderungen mit ignorierten unbekannten Feldern brauchen keine neue Version. Nur brechende brauchen eine."
+              }
+            },
+            {
+              "id": "support",
+              "correct": true,
+              "text": {
+                "en": "What did we promise customers about the support period?",
+                "de": "Was haben wir Kunden über die Supportdauer versprochen?"
+              },
+              "why": {
+                "en": "A contractual window sets the earliest date to switch a version off.",
+                "de": "Ein vertragliches Fenster bestimmt das früheste Datum zum Abschalten einer Version."
+              }
+            },
+            {
+              "id": "fmt",
+              "correct": false,
+              "text": {
+                "en": "Should the protocol use JSON or a binary encoding?",
+                "de": "Soll das Protokoll JSON oder eine binäre Kodierung nutzen?"
+              },
+              "why": {
+                "en": "Encoding is a separate decision. The evolution rules apply to both.",
+                "de": "Die Kodierung ist eine eigene Entscheidung. Die Evolutionsregeln gelten für beide."
+              }
+            },
+            {
+              "id": "port",
+              "correct": false,
+              "text": {
+                "en": "Which port number should the new version use?",
+                "de": "Welche Portnummer soll die neue Version nutzen?"
+              },
+              "why": {
+                "en": "Does not affect compatibility.",
+                "de": "Beeinflusst die Kompatibilität nicht."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "400 deployments still use version 1, and 40 per month upgrade. Assuming the rate stays constant, how long until version 1 can be switched off, and does it fit the support window of 4 versions x 3 months?",
+        "de": "400 Deployments nutzen noch Version 1, und 40 pro Monat aktualisieren. Wie lange dauert es bei gleichbleibender Rate, bis Version 1 abgeschaltet werden kann, und passt das zum Supportfenster von 4 Versionen x 3 Monaten?"
+      },
+      "choices": [
+        {
+          "id": "ten",
+          "valid": true,
+          "title": {
+            "en": "10 months, which fits inside the 12-month window.",
+            "de": "10 Monate, das passt in das Fenster von 12 Monaten."
+          },
+          "body": {
+            "en": "months = 400 / 40 = 10\nwindow = 4 x 3 = 12 months",
+            "de": "Monate = 400 / 40 = 10\nFenster = 4 x 3 = 12 Monate"
+          },
+          "explanation": {
+            "en": "Correct, if the rate stays constant. In practice the last deployments are the slowest, so the telemetry must show real zero, and you contact the owners of the rest.",
+            "de": "Stimmt, wenn die Rate konstant bleibt. In der Praxis sind die letzten Deployments die langsamsten, die Telemetrie muss also echte Null zeigen, und du sprichst die Besitzer des Rests an."
+          }
+        },
+        {
+          "id": "one",
+          "valid": false,
+          "title": {
+            "en": "1 month.",
+            "de": "1 Monat."
+          },
+          "body": {
+            "en": "This divides 40 by 400.",
+            "de": "Das teilt 40 durch 400."
+          },
+          "explanation": {
+            "en": "The rate is deployments per month, so 400 / 40 = 10 months.",
+            "de": "Die Rate sind Deployments pro Monat, also 400 / 40 = 10 Monate."
+          }
+        },
+        {
+          "id": "twelve",
+          "valid": false,
+          "title": {
+            "en": "12 months, exactly the window.",
+            "de": "12 Monate, genau das Fenster."
+          },
+          "body": {
+            "en": "This copies the policy.",
+            "de": "Das übernimmt die Richtlinie."
+          },
+          "explanation": {
+            "en": "The window is a limit, not a prediction. The calculation gives 10.",
+            "de": "Das Fenster ist eine Grenze, keine Vorhersage. Die Rechnung ergibt 10."
+          }
+        },
+        {
+          "id": "never",
+          "valid": false,
+          "title": {
+            "en": "Never, because some customers do not upgrade.",
+            "de": "Nie, weil manche Kunden nicht aktualisieren."
+          },
+          "body": {
+            "en": "This is the real risk, but not a number.",
+            "de": "Das ist das echte Risiko, aber keine Zahl."
+          },
+          "explanation": {
+            "en": "Plan for it with a deadline, notices and a way to contact owners, instead of waiting for zero forever.",
+            "de": "Plane es mit einer Frist, Hinweisen und einem Weg, Besitzer zu erreichen, statt ewig auf Null zu warten."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which compatibility design do you propose?",
+        "de": "Welches Kompatibilitätsdesign schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "handshake",
+          "valid": true,
+          "title": {
+            "en": "Negotiate in the handshake: the client sends its supported version range and a capability bitmask, the server answers with the chosen version and its flags.",
+            "de": "Im Handshake verhandeln: Der Client sendet seinen unterstützten Versionsbereich und eine Capability-Bitmaske, der Server antwortet mit der gewählten Version und seinen Flags."
+          },
+          "body": {
+            "en": "client hello: min=2 max=4 caps=0b000101\nserver hello: version=4 caps=0b000100 deprecation=none\nunknown caps are ignored",
+            "de": "Client-Hello: min=2 max=4 caps=0b000101\nServer-Hello: version=4 caps=0b000100 deprecation=none\nunbekannte Caps werden ignoriert"
+          },
+          "explanation": {
+            "en": "Valid. One handshake fixes the version for the connection, and flags add features without a new version.",
+            "de": "Gültig. Ein Handshake legt die Version für die Verbindung fest, und Flags fügen Features ohne neue Version hinzu."
+          },
+          "diagram": {
+            "title": {
+              "en": "Negotiate in the handshake",
+              "de": "Im Handshake aushandeln"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "server"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients, versions 1 to 4",
+                  "de": "Clients, Versionen 1 bis 4"
+                },
+                "note": {
+                  "en": "sends version range and caps",
+                  "de": "senden Versionsbereich und Caps"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "server",
+                "label": {
+                  "en": "Server",
+                  "de": "Server"
+                },
+                "note": {
+                  "en": "picks the highest common version",
+                  "de": "wählt die höchste gemeinsame Version"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "server",
+                "label": {
+                  "en": "hello: min, max, caps",
+                  "de": "Hello: min, max, Caps"
+                }
+              },
+              {
+                "from": "server",
+                "to": "clients",
+                "label": {
+                  "en": "chosen version, flags",
+                  "de": "gewählte Version, Flags"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "perrequest",
+          "valid": true,
+          "title": {
+            "en": "Carry the capabilities in a header on every request and let the server decide per request.",
+            "de": "Die Capabilities in einem Header jeder Anfrage mitschicken und den Server pro Anfrage entscheiden lassen."
+          },
+          "body": {
+            "en": "request: caps=0b000101 (16 bytes)",
+            "de": "Anfrage: caps=0b000101 (16 Bytes)"
+          },
+          "explanation": {
+            "en": "Valid when there are proxies or stateless requests, without negotiation state on the connection.",
+            "de": "Gültig bei Proxys oder zustandslosen Anfragen, ohne Verhandlungszustand an der Verbindung."
+          },
+          "diagram": {
+            "title": {
+              "en": "Capabilities on every request",
+              "de": "Capabilities in jedem Request"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "server"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients, versions 1 to 4",
+                  "de": "Clients, Versionen 1 bis 4"
+                },
+                "note": {
+                  "en": "caps header, 16 bytes",
+                  "de": "Caps-Header, 16 Bytes"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "server",
+                "label": {
+                  "en": "Server",
+                  "de": "Server"
+                },
+                "note": {
+                  "en": "decides per request",
+                  "de": "entscheidet pro Request"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "server",
+                "label": {
+                  "en": "request with caps header",
+                  "de": "Request mit Caps-Header"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "strict",
+          "valid": false,
+          "title": {
+            "en": "Require that client and server have exactly the same version.",
+            "de": "Verlangen, dass Client und Server exakt dieselbe Version haben."
+          },
+          "body": {
+            "en": "if clientVersion != serverVersion { reject }",
+            "de": "if clientVersion != serverVersion { reject }"
+          },
+          "explanation": {
+            "en": "Rolling server upgrades and customer rollbacks would reject clients during every release. 400 deployments on version 1 would break at once.",
+            "de": "Rolling Upgrades des Servers und Kunden-Rollbacks würden bei jedem Release Clients abweisen. 400 Deployments mit Version 1 würden sofort ausfallen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Exact same version",
+              "de": "Exakt dieselbe Version"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "server"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients, versions 1 to 4",
+                  "de": "Clients, Versionen 1 bis 4"
+                },
+                "note": {
+                  "en": "400 deployments still on version 1",
+                  "de": "400 Deployments noch auf Version 1"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "server",
+                "label": {
+                  "en": "Server",
+                  "de": "Server"
+                },
+                "note": {
+                  "en": "rejects every other version",
+                  "de": "lehnt jede andere Version ab"
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "server",
+                "label": {
+                  "en": "version must match",
+                  "de": "Version muss übereinstimmen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sniff",
+          "valid": false,
+          "title": {
+            "en": "Guess the behaviour from the User-Agent string.",
+            "de": "Das Verhalten aus dem User-Agent-String erraten."
+          },
+          "body": {
+            "en": "if strings.HasPrefix(userAgent, \"client/1.\") { legacy() }",
+            "de": "if strings.HasPrefix(userAgent, \"client/1.\") { legacy() }"
+          },
+          "explanation": {
+            "en": "The string is not part of the contract, proxies and custom builds change it, and every new rule is a string match no test can cover.",
+            "de": "Der String gehört nicht zum Vertrag, Proxys und eigene Builds ändern ihn, und jede neue Regel ist ein String-Vergleich, den kein Test abdeckt."
+          },
+          "diagram": {
+            "title": {
+              "en": "Guess by User-Agent",
+              "de": "Raten per User-Agent"
+            },
+            "layers": [
+              [
+                "clients"
+              ],
+              [
+                "server"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "clients",
+                "label": {
+                  "en": "Clients, versions 1 to 4",
+                  "de": "Clients, Versionen 1 bis 4"
+                },
+                "note": {
+                  "en": "string changed by proxies and builds",
+                  "de": "String von Proxys und Builds geändert"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "server",
+                "label": {
+                  "en": "Server",
+                  "de": "Server"
+                },
+                "note": {
+                  "en": "if prefix is client/1.",
+                  "de": "if Präfix client/1."
+                },
+                "kind": "service"
+              }
+            ],
+            "edges": [
+              {
+                "from": "clients",
+                "to": "server",
+                "label": {
+                  "en": "User-Agent string",
+                  "de": "User-Agent-String"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "handshake": [
+          {
+            "id": "handshake",
+            "options": [
+              {
+                "id": "flags",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With 6 optional features as flags, you test each flag on and off against a baseline, 12 runs, instead of all 2^6 = 64 combinations as with a version number per combination.",
+                  "de": "Mit 6 optionalen Features als Flags testest du jedes Flag an und aus gegen eine Basis, 12 Läufe, statt aller 2^6 = 64 Kombinationen wie bei einer Versionsnummer pro Kombination."
+                },
+                "why": {
+                  "en": "Interactions between flags still need a few targeted tests.",
+                  "de": "Wechselwirkungen zwischen Flags brauchen trotzdem einige gezielte Tests."
+                }
+              },
+              {
+                "id": "matrix",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Supporting 4 versions on the server, and a rollout that keeps 2 server versions alive, means 4 x 2 = 8 client-server pairs per release in the test matrix.",
+                  "de": "4 Versionen auf dem Server zu unterstützen und ein Rollout mit 2 gleichzeitigen Serverversionen bedeuten 4 x 2 = 8 Client-Server-Paare pro Release in der Testmatrix."
+                },
+                "why": {
+                  "en": "Run the old clients as pinned binaries in CI.",
+                  "de": "Führe die alten Clients als fest eingebundene Binärdateien in der CI aus."
+                }
+              },
+              {
+                "id": "telemetry",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The server sees every client version at handshake and can count it per customer, which delivers the deprecation telemetry for free.",
+                  "de": "Der Server sieht jede Client-Version im Handshake und kann sie pro Kunde zählen, was die Deprecation-Telemetrie gratis liefert."
+                },
+                "why": {
+                  "en": "Warn in the server hello 3 months before a version ends.",
+                  "de": "Warne im Server-Hello 3 Monate bevor eine Version endet."
+                }
+              },
+              {
+                "id": "latency",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It costs no time on a new connection.",
+                  "de": "Es kostet keine Zeit bei einer neuen Verbindung."
+                },
+                "why": {
+                  "en": "A separate hello needs a round trip. Piggyback it on the first request when the latency matters.",
+                  "de": "Ein eigenes Hello braucht einen Round Trip. Hänge es an die erste Anfrage an, wenn die Latenz zählt."
+                }
+              }
+            ]
+          }
+        ],
+        "perrequest": [
+          {
+            "id": "perrequest",
+            "options": [
+              {
+                "id": "stateless",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Every request is self-describing, so load balancers and proxies can route and retry without connection state.",
+                  "de": "Jede Anfrage beschreibt sich selbst, Load Balancer und Proxys können also ohne Verbindungszustand routen und wiederholen."
+                },
+                "why": {
+                  "en": "This suits stateless gateways well.",
+                  "de": "Das passt gut zu zustandslosen Gateways."
+                }
+              },
+              {
+                "id": "bytes",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Sending 16 bytes with each of 10,000 requests per second adds 160,000 bytes per second, which is small but permanent, and the server must parse it every time.",
+                  "de": "16 Bytes pro Anfrage bei 10.000 Anfragen pro Sekunde fügen 160.000 Bytes pro Sekunde hinzu, was klein, aber dauerhaft ist, und der Server muss sie jedes Mal parsen."
+                },
+                "why": {
+                  "en": "The overhead is negligible next to result sizes, but the cost is real for tiny queries.",
+                  "de": "Der Overhead ist neben Ergebnisgrößen vernachlässigbar, aber für winzige Abfragen real."
+                }
+              },
+              {
+                "id": "drift",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Capabilities can change between two requests of one session, so a multi-step operation can see an inconsistent mix.",
+                  "de": "Capabilities können sich zwischen zwei Anfragen einer Session ändern, ein mehrstufiger Vorgang kann also eine inkonsistente Mischung sehen."
+                },
+                "why": {
+                  "en": "Pin them for the lifetime of a session or a transaction.",
+                  "de": "Binde sie für die Lebensdauer einer Session oder Transaktion fest."
+                }
+              },
+              {
+                "id": "simple",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is simpler to test than a handshake.",
+                  "de": "Es ist einfacher zu testen als ein Handshake."
+                },
+                "why": {
+                  "en": "Every request path must handle every flag combination.",
+                  "de": "Jeder Anfragepfad muss jede Flag-Kombination behandeln."
+                }
+              }
+            ]
+          }
+        ],
+        "strict": [
+          {
+            "id": "strict",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "There is exactly one pair to test.",
+                  "de": "Es gibt genau ein Paar zu testen."
+                },
+                "why": {
+                  "en": "The simplicity is bought with outages at every release.",
+                  "de": "Die Einfachheit wird mit Ausfällen bei jedem Release erkauft."
+                }
+              },
+              {
+                "id": "outage",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every server release rejects all clients of other versions, 100 percent of customers who have not upgraded in lockstep.",
+                  "de": "Jedes Server-Release weist alle Clients anderer Versionen ab, 100 Prozent der Kunden, die nicht im Gleichschritt aktualisiert haben."
+                },
+                "why": {
+                  "en": "The 400 deployments on version 1 break at once.",
+                  "de": "Die 400 Deployments mit Version 1 fallen sofort aus."
+                }
+              },
+              {
+                "id": "rollback",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Customers can roll back safely.",
+                  "de": "Kunden können sicher zurückrollen."
+                },
+                "why": {
+                  "en": "A rollback of either side breaks the match.",
+                  "de": "Ein Rollback einer Seite zerstört die Übereinstimmung."
+                }
+              }
+            ]
+          }
+        ],
+        "sniff": [
+          {
+            "id": "sniff",
+            "options": [
+              {
+                "id": "cheap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It needs no change to the protocol.",
+                  "de": "Es braucht keine Änderung am Protokoll."
+                },
+                "why": {
+                  "en": "That is the whole appeal.",
+                  "de": "Das ist der ganze Reiz."
+                }
+              },
+              {
+                "id": "fragile",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The string is not validated, so custom builds, proxies and forks each need their own rule, and nothing in a test fails when it is wrong.",
+                  "de": "Der String wird nicht validiert, benutzerdefinierte Builds, Proxys und Forks brauchen also je eine eigene Regel, und kein Test schlägt fehl, wenn sie falsch ist."
+                },
+                "why": {
+                  "en": "Behaviour must follow a declared capability, never an inferred identity.",
+                  "de": "Verhalten muss einer deklarierten Capability folgen, nie einer abgeleiteten Identität."
+                }
+              },
+              {
+                "id": "telemetry",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It gives reliable telemetry on versions.",
+                  "de": "Es liefert verlässliche Telemetrie über Versionen."
+                },
+                "why": {
+                  "en": "The User-Agent can be missing or wrong, so counts are unreliable.",
+                  "de": "Der User-Agent kann fehlen oder falsch sein, die Zählungen sind also unzuverlässig."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which failure modes must the plan handle? Select all that apply.",
+        "de": "Welche Fehlerfälle muss der Plan behandeln? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "unknown",
+              "correct": true,
+              "text": {
+                "en": "An old client receives a field or a flag that it does not know.",
+                "de": "Ein alter Client erhält ein Feld oder ein Flag, das er nicht kennt."
+              },
+              "why": {
+                "en": "Define \"ignore unknown fields and flags\" as a rule from version 1. A rule introduced later does not reach old clients.",
+                "de": "Lege \"unbekannte Felder und Flags ignorieren\" ab Version 1 als Regel fest. Eine später eingeführte Regel erreicht alte Clients nicht."
+              }
+            },
+            {
+              "id": "semantic",
+              "correct": true,
+              "text": {
+                "en": "A behaviour changes silently under the same version number.",
+                "de": "Ein Verhalten ändert sich still unter derselben Versionsnummer."
+              },
+              "why": {
+                "en": "Same bytes, different meaning breaks clients without any error. A semantic change needs a new version or a new flag.",
+                "de": "Gleiche Bytes mit anderer Bedeutung brechen Clients ohne jeden Fehler. Eine semantische Änderung braucht eine neue Version oder ein neues Flag."
+              }
+            },
+            {
+              "id": "early",
+              "correct": true,
+              "text": {
+                "en": "A version is switched off before the telemetry shows zero users.",
+                "de": "Eine Version wird abgeschaltet, bevor die Telemetrie null Nutzer zeigt."
+              },
+              "why": {
+                "en": "Report remaining deployments per customer, warn 3 months ahead in the handshake, and switch off in stages, for example by rejecting new connections first.",
+                "de": "Melde verbleibende Deployments pro Kunde, warne 3 Monate vorher im Handshake, und schalte stufenweise ab, etwa indem du zuerst neue Verbindungen ablehnst."
+              }
+            },
+            {
+              "id": "downgrade",
+              "correct": true,
+              "text": {
+                "en": "A customer rolls back the library and the server sees an older client mid-rollout.",
+                "de": "Ein Kunde rollt die Bibliothek zurück, und der Server sieht mitten im Rollout einen älteren Client."
+              },
+              "why": {
+                "en": "Negotiate the highest common version and never assume that a customer's version only goes up.",
+                "de": "Verhandle die höchste gemeinsame Version und nimm nie an, dass die Version eines Kunden nur steigt."
+              }
+            },
+            {
+              "id": "semver",
+              "correct": false,
+              "text": {
+                "en": "Following semantic versioning for the library means the protocol is compatible.",
+                "de": "Semantic Versioning der Bibliothek bedeutet, dass das Protokoll kompatibel ist."
+              },
+              "why": {
+                "en": "Library API and wire protocol have separate contracts. A minor library release can still change the wire format.",
+                "de": "Bibliotheks-API und Wire-Protokoll haben getrennte Verträge. Ein Minor-Release der Bibliothek kann das Wire-Format trotzdem ändern."
+              }
+            },
+            {
+              "id": "docs",
+              "correct": false,
+              "text": {
+                "en": "A changelog entry is enough to warn customers about a removal.",
+                "de": "Ein Changelog-Eintrag reicht, um Kunden vor einer Entfernung zu warnen."
+              },
+              "why": {
+                "en": "Few teams read changelogs. A warning must reach the running client, in the handshake response and in its logs.",
+                "de": "Wenige Teams lesen Changelogs. Eine Warnung muss den laufenden Client erreichen, in der Handshake-Antwort und in seinen Logs."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "A wire protocol is a contract with clients I cannot upgrade. I negotiate in the handshake: the client sends its supported range and a capability bitmask, the server picks the highest common version and answers with its own flags. Unknown fields and flags are ignored, a rule that must exist from version 1. Additive features become flags, so 6 optional features cost 12 test runs instead of 64 combinations, and only breaking changes get a new version. I support the last 4 versions, 12 months at a release every 3 months, so a release tests 4 x 2 = 8 client-server pairs with pinned old clients in CI. For version 1, 400 deployments with 40 upgrading per month leave 10 months, which fits the window, but the last deployments are the slowest, so I count versions per customer at handshake, warn 3 months before the end in the server hello, contact the owners and switch off in stages, new connections first. Per-request capability headers are a valid alternative for stateless proxies, at 16 bytes per request, 160,000 bytes per second at 10,000 requests per second. I never sniff the User-Agent, and a semantic change under the same version number is not allowed.",
+        "de": "Ein Wire-Protokoll ist ein Vertrag mit Clients, die ich nicht aktualisieren kann. Ich verhandle im Handshake: Der Client sendet seinen unterstützten Bereich und eine Capability-Bitmaske, der Server wählt die höchste gemeinsame Version und antwortet mit seinen eigenen Flags. Unbekannte Felder und Flags werden ignoriert, eine Regel, die es ab Version 1 geben muss. Additive Features werden zu Flags, 6 optionale Features kosten so 12 Testläufe statt 64 Kombinationen, und nur brechende Änderungen bekommen eine neue Version. Ich unterstütze die letzten 4 Versionen, 12 Monate bei einem Release alle 3 Monate, ein Release testet also 4 x 2 = 8 Client-Server-Paare mit fest eingebundenen alten Clients in der CI. Bei Version 1 bleiben bei 400 Deployments und 40 Aktualisierungen pro Monat 10 Monate, was ins Fenster passt, aber die letzten Deployments sind die langsamsten, also zähle ich Versionen pro Kunde im Handshake, warne 3 Monate vor dem Ende im Server-Hello, spreche die Besitzer an und schalte stufenweise ab, zuerst neue Verbindungen. Capability-Header pro Anfrage sind eine gültige Alternative für zustandslose Proxys, bei 16 Bytes pro Anfrage, 160.000 Bytes pro Sekunde bei 10.000 Anfragen pro Sekunde. Ich schnüffle nie im User-Agent, und eine semantische Änderung unter derselben Versionsnummer ist nicht erlaubt."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: handshake negotiation",
+          "de": "Referenz: Aushandlung im Handshake"
+        },
+        "layers": [
+          [
+            "clients"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "label": {
+              "en": "Clients, versions 1 to 4",
+              "de": "Clients, Versionen 1 bis 4"
+            },
+            "note": {
+              "en": "last 4 versions, 12 months",
+              "de": "letzte 4 Versionen, 12 Monate"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "server",
+            "label": {
+              "en": "Server",
+              "de": "Server"
+            },
+            "note": {
+              "en": "unknown fields and flags ignored",
+              "de": "unbekannte Felder und Flags ignoriert"
+            },
+            "kind": "service"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clients",
+            "to": "server",
+            "label": {
+              "en": "hello: min, max, caps",
+              "de": "Hello: min, max, Caps"
+            }
+          },
+          {
+            "from": "server",
+            "to": "clients",
+            "label": {
+              "en": "chosen version, flags",
+              "de": "gewählte Version, Flags"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

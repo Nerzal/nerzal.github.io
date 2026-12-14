@@ -1,0 +1,14 @@
+{
+  "Is": {
+    "title": "errors.Is",
+    "signature": "func Is(err, target error) bool",
+    "text": "Is reports whether any error in err's tree matches target. The target must be comparable.\n\nThe tree consists of err itself, followed by the errors obtained by repeatedly calling its Unwrap() error or Unwrap() []error method. When err wraps multiple errors, Is examines err followed by a depth-first traversal of its children.",
+    "url": "https://pkg.go.dev/errors#Is"
+  },
+  "Pull2": {
+    "title": "iter.Pull2",
+    "signature": "func Pull2[K, V any](seq Seq2[K, V]) (next func() (K, V, bool), stop func())",
+    "text": "Pull2 converts the “push-style” iterator sequence seq into a “pull-style” iterator accessed by the two functions next and stop.\n\nNext returns the next pair in the sequence and a boolean indicating whether the pair is valid. When the sequence is over, next returns a pair of zero values and false. It is valid to call next after reaching the end of the sequence or after calling stop. These calls will continue to return a pair of zero values and false.",
+    "url": "https://pkg.go.dev/iter#Pull2"
+  }
+}

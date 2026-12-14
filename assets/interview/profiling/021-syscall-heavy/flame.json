@@ -1,0 +1,135 @@
+{
+  "totalSeconds": 4.29,
+  "durationSeconds": 4.406,
+  "command": "pprof.StartCPUProfile around problem.WriteRecords(file, 2000000)",
+  "frames": [
+    {
+      "id": "problem-writerecords",
+      "name": "problem.WriteRecords",
+      "parent": null,
+      "seconds": 4.21,
+      "own": true
+    },
+    {
+      "id": "021-syscall-heavy-test-countingfile-write",
+      "name": "021-syscall-heavy_test.(*countingFile).Write",
+      "parent": "problem-writerecords",
+      "seconds": 4.2,
+      "own": true
+    },
+    {
+      "id": "os-file-write",
+      "name": "os.(*File).Write",
+      "parent": "021-syscall-heavy-test-countingfile-write",
+      "seconds": 4.2,
+      "own": true
+    },
+    {
+      "id": "os-file-write-os-file-write",
+      "name": "os.(*File).write",
+      "parent": "os-file-write",
+      "seconds": 4.2,
+      "own": true
+    },
+    {
+      "id": "internal-poll-fd-write",
+      "name": "internal/poll.(*FD).Write",
+      "parent": "os-file-write-os-file-write",
+      "seconds": 4.2,
+      "own": false
+    },
+    {
+      "id": "internal-poll-fd-execio",
+      "name": "internal/poll.(*FD).execIO",
+      "parent": "internal-poll-fd-write",
+      "seconds": 4.19,
+      "own": false
+    },
+    {
+      "id": "internal-poll-fd-write-func1",
+      "name": "internal/poll.(*FD).Write.func1",
+      "parent": "internal-poll-fd-execio",
+      "seconds": 4.19,
+      "own": false
+    },
+    {
+      "id": "syscall-writefile",
+      "name": "syscall.WriteFile",
+      "parent": "internal-poll-fd-write-func1",
+      "seconds": 4.19,
+      "own": true
+    },
+    {
+      "id": "syscall-writefile-syscall-writefile",
+      "name": "syscall.writeFile",
+      "parent": "syscall-writefile",
+      "seconds": 4.19,
+      "own": true
+    },
+    {
+      "id": "syscall-syscalln",
+      "name": "syscall.SyscallN",
+      "parent": "syscall-writefile-syscall-writefile",
+      "seconds": 4.19,
+      "own": true
+    },
+    {
+      "id": "syscall-syscalln-syscall-syscalln",
+      "name": "syscall.syscalln",
+      "parent": "syscall-syscalln",
+      "seconds": 4.19,
+      "own": true
+    },
+    {
+      "id": "runtime-cgocall",
+      "name": "runtime.cgocall",
+      "parent": "syscall-syscalln-syscall-syscalln",
+      "seconds": 4.19,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "runtime.cgocall",
+      "flat": "4.21s",
+      "flatPercent": "98.1%",
+      "cum": "4.22s",
+      "cumPercent": "98.4%"
+    },
+    {
+      "name": "runtime.semawakeup",
+      "flat": "0.04s",
+      "flatPercent": "0.9%",
+      "cum": "0.04s",
+      "cumPercent": "0.9%"
+    },
+    {
+      "name": "internal/poll.(*FD).Write",
+      "flat": "0.01s",
+      "flatPercent": "0.2%",
+      "cum": "4.20s",
+      "cumPercent": "97.9%"
+    },
+    {
+      "name": "problem.WriteRecords",
+      "flat": "0.01s",
+      "flatPercent": "0.2%",
+      "cum": "4.21s",
+      "cumPercent": "98.1%"
+    },
+    {
+      "name": "runtime.osyield.func1",
+      "flat": "0.01s",
+      "flatPercent": "0.2%",
+      "cum": "0.01s",
+      "cumPercent": "0.2%"
+    },
+    {
+      "name": "runtime.pidleget",
+      "flat": "0.01s",
+      "flatPercent": "0.2%",
+      "cum": "0.01s",
+      "cumPercent": "0.2%"
+    }
+  ]
+}

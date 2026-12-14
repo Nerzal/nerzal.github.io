@@ -1,0 +1,616 @@
+{
+  "id": "heap-inuse-leak",
+  "track": "profiling",
+  "order": 2,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Memory grows until the OOM kill: which heap view shows the leak?",
+    "de": "Der Speicher wächst bis zum OOM-Kill: Welche Heap-Ansicht zeigt das Leak?"
+  },
+  "description": {
+    "en": "Go interview exercise: use inuse_space versus alloc_space and two heap snapshots to find a growing global session cache in a real Go 1.27.4 heap profile.",
+    "de": "Go-Interviewübung: mit inuse_space statt alloc_space und zwei Heap-Schnappschüssen einen wachsenden globalen Session-Cache in einem echten Go-1.27.4-Heap-Profil finden."
+  },
+  "intro": {
+    "en": "A service keeps per-user sessions in a map. After a few hours its memory is high, and after a deploy it starts at a low value and climbs again. You have heap profiles from a test that replays requests. The question is which view and which frames show the leak.",
+    "de": "Ein Dienst hält Sessions pro User in einer Map. Nach ein paar Stunden ist sein Speicher hoch, nach einem Deploy startet er niedrig und steigt wieder. Du hast Heap-Profile aus einem Test, der Requests nachspielt. Die Frage ist, welche Ansicht und welche Frames das Leak zeigen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "view",
+      "title": {
+        "en": "Choose the view",
+        "de": "Die Ansicht wählen"
+      },
+      "prompt": {
+        "en": "The service's memory climbs for hours and ends in an OOM kill. A heap profile has several views. Which statements are true?",
+        "de": "Der Speicher des Dienstes steigt über Stunden und endet im OOM-Kill. Ein Heap-Profil hat mehrere Ansichten. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "inuse_space after 5,000 requests",
+            "de": "inuse_space nach 5.000 Requests"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "problem.loadHistory",
+              "15.36 MB",
+              "70.7%",
+              "15.36 MB",
+              "70.7%"
+            ],
+            [
+              "problem.loadPreferences",
+              "5.12 MB",
+              "23.6%",
+              "5.12 MB",
+              "23.6%"
+            ],
+            [
+              "problem.loadTemplates",
+              "0.52 MB",
+              "2.4%",
+              "0.52 MB",
+              "2.4%"
+            ],
+            [
+              "problem.newSession",
+              "0.32 MB",
+              "1.5%",
+              "20.80 MB",
+              "95.7%"
+            ],
+            [
+              "problem.HandleRequest",
+              "0.22 MB",
+              "1.0%",
+              "21.54 MB",
+              "99.2%"
+            ],
+            [
+              "runtime.mallocgc",
+              "0.09 MB",
+              "0.4%",
+              "0.09 MB",
+              "0.4%"
+            ]
+          ],
+          "source": {
+            "en": "go tool pprof -top -sample_index=inuse_space on mem.pprof (5,000 requests, -memprofilerate=1), Go 1.27.4. Values in MB.",
+            "de": "go tool pprof -top -sample_index=inuse_space auf mem.pprof (5.000 Requests, -memprofilerate=1), Go 1.27.4. Werte in MB."
+          }
+        },
+        {
+          "title": {
+            "en": "alloc_space for the same run",
+            "de": "alloc_space für denselben Lauf"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "internal/bytealg.MakeNoZero",
+              "359.55 MB",
+              "94.2%",
+              "359.55 MB",
+              "94.2%"
+            ],
+            [
+              "problem.loadHistory",
+              "15.36 MB",
+              "4.0%",
+              "15.36 MB",
+              "4.0%"
+            ],
+            [
+              "problem.loadPreferences",
+              "5.12 MB",
+              "1.3%",
+              "5.12 MB",
+              "1.3%"
+            ],
+            [
+              "problem.loadTemplates",
+              "0.52 MB",
+              "0.1%",
+              "0.52 MB",
+              "0.1%"
+            ],
+            [
+              "problem.HandleRequest",
+              "0.44 MB",
+              "0.1%",
+              "381.31 MB",
+              "99.9%"
+            ],
+            [
+              "problem.newSession",
+              "0.32 MB",
+              "0.1%",
+              "20.80 MB",
+              "5.4%"
+            ]
+          ],
+          "source": {
+            "en": "The same mem.pprof, -sample_index=alloc_space.",
+            "de": "Dasselbe mem.pprof, -sample_index=alloc_space."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "views",
+          "options": [
+            {
+              "id": "inuse",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "inuse_space shows memory that is still reachable at the last GC. It is the view for a leak.",
+                "de": "inuse_space zeigt Speicher, der beim letzten GC noch erreichbar war. Es ist die Ansicht für ein Leak."
+              },
+              "why": {
+                "en": "Garbage does not appear there. What is left is what the program holds on to. In this profile 20.80 MB (95.7%) of it sits below problem.newSession.",
+                "de": "Müll taucht dort nicht auf. Übrig bleibt, was das Programm festhält. In diesem Profil hängen 20.80 MB (95.7%) unter problem.newSession."
+              }
+            },
+            {
+              "id": "alloc",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "alloc_space is the leak view: its top entry, internal/bytealg.MakeNoZero with 359.55 MB, is what grows.",
+                "de": "alloc_space ist die Leak-Ansicht: Der oberste Eintrag, internal/bytealg.MakeNoZero mit 359.55 MB, wächst."
+              },
+              "why": {
+                "en": "alloc_space counts every byte ever allocated, freed or not. MakeNoZero is the 8 KB response buffer per request: 94.2% of all allocated bytes, but none of it is retained.",
+                "de": "alloc_space zählt jedes jemals allokierte Byte, freigegeben oder nicht. MakeNoZero ist der 8-KB-Antwortpuffer pro Request: 94.2% aller allokierten Bytes, aber nichts davon bleibt erhalten."
+              }
+            },
+            {
+              "id": "alloc-gc",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "alloc_space and alloc_objects answer a different question: how much garbage the GC has to collect.",
+                "de": "alloc_space und alloc_objects beantworten eine andere Frage: wie viel Müll der GC einsammeln muss."
+              },
+              "why": {
+                "en": "Use them for CPU spent in the GC and for allocation hot spots, as in the report-profile exercise. They cannot tell a leak from busy-but-clean code.",
+                "de": "Nimm sie für GC-CPU und Allokations-Hotspots wie in der Report-Profile-Übung. Ein Leak unterscheiden sie nicht von geschäftigem, aber sauberem Code."
+              }
+            },
+            {
+              "id": "one-shot",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "One inuse_space snapshot is enough to prove a leak.",
+                "de": "Ein einzelner inuse_space-Schnappschuss reicht, um ein Leak zu beweisen."
+              },
+              "why": {
+                "en": "A snapshot only shows what is big. A cache that is large but stable is not a leak. You need growth over time.",
+                "de": "Ein Schnappschuss zeigt nur, was groß ist. Ein großer, aber stabiler Cache ist kein Leak. Du brauchst das Wachstum über die Zeit."
+              }
+            },
+            {
+              "id": "diff",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "Take two inuse_space snapshots some time apart and diff them with go tool pprof -base old.pprof new.pprof.",
+                "de": "Zwei inuse_space-Schnappschüsse mit etwas Abstand ziehen und mit go tool pprof -base alt.pprof neu.pprof vergleichen."
+              },
+              "why": {
+                "en": "-base subtracts the old profile, so the output only shows what grew. Against a running service, fetch both from /debug/pprof/heap.",
+                "de": "-base zieht das alte Profil ab, die Ausgabe zeigt nur, was gewachsen ist. Bei einem laufenden Dienst holst du beide von /debug/pprof/heap."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "growth",
+      "title": {
+        "en": "Spot the growth",
+        "de": "Das Wachstum erkennen"
+      },
+      "prompt": {
+        "en": "You took a second snapshot after 1,000 requests, at an earlier time. Compare it with the 5,000-request table above. Which statements are true?",
+        "de": "Du hast einen zweiten Schnappschuss nach 1.000 Requests gezogen, also zu einem früheren Zeitpunkt. Vergleiche ihn mit der Tabelle von oben (5.000 Requests). Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "inuse_space after 1,000 requests",
+            "de": "inuse_space nach 1.000 Requests"
+          },
+          "columns": [
+            "function",
+            "flat",
+            "flat %",
+            "cum",
+            "cum %"
+          ],
+          "rows": [
+            [
+              "problem.loadHistory",
+              "3.07 MB",
+              "63.4%",
+              "3.07 MB",
+              "63.4%"
+            ],
+            [
+              "problem.loadPreferences",
+              "1.02 MB",
+              "21.1%",
+              "1.02 MB",
+              "21.1%"
+            ],
+            [
+              "problem.loadTemplates",
+              "0.52 MB",
+              "10.8%",
+              "0.52 MB",
+              "10.8%"
+            ],
+            [
+              "runtime.mallocgc",
+              "0.08 MB",
+              "1.6%",
+              "0.08 MB",
+              "1.6%"
+            ],
+            [
+              "problem.newSession",
+              "0.06 MB",
+              "1.3%",
+              "4.16 MB",
+              "85.8%"
+            ],
+            [
+              "problem.HandleRequest",
+              "0.05 MB",
+              "1.1%",
+              "4.74 MB",
+              "97.8%"
+            ]
+          ],
+          "source": {
+            "en": "mem-early.pprof: the same test after 1,000 requests, -sample_index=inuse_space.",
+            "de": "mem-early.pprof: derselbe Test nach 1.000 Requests, -sample_index=inuse_space."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "growth",
+          "options": [
+            {
+              "id": "history",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "problem.loadHistory grew from 3.07 MB to 15.36 MB for 5 times the requests: a leak.",
+                "de": "problem.loadHistory ist von 3.07 MB auf 15.36 MB gewachsen, bei 5-fachen Requests: ein Leak."
+              },
+              "why": {
+                "en": "Memory that scales with the number of requests and never shrinks is the signature of an unbounded cache.",
+                "de": "Speicher, der mit der Zahl der Requests skaliert und nie schrumpft, ist die Signatur eines unbegrenzten Caches."
+              }
+            },
+            {
+              "id": "prefs",
+              "correct": true,
+              "tag": {
+                "en": "Pro",
+                "de": "Pro"
+              },
+              "text": {
+                "en": "problem.loadPreferences grew the same way, from 1.02 MB to 5.12 MB.",
+                "de": "problem.loadPreferences ist genauso gewachsen, von 1.02 MB auf 5.12 MB."
+              },
+              "why": {
+                "en": "Both are fields of the session that the global map keeps alive. It is one leak with two allocation sites.",
+                "de": "Beides sind Felder der Session, die die globale Map am Leben hält. Es ist ein Leak mit zwei Allokationsstellen."
+              }
+            },
+            {
+              "id": "templates",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "problem.loadTemplates is the first thing to fix: it is retained, and 10.8% of the early snapshot.",
+                "de": "problem.loadTemplates sollte zuerst weg: Es bleibt erhalten und macht 10.8% des frühen Schnappschusses aus."
+              },
+              "why": {
+                "en": "It stays at 0.52 MB in both snapshots, built once behind a sync.Once. Large and stable is a fixed cost, not a leak. Its share only looks big early on (10.8%), later it is 2.4%.",
+                "de": "Es bleibt in beiden Schnappschüssen bei 0.52 MB, einmal hinter einem sync.Once aufgebaut. Groß und stabil ist ein Fixkosten-Posten, kein Leak. Der Anteil wirkt nur früh groß (10.8%), später sind es 2.4%."
+              }
+            },
+            {
+              "id": "share",
+              "correct": false,
+              "tag": {
+                "en": "Con",
+                "de": "Contra"
+              },
+              "text": {
+                "en": "A frame's percentage is enough to rank leaks, so the snapshots do not need to be compared.",
+                "de": "Der Prozentanteil eines Frames reicht, um Leaks zu ordnen, ein Vergleich der Schnappschüsse ist nicht nötig."
+              },
+              "why": {
+                "en": "Shares shift as other parts grow. The absolute change between two snapshots is what identifies the leak.",
+                "de": "Anteile verschieben sich, wenn andere Teile wachsen. Die absolute Änderung zwischen zwei Schnappschüssen zeigt das Leak."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "pick-frames",
+      "id": "frames",
+      "title": {
+        "en": "Pick the frames",
+        "de": "Die Frames wählen"
+      },
+      "prompt": {
+        "en": "Below is the inuse_space flame graph of the 5,000-request run. Note: the graph viewer always labels values with the unit s, but here they are megabytes. Select the frames whose allocation you have to fix.",
+        "de": "Unten siehst du den inuse_space-Flame-Graph des 5.000-Request-Laufs. Beachte: Der Viewer beschriftet Werte immer mit der Einheit s, hier sind es aber Megabyte. Wähle die Frames, deren Allokation du beheben musst."
+      },
+      "profile": "flame.json",
+      "levers": [
+        {
+          "id": "history",
+          "frames": [
+            "problem-loadhistory"
+          ],
+          "note": {
+            "en": "loadHistory holds 15.36 MB (70.7%) of the retained heap, one slice per cached session.",
+            "de": "loadHistory hält 15.36 MB (70.7%) des behaltenen Heaps, ein Slice pro gecachter Session."
+          }
+        },
+        {
+          "id": "preferences",
+          "frames": [
+            "problem-loadpreferences"
+          ],
+          "note": {
+            "en": "loadPreferences holds 5.12 MB (23.6%), the second field of the same session.",
+            "de": "loadPreferences hält 5.12 MB (23.6%), das zweite Feld derselben Session."
+          }
+        }
+      ],
+      "hints": [
+        {
+          "frames": [
+            "problem-loadtemplates"
+          ],
+          "text": {
+            "en": "Retained, but 0.52 MB in both snapshots. A fixed cost, not growth.",
+            "de": "Bleibt erhalten, aber 0.52 MB in beiden Schnappschüssen. Fixkosten, kein Wachstum."
+          }
+        },
+        {
+          "frames": [
+            "problem-handlerequest",
+            "problem-newsession"
+          ],
+          "text": {
+            "en": "These only sum up what is below them (cum). The allocations happen in the leaves.",
+            "de": "Diese Frames summieren nur, was unter ihnen liegt (cum). Die Allokationen passieren in den Blättern."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2,
+      "pprofGraph": "mem.svg",
+      "pprofFile": "mem.pprof"
+    },
+    {
+      "type": "mark-lines",
+      "id": "code",
+      "title": {
+        "en": "Find the cause in the code",
+        "de": "Die Ursache im Code finden"
+      },
+      "prompt": {
+        "en": "The profile tells you what is retained. Now mark the two lines that make it live forever.",
+        "de": "Das Profil sagt dir, was behalten wird. Markiere jetzt die zwei Zeilen, die es ewig leben lassen."
+      },
+      "file": "problem/problem.go",
+      "findings": [
+        {
+          "id": "global-map",
+          "line": 16,
+          "acceptedLines": [
+            16
+          ],
+          "note": {
+            "en": "A package-level map is reachable for the whole life of the process, so everything in it is a GC root.",
+            "de": "Eine Map auf Package-Ebene ist über die ganze Lebenszeit des Prozesses erreichbar, alles darin ist eine GC-Wurzel."
+          }
+        },
+        {
+          "id": "never-evicted",
+          "line": 26,
+          "acceptedLines": [
+            26
+          ],
+          "note": {
+            "en": "Every new user adds an entry and nothing ever removes one. There is no size limit and no TTL.",
+            "de": "Jeder neue User fügt einen Eintrag hinzu, nichts entfernt je einen. Es gibt weder Größenlimit noch TTL."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Choose the fix",
+        "de": "Den Fix wählen"
+      },
+      "prompt": {
+        "en": "What do you change?",
+        "de": "Was änderst du?"
+      },
+      "choices": [
+        {
+          "id": "bound",
+          "valid": true,
+          "title": {
+            "en": "Bound the cache",
+            "de": "Den Cache begrenzen"
+          },
+          "body": {
+            "en": "Cap the number of sessions and evict the oldest (or least recently used), or give entries a TTL.",
+            "de": "Die Zahl der Sessions begrenzen und die älteste (oder am längsten ungenutzte) verdrängen, oder Einträgen eine TTL geben."
+          },
+          "explanation": {
+            "en": "In fixed.go the cache holds at most 500 sessions. With the same 5,000 requests the retained memory under newSession is 2.08 MB instead of 20.80 MB, and it stays flat as traffic grows.",
+            "de": "In fixed.go hält der Cache höchstens 500 Sessions. Bei denselben 5.000 Requests liegt der behaltene Speicher unter newSession bei 2.08 MB statt 20.80 MB und bleibt bei mehr Traffic flach."
+          }
+        },
+        {
+          "id": "gc",
+          "valid": false,
+          "title": {
+            "en": "Call runtime.GC() regularly",
+            "de": "Regelmäßig runtime.GC() aufrufen"
+          },
+          "body": {
+            "en": "Force a collection every minute so the memory is released.",
+            "de": "Jede Minute eine Collection erzwingen, damit der Speicher freigegeben wird."
+          },
+          "explanation": {
+            "en": "The GC only frees unreachable memory. The map still references every session, so nothing is collected.",
+            "de": "Der GC gibt nur unerreichbaren Speicher frei. Die Map referenziert weiter jede Session, also wird nichts eingesammelt."
+          }
+        },
+        {
+          "id": "limit",
+          "valid": false,
+          "title": {
+            "en": "Set GOMEMLIMIT and add RAM",
+            "de": "GOMEMLIMIT setzen und RAM erhöhen"
+          },
+          "body": {
+            "en": "Raise the container limit and set GOMEMLIMIT just below it.",
+            "de": "Das Container-Limit erhöhen und GOMEMLIMIT knapp darunter setzen."
+          },
+          "explanation": {
+            "en": "GOMEMLIMIT makes the GC run more often near the limit. It cannot free live data, so the process still hits the ceiling, only later.",
+            "de": "GOMEMLIMIT lässt den GC nahe am Limit häufiger laufen. Lebende Daten gibt es nicht frei, der Prozess erreicht die Grenze also trotzdem, nur später."
+          }
+        },
+        {
+          "id": "pool",
+          "valid": false,
+          "title": {
+            "en": "Put the sessions into a sync.Pool",
+            "de": "Die Sessions in einen sync.Pool legen"
+          },
+          "body": {
+            "en": "sync.Pool lets the runtime drop objects it no longer needs.",
+            "de": "sync.Pool lässt die Runtime Objekte verwerfen, die sie nicht mehr braucht."
+          },
+          "explanation": {
+            "en": "A pool is a cache for reusing temporary objects, not storage. Sessions are state the service needs, so losing them at any GC would break users.",
+            "de": "Ein Pool ist ein Cache zum Wiederverwenden temporärer Objekte, kein Speicher. Sessions sind Zustand, den der Dienst braucht. Sie bei jedem GC zu verlieren, würde Nutzer stören."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "A leak is growth in inuse_space, so I look at that view, not at alloc_space: its top entry, 359.55 MB of response buffers, is only garbage the GC reclaims. One snapshot shows what is big; to prove a leak I take two snapshots apart in time and diff them with go tool pprof -base. Here loadHistory and loadPreferences grew from 4.16 MB to 20.80 MB under newSession for 5 times the requests, while loadTemplates stayed at 0.52 MB, so that one is a fixed cost. The cause is a package-level map that never evicts. I bound the cache by size or TTL, and I check that the in-use heap stays flat afterwards (2.08 MB with a 500-entry cap). runtime.GC() and GOMEMLIMIT do not help, because the data is still reachable. In production I get the snapshots from /debug/pprof/heap on the internal port.",
+        "de": "Ein Leak ist Wachstum in inuse_space, also schaue ich in diese Ansicht und nicht in alloc_space: Der oberste Eintrag, 359.55 MB Antwortpuffer, ist nur Müll, den der GC einsammelt. Ein Schnappschuss zeigt, was groß ist; für den Nachweis eines Leaks ziehe ich zwei Schnappschüsse mit zeitlichem Abstand und vergleiche sie mit go tool pprof -base. Hier sind loadHistory und loadPreferences unter newSession von 4.16 MB auf 20.80 MB gewachsen, bei 5-fachen Requests, während loadTemplates bei 0.52 MB blieb und damit Fixkosten ist. Die Ursache ist eine Map auf Package-Ebene ohne Verdrängung. Ich begrenze den Cache per Größe oder TTL und prüfe danach, dass der Heap flach bleibt (2.08 MB bei 500 Einträgen). runtime.GC() und GOMEMLIMIT helfen nicht, weil die Daten weiter erreichbar sind. In Produktion hole ich die Schnappschüsse von /debug/pprof/heap auf dem internen Port."
+      },
+      "chart": {
+        "title": {
+          "en": "Retained heap below problem.newSession (MB, inuse_space)",
+          "de": "Behaltener Heap unter problem.newSession (MB, inuse_space)"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Unbounded cache, 1,000 requests",
+              "de": "Unbegrenzter Cache, 1.000 Requests"
+            },
+            "value": 4.16,
+            "display": "4.16 MB",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Unbounded cache, 5,000 requests",
+              "de": "Unbegrenzter Cache, 5.000 Requests"
+            },
+            "value": 20.8,
+            "display": "20.80 MB",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Bounded to 500 sessions, 5,000 requests",
+              "de": "Auf 500 Sessions begrenzt, 5.000 Requests"
+            },
+            "value": 2.08,
+            "display": "2.08 MB",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "Go 1.27.4. go generate in profiling/002-heap-inuse-leak: go test -memprofile with -memprofilerate=1, inuse_space.",
+          "de": "Go 1.27.4. go generate in profiling/002-heap-inuse-leak: go test -memprofile mit -memprofilerate=1, inuse_space."
+        }
+      }
+    }
+  ]
+}

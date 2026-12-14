@@ -4,6 +4,7 @@
 export type Language = 'en' | 'de';
 export type Localized = Readonly<Record<Language, string>>;
 export type Track = 'code-analysis' | 'profiling' | 'api-design' | 'system-design';
+export type Level = 'beginner' | 'intermediate' | 'expert';
 
 export interface Option {
   readonly id: string;
@@ -49,12 +50,37 @@ export interface DataTable {
   readonly source: Localized;
 }
 
+export type DiagramNodeKind = 'client' | 'service' | 'store' | 'queue' | 'cache' | 'external';
+
+export interface DiagramNode {
+  readonly id: string;
+  readonly label: Localized;
+  readonly note?: Localized;
+  readonly kind?: DiagramNodeKind;
+}
+
+export interface DiagramEdge {
+  readonly from: string;
+  readonly to: string;
+  readonly label?: Localized;
+  readonly dashed?: boolean;
+}
+
+/** Architecture diagram drawn top-down: each layer is one row of at most 3 nodes; edges connect the same or adjacent rows. */
+export interface Diagram {
+  readonly title: Localized;
+  readonly layers: readonly (readonly string[])[];
+  readonly nodes: readonly DiagramNode[];
+  readonly edges: readonly DiagramEdge[];
+}
+
 export interface MultiSelectStep {
   readonly type: 'multi-select';
   readonly id: string;
   readonly title: Localized;
   readonly prompt: Localized;
   readonly tables?: readonly DataTable[];
+  readonly diagram?: Diagram;
   readonly groups: readonly OptionGroup[];
 }
 
@@ -65,6 +91,7 @@ export interface Choice {
   /** Either a code file or a prose body (system design). */
   readonly file?: string;
   readonly body?: Localized;
+  readonly diagram?: Diagram;
   readonly explanation: Localized;
 }
 
@@ -73,6 +100,7 @@ export interface SingleChoiceStep {
   readonly id: string;
   readonly title: Localized;
   readonly prompt: Localized;
+  readonly diagram?: Diagram;
   readonly choices: readonly Choice[];
 }
 
@@ -104,8 +132,35 @@ export interface PickFramesStep {
   readonly prompt: Localized;
   /** Path of a flame.json (see FlameProfile) relative to the exercise folder. */
   readonly profile: string;
+  /** Optional `go tool pprof -svg` output, shown after the step is solved. */
+  readonly pprofGraph?: string;
+  /** Optional raw profile offered for download, to open with `go tool pprof -http`. */
+  readonly pprofFile?: string;
   readonly levers: readonly Lever[];
   readonly hints: readonly FrameHint[];
+  readonly revealAfterAttempts: number;
+}
+
+export interface NodeTarget {
+  readonly id: string;
+  readonly nodes: readonly string[];
+  readonly note: Localized;
+}
+
+export interface NodeHint {
+  readonly nodes: readonly string[];
+  readonly text: Localized;
+}
+
+/** Tap the components in a diagram that answer the prompt, e.g. the single point of failure. */
+export interface PickNodesStep {
+  readonly type: 'pick-nodes';
+  readonly id: string;
+  readonly title: Localized;
+  readonly prompt: Localized;
+  readonly diagram: Diagram;
+  readonly targets: readonly NodeTarget[];
+  readonly nodeHints: readonly NodeHint[];
   readonly revealAfterAttempts: number;
 }
 
@@ -121,6 +176,7 @@ export interface SummaryStep {
   readonly id: string;
   readonly title: Localized;
   readonly modelAnswer: Localized;
+  readonly diagram?: Diagram;
   readonly chart?: {
     readonly title: Localized;
     readonly rows: readonly ChartRow[];
@@ -128,12 +184,13 @@ export interface SummaryStep {
   };
 }
 
-export type Step = MarkLinesStep | MultiSelectStep | SingleChoiceStep | ChoiceFollowUpStep | PickFramesStep | SummaryStep;
+export type Step = MarkLinesStep | MultiSelectStep | SingleChoiceStep | ChoiceFollowUpStep | PickFramesStep | PickNodesStep | SummaryStep;
 
 export interface Exercise {
   readonly id: string;
   readonly track: Track;
   readonly order: number;
+  readonly level: Level;
   readonly goVersion: string;
   readonly title: Localized;
   /** One factual sentence, used as meta description. */
@@ -158,6 +215,8 @@ export interface FlameProfile {
   readonly totalSeconds: number;
   readonly durationSeconds: number;
   readonly command: string;
+  /** Unit of frame values; omitted means seconds (CPU profiles). */
+  readonly unit?: string;
   readonly frames: readonly FlameFrame[];
   readonly top: readonly { readonly name: string; readonly flat: string; readonly flatPercent: string; readonly cum: string; readonly cumPercent: string }[];
 }

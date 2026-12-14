@@ -1,0 +1,599 @@
+{
+  "id": "interface-size",
+  "track": "api-design",
+  "order": 4,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why does a test fake need ten methods?",
+    "de": "Warum braucht ein Test-Fake zehn Methoden?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace a ten-method interface parameter with a small consumer-side interface without breaking existing callers, with the compiler proving which designs break.",
+    "de": "Go-Interviewübung: einen Interface-Parameter mit zehn Methoden durch ein kleines Consumer-Interface ersetzen, ohne bestehende Aufrufer zu brechen, mit dem Compiler als Beweis, welche Designs brechen."
+  },
+  "intro": {
+    "en": "Export only reads rows, but it demands a whole Database. Review the API, then shrink it without breaking v1 users.",
+    "de": "Export liest nur Zeilen, verlangt aber eine ganze Database. Prüfe die API und verkleinere sie, ohne v1-Nutzer zu brechen."
+  },
+  "godoc": [
+    "io.WriteString",
+    "strings.Join"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes this API hard to use, test or evolve. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die diese API schwer nutzbar, testbar oder weiterentwickelbar macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/db.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "fat",
+          "line": 10,
+          "acceptedLines": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "note": {
+            "en": "Finding 1: a ten-method interface that the package itself defines and that every implementer must satisfy completely.",
+            "de": "Fund 1: Ein Interface mit zehn Methoden, das das Package selbst definiert und das jeder Implementierer vollständig erfüllen muss."
+          }
+        },
+        {
+          "id": "param",
+          "line": 38,
+          "acceptedLines": [
+            38
+          ],
+          "note": {
+            "en": "Finding 2: Export calls only Query but demands the whole Database, so a test fake needs nine unused methods.",
+            "de": "Fund 2: Export ruft nur Query auf, verlangt aber die ganze Database. Ein Test-Fake braucht neun ungenutzte Methoden."
+          }
+        },
+        {
+          "id": "returns",
+          "line": 25,
+          "acceptedLines": [
+            25
+          ],
+          "note": {
+            "en": "Finding 3: Open returns the interface instead of a concrete type, so the implementation cannot grow methods that callers can reach.",
+            "de": "Fund 3: Open gibt das Interface statt eines konkreten Typs zurück, die Implementierung kann also keine Methoden bekommen, die Aufrufer erreichen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "fat",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 10
+          },
+          "options": [
+            {
+              "id": "fake",
+              "correct": true,
+              "text": {
+                "en": "Every test double has to implement all ten methods, or embed the interface and risk a nil-pointer panic on the ones it forgot.",
+                "de": "Jedes Test-Double muss alle zehn Methoden implementieren oder das Interface einbetten und bei vergessenen Methoden eine Nil-Pointer-Panic riskieren."
+              },
+              "why": {
+                "en": "Small interfaces are cheap to fake. The standard library's io.Reader has one method and is implemented everywhere.",
+                "de": "Kleine Interfaces sind billig zu faken. io.Reader aus der Standardbibliothek hat eine Methode und wird überall implementiert."
+              }
+            },
+            {
+              "id": "frozen",
+              "correct": true,
+              "text": {
+                "en": "The interface can never grow: a new method breaks everyone who implements it.",
+                "de": "Das Interface kann nie wachsen: Eine neue Methode bricht jeden, der es implementiert."
+              },
+              "why": {
+                "en": "\"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility): \"Directly adding to an interface is a breaking change\".",
+                "de": "\"Keeping Your Modules Compatible\" (https://go.dev/blog/module-compatibility): \"Directly adding to an interface is a breaking change\"."
+              }
+            },
+            {
+              "id": "owner",
+              "correct": true,
+              "text": {
+                "en": "Interfaces belong to the code that uses them, not to the package that implements them.",
+                "de": "Interfaces gehören zu dem Code, der sie benutzt, nicht zum Package, das sie implementiert."
+              },
+              "why": {
+                "en": "Go Code Review Comments, \"Interfaces\": \"Go interfaces generally belong in the package that uses values of the interface type\".",
+                "de": "Go Code Review Comments, \"Interfaces\": \"Go interfaces generally belong in the package that uses values of the interface type\"."
+              }
+            },
+            {
+              "id": "mock",
+              "correct": false,
+              "text": {
+                "en": "A large interface is good because mock generators can then mock the whole database.",
+                "de": "Ein großes Interface ist gut, weil Mock-Generatoren dann die ganze Datenbank mocken können."
+              },
+              "why": {
+                "en": "Generators hide the cost but do not remove it: every test now depends on all ten methods, including those it never calls.",
+                "de": "Generatoren verstecken die Kosten, entfernen sie aber nicht: Jeder Test hängt jetzt von allen zehn Methoden ab, auch von denen, die er nie aufruft."
+              }
+            }
+          ]
+        },
+        {
+          "id": "param",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 38
+          },
+          "options": [
+            {
+              "id": "need",
+              "correct": true,
+              "text": {
+                "en": "A function should ask for the behaviour it uses. Export needs Query and nothing else.",
+                "de": "Eine Funktion soll genau das Verhalten verlangen, das sie nutzt. Export braucht Query und sonst nichts."
+              },
+              "why": {
+                "en": "The narrower the parameter, the more types satisfy it, including types you never heard of.",
+                "de": "Je enger der Parameter, desto mehr Typen erfüllen ihn, auch solche, die du nicht kennst."
+              }
+            },
+            {
+              "id": "agent",
+              "correct": true,
+              "text": {
+                "en": "An AI coding agent writing a test for Export has to invent nine meaningless methods or pull in a mock library.",
+                "de": "Ein KI-Coding-Agent, der einen Test für Export schreibt, muss neun sinnlose Methoden erfinden oder eine Mock-Library einbinden."
+              },
+              "why": {
+                "en": "A one-method interface can be written correctly from the signature alone.",
+                "de": "Ein Interface mit einer Methode lässt sich allein aus der Signatur korrekt schreiben."
+              }
+            },
+            {
+              "id": "swap",
+              "correct": true,
+              "text": {
+                "en": "Callers cannot pass a read replica, a cache or a recorder that implements only Query.",
+                "de": "Aufrufer können kein Read-Replica, keinen Cache und keinen Recorder übergeben, der nur Query implementiert."
+              },
+              "why": {
+                "en": "Composition needs small seams.",
+                "de": "Komposition braucht kleine Nahtstellen."
+              }
+            },
+            {
+              "id": "safe",
+              "correct": false,
+              "text": {
+                "en": "Requiring the full interface is safer because the function may call more methods later.",
+                "de": "Das ganze Interface zu verlangen ist sicherer, weil die Funktion später mehr Methoden aufrufen könnte."
+              },
+              "why": {
+                "en": "That is speculative. If Export needs another method later, it can accept a larger interface in a new function.",
+                "de": "Das ist spekulativ. Braucht Export später eine weitere Methode, kann eine neue Funktion ein größeres Interface verlangen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "returns",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 25
+          },
+          "options": [
+            {
+              "id": "concrete",
+              "correct": true,
+              "text": {
+                "en": "A concrete *DB can get new methods in a minor release without breaking anyone.",
+                "de": "Ein konkreter *DB kann in einem Minor-Release neue Methoden bekommen, ohne jemanden zu brechen."
+              },
+              "why": {
+                "en": "\"Working with concrete types allows you to add methods in the future without breaking users, unlike interfaces.\" (Keeping Your Modules Compatible)",
+                "de": "\"Working with concrete types allows you to add methods in the future without breaking users, unlike interfaces.\" (Keeping Your Modules Compatible)"
+              }
+            },
+            {
+              "id": "discover",
+              "correct": true,
+              "text": {
+                "en": "godoc and IDE completion show a concrete type's full method set, an interface only its own methods.",
+                "de": "godoc und IDE-Vervollständigung zeigen das volle Methodenset eines konkreten Typs, bei einem Interface nur dessen eigene Methoden."
+              },
+              "why": {
+                "en": "Extra methods on the real type stay invisible behind the interface.",
+                "de": "Zusätzliche Methoden am echten Typ bleiben hinter dem Interface unsichtbar."
+              }
+            },
+            {
+              "id": "typeassert",
+              "correct": false,
+              "text": {
+                "en": "Returning an interface is harmless because callers can type-assert to get the concrete type back.",
+                "de": "Ein Interface zurückzugeben ist harmlos, weil Aufrufer per Type Assertion den konkreten Typ zurückholen können."
+              },
+              "why": {
+                "en": "The concrete type is unexported in problem/db.go. Callers cannot even name it.",
+                "de": "Der konkrete Typ ist in problem/db.go unexportiert. Aufrufer können ihn nicht einmal benennen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "evolve",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "v1 users call Export(db, ...) with Open() results and with their own fakes. Which change makes the API small without breaking them?",
+        "de": "v1-Nutzer rufen Export(db, ...) mit Ergebnissen von Open() und mit eigenen Fakes auf. Welche Änderung macht die API klein, ohne sie zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "small",
+          "valid": true,
+          "title": {
+            "en": "Accept a Querier, keep Database and Open, add New returning *DB",
+            "de": "Querier akzeptieren, Database und Open behalten, New mit *DB ergänzen"
+          },
+          "file": "solution_small/db.go",
+          "explanation": {
+            "en": "Export takes a one-method Querier, which every Database still satisfies. Open keeps its return type and is deprecated in favour of New. compat_test.go compiles three old consumers against it.",
+            "de": "Export nimmt einen Querier mit einer Methode, den jede Database weiter erfüllt. Open behält seinen Rückgabetyp und ist zugunsten von New deprecated. compat_test.go kompiliert drei alte Consumer dagegen."
+          }
+        },
+        {
+          "id": "concrete",
+          "valid": false,
+          "title": {
+            "en": "Export accepts the concrete *DB",
+            "de": "Export akzeptiert den konkreten *DB"
+          },
+          "file": "solution_concrete/db.go",
+          "explanation": {
+            "en": "This hides the interface problem but removes the ability to pass any fake, and callers holding a Database value no longer compile.",
+            "de": "Das versteckt das Interface-Problem, nimmt aber die Möglichkeit, einen Fake zu übergeben, und Aufrufer mit einem Database-Wert kompilieren nicht mehr."
+          }
+        },
+        {
+          "id": "return",
+          "valid": false,
+          "title": {
+            "en": "Accept a Querier and change Open to return *DB",
+            "de": "Querier akzeptieren und Open auf *DB umstellen"
+          },
+          "file": "solution_return/db.go",
+          "explanation": {
+            "en": "This is the textbook shape, accept interfaces and return structs, but the return type of Open changes. A consumer that stores Open in a func() Database variable stops compiling.",
+            "de": "Das ist die Lehrbuchform, Interfaces akzeptieren und Structs zurückgeben, aber der Rückgabetyp von Open ändert sich. Ein Consumer, der Open in einer func() Database-Variable speichert, kompiliert nicht mehr."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "evolve",
+      "groupsByChoice": {
+        "small": [
+          {
+            "id": "small",
+            "options": [
+              {
+                "id": "fake",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A test fake now needs one method, and old ten-method fakes still work.",
+                  "de": "Ein Test-Fake braucht jetzt eine Methode, und alte Fakes mit zehn Methoden funktionieren weiter."
+                },
+                "why": {
+                  "en": "TestOnlyConsumerSideInterfaceAcceptsMinimalFake compiles a one-method fake against this package but not against problem/.",
+                  "de": "TestOnlyConsumerSideInterfaceAcceptsMinimalFake kompiliert einen Fake mit einer Methode gegen dieses Package, aber nicht gegen problem/."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Satisfying a smaller interface is always compatible: every type that implemented Database has Query.",
+                  "de": "Ein kleineres Interface zu verlangen ist immer kompatibel: Jeder Typ, der Database implementierte, hat Query."
+                },
+                "why": {
+                  "en": "Widening what a parameter accepts is safe, narrowing it is not.",
+                  "de": "Einen Parameter weiter zu fassen ist sicher, ihn enger zu fassen nicht."
+                }
+              },
+              {
+                "id": "new",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "New returns *DB, so new capabilities arrive as methods on a struct from now on.",
+                  "de": "New gibt *DB zurück, neue Fähigkeiten kommen künftig als Methoden an einer Struct."
+                },
+                "why": {
+                  "en": "This follows \"return concrete types\" for new code without touching old code.",
+                  "de": "Das folgt \"konkrete Typen zurückgeben\" für neuen Code, ohne alten Code anzufassen."
+                }
+              },
+              {
+                "id": "debt",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Database stays exported and frozen as long as v1 lives, and so does Open.",
+                  "de": "Database bleibt exportiert und eingefroren, solange v1 lebt, und Open ebenso."
+                },
+                "why": {
+                  "en": "Deprecation signals the direction, but removal needs a new major version.",
+                  "de": "Deprecation zeigt die Richtung an, das Entfernen braucht eine neue Major-Version."
+                }
+              },
+              {
+                "id": "empty",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Because Querier is exported, callers are expected to implement it, and it can later get more methods.",
+                  "de": "Weil Querier exportiert ist, sollen Aufrufer es implementieren, und es kann später mehr Methoden bekommen."
+                },
+                "why": {
+                  "en": "No: once exported, Querier is frozen too. Add a new interface or function instead.",
+                  "de": "Nein: Einmal exportiert, ist auch Querier eingefroren. Ergänze stattdessen ein neues Interface oder eine neue Funktion."
+                }
+              }
+            ]
+          }
+        ],
+        "concrete": [
+          {
+            "id": "concrete",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The signature is easy to read and no interface is involved.",
+                  "de": "Die Signatur ist leicht lesbar, und kein Interface ist im Spiel."
+                },
+                "why": {
+                  "en": "Simplicity is real, but it is bought with test flexibility.",
+                  "de": "Die Einfachheit ist echt, sie wird aber mit Testbarkeit bezahlt."
+                }
+              },
+              {
+                "id": "nofake",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Tests need a real DB. There is nothing to substitute, so unit tests become integration tests.",
+                  "de": "Tests brauchen einen echten DB. Es gibt nichts zu ersetzen, Unit-Tests werden zu Integrationstests."
+                },
+                "why": {
+                  "en": "A parameter of concrete type cannot be faked in Go without a build-tag or function-variable workaround.",
+                  "de": "Einen Parameter mit konkretem Typ kann man in Go nur mit Build-Tags oder Funktionsvariablen faken."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Callers that pass a Database value or their own fake stop compiling.",
+                  "de": "Aufrufer, die einen Database-Wert oder einen eigenen Fake übergeben, kompilieren nicht mehr."
+                },
+                "why": {
+                  "en": "compat_test.go: two of the three old consumers fail against this package.",
+                  "de": "compat_test.go: Zwei der drei alten Consumer scheitern an diesem Package."
+                }
+              },
+              {
+                "id": "rule",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It follows \"accept interfaces, return structs\" correctly.",
+                  "de": "Es folgt \"accept interfaces, return structs\" korrekt."
+                },
+                "why": {
+                  "en": "It does the opposite for the parameter: it accepts a struct. The guidance asks for interfaces on the input side.",
+                  "de": "Es macht beim Parameter das Gegenteil: Es akzeptiert eine Struct. Die Regel verlangt Interfaces auf der Eingabeseite."
+                }
+              },
+              {
+                "id": "minor",
+                "correct": false,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "This can ship in a minor release because *DB is what Open returns anyway.",
+                  "de": "Das kann in einem Minor-Release erscheinen, weil Open ohnehin *DB zurückgibt."
+                },
+                "why": {
+                  "en": "Open returns the Database interface in v1, so callers hold interface values. The compiler rejects them.",
+                  "de": "Open gibt in v1 das Interface Database zurück, Aufrufer halten also Interface-Werte. Der Compiler lehnt sie ab."
+                }
+              }
+            ]
+          }
+        ],
+        "return": [
+          {
+            "id": "return",
+            "options": [
+              {
+                "id": "shape",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is the ideal end state: small interface in, concrete struct out.",
+                  "de": "Es ist der ideale Endzustand: kleines Interface rein, konkrete Struct raus."
+                },
+                "why": {
+                  "en": "Open stays only for v1 callers.",
+                  "de": "Open bleibt nur für v1-Aufrufer."
+                }
+              },
+              {
+                "id": "fake",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A one-method fake works with Export.",
+                  "de": "Ein Fake mit einer Methode funktioniert mit Export."
+                },
+                "why": {
+                  "en": "Verified by TestOnlyConsumerSideInterfaceAcceptsMinimalFake.",
+                  "de": "Geprüft durch TestOnlyConsumerSideInterfaceAcceptsMinimalFake."
+                }
+              },
+              {
+                "id": "sig",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Changing the return type of Open breaks assignments such as var open func() Database = Open.",
+                  "de": "Den Rückgabetyp von Open zu ändern bricht Zuweisungen wie var open func() Database = Open."
+                },
+                "why": {
+                  "en": "\"There is, in fact, no backward-compatible change you can make to a function's signature.\" (Keeping Your Modules Compatible)",
+                  "de": "\"There is, in fact, no backward-compatible change you can make to a function's signature.\" (Keeping Your Modules Compatible)"
+                }
+              },
+              {
+                "id": "callsite",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Every call site still compiles because *DB has all the methods of Database.",
+                  "de": "Jede Aufrufstelle kompiliert weiter, weil *DB alle Methoden von Database hat."
+                },
+                "why": {
+                  "en": "Call sites do, function values do not. \"call compatibility is not enough for backward compatibility.\"",
+                  "de": "Aufrufstellen ja, Funktionswerte nicht. \"call compatibility is not enough for backward compatibility.\""
+                }
+              },
+              {
+                "id": "fix",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The compatible way is a new function (New) and leaving Open alone.",
+                  "de": "Der kompatible Weg ist eine neue Funktion (New) und Open unangetastet zu lassen."
+                },
+                "why": {
+                  "en": "That is exactly what solution_small does: \"Instead of changing a function's signature, add a new function.\"",
+                  "de": "Genau das macht solution_small: \"Instead of changing a function's signature, add a new function.\""
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "I check three things on every interface: who owns it, how many methods it has, and what the function really calls. Here Database has ten methods, lives in the implementing package, and Export uses one of them. That makes test fakes expensive and freezes the interface, because a new method breaks every implementer. The fix is the shape of io.Reader: Export accepts a one-method Querier that the consumer side owns, and Open returns a concrete type. Narrowing a parameter is compatible, so old ten-method fakes keep working. Changing the return type of Open is not, since code like var open func() Database = Open stops compiling, even though every call site would still work. So I add New returning *DB, keep Open as a deprecated wrapper, and prove it with a test that compiles old consumers against the new package. Removing Database needs a /v2 module.",
+        "de": "Bei jedem Interface prüfe ich drei Dinge: wem es gehört, wie viele Methoden es hat und was die Funktion wirklich aufruft. Hier hat Database zehn Methoden, liegt im implementierenden Package, und Export nutzt eine davon. Das macht Test-Fakes teuer und friert das Interface ein, weil jede neue Methode alle Implementierer bricht. Die Lösung hat die Form von io.Reader: Export nimmt einen Querier mit einer Methode, den die Consumer-Seite besitzt, und Open gibt einen konkreten Typ zurück. Einen Parameter zu verengen ist kompatibel, alte Fakes mit zehn Methoden laufen also weiter. Den Rückgabetyp von Open zu ändern ist es nicht, denn Code wie var open func() Database = Open kompiliert dann nicht mehr, obwohl jede Aufrufstelle weiter funktionieren würde. Deshalb ergänze ich New mit *DB, behalte Open als deprecated Wrapper und belege es mit einem Test, der alte Consumer gegen das neue Package kompiliert. Database zu entfernen braucht ein /v2-Modul."
+      }
+    }
+  ]
+}

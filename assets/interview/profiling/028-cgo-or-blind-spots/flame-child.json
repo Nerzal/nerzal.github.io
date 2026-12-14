@@ -1,0 +1,121 @@
+{
+  "totalSeconds": 0.89,
+  "durationSeconds": 0.921,
+  "command": "pprof.StartCPUProfile around exec.Command(test binary).Run()",
+  "frames": [
+    {
+      "id": "testing-trunner",
+      "name": "testing.tRunner",
+      "parent": null,
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "028-cgo-or-blind-spots-test-testgenerate",
+      "name": "028-cgo-or-blind-spots_test.TestGenerate",
+      "parent": "testing-trunner",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "os-exec-cmd-run",
+      "name": "os/exec.(*Cmd).Run",
+      "parent": "028-cgo-or-blind-spots-test-testgenerate",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "os-exec-cmd-wait",
+      "name": "os/exec.(*Cmd).Wait",
+      "parent": "os-exec-cmd-run",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "os-process-wait",
+      "name": "os.(*Process).Wait",
+      "parent": "os-exec-cmd-wait",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "os-process-wait-os-process-wait",
+      "name": "os.(*Process).wait",
+      "parent": "os-process-wait",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "syscall-waitforsingleobject",
+      "name": "syscall.WaitForSingleObject",
+      "parent": "os-process-wait-os-process-wait",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "syscall-syscalln",
+      "name": "syscall.SyscallN",
+      "parent": "syscall-waitforsingleobject",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "syscall-syscalln-syscall-syscalln",
+      "name": "syscall.syscalln",
+      "parent": "syscall-syscalln",
+      "seconds": 0.89,
+      "own": true
+    },
+    {
+      "id": "runtime-cgocall",
+      "name": "runtime.cgocall",
+      "parent": "syscall-syscalln-syscall-syscalln",
+      "seconds": 0.89,
+      "own": false
+    }
+  ],
+  "top": [
+    {
+      "name": "runtime.cgocall",
+      "flat": "0.89s",
+      "flatPercent": "100.0%",
+      "cum": "0.89s",
+      "cumPercent": "100.0%"
+    },
+    {
+      "name": "028-cgo-or-blind-spots_test.TestGenerate",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.89s",
+      "cumPercent": "100.0%"
+    },
+    {
+      "name": "os.(*Process).Wait",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.89s",
+      "cumPercent": "100.0%"
+    },
+    {
+      "name": "os.(*Process).wait",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.89s",
+      "cumPercent": "100.0%"
+    },
+    {
+      "name": "os/exec.(*Cmd).Run",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.89s",
+      "cumPercent": "100.0%"
+    },
+    {
+      "name": "os/exec.(*Cmd).Wait",
+      "flat": "0.00s",
+      "flatPercent": "0.0%",
+      "cum": "0.89s",
+      "cumPercent": "100.0%"
+    }
+  ]
+}

@@ -1,0 +1,928 @@
+{
+  "id": "connection-pool",
+  "track": "system-design",
+  "order": 2,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Size the connection pool of a Go client",
+    "de": "Dimensioniere den Connection-Pool eines Go-Clients"
+  },
+  "description": {
+    "en": "Go system design exercise: size a client connection pool for an analytical database with Little's law and decide how the pool behaves when it is exhausted.",
+    "de": "Go-System-Design-Übung: Dimensioniere den Connection-Pool eines Clients für eine analytische Datenbank mit dem Gesetz von Little und entscheide, wie sich der Pool bei Erschöpfung verhält."
+  },
+  "intro": {
+    "en": "Your Go service sends 2,500 requests per second to an analytical database. A request holds a connection for about 40 ms. The database accepts at most 1,000 connections in total, and the service runs as several identical instances. Your client must never be the bottleneck, and it must not take the database down either.",
+    "de": "Dein Go-Service schickt 2.500 Anfragen pro Sekunde an eine analytische Datenbank. Eine Anfrage hält eine Verbindung etwa 40 ms. Die Datenbank akzeptiert insgesamt höchstens 1.000 Verbindungen, und der Service läuft als mehrere identische Instanzen. Dein Client darf nie der Engpass sein, aber auch die Datenbank nicht umwerfen."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "limit",
+              "correct": true,
+              "text": {
+                "en": "How many connections does the database accept in total, and how many instances share them?",
+                "de": "Wie viele Verbindungen akzeptiert die Datenbank insgesamt, und wie viele Instanzen teilen sie sich?"
+              },
+              "why": {
+                "en": "The pool size per instance times the instance count must stay below the server limit, including autoscaling and rolling deploys.",
+                "de": "Pool-Größe pro Instanz mal Instanzzahl muss unter dem Server-Limit bleiben, auch bei Autoscaling und Rolling Deployments."
+              }
+            },
+            {
+              "id": "latency",
+              "correct": true,
+              "text": {
+                "en": "What is the latency distribution: mean, p99, and how does it behave under database load?",
+                "de": "Wie ist die Latenzverteilung: Mittelwert, p99, und wie verhält sie sich unter Datenbanklast?"
+              },
+              "why": {
+                "en": "Little's law needs the real latency. A slow database multiplies the number of busy connections.",
+                "de": "Little braucht die echte Latenz. Eine langsame Datenbank vervielfacht die Zahl der belegten Verbindungen."
+              }
+            },
+            {
+              "id": "mixed",
+              "correct": true,
+              "text": {
+                "en": "Is the traffic mixed, short lookups next to long analytical queries?",
+                "de": "Ist der Traffic gemischt, kurze Lookups neben langen analytischen Abfragen?"
+              },
+              "why": {
+                "en": "A few long queries can hold every connection. Separate pools isolate the cheap traffic from the expensive one.",
+                "de": "Wenige lange Abfragen können alle Verbindungen belegen. Getrennte Pools schützen den billigen Traffic vor dem teuren."
+              }
+            },
+            {
+              "id": "exhausted",
+              "correct": true,
+              "text": {
+                "en": "What should a caller experience when no connection is free: wait, fail fast, or shed?",
+                "de": "Was soll ein Aufrufer erleben, wenn keine Verbindung frei ist: warten, schnell scheitern oder verwerfen?"
+              },
+              "why": {
+                "en": "This is a product decision. Waiting hides overload as latency, failing fast surfaces it as errors.",
+                "de": "Das ist eine Produktentscheidung. Warten versteckt Überlast als Latenz, schnelles Scheitern zeigt sie als Fehler."
+              }
+            },
+            {
+              "id": "orm",
+              "correct": false,
+              "text": {
+                "en": "Which ORM does the team prefer?",
+                "de": "Welches ORM bevorzugt das Team?"
+              },
+              "why": {
+                "en": "A tool choice that does not change the sizing. It comes after the numbers.",
+                "de": "Eine Werkzeugwahl, die die Dimensionierung nicht ändert. Sie kommt nach den Zahlen."
+              }
+            },
+            {
+              "id": "format",
+              "correct": false,
+              "text": {
+                "en": "Which connection string format should the config use?",
+                "de": "Welches Format soll der Connection-String in der Konfiguration haben?"
+              },
+              "why": {
+                "en": "A detail for the implementation, not for the first ten minutes of the design.",
+                "de": "Ein Implementierungsdetail, nicht Thema der ersten zehn Minuten."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "2,500 requests per second, 40 ms each. How many connections are busy on average?",
+        "de": "2.500 Anfragen pro Sekunde, je 40 ms. Wie viele Verbindungen sind im Mittel belegt?"
+      },
+      "choices": [
+        {
+          "id": "little",
+          "valid": true,
+          "title": {
+            "en": "100 connections in use on average.",
+            "de": "Im Mittel sind 100 Verbindungen belegt."
+          },
+          "body": {
+            "en": "Little's law: concurrency = throughput x latency\n2,500 /s x 0.040 s = 100 connections",
+            "de": "Gesetz von Little: Nebenläufigkeit = Durchsatz x Latenz\n2.500 /s x 0,040 s = 100 Verbindungen"
+          },
+          "explanation": {
+            "en": "Correct. In steady state 100 connections are busy. A pool of 120 gives 20 percent headroom for jitter.",
+            "de": "Stimmt. Im Beharrungszustand sind 100 Verbindungen belegt. Ein Pool von 120 gibt 20 Prozent Reserve für Schwankungen."
+          }
+        },
+        {
+          "id": "units",
+          "valid": false,
+          "title": {
+            "en": "100,000 connections.",
+            "de": "100.000 Verbindungen."
+          },
+          "body": {
+            "en": "2,500 x 40 = 100,000: milliseconds multiplied as if they were seconds.",
+            "de": "2.500 x 40 = 100.000: Millisekunden wie Sekunden multipliziert."
+          },
+          "explanation": {
+            "en": "The unit is wrong. 40 ms is 0.040 s, not 40 s.",
+            "de": "Die Einheit stimmt nicht. 40 ms sind 0,040 s, nicht 40 s."
+          }
+        },
+        {
+          "id": "divided",
+          "valid": false,
+          "title": {
+            "en": "About 62 connections.",
+            "de": "Etwa 62 Verbindungen."
+          },
+          "body": {
+            "en": "2,500 / 40 = 62: the throughput was divided by the latency.",
+            "de": "2.500 / 40 = 62: Der Durchsatz wurde durch die Latenz geteilt."
+          },
+          "explanation": {
+            "en": "Little's law multiplies. Dividing gives a number without a meaning and undersizes the pool.",
+            "de": "Little multipliziert. Die Division liefert eine Zahl ohne Bedeutung und dimensioniert den Pool zu klein."
+          }
+        },
+        {
+          "id": "per-request",
+          "valid": false,
+          "title": {
+            "en": "2,500 connections, one per request per second.",
+            "de": "2.500 Verbindungen, eine pro Anfrage und Sekunde."
+          },
+          "body": {
+            "en": "This ignores that a connection is reused as soon as a request finishes.",
+            "de": "Das ignoriert, dass eine Verbindung nach dem Ende einer Anfrage wiederverwendet wird."
+          },
+          "explanation": {
+            "en": "Connections are reused. One connection serves 25 requests per second at 40 ms each.",
+            "de": "Verbindungen werden wiederverwendet. Eine Verbindung schafft bei 40 ms je 25 Anfragen pro Sekunde."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which pool configuration do you propose per instance?",
+        "de": "Welche Pool-Konfiguration schlägst du pro Instanz vor?"
+      },
+      "choices": [
+        {
+          "id": "bounded",
+          "valid": true,
+          "title": {
+            "en": "A bounded pool of 120 connections with a wait timeout.",
+            "de": "Ein begrenzter Pool mit 120 Verbindungen und Warte-Timeout."
+          },
+          "body": {
+            "en": "maxOpen = 100 x 1.2 = 120\nserver limit 1,000 / 120 = 8 instances (960 connections, 40 spare)\nwaiting caller: context deadline, then ErrPoolExhausted",
+            "de": "maxOpen = 100 x 1,2 = 120\nServer-Limit 1.000 / 120 = 8 Instanzen (960 Verbindungen, 40 Reserve)\nwartender Aufrufer: Context-Deadline, danach ErrPoolExhausted"
+          },
+          "explanation": {
+            "en": "Correct. The pool is sized from the load and the server limit, and a full pool turns into a bounded wait.",
+            "de": "Stimmt. Der Pool ist aus Last und Server-Limit abgeleitet, und ein voller Pool wird zu einer begrenzten Wartezeit."
+          },
+          "diagram": {
+            "title": {
+              "en": "Bounded pool with wait timeout",
+              "de": "Begrenzter Pool mit Warte-Timeout"
+            },
+            "layers": [
+              [
+                "callers"
+              ],
+              [
+                "pool"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "callers",
+                "label": {
+                  "en": "Callers",
+                  "de": "Aufrufer"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "pool",
+                "label": {
+                  "en": "Pool, max 120",
+                  "de": "Pool, max 120"
+                },
+                "note": {
+                  "en": "Pool, max. 120",
+                  "de": "Pool, max. 120"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "limit 1,000 connections",
+                  "de": "Limit 1.000 Verbindungen"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "callers",
+                "to": "pool",
+                "label": {
+                  "en": "wait when full",
+                  "de": "warten, wenn voll"
+                }
+              },
+              {
+                "from": "pool",
+                "to": "db",
+                "label": {
+                  "en": "at most 120 per instance",
+                  "de": "max. 120 pro Instanz"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "unbounded",
+          "valid": false,
+          "title": {
+            "en": "No limit: open a new connection whenever none is free.",
+            "de": "Kein Limit: Öffne eine neue Verbindung, wenn keine frei ist."
+          },
+          "body": {
+            "en": "Never blocks, never queues.",
+            "de": "Blockiert nie, staut nie."
+          },
+          "explanation": {
+            "en": "A slow database makes callers open even more connections, which slows it down further. The client becomes the cause of the outage.",
+            "de": "Eine langsame Datenbank lässt Aufrufer noch mehr Verbindungen öffnen, was sie weiter verlangsamt. Der Client wird zur Ursache des Ausfalls."
+          },
+          "diagram": {
+            "title": {
+              "en": "No limit on connections",
+              "de": "Keine Begrenzung der Verbindungen"
+            },
+            "layers": [
+              [
+                "callers"
+              ],
+              [
+                "client"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "callers",
+                "label": {
+                  "en": "Callers",
+                  "de": "Aufrufer"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "client",
+                "label": {
+                  "en": "Client, no limit",
+                  "de": "Client ohne Limit"
+                },
+                "note": {
+                  "en": "opens a connection on demand",
+                  "de": "öffnet Verbindungen bei Bedarf"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "slow, connections pile up",
+                  "de": "langsam, Verbindungen stauen sich"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "callers",
+                "to": "client",
+                "label": {
+                  "en": "never blocked",
+                  "de": "nie blockiert"
+                }
+              },
+              {
+                "from": "client",
+                "to": "db",
+                "label": {
+                  "en": "new connection each time",
+                  "de": "jedes Mal neue Verbindung"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "oversized",
+          "valid": false,
+          "title": {
+            "en": "A pool of 1,000 connections per instance, just in case.",
+            "de": "Ein Pool von 1.000 Verbindungen pro Instanz, sicher ist sicher."
+          },
+          "body": {
+            "en": "The pool can never be the limit.",
+            "de": "Der Pool kann nie das Limit sein."
+          },
+          "explanation": {
+            "en": "One instance can already take the whole server limit of 1,000 connections. The second instance gets connection errors.",
+            "de": "Eine Instanz kann schon das gesamte Server-Limit von 1.000 Verbindungen ausschöpfen. Die zweite Instanz bekommt Verbindungsfehler."
+          },
+          "diagram": {
+            "title": {
+              "en": "Pool of 1,000 per instance",
+              "de": "Pool mit 1.000 pro Instanz"
+            },
+            "layers": [
+              [
+                "one",
+                "two"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "one",
+                "label": {
+                  "en": "Instance 1",
+                  "de": "Instanz 1"
+                },
+                "note": {
+                  "en": "pool of 1,000",
+                  "de": "Pool mit 1.000"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "two",
+                "label": {
+                  "en": "Instance 2",
+                  "de": "Instanz 2"
+                },
+                "note": {
+                  "en": "pool of 1,000",
+                  "de": "Pool mit 1.000"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "limit 1,000 connections",
+                  "de": "Limit 1.000 Verbindungen"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "one",
+                "to": "db",
+                "label": {
+                  "en": "takes the whole limit",
+                  "de": "belegt das ganze Limit"
+                }
+              },
+              {
+                "from": "two",
+                "to": "db",
+                "label": {
+                  "en": "connection errors",
+                  "de": "Verbindungsfehler"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "bounded": [
+          {
+            "id": "bounded",
+            "options": [
+              {
+                "id": "cap",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The client cannot overload the database: at most 120 x 8 = 960 connections.",
+                  "de": "Der Client kann die Datenbank nicht überlasten: höchstens 120 x 8 = 960 Verbindungen."
+                },
+                "why": {
+                  "en": "The bound is the contract with the database team. It holds during autoscaling only if the instance count has a ceiling as well.",
+                  "de": "Die Grenze ist der Vertrag mit dem Datenbank-Team. Sie hält beim Autoscaling nur, wenn auch die Instanzzahl eine Obergrenze hat."
+                }
+              },
+              {
+                "id": "collapse",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "If the database slows down to 400 ms, the pool delivers only 120 / 0.4 = 300 requests/s instead of 2,500.",
+                  "de": "Wird die Datenbank auf 400 ms langsam, liefert der Pool nur 120 / 0,4 = 300 Anfragen/s statt 2.500."
+                },
+                "why": {
+                  "en": "Throughput = pool size / latency. The backlog then grows by 2,500 - 300 = 2,200 requests per second, so the wait timeout and shedding matter.",
+                  "de": "Durchsatz = Pool-Größe / Latenz. Der Rückstau wächst dann um 2.500 - 300 = 2.200 Anfragen pro Sekunde, deshalb zählen Warte-Timeout und Shedding."
+                }
+              },
+              {
+                "id": "autoscale",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Autoscaling to 20 instances is safe, because every instance only opens connections it needs.",
+                  "de": "Autoscaling auf 20 Instanzen ist sicher, weil jede Instanz nur Verbindungen öffnet, die sie braucht."
+                },
+                "why": {
+                  "en": "Under load every instance uses its full pool. 20 x 120 = 2,400 connections is above the limit of 1,000.",
+                  "de": "Unter Last nutzt jede Instanz ihren vollen Pool. 20 x 120 = 2.400 Verbindungen liegen über dem Limit von 1.000."
+                }
+              }
+            ]
+          }
+        ],
+        "unbounded": [
+          {
+            "id": "unbounded",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is the simplest code and never makes a caller wait for a connection.",
+                  "de": "Es ist der einfachste Code und lässt keinen Aufrufer auf eine Verbindung warten."
+                },
+                "why": {
+                  "en": "True, but the missing wait is exactly the missing backpressure.",
+                  "de": "Stimmt, aber das fehlende Warten ist genau das fehlende Backpressure."
+                }
+              },
+              {
+                "id": "storm",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A latency spike turns into a connection storm: 2,500 req/s x 2 s = 5,000 connections.",
+                  "de": "Ein Latenzsprung wird zum Verbindungssturm: 2.500 Anfragen/s x 2 s = 5.000 Verbindungen."
+                },
+                "why": {
+                  "en": "Each handshake costs the database CPU and memory, so the spike gets worse. The server limit of 1,000 rejects most of them.",
+                  "de": "Jeder Handshake kostet die Datenbank CPU und Speicher, der Sprung verschärft sich also. Das Server-Limit von 1.000 weist die meisten ab."
+                }
+              },
+              {
+                "id": "reuse",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The idle connections are closed immediately, which saves server memory.",
+                  "de": "Die freien Verbindungen werden sofort geschlossen, das spart Server-Speicher."
+                },
+                "why": {
+                  "en": "Without a max idle setting the pool keeps what it opened. The memory is not saved, and every new request pays a handshake.",
+                  "de": "Ohne Max-Idle-Einstellung behält der Pool, was er geöffnet hat. Der Speicher wird nicht gespart, und jede neue Anfrage zahlt einen Handshake."
+                }
+              }
+            ]
+          }
+        ],
+        "oversized": [
+          {
+            "id": "oversized",
+            "options": [
+              {
+                "id": "never-limit",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The pool itself is never the limit, so the client never queues locally.",
+                  "de": "Der Pool selbst ist nie das Limit, der Client staut also nie lokal."
+                },
+                "why": {
+                  "en": "True for one instance. The queue moves to the database, where it is harder to observe and to cancel.",
+                  "de": "Stimmt für eine Instanz. Der Stau wandert in die Datenbank, wo er schwerer zu beobachten und abzubrechen ist."
+                }
+              },
+              {
+                "id": "server-limit",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "Two instances can already exceed the server limit of 1,000 connections.",
+                  "de": "Zwei Instanzen können das Server-Limit von 1.000 Verbindungen schon überschreiten."
+                },
+                "why": {
+                  "en": "The sum over all instances is what the database sees. Sizing per instance without the total is the usual mistake.",
+                  "de": "Die Summe über alle Instanzen sieht die Datenbank. Pro Instanz ohne Gesamtsumme zu dimensionieren ist der übliche Fehler."
+                }
+              },
+              {
+                "id": "idle-cost",
+                "correct": false,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Idle connections are free, so a large pool costs nothing.",
+                  "de": "Freie Verbindungen sind kostenlos, ein großer Pool kostet also nichts."
+                },
+                "why": {
+                  "en": "Each connection holds memory and a worker on the server, even when idle. Max idle exists for that reason.",
+                  "de": "Jede Verbindung belegt auch im Leerlauf Speicher und einen Worker auf dem Server. Dafür gibt es Max-Idle."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "wait-point",
+      "title": {
+        "en": "Where callers wait",
+        "de": "Wo Aufrufer warten"
+      },
+      "prompt": {
+        "en": "The database slows to 400 ms per query. In the chosen design, which component turns the extra demand into a bounded wait? Tap it.",
+        "de": "Die Datenbank braucht 400 ms pro Query. Welche Komponente im gewählten Design macht aus der Mehrlast eine begrenzte Wartezeit? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "Bounded pool with wait timeout",
+          "de": "Begrenzter Pool mit Warte-Timeout"
+        },
+        "layers": [
+          [
+            "callers"
+          ],
+          [
+            "pool"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "callers",
+            "label": {
+              "en": "Callers",
+              "de": "Aufrufer"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "pool",
+            "label": {
+              "en": "Pool, max 120",
+              "de": "Pool, max 120"
+            },
+            "note": {
+              "en": "Pool, max. 120",
+              "de": "Pool, max. 120"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "limit 1,000 connections",
+              "de": "Limit 1.000 Verbindungen"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "callers",
+            "to": "pool",
+            "label": {
+              "en": "wait when full",
+              "de": "warten, wenn voll"
+            }
+          },
+          {
+            "from": "pool",
+            "to": "db",
+            "label": {
+              "en": "at most 120 per instance",
+              "de": "max. 120 pro Instanz"
+            }
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "pool",
+          "nodes": [
+            "pool"
+          ],
+          "note": {
+            "en": "The pool. With 120 connections in use, the next caller waits only until its context deadline, so the client cannot open more connections against a struggling database.",
+            "de": "Der Pool. Sind alle 120 Verbindungen belegt, wartet der nächste Aufrufer nur bis zur Context-Deadline. Der Client öffnet keine weiteren Verbindungen gegen eine angeschlagene Datenbank."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "callers"
+          ],
+          "text": {
+            "en": "The callers are what gets held back. They do not limit anything themselves.",
+            "de": "Die Aufrufer werden gebremst. Sie begrenzen selbst nichts."
+          }
+        },
+        {
+          "nodes": [
+            "db"
+          ],
+          "text": {
+            "en": "The database is the cause of the slowdown. The question is where your service pushes back.",
+            "de": "Die Datenbank ist die Ursache. Gefragt ist, wo dein Service Gegendruck erzeugt."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "The database slows down and the pool is exhausted. Select the measures you take.",
+        "de": "Die Datenbank wird langsam und der Pool ist erschöpft. Markiere die Maßnahmen, die du ergreifst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "deadline",
+              "correct": true,
+              "text": {
+                "en": "Wait for a connection only until the caller's context deadline, then fail with a typed error.",
+                "de": "Auf eine Verbindung nur bis zur Context-Deadline des Aufrufers warten, dann mit einem typisierten Fehler scheitern."
+              },
+              "why": {
+                "en": "Unbounded waiting turns overload into goroutine and memory growth. A deadline bounds the queue.",
+                "de": "Unbegrenztes Warten macht aus Überlast wachsende Goroutinen und Speicher. Eine Deadline begrenzt die Warteschlange."
+              }
+            },
+            {
+              "id": "lifetime",
+              "correct": true,
+              "text": {
+                "en": "Set a max connection lifetime of 30 minutes with jitter: 960 connections / 1,800 s = 0.53 new connections per second.",
+                "de": "Eine maximale Lebensdauer von 30 Minuten mit Jitter setzen: 960 Verbindungen / 1.800 s = 0,53 neue Verbindungen pro Sekunde."
+              },
+              "why": {
+                "en": "Reconnects spread load balancers and pick up DNS changes. Without jitter all connections of a deploy expire together and reconnect in one wave.",
+                "de": "Reconnects verteilen Last über Load-Balancer und erfassen DNS-Änderungen. Ohne Jitter laufen alle Verbindungen eines Deployments gleichzeitig ab und verbinden sich in einer Welle neu."
+              }
+            },
+            {
+              "id": "health",
+              "correct": true,
+              "text": {
+                "en": "Discard broken connections on checkout and expose pool wait time and in-use count as metrics.",
+                "de": "Defekte Verbindungen beim Entnehmen verwerfen und Wartezeit und Belegung des Pools als Metriken ausgeben."
+              },
+              "why": {
+                "en": "Wait time is the earliest signal that the pool is too small or the database too slow.",
+                "de": "Die Wartezeit ist das früheste Signal dafür, dass der Pool zu klein oder die Datenbank zu langsam ist."
+              }
+            },
+            {
+              "id": "separate",
+              "correct": true,
+              "text": {
+                "en": "Give long analytical queries their own small pool.",
+                "de": "Lange analytische Abfragen bekommen einen eigenen kleinen Pool."
+              },
+              "why": {
+                "en": "Slow queries can then no longer hold all 120 connections of the cheap traffic.",
+                "de": "Langsame Abfragen können dann nicht mehr alle 120 Verbindungen des billigen Traffics belegen."
+              }
+            },
+            {
+              "id": "grow",
+              "correct": false,
+              "text": {
+                "en": "Raise the pool size whenever callers wait.",
+                "de": "Den Pool vergrößern, sobald Aufrufer warten."
+              },
+              "why": {
+                "en": "More connections against a slow database make it slower. The cause is the database, and the pool size is the symptom.",
+                "de": "Mehr Verbindungen gegen eine langsame Datenbank machen sie langsamer. Die Ursache ist die Datenbank, die Pool-Größe nur das Symptom."
+              }
+            },
+            {
+              "id": "retry-now",
+              "correct": false,
+              "text": {
+                "en": "Retry a failed checkout immediately in a loop.",
+                "de": "Einen fehlgeschlagenen Checkout sofort in einer Schleife wiederholen."
+              },
+              "why": {
+                "en": "Tight retries add load to an already exhausted pool. Retries need backoff and a budget.",
+                "de": "Enge Retries erhöhen die Last auf einem erschöpften Pool. Retries brauchen Backoff und ein Budget."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "\"Little's law gives the pool size: 2,500 requests per second at 40 ms is 100 busy connections, and I take 120 for headroom. The database accepts 1,000 connections, so I allow 8 instances of 120, which is 960. The pool is bounded and callers wait only until their context deadline. If the database slows to 400 ms, the pool delivers 300 requests per second and the backlog grows by 2,200 per second, so I fail fast or shed instead of opening more connections. I set max idle and a max lifetime of about 30 minutes with jitter, discard broken connections, give long queries their own pool and export wait time and in-use count as metrics.\"",
+        "de": "„Das Gesetz von Little liefert die Pool-Größe: 2.500 Anfragen pro Sekunde bei 40 ms sind 100 belegte Verbindungen, ich nehme 120 als Reserve. Die Datenbank akzeptiert 1.000 Verbindungen, also erlaube ich 8 Instanzen zu je 120, das sind 960. Der Pool ist begrenzt, und Aufrufer warten nur bis zu ihrer Context-Deadline. Wird die Datenbank auf 400 ms langsam, liefert der Pool 300 Anfragen pro Sekunde und der Rückstau wächst um 2.200 pro Sekunde, also scheitere ich schnell oder verwerfe, statt weitere Verbindungen zu öffnen. Ich setze Max-Idle und eine maximale Lebensdauer von etwa 30 Minuten mit Jitter, verwerfe defekte Verbindungen, gebe langen Abfragen einen eigenen Pool und exportiere Wartezeit und Belegung als Metriken.\""
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: sized, bounded pool",
+          "de": "Referenz: dimensionierter, begrenzter Pool"
+        },
+        "layers": [
+          [
+            "callers"
+          ],
+          [
+            "pool"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "callers",
+            "label": {
+              "en": "Callers",
+              "de": "Aufrufer"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "pool",
+            "label": {
+              "en": "Pool ×8 instances",
+              "de": "Pool ×8 Instanzen"
+            },
+            "note": {
+              "en": "120 each, 960 of 1,000",
+              "de": "je 120, 960 von 1.000"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "limit 1,000 connections",
+              "de": "Limit 1.000 Verbindungen"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "callers",
+            "to": "pool",
+            "label": {
+              "en": "wait, then fail fast",
+              "de": "warten, dann Fehler"
+            }
+          },
+          {
+            "from": "pool",
+            "to": "db",
+            "label": {
+              "en": "at most 120 per instance",
+              "de": "max. 120 pro Instanz"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

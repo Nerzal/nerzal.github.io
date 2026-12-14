@@ -5,10 +5,10 @@ import type { StepContext, StepRenderer } from './context';
 import { button, createFeedback, prose } from './shared';
 
 export function choiceContent(choice: Choice, context: StepContext): HTMLElement {
-  if (choice.file !== undefined) {
-    return renderCode(context.files.lines(choice.file), { label: context.text(choice.title), docs: context.docs }, context.labels);
-  }
-  return prose(choice.body === undefined ? '' : context.text(choice.body));
+  const content = choice.file !== undefined
+    ? renderCode(context.files.lines(choice.file), { label: context.text(choice.title), docs: context.docs }, context.labels)
+    : choice.body === undefined ? null : prose(context.text(choice.body));
+  return element('div', { class: 'iv-choice-body' }, [context.diagram(choice.diagram), content]);
 }
 
 export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context) => {
@@ -33,5 +33,5 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
     card.append(element('div', { class: 'iv-actions' }, [chooseButton]));
     return card;
   });
-  return element('div', { class: 'iv-step iv-step--choice' }, [element('div', { class: 'iv-choices' }, cards), feedback.element]);
+  return element('div', { class: 'iv-step iv-step--choice' }, [context.diagram(step.diagram), element('div', { class: 'iv-choices' }, cards), feedback.element]);
 };

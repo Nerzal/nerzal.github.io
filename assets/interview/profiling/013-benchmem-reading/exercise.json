@@ -1,0 +1,293 @@
+{
+  "id": "benchmem-reading",
+  "track": "profiling",
+  "order": 13,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you read the -benchmem columns of a Go benchmark?",
+    "de": "Wie liest du die -benchmem-Spalten eines Go-Benchmarks?"
+  },
+  "description": {
+    "en": "Go interview exercise: read ns/op, B/op and allocs/op of a go test -benchmem run, learn what b.Loop() and b.ReportAllocs() do, and see why allocs/op is a good first metric.",
+    "de": "Go-Interviewübung: ns/op, B/op und allocs/op eines go-test-Laufs mit -benchmem lesen, verstehen, was b.Loop() und b.ReportAllocs() tun, und sehen, warum allocs/op eine gute erste Kennzahl ist."
+  },
+  "intro": {
+    "en": "You wrote three ways to join 100 numbers into a string and benchmarked them with -benchmem. The output has five columns after the name. You have to explain them in a review.",
+    "de": "Du hast drei Wege geschrieben, 100 Zahlen zu einem String zu verbinden, und sie mit -benchmem gemessen. Die Ausgabe hat fünf Spalten nach dem Namen. Du musst sie im Review erklären."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "find",
+      "title": {
+        "en": "Read the benchmark lines",
+        "de": "Die Benchmark-Zeilen lesen"
+      },
+      "prompt": {
+        "en": "Three ways to join 100 numbers into a comma-separated string, measured with -benchmem. Mark the line of the version that makes the most heap allocations per call, then the line of the fastest version.",
+        "de": "Drei Wege, 100 Zahlen zu einem kommagetrennten String zu verbinden, gemessen mit -benchmem. Markiere die Zeile der Version mit den meisten Heap-Allokationen pro Aufruf und danach die Zeile der schnellsten Version."
+      },
+      "file": "bench.txt",
+      "findings": [
+        {
+          "id": "most",
+          "line": 5,
+          "acceptedLines": [
+            5
+          ],
+          "note": {
+            "en": "JoinConcat makes 283 allocs/op and 38904 B/op. Every += builds a new string, so the string is copied over and over.",
+            "de": "JoinConcat macht 283 allocs/op und 38904 B/op. Jedes += erzeugt einen neuen String, der Inhalt wird immer wieder kopiert."
+          }
+        },
+        {
+          "id": "fastest",
+          "line": 7,
+          "acceptedLines": [
+            7
+          ],
+          "note": {
+            "en": "JoinPrealloc takes 2041 ns/op with 688 B/op and 86 allocs/op. Grow reserves the final size once, so the builder never reallocates.",
+            "de": "JoinPrealloc braucht 2041 ns/op bei 688 B/op und 86 allocs/op. Grow reserviert die Endgröße einmal, der Builder muss nie neu allokieren."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "columns",
+      "title": {
+        "en": "What the columns say",
+        "de": "Was die Spalten sagen"
+      },
+      "prompt": {
+        "en": "Which statements about this output are true?",
+        "de": "Welche Aussagen zu dieser Ausgabe stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "go test -bench=. -benchmem",
+            "de": "go test -bench=. -benchmem"
+          },
+          "columns": [
+            "benchmark",
+            "iterations",
+            "ns/op",
+            "B/op",
+            "allocs/op"
+          ],
+          "rows": [
+            [
+              "JoinConcat",
+              "35553",
+              "28455",
+              "38904",
+              "283"
+            ],
+            [
+              "JoinBuilder",
+              "383258",
+              "2794",
+              "1296",
+              "92"
+            ],
+            [
+              "JoinPrealloc",
+              "567099",
+              "2041",
+              "688",
+              "86"
+            ]
+          ],
+          "source": {
+            "en": "Go 1.27.4, one run. The benchmarks use b.ReportAllocs() and b.Loop().",
+            "de": "Go 1.27.4, ein Lauf. Die Benchmarks nutzen b.ReportAllocs() und b.Loop()."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "columns",
+          "options": [
+            {
+              "id": "bop",
+              "correct": true,
+              "text": {
+                "en": "B/op is the number of bytes allocated on the heap per call, allocs/op the number of separate allocations. Both are counted exactly, not sampled.",
+                "de": "B/op ist die Anzahl der pro Aufruf auf dem Heap allokierten Bytes, allocs/op die Anzahl einzelner Allokationen. Beide werden exakt gezählt, nicht gesampelt."
+              },
+              "why": {
+                "en": "The columns appear because of -benchmem or b.ReportAllocs(). They come from the runtime's allocation counters, so they hardly move between runs.",
+                "de": "Die Spalten erscheinen durch -benchmem oder b.ReportAllocs(). Sie stammen aus den Allokationszählern der Runtime und schwanken kaum zwischen Läufen."
+              }
+            },
+            {
+              "id": "iterations",
+              "correct": true,
+              "text": {
+                "en": "The number before ns/op is the iteration count the framework picked so that the benchmark runs for about the default benchtime of one second. b.Loop() controls that loop.",
+                "de": "Die Zahl vor ns/op ist die Anzahl der Iterationen, die das Framework gewählt hat, damit der Benchmark etwa die Standard-Benchtime von einer Sekunde läuft. b.Loop() steuert diese Schleife."
+              },
+              "why": {
+                "en": "JoinConcat: 35553 iterations at 28455 ns/op is about 1.0 s. JoinPrealloc: 567099 iterations at 2041 ns/op is about 1.2 s. The faster the code, the more iterations.",
+                "de": "JoinConcat: 35553 Iterationen bei 28455 ns/op sind etwa 1,0 s. JoinPrealloc: 567099 Iterationen bei 2041 ns/op sind etwa 1,2 s. Je schneller der Code, desto mehr Iterationen."
+              }
+            },
+            {
+              "id": "itoa",
+              "correct": true,
+              "text": {
+                "en": "JoinPrealloc still makes 86 allocs/op. Almost all of them come from strconv.Itoa, which allocates a string for every number of 100 or more.",
+                "de": "JoinPrealloc macht trotzdem 86 allocs/op. Fast alle stammen von strconv.Itoa, das für jede Zahl ab 100 einen String allokiert."
+              },
+              "why": {
+                "en": "The numbers go from 0 to 693 in steps of 7, and 85 of the 100 are 100 or larger. That makes 85 strings plus the single Grow allocation, 86 in total. Pre-allocating removes the builder's regrowth, not these.",
+                "de": "Die Zahlen laufen von 0 bis 693 in Schritten von 7, und 85 der 100 sind 100 oder größer. Das ergibt 85 Strings plus die eine Grow-Allokation, zusammen 86. Das Vorab-Allokieren entfernt das Nachwachsen des Builders, nicht diese."
+              }
+            },
+            {
+              "id": "final",
+              "correct": false,
+              "text": {
+                "en": "38904 B/op for JoinConcat is the size of the result string.",
+                "de": "38904 B/op bei JoinConcat ist die Größe des Ergebnisstrings."
+              },
+              "why": {
+                "en": "The result has only a few hundred characters. B/op counts every intermediate string that += created and threw away.",
+                "de": "Das Ergebnis hat nur einige hundert Zeichen. B/op zählt jeden Zwischenstring, den += erzeugt und weggeworfen hat."
+              }
+            },
+            {
+              "id": "nsop",
+              "correct": false,
+              "text": {
+                "en": "ns/op is the most reliable number, because time is what users notice.",
+                "de": "ns/op ist die zuverlässigste Zahl, weil Nutzer die Zeit bemerken."
+              },
+              "why": {
+                "en": "ns/op depends on the machine and the load: JoinConcat measured 34168 ns/op in one run and 28455 ns/op in the next, while allocs/op stayed at 283.",
+                "de": "ns/op hängt von Maschine und Last ab: JoinConcat maß in einem Lauf 34168 ns/op und im nächsten 28455 ns/op, während allocs/op bei 283 blieb."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "first",
+      "title": {
+        "en": "Which metric do you quote first?",
+        "de": "Welche Kennzahl nennst du zuerst?"
+      },
+      "prompt": {
+        "en": "A colleague asks whether the new join is better. Why is allocs/op a good first number to compare?",
+        "de": "Eine Kollegin fragt, ob die neue Join-Variante besser ist. Warum ist allocs/op eine gute erste Zahl zum Vergleichen?"
+      },
+      "choices": [
+        {
+          "id": "stable",
+          "valid": true,
+          "title": {
+            "en": "It is deterministic",
+            "de": "Sie ist deterministisch"
+          },
+          "body": {
+            "en": "The same code makes the same number of allocations on every machine and in every run.",
+            "de": "Derselbe Code macht auf jeder Maschine und in jedem Lauf dieselbe Anzahl Allokationen."
+          },
+          "explanation": {
+            "en": "Right. 283, 92 and 86 stayed identical across our runs while ns/op moved by about 20%. Allocations also drive garbage collection work, so fewer of them usually helps the whole program, not only this function.",
+            "de": "Richtig. 283, 92 und 86 blieben in unseren Läufen identisch, während ns/op um etwa 20 % schwankte. Allokationen treiben außerdem die Garbage-Collection-Arbeit, weniger davon hilft meist dem ganzen Programm und nicht nur dieser Funktion."
+          }
+        },
+        {
+          "id": "always",
+          "valid": false,
+          "title": {
+            "en": "Fewer allocations always mean faster code",
+            "de": "Weniger Allokationen heißt immer schnelleren Code"
+          },
+          "body": {
+            "en": "Count the allocations, pick the smaller number.",
+            "de": "Allokationen zählen und die kleinere Zahl nehmen."
+          },
+          "explanation": {
+            "en": "Not always. It is a strong hint, not a rule: JoinBuilder has 92 allocs/op against 86 for JoinPrealloc, a difference of 7%, while ns/op differs by about 37%. Confirm with ns/op over several runs.",
+            "de": "Nicht immer. Es ist ein starker Hinweis, aber keine Regel: JoinBuilder hat 92 allocs/op gegen 86 bei JoinPrealloc, ein Unterschied von 7 %, während ns/op um etwa 37 % abweicht. Bestätige es mit ns/op über mehrere Läufe."
+          }
+        },
+        {
+          "id": "nsop",
+          "valid": false,
+          "title": {
+            "en": "ns/op is not measured when b.Loop() is used",
+            "de": "ns/op wird mit b.Loop() nicht gemessen"
+          },
+          "body": {
+            "en": "b.Loop() only reports allocations.",
+            "de": "b.Loop() meldet nur Allokationen."
+          },
+          "explanation": {
+            "en": "b.Loop() measures time too. ns/op is just the noisier number, so you quote it after the stable one and with several runs.",
+            "de": "b.Loop() misst auch die Zeit. ns/op ist nur die unruhigere Zahl, du nennst sie nach der stabilen und mit mehreren Läufen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Reading -benchmem",
+        "de": "-benchmem lesen"
+      },
+      "modelAnswer": {
+        "en": "A benchmark line reads: name-GOMAXPROCS, iterations, ns/op, B/op, allocs/op. Write the loop with b.Loop() and add b.ReportAllocs() (or -benchmem) so the last two columns appear. allocs/op and B/op are exact and repeatable, so compare them first: here 283, 92 and 86 allocs/op for three joins. ns/op depends on the machine, so repeat the run before you quote it.",
+        "de": "Eine Benchmark-Zeile lautet: Name-GOMAXPROCS, Iterationen, ns/op, B/op, allocs/op. Schreibe die Schleife mit b.Loop() und füge b.ReportAllocs() (oder -benchmem) hinzu, damit die letzten beiden Spalten erscheinen. allocs/op und B/op sind exakt und wiederholbar, vergleiche sie deshalb zuerst: hier 283, 92 und 86 allocs/op für drei Joins. ns/op hängt von der Maschine ab, wiederhole den Lauf, bevor du die Zahl nennst."
+      },
+      "chart": {
+        "title": {
+          "en": "allocs/op per join",
+          "de": "allocs/op pro Join"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "JoinConcat",
+              "de": "JoinConcat"
+            },
+            "value": 283,
+            "display": "283",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "JoinBuilder",
+              "de": "JoinBuilder"
+            },
+            "value": 92,
+            "display": "92",
+            "good": true
+          },
+          {
+            "label": {
+              "en": "JoinPrealloc",
+              "de": "JoinPrealloc"
+            },
+            "value": 86,
+            "display": "86",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -bench=. -benchmem, Go 1.27.4.",
+          "de": "go test -bench=. -benchmem, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

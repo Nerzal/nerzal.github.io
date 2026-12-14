@@ -1,0 +1,14 @@
+{
+  "NewTimer": {
+    "title": "time.NewTimer",
+    "signature": "func NewTimer(d Duration) *Timer",
+    "text": "NewTimer creates a new Timer that will send the current time on its channel after at least duration d.\n\nBefore Go 1.23, the garbage collector did not recover timers that had not yet expired or been stopped, so code often immediately deferred t.Stop after calling NewTimer, to make the timer recoverable when it was no longer needed. As of Go 1.23, the garbage collector can recover unreferenced timers, even if they haven't expired or been stopped. The Stop method is no longer necessary to help the garbage collector. (Code may of course still want to call Stop to stop the timer for other reasons.)",
+    "url": "https://pkg.go.dev/time#NewTimer"
+  },
+  "WithTimeout": {
+    "title": "context.WithTimeout",
+    "signature": "func WithTimeout(parent Context, timeout time.Duration) (Context, CancelFunc)",
+    "text": "WithTimeout returns WithDeadline(parent, time.Now().Add(timeout)).\n\nCanceling this context releases resources associated with it, so code should call cancel as soon as the operations running in this Context complete:",
+    "url": "https://pkg.go.dev/context#WithTimeout"
+  }
+}

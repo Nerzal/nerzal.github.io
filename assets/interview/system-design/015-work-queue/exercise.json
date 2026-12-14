@@ -1,0 +1,1058 @@
+{
+  "id": "work-queue",
+  "track": "system-design",
+  "order": 15,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Size the consumers of a work queue",
+    "de": "Dimensioniere die Consumer einer Work-Queue"
+  },
+  "description": {
+    "en": "Go system design exercise: size the consumers of a work queue from the arrival rate and the processing time per item, compute the backlog when it is under-provisioned, and choose acknowledgement after processing.",
+    "de": "Go-System-Design-Übung: Dimensioniere die Consumer einer Work-Queue aus Ankunftsrate und Verarbeitungszeit pro Element, berechne den Rückstau bei Unterdimensionierung und wähle die Bestätigung nach der Verarbeitung."
+  },
+  "intro": {
+    "en": "A Go service reads 500 import jobs per second from a queue and writes each one to the analytical database. One job takes 40 ms on average. You run each consumer as one goroutine that handles one job at a time. How many consumers do you need, and when do you acknowledge a job?",
+    "de": "Ein Go-Service liest 500 Import-Jobs pro Sekunde aus einer Queue und schreibt jeden in die analytische Datenbank. Ein Job dauert im Mittel 40 ms. Jeder Consumer ist eine Goroutine, die einen Job nach dem anderen bearbeitet. Wie viele Consumer brauchst du, und wann bestätigst du einen Job?"
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "rate",
+              "correct": true,
+              "text": {
+                "en": "What is the peak arrival rate, not only the average?",
+                "de": "Wie hoch ist die Spitzen-Ankunftsrate, nicht nur der Durchschnitt?"
+              },
+              "why": {
+                "en": "Consumers must keep up with the peak, or the queue grows during every peak.",
+                "de": "Consumer müssen die Spitze verkraften, sonst wächst die Queue bei jeder Spitze."
+              }
+            },
+            {
+              "id": "loss",
+              "correct": true,
+              "text": {
+                "en": "Can a job be processed twice, or can it be lost?",
+                "de": "Darf ein Job doppelt verarbeitet werden, oder darf er verloren gehen?"
+              },
+              "why": {
+                "en": "This decides when to acknowledge and whether the handler must be idempotent.",
+                "de": "Das entscheidet, wann bestätigt wird und ob der Handler idempotent sein muss."
+              }
+            },
+            {
+              "id": "limit",
+              "correct": true,
+              "text": {
+                "en": "How many parallel writes can the database take?",
+                "de": "Wie viele parallele Schreibvorgänge verträgt die Datenbank?"
+              },
+              "why": {
+                "en": "More consumers help only until the database is the bottleneck.",
+                "de": "Mehr Consumer helfen nur, bis die Datenbank der Engpass ist."
+              }
+            },
+            {
+              "id": "naming",
+              "correct": false,
+              "text": {
+                "en": "What should the queue be called?",
+                "de": "Wie soll die Queue heißen?"
+              },
+              "why": {
+                "en": "Naming does not change the design.",
+                "de": "Die Benennung ändert das Design nicht."
+              }
+            },
+            {
+              "id": "lang",
+              "correct": false,
+              "text": {
+                "en": "Should the consumer use a channel or a mutex-protected slice?",
+                "de": "Soll der Consumer einen Channel oder einen per Mutex geschützten Slice nutzen?"
+              },
+              "why": {
+                "en": "An implementation detail. First size the system.",
+                "de": "Ein Implementierungsdetail. Dimensioniere zuerst das System."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "500 jobs arrive per second and one job takes 40 ms. How many consumers keep up exactly?",
+        "de": "Es kommen 500 Jobs pro Sekunde an, und ein Job dauert 40 ms. Wie viele Consumer halten genau mit?"
+      },
+      "choices": [
+        {
+          "id": "littles",
+          "valid": true,
+          "title": {
+            "en": "20 consumers.",
+            "de": "20 Consumer."
+          },
+          "body": {
+            "en": "consumers = rate x time per item\n500 per second x 0.040 s = 20",
+            "de": "Consumer = Rate x Zeit pro Element\n500 pro Sekunde x 0,040 s = 20"
+          },
+          "explanation": {
+            "en": "Correct. This is Little's law: the average number of busy workers equals arrival rate times time in the system. Exactly 20 leaves no headroom.",
+            "de": "Stimmt. Das ist das Little'sche Gesetz: Die mittlere Zahl belegter Worker ist Ankunftsrate mal Verweilzeit. Genau 20 lassen keinen Spielraum."
+          }
+        },
+        {
+          "id": "per",
+          "valid": false,
+          "title": {
+            "en": "12 consumers.",
+            "de": "12 Consumer."
+          },
+          "body": {
+            "en": "This divides 500 by 40.",
+            "de": "Das teilt 500 durch 40."
+          },
+          "explanation": {
+            "en": "The units do not fit. 500 / 40 mixes jobs per second with milliseconds. Convert 40 ms to 0.04 s first.",
+            "de": "Die Einheiten passen nicht. 500 / 40 vermischt Jobs pro Sekunde mit Millisekunden. Rechne 40 ms zuerst in 0,04 s um."
+          }
+        },
+        {
+          "id": "many",
+          "valid": false,
+          "title": {
+            "en": "500 consumers, one per job per second.",
+            "de": "500 Consumer, einer pro Job und Sekunde."
+          },
+          "body": {
+            "en": "This ignores that a consumer finishes 25 jobs per second.",
+            "de": "Das ignoriert, dass ein Consumer 25 Jobs pro Sekunde schafft."
+          },
+          "explanation": {
+            "en": "One consumer handles 1 / 0.04 = 25 jobs per second, so 500 / 25 = 20 are enough.",
+            "de": "Ein Consumer schafft 1 / 0,04 = 25 Jobs pro Sekunde, 500 / 25 = 20 genügen."
+          }
+        },
+        {
+          "id": "two",
+          "valid": false,
+          "title": {
+            "en": "40 consumers.",
+            "de": "40 Consumer."
+          },
+          "body": {
+            "en": "This reuses the 40 ms as a count.",
+            "de": "Das nimmt die 40 ms als Anzahl."
+          },
+          "explanation": {
+            "en": "The processing time is a duration, not a number of workers. 40 would be right for 80 ms jobs.",
+            "de": "Die Verarbeitungszeit ist eine Dauer, keine Workerzahl. 40 wäre für 80-ms-Jobs richtig."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which design do you propose?",
+        "de": "Welches Design schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "headroom",
+          "valid": true,
+          "title": {
+            "en": "30 consumers, acknowledge after the write succeeded, idempotent handler.",
+            "de": "30 Consumer, Bestätigung nach erfolgreichem Schreiben, idempotenter Handler."
+          },
+          "body": {
+            "en": "capacity = 30 / 0.040 s = 750 jobs per second\nThe ack comes after the write. On a crash the job is redelivered.",
+            "de": "capacity = 30 / 0.040 s = 750 jobs per second\nDas Ack kommt nach dem Write. Bei einem Crash wird der Job erneut ausgeliefert."
+          },
+          "explanation": {
+            "en": "Correct. 750 jobs per second against 500 leaves 250 per second of headroom, and acknowledging late means a crash cannot lose a job.",
+            "de": "Stimmt. 750 Jobs pro Sekunde gegen 500 lassen 250 pro Sekunde Spielraum, und späte Bestätigung heißt, ein Absturz kann keinen Job verlieren."
+          },
+          "diagram": {
+            "title": {
+              "en": "30 consumers, ack after write",
+              "de": "30 Consumer, Ack nach Write"
+            },
+            "layers": [
+              [
+                "prod"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "cons"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "prod",
+                "label": {
+                  "en": "Producers",
+                  "de": "Producer"
+                },
+                "note": {
+                  "en": "500 jobs/s",
+                  "de": "500 Jobs/s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue",
+                  "de": "Queue"
+                },
+                "note": {
+                  "en": "redelivers on crash",
+                  "de": "liefert bei Crash erneut"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "cons",
+                "label": {
+                  "en": "Consumers ×30",
+                  "de": "Consumer ×30"
+                },
+                "note": {
+                  "en": "750 jobs/s, idempotent handler",
+                  "de": "750 Jobs/s, idempotenter Handler"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "prod",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "cons",
+                "label": {
+                  "en": "deliver",
+                  "de": "ausliefern"
+                }
+              },
+              {
+                "from": "cons",
+                "to": "db",
+                "label": {
+                  "en": "write, 40 ms",
+                  "de": "Write, 40 ms"
+                }
+              },
+              {
+                "from": "cons",
+                "to": "queue",
+                "label": {
+                  "en": "ack after the write",
+                  "de": "Ack nach dem Write"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "early",
+          "valid": false,
+          "title": {
+            "en": "20 consumers, acknowledge when the job is received.",
+            "de": "20 Consumer, Bestätigung beim Empfang des Jobs."
+          },
+          "body": {
+            "en": "The ack comes when the job is received, before the write. On a crash the job is gone.",
+            "de": "Das Ack kommt beim Empfang, vor dem Write. Bei einem Crash ist der Job weg."
+          },
+          "explanation": {
+            "en": "A crash between ack and write loses the job silently. And 20 consumers have no headroom for a burst.",
+            "de": "Ein Absturz zwischen Bestätigung und Schreiben verliert den Job lautlos. Und 20 Consumer haben keinen Spielraum für eine Spitze."
+          },
+          "diagram": {
+            "title": {
+              "en": "Ack on receive",
+              "de": "Ack beim Empfang"
+            },
+            "layers": [
+              [
+                "prod"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "cons"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "prod",
+                "label": {
+                  "en": "Producers",
+                  "de": "Producer"
+                },
+                "note": {
+                  "en": "500 jobs/s",
+                  "de": "500 Jobs/s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue",
+                  "de": "Queue"
+                },
+                "note": {
+                  "en": "job removed too early",
+                  "de": "Job zu früh entfernt"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "cons",
+                "label": {
+                  "en": "Consumers ×20",
+                  "de": "Consumer ×20"
+                },
+                "note": {
+                  "en": "500 jobs/s",
+                  "de": "500 Jobs/s"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "crash: the job is gone",
+                  "de": "Crash: der Job ist weg"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "prod",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "cons",
+                "label": {
+                  "en": "deliver",
+                  "de": "ausliefern"
+                }
+              },
+              {
+                "from": "cons",
+                "to": "db",
+                "label": {
+                  "en": "write, 40 ms",
+                  "de": "Write, 40 ms"
+                }
+              },
+              {
+                "from": "cons",
+                "to": "queue",
+                "label": {
+                  "en": "ack before the write",
+                  "de": "Ack vor dem Write"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "exact",
+          "valid": false,
+          "title": {
+            "en": "Exactly 20 consumers, acknowledge after the write.",
+            "de": "Genau 20 Consumer, Bestätigung nach dem Schreiben."
+          },
+          "body": {
+            "en": "capacity = 20 / 0.040 s = 500 jobs per second\nload = 500 jobs per second",
+            "de": "Kapazität = 20 / 0,040 s = 500 Jobs pro Sekunde\nLast = 500 Jobs pro Sekunde"
+          },
+          "explanation": {
+            "en": "The acknowledgement is right, but at 100 percent utilisation any slowdown or burst makes the queue grow without bound.",
+            "de": "Die Bestätigung stimmt, aber bei 100 Prozent Auslastung lässt jede Verlangsamung oder Spitze die Queue unbegrenzt wachsen."
+          },
+          "diagram": {
+            "title": {
+              "en": "Exactly 20 consumers",
+              "de": "Genau 20 Consumer"
+            },
+            "layers": [
+              [
+                "prod"
+              ],
+              [
+                "queue"
+              ],
+              [
+                "cons"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "prod",
+                "label": {
+                  "en": "Producers",
+                  "de": "Producer"
+                },
+                "note": {
+                  "en": "500 jobs/s",
+                  "de": "500 Jobs/s"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "queue",
+                "label": {
+                  "en": "Queue",
+                  "de": "Queue"
+                },
+                "note": {
+                  "en": "backlog never drains",
+                  "de": "Backlog leert sich nie"
+                },
+                "kind": "queue"
+              },
+              {
+                "id": "cons",
+                "label": {
+                  "en": "Consumers ×20",
+                  "de": "Consumer ×20"
+                },
+                "note": {
+                  "en": "500 jobs/s, no headroom",
+                  "de": "500 Jobs/s, ohne Reserve"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "prod",
+                "to": "queue"
+              },
+              {
+                "from": "queue",
+                "to": "cons",
+                "label": {
+                  "en": "deliver",
+                  "de": "ausliefern"
+                }
+              },
+              {
+                "from": "cons",
+                "to": "db",
+                "label": {
+                  "en": "write, 40 ms",
+                  "de": "Write, 40 ms"
+                }
+              },
+              {
+                "from": "cons",
+                "to": "queue",
+                "label": {
+                  "en": "ack after the write",
+                  "de": "Ack nach dem Write"
+                },
+                "dashed": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "headroom": [
+          {
+            "id": "headroom",
+            "options": [
+              {
+                "id": "burst",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A burst or a slower database is absorbed: 250 jobs per second of spare capacity drain a backlog of 7,500 jobs in 30 seconds.",
+                  "de": "Eine Spitze oder eine langsamere Datenbank wird abgefangen: 250 Jobs pro Sekunde freie Kapazität bauen einen Rückstau von 7.500 Jobs in 30 Sekunden ab."
+                },
+                "why": {
+                  "en": "Spare capacity is what lets a queue recover.",
+                  "de": "Freie Kapazität lässt eine Queue sich erholen."
+                }
+              },
+              {
+                "id": "dup",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A job can run twice after a crash or a late ack, so the write needs an idempotency key.",
+                  "de": "Ein Job kann nach einem Absturz oder einer späten Bestätigung doppelt laufen, der Schreibvorgang braucht also einen Idempotenz-Schlüssel."
+                },
+                "why": {
+                  "en": "At-least-once delivery means duplicates are possible, never losses.",
+                  "de": "At-least-once heißt: Duplikate sind möglich, Verluste nie."
+                }
+              },
+              {
+                "id": "exactly",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Acknowledging after processing gives exactly-once processing.",
+                  "de": "Bestätigen nach der Verarbeitung ergibt Exactly-once-Verarbeitung."
+                },
+                "why": {
+                  "en": "It gives at-least-once. Exactly-once effects need an idempotent write.",
+                  "de": "Es ergibt At-least-once. Exactly-once-Wirkung braucht einen idempotenten Schreibvorgang."
+                }
+              }
+            ]
+          }
+        ],
+        "early": [
+          {
+            "id": "early",
+            "options": [
+              {
+                "id": "fast",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The queue never redelivers, so no job runs twice.",
+                  "de": "Die Queue stellt nie erneut zu, kein Job läuft also doppelt."
+                },
+                "why": {
+                  "en": "At-most-once is simple, if losses are acceptable.",
+                  "de": "At-most-once ist einfach, wenn Verluste akzeptabel sind."
+                }
+              },
+              {
+                "id": "lost",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A crash after the ack loses every job the consumer was processing, here up to 30 jobs per crashed pod.",
+                  "de": "Ein Absturz nach der Bestätigung verliert jeden Job in Bearbeitung, hier bis zu 30 Jobs pro abgestürztem Pod."
+                },
+                "why": {
+                  "en": "Nothing in the system knows they existed.",
+                  "de": "Nichts im System weiß, dass sie existierten."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "20 consumers handle bursts well.",
+                  "de": "20 Consumer fangen Spitzen gut ab."
+                },
+                "why": {
+                  "en": "They have no spare capacity at all.",
+                  "de": "Sie haben keinerlei freie Kapazität."
+                }
+              }
+            ]
+          }
+        ],
+        "exact": [
+          {
+            "id": "exact",
+            "options": [
+              {
+                "id": "ack",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Acknowledging after the write means no job is lost.",
+                  "de": "Bestätigen nach dem Schreiben bedeutet, dass kein Job verloren geht."
+                },
+                "why": {
+                  "en": "That part of the design is right.",
+                  "de": "Dieser Teil des Designs stimmt."
+                }
+              },
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "With 15 consumers instead of 20 the capacity is 375 jobs per second, and the backlog grows by 125 per second, 7,500 jobs after one minute.",
+                  "de": "Mit 15 statt 20 Consumern ist die Kapazität 375 Jobs pro Sekunde, und der Rückstau wächst um 125 pro Sekunde, nach einer Minute 7.500 Jobs."
+                },
+                "why": {
+                  "en": "Any slowdown of the same size, such as a database that is 25 percent slower, has the same effect with 20 consumers.",
+                  "de": "Jede Verlangsamung dieser Größe, etwa eine um 25 Prozent langsamere Datenbank, hat mit 20 Consumern denselben Effekt."
+                }
+              },
+              {
+                "id": "enough",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "A utilisation of 100 percent is the efficient target.",
+                  "de": "Eine Auslastung von 100 Prozent ist das effiziente Ziel."
+                },
+                "why": {
+                  "en": "Queues become unstable at full utilisation. Plan for clear headroom.",
+                  "de": "Queues werden bei voller Auslastung instabil. Plane deutlichen Spielraum ein."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "pick-nodes",
+      "id": "backlog",
+      "title": {
+        "en": "Where the backlog grows",
+        "de": "Wo der Rückstau wächst"
+      },
+      "prompt": {
+        "en": "The database slows down to 80 ms per job and the consumers can no longer keep up. Which component holds the growing backlog? Tap it.",
+        "de": "Die Datenbank braucht 80 ms pro Job und die Consumer kommen nicht mehr mit. Welche Komponente hält den wachsenden Rückstau? Tipp sie an."
+      },
+      "diagram": {
+        "title": {
+          "en": "30 consumers, ack after write",
+          "de": "30 Consumer, Ack nach Write"
+        },
+        "layers": [
+          [
+            "prod"
+          ],
+          [
+            "queue"
+          ],
+          [
+            "cons"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "prod",
+            "label": {
+              "en": "Producers",
+              "de": "Producer"
+            },
+            "note": {
+              "en": "500 jobs/s",
+              "de": "500 Jobs/s"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue",
+              "de": "Queue"
+            },
+            "note": {
+              "en": "redelivers on crash",
+              "de": "liefert bei Crash erneut"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "cons",
+            "label": {
+              "en": "Consumers ×30",
+              "de": "Consumer ×30"
+            },
+            "note": {
+              "en": "750 jobs/s, idempotent handler",
+              "de": "750 Jobs/s, idempotenter Handler"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "prod",
+            "to": "queue"
+          },
+          {
+            "from": "queue",
+            "to": "cons",
+            "label": {
+              "en": "deliver",
+              "de": "ausliefern"
+            }
+          },
+          {
+            "from": "cons",
+            "to": "db",
+            "label": {
+              "en": "write, 40 ms",
+              "de": "Write, 40 ms"
+            }
+          },
+          {
+            "from": "cons",
+            "to": "queue",
+            "label": {
+              "en": "ack after the write",
+              "de": "Ack nach dem Write"
+            },
+            "dashed": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "id": "queue",
+          "nodes": [
+            "queue"
+          ],
+          "note": {
+            "en": "The queue. Jobs wait there until a consumer is free, so queue depth and age are the metrics to alert on.",
+            "de": "Die Queue. Dort warten die Jobs, bis ein Consumer frei ist. Queue-Tiefe und Alter sind darum die Metriken für den Alarm."
+          }
+        }
+      ],
+      "nodeHints": [
+        {
+          "nodes": [
+            "cons"
+          ],
+          "text": {
+            "en": "The consumers are busy with the slow writes. They do not store the waiting jobs.",
+            "de": "Die Consumer sind mit den langsamen Writes beschäftigt. Die wartenden Jobs speichern sie nicht."
+          }
+        },
+        {
+          "nodes": [
+            "db"
+          ],
+          "text": {
+            "en": "The database is the cause of the slowdown. Waiting jobs are not kept there.",
+            "de": "Die Datenbank ist die Ursache. Wartende Jobs liegen nicht dort."
+          }
+        },
+        {
+          "nodes": [
+            "prod"
+          ],
+          "text": {
+            "en": "The producers keep sending 500 jobs per second. They do not hold the backlog.",
+            "de": "Die Producer senden weiter 500 Jobs pro Sekunde. Den Rückstau halten sie nicht."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which situations hurt this design? Select all that apply.",
+        "de": "Welche Situationen schaden diesem Design? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "slow",
+              "correct": true,
+              "text": {
+                "en": "The database gets slower and a job takes 80 ms.",
+                "de": "Die Datenbank wird langsamer, und ein Job dauert 80 ms."
+              },
+              "why": {
+                "en": "The needed consumers double to 500 x 0.080 = 40. With 30 the backlog grows by 500 - 375 = 125 jobs per second.",
+                "de": "Die nötigen Consumer verdoppeln sich auf 500 x 0,080 = 40. Mit 30 wächst der Rückstau um 500 - 375 = 125 Jobs pro Sekunde."
+              }
+            },
+            {
+              "id": "poison",
+              "correct": true,
+              "text": {
+                "en": "One job always fails and is redelivered forever.",
+                "de": "Ein Job schlägt immer fehl und wird endlos erneut zugestellt."
+              },
+              "why": {
+                "en": "A poison message blocks a consumer repeatedly. Limit the retries and move it to a dead-letter queue.",
+                "de": "Eine Poison Message blockiert wiederholt einen Consumer. Begrenze die Wiederholungen und verschiebe sie in eine Dead-Letter-Queue."
+              }
+            },
+            {
+              "id": "dbcap",
+              "correct": true,
+              "text": {
+                "en": "The database accepts only 16 parallel writes.",
+                "de": "Die Datenbank akzeptiert nur 16 parallele Schreibvorgänge."
+              },
+              "why": {
+                "en": "Adding consumers beyond that adds waiting, not throughput. The database is the limit.",
+                "de": "Mehr Consumer darüber hinaus bringen Warten, keinen Durchsatz. Die Datenbank ist die Grenze."
+              }
+            },
+            {
+              "id": "order",
+              "correct": false,
+              "text": {
+                "en": "More consumers always keep the job order.",
+                "de": "Mehr Consumer erhalten immer die Job-Reihenfolge."
+              },
+              "why": {
+                "en": "Parallel consumers finish in any order.",
+                "de": "Parallele Consumer werden in beliebiger Reihenfolge fertig."
+              }
+            },
+            {
+              "id": "ack",
+              "correct": false,
+              "text": {
+                "en": "Acknowledging after processing makes the queue slower to empty.",
+                "de": "Bestätigen nach der Verarbeitung leert die Queue langsamer."
+              },
+              "why": {
+                "en": "The ack timing does not change the processing time. It changes what happens on a crash.",
+                "de": "Der Zeitpunkt der Bestätigung ändert die Verarbeitungszeit nicht. Er ändert, was bei einem Absturz passiert."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "Consumers equal arrival rate times time per item: 500 jobs per second at 40 ms need 500 x 0.04 = 20 consumers. That leaves no headroom, so I run 30, which handle 750 jobs per second and drain a backlog of 7,500 jobs in 30 seconds. With only 15 consumers the backlog grows by 125 jobs per second. I acknowledge a job only after the write succeeded, which gives at-least-once delivery, so the handler is idempotent. I limit retries and send poison messages to a dead-letter queue. If the database slows to 80 ms per job, the formula asks for 40 consumers, so I alert on queue depth and age, and I cap the consumer count at what the database accepts in parallel.",
+        "de": "Consumer entsprechen Ankunftsrate mal Zeit pro Element: 500 Jobs pro Sekunde bei 40 ms brauchen 500 x 0,04 = 20 Consumer. Das lässt keinen Spielraum, ich betreibe also 30, die 750 Jobs pro Sekunde schaffen und einen Rückstau von 7.500 Jobs in 30 Sekunden abbauen. Mit nur 15 Consumern wächst der Rückstau um 125 Jobs pro Sekunde. Ich bestätige einen Job erst nach erfolgreichem Schreiben, das ergibt At-least-once-Zustellung, der Handler ist also idempotent. Ich begrenze Wiederholungen und schicke Poison Messages in eine Dead-Letter-Queue. Verlangsamt sich die Datenbank auf 80 ms pro Job, verlangt die Formel 40 Consumer, deshalb alarmiere ich auf Queue-Tiefe und -Alter und deckle die Consumerzahl auf das, was die Datenbank parallel akzeptiert."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: consumers with headroom",
+          "de": "Referenz: Consumer mit Reserve"
+        },
+        "layers": [
+          [
+            "prod"
+          ],
+          [
+            "queue"
+          ],
+          [
+            "cons"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "prod",
+            "label": {
+              "en": "Producers",
+              "de": "Producer"
+            },
+            "note": {
+              "en": "500 jobs/s",
+              "de": "500 Jobs/s"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "queue",
+            "label": {
+              "en": "Queue",
+              "de": "Queue"
+            },
+            "note": {
+              "en": "dead-letter queue for poison",
+              "de": "Dead-Letter-Queue für Poison"
+            },
+            "kind": "queue"
+          },
+          {
+            "id": "cons",
+            "label": {
+              "en": "Consumers ×30",
+              "de": "Consumer ×30"
+            },
+            "note": {
+              "en": "750 jobs/s, idempotent handler",
+              "de": "750 Jobs/s, idempotenter Handler"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "caps the consumer count",
+              "de": "begrenzt die Consumer-Zahl"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "prod",
+            "to": "queue"
+          },
+          {
+            "from": "queue",
+            "to": "cons",
+            "label": {
+              "en": "deliver",
+              "de": "ausliefern"
+            }
+          },
+          {
+            "from": "cons",
+            "to": "db",
+            "label": {
+              "en": "write, 40 ms",
+              "de": "Write, 40 ms"
+            }
+          },
+          {
+            "from": "cons",
+            "to": "queue",
+            "label": {
+              "en": "ack after the write",
+              "de": "Ack nach dem Write"
+            },
+            "dashed": true
+          }
+        ]
+      }
+    }
+  ]
+}

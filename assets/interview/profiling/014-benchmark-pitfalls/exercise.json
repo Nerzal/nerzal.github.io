@@ -1,0 +1,235 @@
+{
+  "id": "benchmark-pitfalls",
+  "track": "profiling",
+  "order": 14,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Why do benchmarks lie: unused results, setup in the loop and too-short runs?",
+    "de": "Warum lügen Benchmarks: ungenutzte Ergebnisse, Setup in der Schleife und zu kurze Läufe?"
+  },
+  "description": {
+    "en": "Go interview exercise: spot a benchmark whose work the compiler removed, a setup cost inside the measured loop and a -benchtime=1x run, using numbers measured with go test -bench.",
+    "de": "Go-Interviewübung: einen Benchmark erkennen, dessen Arbeit der Compiler entfernt hat, Setup-Kosten in der gemessenen Schleife und einen -benchtime=1x-Lauf, anhand mit go test -bench gemessener Zahlen."
+  },
+  "intro": {
+    "en": "A teammate sends benchmark results for a new bit mixer and a maximum search. One number looks too good to be true and another looks too bad. You read the output and the benchmark code.",
+    "de": "Ein Kollege schickt Benchmark-Ergebnisse für einen neuen Bit-Mixer und eine Maximumsuche. Eine Zahl sieht zu gut aus, um wahr zu sein, eine andere zu schlecht. Du liest die Ausgabe und den Benchmark-Code."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "numbers",
+      "title": {
+        "en": "Spot the impossible number",
+        "de": "Die unmögliche Zahl erkennen"
+      },
+      "prompt": {
+        "en": "Mix is a chain of 14 shifts, xors and multiplications on one uint64. Four benchmarks ran with the default benchtime. Mark the line with a result that cannot be real.",
+        "de": "Mix ist eine Kette aus 14 Shifts, XORs und Multiplikationen auf einem uint64. Vier Benchmarks liefen mit der Standard-Benchtime. Markiere die Zeile mit einem Ergebnis, das nicht echt sein kann."
+      },
+      "file": "bench.txt",
+      "findings": [
+        {
+          "id": "impossible",
+          "line": 5,
+          "acceptedLines": [
+            5
+          ],
+          "note": {
+            "en": "BenchmarkMixUnused reports 0.2666 ns/op, about one CPU cycle for a function with several dependent multiplications. The compiler inlined Mix, saw that nobody uses the result and removed the computation. The loop that counts b.N iterations is all that is left.",
+            "de": "BenchmarkMixUnused meldet 0,2666 ns/op, etwa einen CPU-Takt für eine Funktion mit mehreren abhängigen Multiplikationen. Der Compiler hat Mix inlined, gesehen, dass niemand das Ergebnis nutzt, und die Berechnung entfernt. Übrig bleibt nur die Schleife, die b.N Durchläufe zählt."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "mark-lines",
+      "id": "code",
+      "title": {
+        "en": "Find the two mistakes in the benchmark code",
+        "de": "Die zwei Fehler im Benchmark-Code finden"
+      },
+      "prompt": {
+        "en": "Two benchmarks in this file measure something other than the function. Mark the loop that lets the compiler drop the call, and the line that puts setup work into the measured loop.",
+        "de": "Zwei Benchmarks in dieser Datei messen etwas anderes als die Funktion. Markiere die Schleife, durch die der Compiler den Aufruf entfernen darf, und die Zeile, die Vorbereitungsarbeit in die gemessene Schleife legt."
+      },
+      "file": "benchmark_pitfalls_test.go",
+      "findings": [
+        {
+          "id": "unused",
+          "line": 28,
+          "acceptedLines": [
+            28,
+            29
+          ],
+          "note": {
+            "en": "for index := 0; index < b.N; index++ with a discarded result lets the compiler delete the inlined body. b.Loop() keeps the call and its result alive: 1.764 ns/op instead of 0.2666 ns/op.",
+            "de": "for index := 0; index < b.N; index++ mit verworfenem Ergebnis erlaubt dem Compiler, den inlinten Rumpf zu löschen. b.Loop() hält den Aufruf und sein Ergebnis am Leben: 1,764 ns/op statt 0,2666 ns/op."
+          }
+        },
+        {
+          "id": "setup",
+          "line": 43,
+          "acceptedLines": [
+            43
+          ],
+          "note": {
+            "en": "numbers() builds 10,000 values on every iteration. The result is 38569 ns/op and 81921 B/op for BenchmarkLargestSetupInside against 8863 ns/op and 0 B/op when the setup runs once before b.Loop().",
+            "de": "numbers() baut in jeder Iteration 10.000 Werte auf. Das Ergebnis sind 38569 ns/op und 81921 B/op bei BenchmarkLargestSetupInside gegen 8863 ns/op und 0 B/op, wenn die Vorbereitung einmal vor b.Loop() läuft."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "short",
+      "title": {
+        "en": "Too short a run",
+        "de": "Ein zu kurzer Lauf"
+      },
+      "prompt": {
+        "en": "The same benchmarks also ran with -benchtime=1x, one single iteration. Which statements are true?",
+        "de": "Dieselben Benchmarks liefen auch mit -benchtime=1x, einer einzigen Iteration. Welche Aussagen stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "The same four benchmarks, two benchtimes",
+            "de": "Dieselben vier Benchmarks, zwei Benchtimes"
+          },
+          "columns": [
+            "benchmark",
+            "default ns/op",
+            "1x ns/op"
+          ],
+          "rows": [
+            [
+              "MixUnused",
+              "0.2666",
+              "600.0"
+            ],
+            [
+              "MixLoop",
+              "1.764",
+              "100.0"
+            ],
+            [
+              "LargestSetupInside",
+              "38569",
+              "32400"
+            ],
+            [
+              "LargestSetupOutside",
+              "8863",
+              "9400"
+            ]
+          ],
+          "source": {
+            "en": "go test -bench=. -benchmem with the default benchtime and with -benchtime=1x, Go 1.27.4, first run of three.",
+            "de": "go test -bench=. -benchmem mit Standard-Benchtime und mit -benchtime=1x, Go 1.27.4, erster von drei Läufen."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "short",
+          "options": [
+            {
+              "id": "noise",
+              "correct": true,
+              "text": {
+                "en": "One iteration is dominated by timer resolution and cold caches. BenchmarkMixLoop shows 100 ns/op, 400 ns/op and 200 ns/op in three runs, against about 2 ns/op in a normal run.",
+                "de": "Eine Iteration wird von der Timer-Auflösung und kalten Caches bestimmt. BenchmarkMixLoop zeigt in drei Läufen 100 ns/op, 400 ns/op und 200 ns/op, gegen etwa 2 ns/op in einem normalen Lauf."
+              },
+              "why": {
+                "en": "The 1x timings are multiples of 100 ns here, which hints at the clock granularity. They say nothing about the function.",
+                "de": "Die 1x-Zeiten sind hier Vielfache von 100 ns, ein Hinweis auf die Granularität der Uhr. Über die Funktion sagen sie nichts."
+              }
+            },
+            {
+              "id": "default",
+              "correct": true,
+              "text": {
+                "en": "The default benchtime of one second gives the framework time to scale b.N until the measurement is stable. -benchtime=1x is only useful to check that a benchmark runs at all.",
+                "de": "Die Standard-Benchtime von einer Sekunde gibt dem Framework Zeit, b.N zu skalieren, bis die Messung stabil ist. -benchtime=1x ist nur nützlich, um zu prüfen, dass ein Benchmark überhaupt läuft."
+              },
+              "why": {
+                "en": "BenchmarkMixLoop ran 724,781,673 iterations in the default run and one in the 1x run.",
+                "de": "BenchmarkMixLoop lief im Standardlauf 724.781.673-mal und im 1x-Lauf einmal."
+              }
+            },
+            {
+              "id": "setup",
+              "correct": true,
+              "text": {
+                "en": "The setup mistake still shows up with 1x: BenchmarkLargestSetupInside is slower than BenchmarkLargestSetupOutside in every one of the three runs, and its 81920 B/op stay.",
+                "de": "Der Setup-Fehler zeigt sich auch mit 1x: BenchmarkLargestSetupInside ist in allen drei Läufen langsamer als BenchmarkLargestSetupOutside, und seine 81920 B/op bleiben."
+              },
+              "why": {
+                "en": "B/op and allocs/op do not depend on timer noise. One allocation of 81920 bytes per op is the 10,000-element slice, visible even in a single iteration.",
+                "de": "B/op und allocs/op hängen nicht vom Timerrauschen ab. Eine Allokation von 81920 Bytes pro Op ist die Slice mit 10.000 Elementen, sichtbar schon in einer einzigen Iteration."
+              }
+            },
+            {
+              "id": "fast",
+              "correct": false,
+              "text": {
+                "en": "BenchmarkMixUnused at 600 ns/op in the 1x run means Mix is slower than the 2 ns/op of b.Loop().",
+                "de": "BenchmarkMixUnused mit 600 ns/op im 1x-Lauf heißt, Mix ist langsamer als die 2 ns/op von b.Loop()."
+              },
+              "why": {
+                "en": "Neither number describes Mix. The unused version measures an empty loop, the 1x version measures the timer.",
+                "de": "Keine der Zahlen beschreibt Mix. Die Version mit ungenutztem Ergebnis misst eine leere Schleife, die 1x-Version den Timer."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Trust a number only after a sanity check",
+        "de": "Eine Zahl erst nach einem Plausibilitätstest glauben"
+      },
+      "modelAnswer": {
+        "en": "Three things distorted these benchmarks. A discarded result in a b.N loop lets the compiler delete the work: 0.2666 ns/op is about one CPU cycle, which is impossible for a chain of 14 dependent operations, so the fix is b.Loop(). Setup inside the loop gets measured: 38569 ns/op instead of 8863 ns/op, plus 81921 B/op of allocation that the function does not make. A single iteration (-benchtime=1x) measures the timer, so keep the default benchtime. If a number looks too good, divide it by the clock speed first.",
+        "de": "Drei Dinge haben diese Benchmarks verzerrt. Ein verworfenes Ergebnis in einer b.N-Schleife lässt den Compiler die Arbeit löschen: 0,2666 ns/op ist etwa ein CPU-Takt, für eine Kette aus 14 abhängigen Operationen unmöglich, der Fix ist b.Loop(). Vorbereitung in der Schleife wird mitgemessen: 38569 ns/op statt 8863 ns/op, dazu 81921 B/op Allokation, die die Funktion gar nicht macht. Eine einzelne Iteration (-benchtime=1x) misst den Timer, behalte also die Standard-Benchtime. Wenn eine Zahl zu gut aussieht, rechne sie zuerst gegen die Taktrate."
+      },
+      "chart": {
+        "title": {
+          "en": "ns/op of the loop styles for Mix",
+          "de": "ns/op der Schleifenformen für Mix"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "b.N, result unused",
+              "de": "b.N, Ergebnis ungenutzt"
+            },
+            "value": 0.2666,
+            "display": "0.2666 ns",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "b.Loop()",
+              "de": "b.Loop()"
+            },
+            "value": 1.764,
+            "display": "1.764 ns",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -bench=Mix, Go 1.27.4. Three runs gave 0.27 to 0.49 ns/op and 1.8 to 2.5 ns/op.",
+          "de": "go test -bench=Mix, Go 1.27.4. Drei Läufe ergaben 0,27 bis 0,49 ns/op und 1,8 bis 2,5 ns/op."
+        }
+      }
+    }
+  ]
+}

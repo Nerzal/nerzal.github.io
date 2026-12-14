@@ -1,0 +1,819 @@
+{
+  "id": "timeouts",
+  "track": "system-design",
+  "order": 14,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Set timeouts on a Go HTTP service and client",
+    "de": "Setze Timeouts für einen Go-HTTP-Service und -Client"
+  },
+  "description": {
+    "en": "Go system design exercise: set http.Server and http.Client timeouts and context deadlines for a Go service in front of an analytical database, protect against slowloris and compute the remaining time budget.",
+    "de": "Go-System-Design-Übung: Setze http.Server- und http.Client-Timeouts und Context-Deadlines für einen Go-Service vor einer analytischen Datenbank, schütze dich vor Slowloris und berechne das verbleibende Zeitbudget."
+  },
+  "intro": {
+    "en": "A caller gives your Go service 2,000 ms per request. The service validates the request, then queries the analytical database. The server accepts at most 10,000 connections. A client opens connections and sends one byte of the header every few seconds. Set the timeouts.",
+    "de": "Ein Aufrufer gibt deinem Go-Service 2.000 ms pro Anfrage. Der Service validiert die Anfrage und fragt dann die analytische Datenbank ab. Der Server akzeptiert höchstens 10.000 Verbindungen. Ein Client öffnet Verbindungen und sendet alle paar Sekunden ein Byte des Headers. Setze die Timeouts."
+  },
+  "steps": [
+    {
+      "type": "multi-select",
+      "id": "clarify",
+      "title": {
+        "en": "Clarify",
+        "de": "Klären"
+      },
+      "prompt": {
+        "en": "Select the questions you ask first.",
+        "de": "Markiere die Fragen, die du zuerst stellst."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "deadline",
+              "correct": true,
+              "text": {
+                "en": "What is the end-to-end deadline of the caller?",
+                "de": "Wie lautet die Gesamt-Deadline des Aufrufers?"
+              },
+              "why": {
+                "en": "Every timeout below it must be smaller. Work after the caller has given up is wasted.",
+                "de": "Jedes Timeout darunter muss kleiner sein. Arbeit nach dem Aufgeben des Aufrufers ist verschwendet."
+              }
+            },
+            {
+              "id": "slow",
+              "correct": true,
+              "text": {
+                "en": "Are there legitimately slow clients or long responses, such as exports?",
+                "de": "Gibt es legitim langsame Clients oder lange Antworten, etwa Exporte?"
+              },
+              "why": {
+                "en": "A short WriteTimeout would cut a valid export. Streaming endpoints need their own handling.",
+                "de": "Ein kurzes WriteTimeout würde einen gültigen Export abbrechen. Streaming-Endpunkte brauchen eine eigene Behandlung."
+              }
+            },
+            {
+              "id": "limit",
+              "correct": true,
+              "text": {
+                "en": "How many connections can the server hold at once?",
+                "de": "Wie viele Verbindungen kann der Server gleichzeitig halten?"
+              },
+              "why": {
+                "en": "Idle and slow connections occupy slots. The limit shows how fast an attacker can exhaust them.",
+                "de": "Untätige und langsame Verbindungen belegen Plätze. Das Limit zeigt, wie schnell ein Angreifer sie erschöpfen kann."
+              }
+            },
+            {
+              "id": "tz",
+              "correct": false,
+              "text": {
+                "en": "Which time zone do the timestamps use?",
+                "de": "Welche Zeitzone nutzen die Zeitstempel?"
+              },
+              "why": {
+                "en": "Unrelated to timeouts.",
+                "de": "Hat mit Timeouts nichts zu tun."
+              }
+            },
+            {
+              "id": "fw",
+              "correct": false,
+              "text": {
+                "en": "Which router library does the service use?",
+                "de": "Welche Router-Bibliothek nutzt der Service?"
+              },
+              "why": {
+                "en": "The server timeouts are fields of http.Server whatever the router is.",
+                "de": "Die Server-Timeouts sind Felder von http.Server, egal welcher Router läuft."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "estimate",
+      "title": {
+        "en": "Estimate",
+        "de": "Schätzen"
+      },
+      "prompt": {
+        "en": "The caller allows 2,000 ms. The service spent 300 ms on validation and keeps 100 ms for writing the response. How long may the database call take at most?",
+        "de": "Der Aufrufer erlaubt 2.000 ms. Der Service hat 300 ms für die Validierung gebraucht und hält 100 ms für das Schreiben der Antwort zurück. Wie lange darf der Datenbankaufruf höchstens dauern?"
+      },
+      "choices": [
+        {
+          "id": "remaining",
+          "valid": true,
+          "title": {
+            "en": "1,600 ms.",
+            "de": "1.600 ms."
+          },
+          "body": {
+            "en": "2,000 - 300 - 100 = 1,600 ms\nctx, cancel := context.WithTimeout(parent, 1600 * time.Millisecond)",
+            "de": "2.000 - 300 - 100 = 1.600 ms\nctx, cancel := context.WithTimeout(parent, 1600 * time.Millisecond)"
+          },
+          "explanation": {
+            "en": "Correct. Derive the timeout from the remaining budget, never from a fixed number. Better still, pass the caller's context so its deadline applies automatically.",
+            "de": "Stimmt. Leite das Timeout aus dem verbleibenden Budget ab, nie aus einer festen Zahl. Noch besser: Reiche den Context des Aufrufers durch, dann gilt seine Deadline automatisch."
+          }
+        },
+        {
+          "id": "full",
+          "valid": false,
+          "title": {
+            "en": "2,000 ms.",
+            "de": "2.000 ms."
+          },
+          "body": {
+            "en": "This ignores the time already spent.",
+            "de": "Das ignoriert die bereits verbrauchte Zeit."
+          },
+          "explanation": {
+            "en": "The caller gives up after 2,000 ms in total. A database call of 2,000 ms ends after the caller left.",
+            "de": "Der Aufrufer gibt nach insgesamt 2.000 ms auf. Ein Datenbankaufruf von 2.000 ms endet, nachdem der Aufrufer gegangen ist."
+          }
+        },
+        {
+          "id": "nomargin",
+          "valid": false,
+          "title": {
+            "en": "1,700 ms.",
+            "de": "1.700 ms."
+          },
+          "body": {
+            "en": "This forgets the time to write the response.",
+            "de": "Das vergisst die Zeit zum Schreiben der Antwort."
+          },
+          "explanation": {
+            "en": "The response needs its own slice of the budget, here 100 ms.",
+            "de": "Die Antwort braucht ihren eigenen Teil des Budgets, hier 100 ms."
+          }
+        },
+        {
+          "id": "sum",
+          "valid": false,
+          "title": {
+            "en": "2,400 ms.",
+            "de": "2.400 ms."
+          },
+          "body": {
+            "en": "This adds the 300 and 100 ms instead of subtracting.",
+            "de": "Das addiert die 300 und 100 ms, statt sie abzuziehen."
+          },
+          "explanation": {
+            "en": "Time already spent shrinks the budget.",
+            "de": "Verbrauchte Zeit verkleinert das Budget."
+          }
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "de": "Entwerfen"
+      },
+      "prompt": {
+        "en": "Which timeout design do you propose?",
+        "de": "Welches Timeout-Design schlägst du vor?"
+      },
+      "choices": [
+        {
+          "id": "layered",
+          "valid": true,
+          "title": {
+            "en": "Server timeouts for every phase, a client timeout, and context deadlines derived from the remaining budget.",
+            "de": "Server-Timeouts für jede Phase, ein Client-Timeout und Context-Deadlines aus dem verbleibenden Budget."
+          },
+          "body": {
+            "en": "http.Server{ReadHeaderTimeout: 5 s, ReadTimeout: 10 s,\n  WriteTimeout: 10 s, IdleTimeout: 60 s}\nhttp.Client{Timeout: 3 s}\nper call: context.WithTimeout(remaining budget)",
+            "de": "http.Server{ReadHeaderTimeout: 5 s, ReadTimeout: 10 s,\n  WriteTimeout: 10 s, IdleTimeout: 60 s}\nhttp.Client{Timeout: 3 s}\npro Aufruf: context.WithTimeout(verbleibendes Budget)"
+          },
+          "explanation": {
+            "en": "Correct. Each phase has a bound, and no layer waits longer than the caller does.",
+            "de": "Stimmt. Jede Phase hat eine Grenze, und keine Schicht wartet länger als der Aufrufer."
+          },
+          "diagram": {
+            "title": {
+              "en": "Timeouts per phase and budget",
+              "de": "Timeouts pro Phase und Budget"
+            },
+            "layers": [
+              [
+                "caller"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "caller",
+                "label": {
+                  "en": "Caller",
+                  "de": "Aufrufer"
+                },
+                "note": {
+                  "en": "deadline 2,000 ms",
+                  "de": "Deadline 2.000 ms"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "header 5 s, read and write 10 s",
+                  "de": "Header 5 s, Read und Write 10 s"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "gets the remaining 1,600 ms",
+                  "de": "bekommt die restlichen 1.600 ms"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "svc",
+                "label": {
+                  "en": "slowloris stopped at 5 s",
+                  "de": "Slowloris bei 5 s gestoppt"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db",
+                "label": {
+                  "en": "context, remaining budget",
+                  "de": "Context mit Restbudget"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "clientonly",
+          "valid": false,
+          "title": {
+            "en": "Only set http.Client.Timeout for outgoing calls.",
+            "de": "Nur http.Client.Timeout für ausgehende Aufrufe setzen."
+          },
+          "body": {
+            "en": "server := &http.Server{Addr: \":8080\"}\nclient := &http.Client{Timeout: 3 * time.Second}",
+            "de": "server := &http.Server{Addr: \":8080\"}\nclient := &http.Client{Timeout: 3 * time.Second}"
+          },
+          "explanation": {
+            "en": "A zero value on the server means no timeout, so a slow client holds a connection forever. The outgoing side is protected, the incoming side is not.",
+            "de": "Ein Nullwert beim Server bedeutet kein Timeout, ein langsamer Client hält eine Verbindung also ewig. Die ausgehende Seite ist geschützt, die eingehende nicht."
+          },
+          "diagram": {
+            "title": {
+              "en": "Client timeout only",
+              "de": "Nur Client-Timeout"
+            },
+            "layers": [
+              [
+                "caller"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "caller",
+                "label": {
+                  "en": "Caller",
+                  "de": "Aufrufer"
+                },
+                "note": {
+                  "en": "can hold slots forever",
+                  "de": "kann Slots ewig belegen"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "no server timeouts",
+                  "de": "keine Server-Timeouts"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "no deadline passed down",
+                  "de": "keine Deadline weitergegeben"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "svc",
+                "label": {
+                  "en": "slow request keeps a slot",
+                  "de": "langsamer Request hält Slot"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db",
+                "label": {
+                  "en": "http.Client Timeout 3 s",
+                  "de": "http.Client Timeout 3 s"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "global",
+          "valid": false,
+          "title": {
+            "en": "One 30 second timeout everywhere.",
+            "de": "Überall ein Timeout von 30 Sekunden."
+          },
+          "body": {
+            "en": "server, client and database call: 30 s",
+            "de": "Server, Client und Datenbankaufruf: 30 s"
+          },
+          "explanation": {
+            "en": "The caller leaves after 2 seconds, but your service keeps working for 28 more. Under load these abandoned requests pile up and use up the connections.",
+            "de": "Der Aufrufer geht nach 2 Sekunden, dein Service arbeitet aber noch 28 weiter. Unter Last stauen sich diese verlassenen Anfragen und füllen die Verbindungen."
+          },
+          "diagram": {
+            "title": {
+              "en": "30 seconds everywhere",
+              "de": "Überall 30 Sekunden"
+            },
+            "layers": [
+              [
+                "caller"
+              ],
+              [
+                "svc"
+              ],
+              [
+                "db"
+              ]
+            ],
+            "nodes": [
+              {
+                "id": "caller",
+                "label": {
+                  "en": "Caller",
+                  "de": "Aufrufer"
+                },
+                "note": {
+                  "en": "gave up after 2,000 ms",
+                  "de": "gab nach 2.000 ms auf"
+                },
+                "kind": "client"
+              },
+              {
+                "id": "svc",
+                "label": {
+                  "en": "Service",
+                  "de": "Service"
+                },
+                "note": {
+                  "en": "30 s per phase",
+                  "de": "30 s pro Phase"
+                },
+                "kind": "service"
+              },
+              {
+                "id": "db",
+                "label": {
+                  "en": "Database",
+                  "de": "Datenbank"
+                },
+                "note": {
+                  "en": "keeps working for the dead caller",
+                  "de": "arbeitet für den toten Aufrufer"
+                },
+                "kind": "store"
+              }
+            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "svc",
+                "label": {
+                  "en": "30 s",
+                  "de": "30 s"
+                }
+              },
+              {
+                "from": "svc",
+                "to": "db",
+                "label": {
+                  "en": "30 s",
+                  "de": "30 s"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Weigh",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Select every statement that applies to the design you picked.",
+        "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
+      },
+      "choiceStep": "design",
+      "groupsByChoice": {
+        "layered": [
+          {
+            "id": "layered",
+            "options": [
+              {
+                "id": "slowloris",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "With ReadHeaderTimeout 5 s each slow connection lives at most 5 s, so an attacker needs 10,000 / 5 = 2,000 new connections per second to keep all slots busy.",
+                  "de": "Mit ReadHeaderTimeout 5 s lebt jede langsame Verbindung höchstens 5 s, ein Angreifer braucht also 10.000 / 5 = 2.000 neue Verbindungen pro Sekunde, um alle Plätze zu belegen."
+                },
+                "why": {
+                  "en": "Without it the slots stay occupied for as long as the attacker sends one byte now and then.",
+                  "de": "Ohne bleiben die Plätze belegt, solange der Angreifer ab und zu ein Byte sendet."
+                }
+              },
+              {
+                "id": "budget",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "Deadlines from the remaining budget stop work for callers that already left.",
+                  "de": "Deadlines aus dem verbleibenden Budget stoppen die Arbeit für Aufrufer, die schon gegangen sind."
+                },
+                "why": {
+                  "en": "The cancelled context also cancels the database query, which frees its slot.",
+                  "de": "Der abgebrochene Context bricht auch die Datenbankabfrage ab und gibt ihren Platz frei."
+                }
+              },
+              {
+                "id": "export",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Nachteil"
+                },
+                "text": {
+                  "en": "A WriteTimeout of 10 s cuts long exports. Such handlers need a longer write deadline of their own, for example with http.ResponseController.",
+                  "de": "Ein WriteTimeout von 10 s bricht lange Exporte ab. Solche Handler brauchen eine eigene, längere Write-Deadline, zum Beispiel mit http.ResponseController."
+                },
+                "why": {
+                  "en": "WriteTimeout is a server-wide value and cannot be tuned per request through the field alone.",
+                  "de": "WriteTimeout ist ein serverweiter Wert und lässt sich über das Feld allein nicht pro Anfrage anpassen."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "The timeouts have no downside.",
+                  "de": "Die Timeouts haben keinen Nachteil."
+                },
+                "why": {
+                  "en": "Every timeout can cut a legitimate slow request. Choose them from measured latencies.",
+                  "de": "Jedes Timeout kann eine legitime langsame Anfrage abbrechen. Wähle sie aus gemessenen Latenzen."
+                }
+              }
+            ]
+          }
+        ],
+        "clientonly": [
+          {
+            "id": "clientonly",
+            "options": [
+              {
+                "id": "easy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "It is one line and protects the outgoing calls.",
+                  "de": "Es ist eine Zeile und schützt die ausgehenden Aufrufe."
+                },
+                "why": {
+                  "en": "Client.Timeout covers connect time, redirects and reading the body.",
+                  "de": "Client.Timeout deckt Verbindungsaufbau, Weiterleitungen und das Lesen des Bodys ab."
+                }
+              },
+              {
+                "id": "slow",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A client that sends one header byte every few seconds holds a connection slot indefinitely, and 10,000 such clients block the server.",
+                  "de": "Ein Client, der alle paar Sekunden ein Header-Byte sendet, hält einen Verbindungsplatz unbegrenzt, und 10.000 solche Clients blockieren den Server."
+                },
+                "why": {
+                  "en": "This is the slowloris pattern. The server needs ReadHeaderTimeout.",
+                  "de": "Das ist das Slowloris-Muster. Der Server braucht ReadHeaderTimeout."
+                }
+              },
+              {
+                "id": "default",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "http.Server applies a safe default when the fields are zero.",
+                  "de": "http.Server wendet einen sicheren Standard an, wenn die Felder null sind."
+                },
+                "why": {
+                  "en": "According to pkg.go.dev/net/http a zero or negative ReadTimeout or WriteTimeout means no timeout.",
+                  "de": "Laut pkg.go.dev/net/http bedeutet ein Null- oder negatives ReadTimeout oder WriteTimeout kein Timeout."
+                }
+              }
+            ]
+          }
+        ],
+        "global": [
+          {
+            "id": "global",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "One number is easy to remember and never cuts a slow export.",
+                  "de": "Eine Zahl ist leicht zu merken und bricht nie einen langsamen Export ab."
+                },
+                "why": {
+                  "en": "The price is paid in every other case.",
+                  "de": "Den Preis zahlst du in jedem anderen Fall."
+                }
+              },
+              {
+                "id": "pile",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "At 1,000 requests per second and a 2 s caller deadline, a stuck database leaves 28 s x 1,000 = 28,000 abandoned requests running.",
+                  "de": "Bei 1.000 Anfragen pro Sekunde und 2 s Aufrufer-Deadline laufen bei einer hängenden Datenbank 28 s x 1.000 = 28.000 verlassene Anfragen weiter."
+                },
+                "why": {
+                  "en": "The abandoned work competes with fresh requests for connections and memory.",
+                  "de": "Die verlassene Arbeit konkurriert mit frischen Anfragen um Verbindungen und Speicher."
+                }
+              },
+              {
+                "id": "fit",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Vorteil"
+                },
+                "text": {
+                  "en": "30 seconds fits every endpoint.",
+                  "de": "30 Sekunden passen zu jedem Endpunkt."
+                },
+                "why": {
+                  "en": "It is far longer than the caller's 2 s budget and comes from no measurement.",
+                  "de": "Es ist weit länger als das 2-s-Budget des Aufrufers und stammt aus keiner Messung."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "multi-select",
+      "id": "failures",
+      "title": {
+        "en": "Failure modes",
+        "de": "Fehlerfälle"
+      },
+      "prompt": {
+        "en": "Which statements about Go timeouts are correct? Select all that apply.",
+        "de": "Welche Aussagen zu Go-Timeouts sind richtig? Markiere alle zutreffenden."
+      },
+      "groups": [
+        {
+          "id": "options",
+          "options": [
+            {
+              "id": "body",
+              "correct": true,
+              "text": {
+                "en": "http.Client.Timeout includes reading the response body, so it can cut a slow large download.",
+                "de": "http.Client.Timeout schließt das Lesen des Response-Bodys ein, es kann also einen langsamen großen Download abbrechen."
+              },
+              "why": {
+                "en": "pkg.go.dev/net/http: the timeout includes connection time, any redirects, and reading the response body.",
+                "de": "pkg.go.dev/net/http: Das Timeout umfasst Verbindungsaufbau, Weiterleitungen und das Lesen des Response-Bodys."
+              }
+            },
+            {
+              "id": "zero",
+              "correct": true,
+              "text": {
+                "en": "A zero Client.Timeout means no timeout, so http.DefaultClient never gives up on its own.",
+                "de": "Ein Client.Timeout von null bedeutet kein Timeout, http.DefaultClient gibt also nie von selbst auf."
+              },
+              "why": {
+                "en": "http.DefaultClient is an empty Client value. Create your own client with a timeout.",
+                "de": "http.DefaultClient ist ein leerer Client-Wert. Erzeuge einen eigenen Client mit Timeout."
+              }
+            },
+            {
+              "id": "cancel",
+              "correct": true,
+              "text": {
+                "en": "Always call the cancel function from context.WithTimeout, usually with defer.",
+                "de": "Rufe die cancel-Funktion von context.WithTimeout immer auf, meist mit defer."
+              },
+              "why": {
+                "en": "Otherwise the timer and its resources stay until the deadline passes.",
+                "de": "Sonst bleiben Timer und Ressourcen bis zum Ablauf der Deadline bestehen."
+              }
+            },
+            {
+              "id": "ctxdb",
+              "correct": true,
+              "text": {
+                "en": "Pass the request context to the database call.",
+                "de": "Reiche den Request-Context an den Datenbankaufruf durch."
+              },
+              "why": {
+                "en": "When the caller disconnects or the deadline passes, the query is cancelled instead of running to the end.",
+                "de": "Trennt der Aufrufer die Verbindung oder läuft die Deadline ab, wird die Abfrage abgebrochen, statt bis zum Ende zu laufen."
+              }
+            },
+            {
+              "id": "safe",
+              "correct": false,
+              "text": {
+                "en": "Leaving the server timeouts at zero applies a safe default.",
+                "de": "Die Server-Timeouts bei null zu lassen, wendet einen sicheren Standard an."
+              },
+              "why": {
+                "en": "A zero value means no timeout for ReadTimeout and WriteTimeout. ReadHeaderTimeout and IdleTimeout fall back to ReadTimeout, which is then zero as well.",
+                "de": "Ein Nullwert bedeutet bei ReadTimeout und WriteTimeout kein Timeout. ReadHeaderTimeout und IdleTimeout fallen auf ReadTimeout zurück, das dann ebenfalls null ist."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Model answer",
+        "de": "Musterantwort"
+      },
+      "modelAnswer": {
+        "en": "Every wait needs a bound that comes from the caller's deadline. On the server I set ReadHeaderTimeout to 5 seconds, which defeats slowloris: an attacker needs 2,000 new connections per second to occupy 10,000 slots. I also set ReadTimeout, WriteTimeout and IdleTimeout, and give long exports their own write deadline with http.ResponseController. For outgoing calls I use an http.Client with a Timeout and derive every context deadline from the remaining budget: of 2,000 ms, minus 300 ms spent and 100 ms reserved, the database call gets 1,600 ms. I pass the request context into the query so a cancelled caller cancels the work. Per pkg.go.dev/net/http, zero values mean no timeout, so none of these may be left unset. I choose the numbers from measured latencies.",
+        "de": "Jedes Warten braucht eine Grenze, die sich aus der Deadline des Aufrufers ableitet. Auf dem Server setze ich ReadHeaderTimeout auf 5 Sekunden, was Slowloris ausbremst: Ein Angreifer braucht 2.000 neue Verbindungen pro Sekunde, um 10.000 Plätze zu belegen. Dazu setze ich ReadTimeout, WriteTimeout und IdleTimeout und gebe langen Exporten mit http.ResponseController eine eigene Write-Deadline. Für ausgehende Aufrufe nutze ich einen http.Client mit Timeout und leite jede Context-Deadline aus dem verbleibenden Budget ab: Von 2.000 ms abzüglich 300 ms Verbrauch und 100 ms Reserve bekommt der Datenbankaufruf 1.600 ms. Ich reiche den Request-Context in die Abfrage durch, damit ein abgesprungener Aufrufer die Arbeit abbricht. Laut pkg.go.dev/net/http bedeuten Nullwerte kein Timeout, keines davon darf also fehlen. Die Zahlen wähle ich aus gemessenen Latenzen."
+      },
+      "diagram": {
+        "title": {
+          "en": "Reference: deadline budget",
+          "de": "Referenz: Deadline-Budget"
+        },
+        "layers": [
+          [
+            "caller"
+          ],
+          [
+            "svc"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "caller",
+            "label": {
+              "en": "Caller",
+              "de": "Aufrufer"
+            },
+            "note": {
+              "en": "deadline 2,000 ms",
+              "de": "Deadline 2.000 ms"
+            },
+            "kind": "client"
+          },
+          {
+            "id": "svc",
+            "label": {
+              "en": "Service",
+              "de": "Service"
+            },
+            "note": {
+              "en": "ReadHeaderTimeout 5 s",
+              "de": "ReadHeaderTimeout 5 s"
+            },
+            "kind": "service"
+          },
+          {
+            "id": "db",
+            "label": {
+              "en": "Database",
+              "de": "Datenbank"
+            },
+            "note": {
+              "en": "gets 1,600 ms",
+              "de": "bekommt 1.600 ms"
+            },
+            "kind": "store"
+          }
+        ],
+        "edges": [
+          {
+            "from": "caller",
+            "to": "svc",
+            "label": {
+              "en": "Read, Write, Idle timeouts",
+              "de": "Read-, Write-, Idle-Timeouts"
+            }
+          },
+          {
+            "from": "svc",
+            "to": "db",
+            "label": {
+              "en": "2,000 - 300 - 100 = 1,600 ms",
+              "de": "2.000 - 300 - 100 = 1.600 ms"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

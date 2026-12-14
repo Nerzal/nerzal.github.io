@@ -1,0 +1,284 @@
+{
+  "id": "alloc-objects",
+  "track": "profiling",
+  "order": 16,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "When does alloc_objects point at a different function than alloc_space?",
+    "de": "Wann zeigt alloc_objects auf eine andere Funktion als alloc_space?"
+  },
+  "description": {
+    "en": "Go interview exercise: read the same heap profile by bytes (alloc_space) and by object count (alloc_objects) and decide which view matters for GC frequency and which for allocator CPU time.",
+    "de": "Go-Interviewübung: dasselbe Heap-Profil nach Bytes (alloc_space) und nach Objektanzahl (alloc_objects) lesen und entscheiden, welche Sicht für die GC-Häufigkeit und welche für die Allokator-CPU-Zeit zählt."
+  },
+  "intro": {
+    "en": "A heap profile of a small program has two entries: a function that allocates a few huge buffers and a function that allocates a million tiny objects. Depending on the sample type, a different function is on top.",
+    "de": "Ein Heap-Profil eines kleinen Programms hat zwei Einträge: eine Funktion, die wenige riesige Puffer allokiert, und eine, die eine Million winziger Objekte allokiert. Je nach Sample-Typ steht eine andere Funktion oben."
+  },
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "bytes",
+      "title": {
+        "en": "Top by bytes",
+        "de": "Spitzenreiter nach Bytes"
+      },
+      "prompt": {
+        "en": "This is the same heap profile read with alloc_space. Mark the row of the function that allocated the most bytes.",
+        "de": "Das ist dasselbe Heap-Profil, gelesen mit alloc_space. Markiere die Zeile der Funktion, die die meisten Bytes allokiert hat."
+      },
+      "file": "space.txt",
+      "findings": [
+        {
+          "id": "buffers",
+          "line": 7,
+          "acceptedLines": [
+            7
+          ],
+          "note": {
+            "en": "problem.Buffers allocated 64 MB, 80.64% of the bytes, in 64 calls of make([]byte, 1<<20).",
+            "de": "problem.Buffers allokierte 64 MB, 80,64 % der Bytes, in 64 Aufrufen von make([]byte, 1<<20)."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "mark-lines",
+      "id": "objects",
+      "title": {
+        "en": "Top by object count",
+        "de": "Spitzenreiter nach Objektanzahl"
+      },
+      "prompt": {
+        "en": "Now the same profile read with alloc_objects. Mark the row of the function that allocated the most objects.",
+        "de": "Jetzt dasselbe Profil, gelesen mit alloc_objects. Markiere die Zeile der Funktion, die die meisten Objekte allokiert hat."
+      },
+      "file": "objects.txt",
+      "findings": [
+        {
+          "id": "tokens",
+          "line": 7,
+          "acceptedLines": [
+            7
+          ],
+          "note": {
+            "en": "problem.Tokens made 1,000,000 objects, 100% of the count. problem.Buffers made 92, and it shows only 0.0092%.",
+            "de": "problem.Tokens erzeugte 1.000.000 Objekte, 100 % der Anzahl. problem.Buffers erzeugte 92 und kommt nur auf 0,0092 %."
+          }
+        }
+      ],
+      "revealAfterAttempts": 2
+    },
+    {
+      "type": "multi-select",
+      "id": "gc",
+      "title": {
+        "en": "Which one hurts the GC?",
+        "de": "Welche belastet den GC?"
+      },
+      "prompt": {
+        "en": "Both functions are called in a loop. Which statements about their costs are true?",
+        "de": "Beide Funktionen werden in einer Schleife aufgerufen. Welche Aussagen zu ihren Kosten stimmen?"
+      },
+      "tables": [
+        {
+          "title": {
+            "en": "The two functions side by side",
+            "de": "Die beiden Funktionen im Vergleich"
+          },
+          "columns": [
+            "function",
+            "alloc_space",
+            "alloc_objects",
+            "B/op",
+            "allocs/op",
+            "gc/op"
+          ],
+          "rows": [
+            [
+              "problem.Buffers",
+              "64 MB",
+              "92",
+              "67109047",
+              "65",
+              "21.32"
+            ],
+            [
+              "problem.Tokens",
+              "15.26 MB",
+              "1000000",
+              "16000112",
+              "1000000",
+              "6.742"
+            ]
+          ],
+          "source": {
+            "en": "go test -memprofilerate=1 -memprofile, go tool pprof -top -focus=problem, and go test -bench=. with a gc/op metric from runtime.MemStats, Go 1.27.4.",
+            "de": "go test -memprofilerate=1 -memprofile, go tool pprof -top -focus=problem und go test -bench=. mit einer gc/op-Kennzahl aus runtime.MemStats, Go 1.27.4."
+          }
+        }
+      ],
+      "groups": [
+        {
+          "id": "gc",
+          "options": [
+            {
+              "id": "bytes",
+              "correct": true,
+              "text": {
+                "en": "Bytes drive how often the GC runs. The next cycle starts when the heap has grown to its goal, so Buffers triggers 21.32 GC cycles per call and Tokens only 6.742.",
+                "de": "Bytes bestimmen, wie oft der GC läuft. Der nächste Zyklus startet, wenn der Heap sein Ziel erreicht hat. Buffers löst deshalb 21,32 GC-Zyklen pro Aufruf aus und Tokens nur 6,742."
+              },
+              "why": {
+                "en": "The benchmark reports 67109047 B/op for Buffers against 16000112 B/op for Tokens, about 4.2 times as many bytes and about 3.2 times as many cycles.",
+                "de": "Der Benchmark meldet 67109047 B/op für Buffers gegen 16000112 B/op für Tokens, etwa 4,2-mal so viele Bytes und etwa 3,2-mal so viele Zyklen."
+              }
+            },
+            {
+              "id": "objects",
+              "correct": true,
+              "text": {
+                "en": "The object count drives the allocator work. Every make or & costs a call into the allocator, so Tokens spends 47.58% of its CPU samples in runtime.mallocgcSmallScanNoHeaderSC2.",
+                "de": "Die Objektanzahl bestimmt die Arbeit des Allokators. Jedes make oder & kostet einen Aufruf in den Allokator, deshalb steckt Tokens mit 47,58 % seiner CPU-Messungen in runtime.mallocgcSmallScanNoHeaderSC2."
+              },
+              "why": {
+                "en": "That is the CPU profile of BenchmarkTokens: 1,000,000 allocs/op, each one a trip through mallocgc.",
+                "de": "Das ist das CPU-Profil von BenchmarkTokens: 1.000.000 allocs/op, jede ein Weg durch mallocgc."
+              }
+            },
+            {
+              "id": "memclr",
+              "correct": true,
+              "text": {
+                "en": "Large buffers cost zeroing time instead. In the Buffers CPU profile runtime.memclrNoHeapPointers has 18.32% flat.",
+                "de": "Große Puffer kosten stattdessen Zeit zum Nullen. Im CPU-Profil von Buffers hat runtime.memclrNoHeapPointers 18,32 % flat."
+              },
+              "why": {
+                "en": "make([]byte, 1<<20) must return zeroed memory, and 64 MiB per call is a lot to clear.",
+                "de": "make([]byte, 1<<20) muss genullten Speicher liefern, und 64 MiB pro Aufruf sind viel zu löschen."
+              }
+            },
+            {
+              "id": "onlyone",
+              "correct": false,
+              "text": {
+                "en": "One of the two views is the right one for every GC question, so you can ignore the other.",
+                "de": "Eine der beiden Sichten ist für jede GC-Frage die richtige, die andere kannst du ignorieren."
+              },
+              "why": {
+                "en": "The two views gave opposite winners: alloc_space names Buffers, alloc_objects names Tokens. Which one counts depends on what you are chasing.",
+                "de": "Die beiden Sichten nannten entgegengesetzte Sieger: alloc_space nennt Buffers, alloc_objects nennt Tokens. Welche zählt, hängt davon ab, wonach du suchst."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "pick",
+      "title": {
+        "en": "Which view do you open?",
+        "de": "Welche Sicht öffnest du?"
+      },
+      "prompt": {
+        "en": "The service shows a GC cycle every few milliseconds, and the heap grows quickly between cycles. Which sample type do you read first?",
+        "de": "Der Dienst zeigt alle paar Millisekunden einen GC-Zyklus, und der Heap wächst zwischen den Zyklen schnell. Welchen Sample-Typ liest du zuerst?"
+      },
+      "choices": [
+        {
+          "id": "space",
+          "valid": true,
+          "title": {
+            "en": "alloc_space",
+            "de": "alloc_space"
+          },
+          "body": {
+            "en": "Bytes per function.",
+            "de": "Bytes pro Funktion."
+          },
+          "explanation": {
+            "en": "Right. The cycle frequency follows the allocated bytes, so you look for the functions with the most bytes. In this example that is Buffers, which is nearly invisible in alloc_objects.",
+            "de": "Richtig. Die Zyklushäufigkeit folgt den allokierten Bytes, also suchst du die Funktionen mit den meisten Bytes. Im Beispiel ist das Buffers, das in alloc_objects fast unsichtbar ist."
+          }
+        },
+        {
+          "id": "objects",
+          "valid": false,
+          "title": {
+            "en": "alloc_objects",
+            "de": "alloc_objects"
+          },
+          "body": {
+            "en": "Object count per function.",
+            "de": "Objektanzahl pro Funktion."
+          },
+          "explanation": {
+            "en": "It would send you to Tokens (1,000,000 objects). Tokens does cost CPU in the allocator, but it triggers fewer GC cycles per call than Buffers. Use alloc_objects when runtime.mallocgc is high in the CPU profile.",
+            "de": "Sie würde dich zu Tokens (1.000.000 Objekte) schicken. Tokens kostet zwar CPU im Allokator, löst aber pro Aufruf weniger GC-Zyklen aus als Buffers. Nutze alloc_objects, wenn runtime.mallocgc im CPU-Profil hoch steht."
+          }
+        },
+        {
+          "id": "inuse",
+          "valid": false,
+          "title": {
+            "en": "inuse_space",
+            "de": "inuse_space"
+          },
+          "body": {
+            "en": "Bytes still live at the end.",
+            "de": "Bytes, die am Ende noch leben."
+          },
+          "explanation": {
+            "en": "Both functions keep only the last object alive, so almost nothing is live. inuse_* finds leaks and large live heaps, not allocation churn.",
+            "de": "Beide Funktionen halten nur das letzte Objekt am Leben, es lebt also fast nichts. inuse_* findet Lecks und große lebende Heaps, keinen Allokationsdurchsatz."
+          }
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Bytes or objects",
+        "de": "Bytes oder Objekte"
+      },
+      "modelAnswer": {
+        "en": "alloc_space and alloc_objects can name different functions. Here Buffers allocated 64 MB in 92 objects and Tokens 15.26 MB in 1,000,000 objects. Bytes decide how often the GC starts (21.32 against 6.742 cycles per call). The object count decides how much time the allocator itself needs (47.58% of the CPU samples of Tokens sit in mallocgc). Pick the view that matches the symptom, and confirm with -benchmem and gc counters.",
+        "de": "alloc_space und alloc_objects können verschiedene Funktionen nennen. Hier allokierte Buffers 64 MB in 92 Objekten und Tokens 15,26 MB in 1.000.000 Objekten. Bytes bestimmen, wie oft der GC startet (21,32 gegen 6,742 Zyklen pro Aufruf). Die Objektanzahl bestimmt, wie viel Zeit der Allokator selbst braucht (47,58 % der CPU-Messungen von Tokens liegen in mallocgc). Wähle die Sicht, die zum Symptom passt, und bestätige mit -benchmem und GC-Zählern."
+      },
+      "chart": {
+        "title": {
+          "en": "GC cycles per call",
+          "de": "GC-Zyklen pro Aufruf"
+        },
+        "rows": [
+          {
+            "label": {
+              "en": "Buffers (64 MB)",
+              "de": "Buffers (64 MB)"
+            },
+            "value": 21.32,
+            "display": "21.32",
+            "good": false
+          },
+          {
+            "label": {
+              "en": "Tokens (15.26 MB)",
+              "de": "Tokens (15,26 MB)"
+            },
+            "value": 6.742,
+            "display": "6.742",
+            "good": true
+          }
+        ],
+        "source": {
+          "en": "go test -bench=. with b.ReportMetric of the NumGC delta, Go 1.27.4.",
+          "de": "go test -bench=. mit b.ReportMetric des NumGC-Deltas, Go 1.27.4."
+        }
+      }
+    }
+  ]
+}

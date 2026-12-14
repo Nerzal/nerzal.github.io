@@ -1,0 +1,14 @@
+{
+  "Equal": {
+    "title": "slices.Equal",
+    "signature": "func Equal[S ~[]E, E comparable](s1, s2 S) bool",
+    "text": "Equal reports whether two slices are equal: the same length and all elements equal. If the lengths are different, Equal returns false. Otherwise, the elements are compared in increasing index order, and the comparison stops at the first unequal pair. Empty and nil slices are considered equal. Floating point NaNs are not considered equal.",
+    "url": "https://pkg.go.dev/slices#Equal"
+  },
+  "Loop": {
+    "title": "testing.(*B).Loop",
+    "signature": "func (b *B) Loop() bool",
+    "text": "Loop returns true as long as the benchmark should continue running.\n\nA typical benchmark is structured like:",
+    "url": "https://pkg.go.dev/testing#B.Loop"
+  }
+}
