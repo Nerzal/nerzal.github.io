@@ -1,0 +1,564 @@
+{
+  "id": "batch-api",
+  "track": "api-design",
+  "order": 21,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How should a bulk insert report progress and failure?",
+    "de": "Wie soll ein Bulk-Insert Fortschritt und Fehler melden?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace a one-slice InsertMany in a database client with a bounded Append and Send batch or a streaming writer, and report the first failed row with a wrapped error.",
+    "de": "Go-Interviewübung: ein InsertMany mit einem einzigen Slice in einem Datenbank-Client durch einen begrenzten Append-und-Send-Batch oder einen Streaming-Writer ersetzen und die erste fehlgeschlagene Zeile mit einem eingewickelten Fehler melden."
+  },
+  "intro": {
+    "en": "InsertMany takes one slice, sends it in one request and returns a single opaque error. Users load millions of rows from files and cannot tell which row failed.",
+    "de": "InsertMany nimmt einen einzigen Slice, sendet ihn in einem Request und gibt einen einzigen undurchsichtigen Fehler zurück. Nutzer laden Millionen Zeilen aus Dateien und erfahren nicht, welche Zeile gescheitert ist."
+  },
+  "godoc": [
+    "bufio.Writer.Flush",
+    "errors.As"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes bulk loading of large inputs unreliable. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die das Bulk-Laden großer Eingaben unzuverlässig macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "slice",
+          "line": 21,
+          "acceptedLines": [
+            21
+          ],
+          "note": {
+            "en": "Finding 1: The caller must hold the whole data set as one slice before the first row is sent.",
+            "de": "Fund 1: Der Aufrufer muss den gesamten Datenbestand als einen Slice halten, bevor die erste Zeile gesendet wird."
+          }
+        },
+        {
+          "id": "request",
+          "line": 22,
+          "acceptedLines": [
+            22
+          ],
+          "note": {
+            "en": "Finding 2: All rows go out in one request, so request size and server memory grow with the input.",
+            "de": "Fund 2: Alle Zeilen gehen in einem Request raus, Requestgröße und Server-Speicher wachsen mit der Eingabe."
+          }
+        },
+        {
+          "id": "error",
+          "line": 23,
+          "acceptedLines": [
+            23
+          ],
+          "note": {
+            "en": "Finding 3: The server's cause and the number of stored rows are thrown away. The caller cannot resume or name the bad row.",
+            "de": "Fund 3: Die Ursache des Servers und die Zahl der gespeicherten Zeilen werden verworfen. Der Aufrufer kann weder fortsetzen noch die fehlerhafte Zeile benennen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "slice",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 21
+          },
+          "options": [
+            {
+              "id": "memory",
+              "correct": true,
+              "text": {
+                "en": "A caller that reads from a file or channel has to collect every row first, so memory grows with the input.",
+                "de": "Ein Aufrufer, der aus einer Datei oder einem Channel liest, muss erst alle Zeilen sammeln, der Speicher wächst mit der Eingabe."
+              },
+              "why": {
+                "en": "An API that takes rows one at a time can flush by itself and stays bounded.",
+                "de": "Eine API, die Zeilen einzeln annimmt, kann selbst flushen und bleibt begrenzt."
+              }
+            },
+            {
+              "id": "size",
+              "correct": true,
+              "text": {
+                "en": "The caller picks the request size, so the library cannot protect the server.",
+                "de": "Der Aufrufer bestimmt die Requestgröße, die Library kann den Server nicht schützen."
+              },
+              "why": {
+                "en": "Servers cap packet or statement size, so large inputs fail at runtime and not at compile time.",
+                "de": "Server begrenzen Paket- oder Statementgröße, große Eingaben scheitern zur Laufzeit statt beim Kompilieren."
+              }
+            },
+            {
+              "id": "flexible",
+              "correct": false,
+              "text": {
+                "en": "A slice parameter is the most flexible shape because any collection fits.",
+                "de": "Ein Slice-Parameter ist die flexibelste Form, weil jede Sammlung passt."
+              },
+              "why": {
+                "en": "It forces materialisation. Append or an iterator accepts the same data with bounded memory.",
+                "de": "Er erzwingt das Materialisieren. Append oder ein Iterator nimmt dieselben Daten mit begrenztem Speicher an."
+              }
+            }
+          ]
+        },
+        {
+          "id": "request",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "limit",
+              "correct": true,
+              "text": {
+                "en": "A server-side row or byte limit turns a big enough load into a hard failure.",
+                "de": "Ein serverseitiges Zeilen- oder Bytelimit macht eine ausreichend große Ladung zum harten Fehler."
+              },
+              "why": {
+                "en": "The library should split by itself, using a limit it can document.",
+                "de": "Die Library sollte selbst aufteilen, mit einem Limit, das sie dokumentieren kann."
+              }
+            },
+            {
+              "id": "unknown",
+              "correct": true,
+              "text": {
+                "en": "After a failed giant request the caller does not know which prefix was stored.",
+                "de": "Nach einem gescheiterten Riesen-Request weiß der Aufrufer nicht, welcher Präfix gespeichert wurde."
+              },
+              "why": {
+                "en": "Server.Insert returns the stored count, and the client drops it.",
+                "de": "Server.Insert gibt die Zahl der gespeicherten Zeilen zurück, und der Client verwirft sie."
+              }
+            },
+            {
+              "id": "fastest",
+              "correct": false,
+              "text": {
+                "en": "One request is always fastest, so it is the right default.",
+                "de": "Ein Request ist immer am schnellsten und damit der richtige Default."
+              },
+              "why": {
+                "en": "Throughput flattens after some thousand rows while memory use and the cost of a failure keep growing.",
+                "de": "Der Durchsatz flacht nach einigen tausend Zeilen ab, während Speicherbedarf und Fehlerkosten weiter wachsen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "error",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 23
+          },
+          "options": [
+            {
+              "id": "cause",
+              "correct": true,
+              "text": {
+                "en": "errors.New creates a fresh error, so errors.Is cannot reach the server's cause.",
+                "de": "errors.New erzeugt einen neuen Fehler, errors.Is erreicht die Ursache des Servers nicht."
+              },
+              "why": {
+                "en": "Wrap with %w or return a typed error that has an Unwrap method.",
+                "de": "Wickle mit %w ein oder gib einen typisierten Fehler mit Unwrap-Methode zurück."
+              }
+            },
+            {
+              "id": "position",
+              "correct": true,
+              "text": {
+                "en": "Without the stored count the caller cannot resume at the failing row.",
+                "de": "Ohne die Zahl der gespeicherten Zeilen kann der Aufrufer nicht an der fehlgeschlagenen Zeile fortsetzen."
+              },
+              "why": {
+                "en": "For bulk loads the position of the failure is the most useful part of the error.",
+                "de": "Bei Bulk-Loads ist die Position des Fehlers der nützlichste Teil."
+              }
+            },
+            {
+              "id": "enough",
+              "correct": false,
+              "text": {
+                "en": "A constant message is enough, since callers only need to know that it failed.",
+                "de": "Eine feste Meldung reicht, Aufrufer müssen nur wissen, dass es scheiterte."
+              },
+              "why": {
+                "en": "A caller loading millions of rows must decide between retry, skip and abort, and needs the row for that.",
+                "de": "Wer Millionen Zeilen lädt, muss zwischen Wiederholen, Überspringen und Abbrechen entscheiden und braucht dafür die Zeile."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Users load 50 million rows from a file. The server rejects requests above a row limit, and callers must learn which row failed. Which API shapes meet both goals while old callers keep a clear migration path?",
+        "de": "Nutzer laden 50 Millionen Zeilen aus einer Datei. Der Server lehnt Requests über einem Zeilenlimit ab, und Aufrufer müssen erfahren, welche Zeile scheiterte. Welche API-Formen erfüllen beide Ziele, ohne alten Aufrufern den Migrationspfad zu verbauen?"
+      },
+      "choices": [
+        {
+          "id": "batch",
+          "valid": true,
+          "title": {
+            "en": "Batch with Append and Send",
+            "de": "Batch mit Append und Send"
+          },
+          "file": "solution_batch/client.go",
+          "explanation": {
+            "en": "NewBatch(limit) buffers at most limit rows. Append flushes when the buffer is full and Send flushes the rest. A failure returns *BatchError with the index of the first row that was not stored, and errors.Is still reaches the server error. TestValidFlagsMatchBoundedRequestsAndNamedRows shows requests of at most 3 rows and index 7.",
+            "de": "NewBatch(limit) puffert höchstens limit Zeilen. Append flusht bei vollem Puffer, Send flusht den Rest. Ein Fehler liefert *BatchError mit dem Index der ersten nicht gespeicherten Zeile, und errors.Is erreicht weiter den Serverfehler. TestValidFlagsMatchBoundedRequestsAndNamedRows zeigt Requests mit höchstens 3 Zeilen und Index 7."
+          }
+        },
+        {
+          "id": "writer",
+          "valid": true,
+          "title": {
+            "en": "Streaming writer with Write and Close",
+            "de": "Streaming-Writer mit Write und Close"
+          },
+          "file": "solution_writer/client.go",
+          "explanation": {
+            "en": "The same buffering behind the familiar Write and Close pair. Close flushes the last partial request and returns its error. Requests stay at the limit and the failed row is named.",
+            "de": "Dieselbe Pufferung hinter dem bekannten Paar Write und Close. Close flusht den letzten Teil-Request und gibt dessen Fehler zurück. Requests bleiben am Limit, die fehlgeschlagene Zeile wird benannt."
+          }
+        },
+        {
+          "id": "slice",
+          "valid": false,
+          "title": {
+            "en": "Keep InsertMany, return a BatchError",
+            "de": "InsertMany behalten, einen BatchError zurückgeben"
+          },
+          "file": "solution_slice/client.go",
+          "explanation": {
+            "en": "Better errors, same signature, so v1 callers compile. But the caller still builds the whole slice and the library still sends one request with all rows: the test sees a request of 10 rows. Error reporting is fixed, memory is not.",
+            "de": "Bessere Fehler, gleiche Signatur, v1-Aufrufer kompilieren weiter. Aber der Aufrufer baut weiter den ganzen Slice und die Library sendet weiter einen Request mit allen Zeilen: der Test sieht einen Request mit 10 Zeilen. Die Fehlermeldung ist behoben, der Speicher nicht."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "batch": [
+          {
+            "id": "batch",
+            "options": [
+              {
+                "id": "bounded",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Rows are pushed one at a time and at most limit rows are buffered, whatever the input size.",
+                  "de": "Zeilen werden einzeln übergeben und höchstens limit Zeilen werden gepuffert, egal wie groß die Eingabe ist."
+                },
+                "why": {
+                  "en": "The test feeds 10 rows with limit 3 and the fake server never sees a request above 3.",
+                  "de": "Der Test füttert 10 Zeilen mit Limit 3 und der Fake-Server sieht nie einen Request über 3."
+                }
+              },
+              {
+                "id": "index",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "BatchError.Index names the first row that was not stored and Unwrap keeps errors.Is working.",
+                  "de": "BatchError.Index nennt die erste nicht gespeicherte Zeile, und Unwrap hält errors.Is funktionsfähig."
+                },
+                "why": {
+                  "en": "The index counts across flushes because the batch adds the stored counts of earlier requests.",
+                  "de": "Der Index zählt über Flushes hinweg, weil der Batch die gespeicherten Zeilen früherer Requests addiert."
+                }
+              },
+              {
+                "id": "late",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "An error from Append may belong to rows appended earlier, because the network call happens only when the buffer fills.",
+                  "de": "Ein Fehler von Append kann zu früher angehängten Zeilen gehören, weil der Netzwerkaufruf erst bei vollem Puffer passiert."
+                },
+                "why": {
+                  "en": "The error carries the index of the failed row for this reason.",
+                  "de": "Deshalb trägt der Fehler den Index der fehlgeschlagenen Zeile."
+                }
+              },
+              {
+                "id": "forgot",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A caller who forgets the final Send loses the last partial batch without any error.",
+                  "de": "Ein Aufrufer, der das letzte Send vergisst, verliert den letzten Teil-Batch ohne Fehler."
+                },
+                "why": {
+                  "en": "Document it prominently, add a godoc example, and consider Close-style naming that tools already flag.",
+                  "de": "Dokumentiere es deutlich, ergänze ein godoc-Beispiel und erwäge eine Close-artige Benennung, die Werkzeuge schon melden."
+                }
+              },
+              {
+                "id": "concurrent",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A Batch can be shared by several goroutines that append rows.",
+                  "de": "Ein Batch kann von mehreren Goroutinen geteilt werden, die Zeilen anhängen."
+                },
+                "why": {
+                  "en": "It mutates an unsynchronised slice and counter. Document one owner per batch or add a mutex.",
+                  "de": "Er verändert einen nicht synchronisierten Slice und Zähler. Dokumentiere einen Besitzer pro Batch oder ergänze einen Mutex."
+                }
+              }
+            ]
+          }
+        ],
+        "writer": [
+          {
+            "id": "writer",
+            "options": [
+              {
+                "id": "familiar",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Write then Close is a pattern callers know from files and bufio.Writer, so little documentation is needed.",
+                  "de": "Write und danach Close kennen Aufrufer von Dateien und bufio.Writer, es braucht wenig Dokumentation."
+                },
+                "why": {
+                  "en": "bufio.Writer buffers until Flush in the same way.",
+                  "de": "bufio.Writer puffert auf dieselbe Weise bis Flush."
+                }
+              },
+              {
+                "id": "same",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It reports through the same *BatchError, so one errors.As handles both shapes.",
+                  "de": "Es meldet über denselben *BatchError, ein errors.As behandelt beide Formen."
+                },
+                "why": {
+                  "en": "The test reads the index of the failed row from Write.",
+                  "de": "Der Test liest den Index der fehlgeschlagenen Zeile aus Write."
+                }
+              },
+              {
+                "id": "close",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "defer w.Close() drops the error that carries the last failed row.",
+                  "de": "defer w.Close() verwirft den Fehler, der die letzte fehlgeschlagene Zeile trägt."
+                },
+                "why": {
+                  "en": "Callers must check Close explicitly. TestWriterCloseFlushesTheLastPartialRequest shows that Close sends the final request.",
+                  "de": "Aufrufer müssen Close ausdrücklich prüfen. TestWriterCloseFlushesTheLastPartialRequest zeigt, dass Close den letzten Request sendet."
+                }
+              },
+              {
+                "id": "ioWriter",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Write(Row) does not implement io.Writer, so io.Copy and similar helpers cannot feed it.",
+                  "de": "Write(Row) implementiert io.Writer nicht, io.Copy und ähnliche Helfer können es nicht füttern."
+                },
+                "why": {
+                  "en": "A byte-oriented Write would need an encoding contract that the library does not define.",
+                  "de": "Ein bytebasiertes Write bräuchte einen Kodierungsvertrag, den die Library nicht definiert."
+                }
+              },
+              {
+                "id": "deferEnough",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A deferred Close is enough error handling.",
+                  "de": "Ein defer Close ist ausreichende Fehlerbehandlung."
+                },
+                "why": {
+                  "en": "It silently ignores the failure of the last flush. Check the returned error.",
+                  "de": "Es ignoriert den Fehler des letzten Flush stillschweigend. Prüfe den zurückgegebenen Fehler."
+                }
+              }
+            ]
+          }
+        ],
+        "slice": [
+          {
+            "id": "slice",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The signature is unchanged, so v1 callers keep compiling and no new type has to be learned.",
+                  "de": "Die Signatur bleibt gleich, v1-Aufrufer kompilieren weiter und kein neuer Typ muss gelernt werden."
+                },
+                "why": {
+                  "en": "Only the dynamic type of the returned error changes.",
+                  "de": "Nur der dynamische Typ des zurückgegebenen Fehlers ändert sich."
+                }
+              },
+              {
+                "id": "errors",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers can use errors.As to learn the failed row and errors.Is to reach the server error.",
+                  "de": "Aufrufer können mit errors.As die fehlgeschlagene Zeile und mit errors.Is den Serverfehler erreichen."
+                },
+                "why": {
+                  "en": "That fixes finding 3 on its own.",
+                  "de": "Das behebt Fund 3 für sich allein."
+                }
+              },
+              {
+                "id": "request",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The library still sends one request with every row, so the server limit is not respected.",
+                  "de": "Die Library sendet weiter einen Request mit allen Zeilen, das Serverlimit wird nicht eingehalten."
+                },
+                "why": {
+                  "en": "The test records a single request of 10 rows.",
+                  "de": "Der Test zeichnet einen einzigen Request mit 10 Zeilen auf."
+                }
+              },
+              {
+                "id": "strings",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Callers who compared the old message text see a different string.",
+                  "de": "Aufrufer, die den alten Meldungstext verglichen haben, sehen einen anderen String."
+                },
+                "why": {
+                  "en": "Mention it in the release notes. Error text is not a stable API, but it is often relied on.",
+                  "de": "Erwähne es in den Release-Notes. Fehlertext ist keine stabile API, wird aber oft verwendet."
+                }
+              },
+              {
+                "id": "bounded",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Memory stays bounded because the server splits the work.",
+                  "de": "Der Speicher bleibt begrenzt, weil der Server die Arbeit aufteilt."
+                },
+                "why": {
+                  "en": "The caller still builds the whole slice, and the single request is what the server receives.",
+                  "de": "Der Aufrufer baut weiter den ganzen Slice, und der einzelne Request ist das, was der Server erhält."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Bound the memory on both sides: accept rows one at a time (Append/Send or Write/Close), flush at a documented limit, and never ask the caller to build one huge slice. Report failure with a typed error that has Unwrap and the index of the first row that was not stored, so callers can resume, skip or abort. Keep InsertMany as a thin wrapper if v1 callers need it, and document that the last partial batch is only sent by Send or Close. Check the error of Close, because a deferred Close hides it.",
+        "de": "Begrenze den Speicher auf beiden Seiten: nimm Zeilen einzeln an (Append/Send oder Write/Close), flushe an einem dokumentierten Limit und verlange nie einen riesigen Slice vom Aufrufer. Melde Fehler mit einem typisierten Fehler mit Unwrap und dem Index der ersten nicht gespeicherten Zeile, damit Aufrufer fortsetzen, überspringen oder abbrechen können. Behalte InsertMany als dünnen Wrapper, falls v1-Aufrufer ihn brauchen, und dokumentiere, dass der letzte Teil-Batch nur von Send oder Close gesendet wird. Prüfe den Fehler von Close, denn ein defer Close versteckt ihn."
+      }
+    }
+  ]
+}

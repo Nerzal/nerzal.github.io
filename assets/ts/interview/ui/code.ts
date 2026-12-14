@@ -29,6 +29,19 @@ export interface CodeOptions {
   readonly docs?: DocPanel;
 }
 
+/**
+ * Chroma tags package, function and field names all as `nx`; the qualifier in `regexp.MustCompile`
+ * gets its own class so the package and the called function read as two things.
+ */
+export function markPackageQualifiers(container: HTMLElement): void {
+  for (const span of container.querySelectorAll<HTMLSpanElement>('span.nx')) {
+    const dot = span.nextSibling;
+    if (dot?.textContent !== '.' || !(dot.nextSibling instanceof HTMLElement)) continue;
+    if (span.previousSibling?.textContent?.endsWith('.') === true) continue;
+    span.classList.add('iv-pkg');
+  }
+}
+
 export function renderCode(lines: readonly string[], options: CodeOptions, labels: Labels): HTMLElement {
   const numbers = options.onlyLines ?? lines.map((_, index) => index + 1);
   const rows = numbers.map((number) => {
@@ -42,6 +55,7 @@ export function renderCode(lines: readonly string[], options: CodeOptions, label
   });
   const className = options.onlyLines === undefined ? 'iv-code chroma' : 'iv-code iv-code--snippet chroma';
   const container = element('div', { class: className, role: 'region', 'aria-label': options.label, tabindex: '0' }, rows);
+  markPackageQualifiers(container);
   if (options.docs !== undefined) linkCallSites(container, options.docs, labels);
   return container;
 }

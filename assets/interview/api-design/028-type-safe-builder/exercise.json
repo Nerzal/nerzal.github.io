@@ -1,0 +1,620 @@
+{
+  "id": "type-safe-builder",
+  "track": "api-design",
+  "order": 28,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How much type safety is worth it in a query builder?",
+    "de": "Wie viel Typsicherheit lohnt sich in einem Query-Builder?"
+  },
+  "description": {
+    "en": "Go interview exercise: make a SQL builder injection-resistant by comparing constant-only text types, typed columns built from generic functions, and a fluent builder with string identifiers, using go/types to check what compiles and noting which parts generic methods can and cannot do.",
+    "de": "Go-Interviewübung: einen SQL-Builder gegen Injection absichern und dabei Text-Typen nur für Konstanten, typisierte Spalten aus generischen Funktionen und einen Fluent-Builder mit String-Bezeichnern vergleichen, mit go/types als Beweis, was kompiliert, und dem Hinweis, was generische Methoden können und was nicht."
+  },
+  "intro": {
+    "en": "A builder joins raw strings into SQL. A user filter becomes part of the statement text, and a reviewer cannot see from the signature which strings are safe.",
+    "de": "Ein Builder fügt rohe Strings zu SQL zusammen. Ein Nutzerfilter wird Teil des Statement-Textes, und ein Reviewer sieht an der Signatur nicht, welche Strings sicher sind."
+  },
+  "godoc": [
+    "strings.Join",
+    "cmp.Compare"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line where untrusted text can become part of the SQL. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, in der nicht vertrauenswürdiger Text Teil des SQL werden kann. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/query.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "table",
+          "line": 11,
+          "acceptedLines": [
+            11
+          ],
+          "note": {
+            "en": "Finding 1: The table name is any string. A table taken from a request parameter becomes an injection point.",
+            "de": "Fund 1: Der Tabellenname ist ein beliebiger String. Eine Tabelle aus einem Request-Parameter wird zur Injection-Stelle."
+          }
+        },
+        {
+          "id": "where",
+          "line": 14,
+          "acceptedLines": [
+            14
+          ],
+          "note": {
+            "en": "Finding 2: Where accepts a raw clause. Callers must build it by concatenation, and nothing separates trusted from untrusted text.",
+            "de": "Fund 2: Where nimmt eine rohe Klausel. Aufrufer müssen sie per Konkatenation bauen, und nichts trennt vertrauenswürdigen von nicht vertrauenswürdigem Text."
+          }
+        },
+        {
+          "id": "sqlsig",
+          "line": 20,
+          "acceptedLines": [
+            20
+          ],
+          "note": {
+            "en": "Finding 3: SQL() returns only text. With no place for arguments, values can only be embedded as literals.",
+            "de": "Fund 3: SQL() liefert nur Text. Ohne Platz für Argumente lassen sich Werte nur als Literale einbetten."
+          }
+        },
+        {
+          "id": "join",
+          "line": 23,
+          "acceptedLines": [
+            23
+          ],
+          "note": {
+            "en": "Finding 4: The clauses are joined verbatim, so one unbalanced quote in a clause changes the meaning of the whole statement.",
+            "de": "Fund 4: Die Klauseln werden unverändert verbunden, ein einziges unbalanciertes Anführungszeichen in einer Klausel ändert die Bedeutung des ganzen Statements."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "table",
+          "codeLine": {
+            "file": "problem/query.go",
+            "line": 11
+          },
+          "options": [
+            {
+              "id": "ident",
+              "correct": true,
+              "text": {
+                "en": "Identifiers cannot be bound as parameters in most databases, so they need a different protection than values.",
+                "de": "Bezeichner lassen sich in den meisten Datenbanken nicht als Parameter binden, sie brauchen also einen anderen Schutz als Werte."
+              },
+              "why": {
+                "en": "Restrict them to constants or an allow-list.",
+                "de": "Beschränke sie auf Konstanten oder eine Allow-List."
+              }
+            },
+            {
+              "id": "review",
+              "correct": true,
+              "text": {
+                "en": "A string parameter looks the same whether it holds a constant or user input, so code review cannot spot the risk from the signature.",
+                "de": "Ein String-Parameter sieht gleich aus, ob er eine Konstante oder Nutzereingabe enthält, ein Code-Review erkennt das Risiko nicht an der Signatur."
+              },
+              "why": {
+                "en": "A named type that only constants convert to makes it visible and enforced.",
+                "de": "Ein benannter Typ, in den nur Konstanten implizit konvertieren, macht es sichtbar und erzwungen."
+              }
+            },
+            {
+              "id": "trusted",
+              "correct": false,
+              "text": {
+                "en": "Table names come from developers, so they are always trusted.",
+                "de": "Tabellennamen kommen von Entwicklern, sie sind also immer vertrauenswürdig."
+              },
+              "why": {
+                "en": "Multi-tenant code often derives the table or schema from a request, and then it is not.",
+                "de": "Multi-Tenant-Code leitet Tabelle oder Schema oft aus einer Anfrage ab, dann stimmt das nicht."
+              }
+            }
+          ]
+        },
+        {
+          "id": "where",
+          "codeLine": {
+            "file": "problem/query.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "concat",
+              "correct": true,
+              "text": {
+                "en": "The only way to include a value is string concatenation, which is exactly how injection happens.",
+                "de": "Die einzige Möglichkeit, einen Wert einzubauen, ist Stringkonkatenation, genau so entsteht Injection."
+              },
+              "why": {
+                "en": "Offer an API where values are bound and text stays constant.",
+                "de": "Biete eine API, in der Werte gebunden werden und der Text konstant bleibt."
+              }
+            },
+            {
+              "id": "escape",
+              "correct": true,
+              "text": {
+                "en": "Escaping helpers shift the burden to every caller and differ per database, so one forgotten call is a vulnerability.",
+                "de": "Escaping-Helfer schieben die Last auf jeden Aufrufer und unterscheiden sich je Datenbank, ein vergessener Aufruf ist eine Schwachstelle."
+              },
+              "why": {
+                "en": "Placeholders move the problem into the driver, where it is solved once.",
+                "de": "Platzhalter verlagern das Problem in den Treiber, wo es einmal gelöst wird."
+              }
+            },
+            {
+              "id": "validate",
+              "correct": false,
+              "text": {
+                "en": "Validating the clause with a regular expression is a reliable fix.",
+                "de": "Die Klausel mit einem regulären Ausdruck zu validieren ist eine verlässliche Lösung."
+              },
+              "why": {
+                "en": "SQL is not a regular language, and filters get bypassed with comments, encodings and dialect features.",
+                "de": "SQL ist keine reguläre Sprache, und Filter werden mit Kommentaren, Kodierungen und Dialekt-Eigenheiten umgangen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "sqlsig",
+          "codeLine": {
+            "file": "problem/query.go",
+            "line": 20
+          },
+          "options": [
+            {
+              "id": "args",
+              "correct": true,
+              "text": {
+                "en": "A signature that returns text and arguments separately, as database/sql's Query does, makes binding the default path.",
+                "de": "Eine Signatur, die Text und Argumente getrennt liefert, wie Query in database/sql, macht Binden zum Standardweg."
+              },
+              "why": {
+                "en": "Callers pass the pair straight to db.QueryContext.",
+                "de": "Aufrufer geben das Paar direkt an db.QueryContext weiter."
+              }
+            },
+            {
+              "id": "log",
+              "correct": true,
+              "text": {
+                "en": "Text with placeholders is also safe to log, while text with embedded values is not.",
+                "de": "Text mit Platzhaltern ist außerdem sicher zu loggen, Text mit eingebetteten Werten nicht."
+              },
+              "why": {
+                "en": "It helps observability hooks too.",
+                "de": "Das hilft auch Observability-Hooks."
+              }
+            },
+            {
+              "id": "simple",
+              "correct": false,
+              "text": {
+                "en": "Returning only a string is simpler, and simplicity is the best defence.",
+                "de": "Nur einen String zurückzugeben ist einfacher, und Einfachheit ist die beste Verteidigung."
+              },
+              "why": {
+                "en": "It is simple to implement and hard to use safely, and every caller pays for that.",
+                "de": "Es ist einfach zu implementieren und schwer sicher zu nutzen, und jeder Aufrufer zahlt dafür."
+              }
+            }
+          ]
+        },
+        {
+          "id": "join",
+          "codeLine": {
+            "file": "problem/query.go",
+            "line": 23
+          },
+          "options": [
+            {
+              "id": "quote",
+              "correct": true,
+              "text": {
+                "en": "A single quote inside a clause closes the literal, and the rest becomes SQL.",
+                "de": "Ein einzelnes Anführungszeichen in einer Klausel schließt das Literal, und der Rest wird zu SQL."
+              },
+              "why": {
+                "en": "The test passes x' OR '1'='1 and finds it in the output.",
+                "de": "Der Test übergibt x' OR '1'='1 und findet es in der Ausgabe."
+              }
+            },
+            {
+              "id": "and",
+              "correct": true,
+              "text": {
+                "en": "An OR inside a clause escapes the AND structure, so an attacker widens the result set.",
+                "de": "Ein OR in einer Klausel bricht aus der AND-Struktur aus, ein Angreifer weitet die Ergebnismenge aus."
+              },
+              "why": {
+                "en": "Parenthesising does not fix untrusted text.",
+                "de": "Klammern beheben nicht-vertrauenswürdigen Text nicht."
+              }
+            },
+            {
+              "id": "db",
+              "correct": false,
+              "text": {
+                "en": "The database parses the whole text anyway, so malicious input is rejected by the server.",
+                "de": "Die Datenbank parst den ganzen Text ohnehin, bösartige Eingabe wird vom Server abgelehnt."
+              },
+              "why": {
+                "en": "The server executes what parses. Injected text is valid SQL.",
+                "de": "Der Server führt aus, was sich parsen lässt. Eingeschleuster Text ist gültiges SQL."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "A hostile value must never reach the SQL text, and hostile text must not be passable as a table, column or fragment at all. Which API shapes meet both rules?",
+        "de": "Ein feindlicher Wert darf nie im SQL-Text landen, und feindlicher Text darf sich gar nicht als Tabelle, Spalte oder Fragment übergeben lassen. Welche API-Formen erfüllen beide Regeln?"
+      },
+      "choices": [
+        {
+          "id": "const",
+          "valid": true,
+          "title": {
+            "en": "Constant-only SQL text plus bound arguments",
+            "de": "SQL-Text nur aus Konstanten plus gebundene Argumente"
+          },
+          "file": "solution_const/query.go",
+          "explanation": {
+            "en": "Stmt takes a parameter of an unexported string type. A constant converts implicitly, a string variable does not compile, and callers cannot name the type to convert it. Values travel as arguments with ? placeholders. The test passes a hostile value and finds it only in args, and a consumer that passes a string variable does not compile.",
+            "de": "Stmt nimmt einen Parameter eines unexportierten String-Typs. Eine Konstante konvertiert implizit, eine String-Variable kompiliert nicht, und Aufrufer können den Typ nicht benennen, um zu konvertieren. Werte reisen als Argumente mit ?-Platzhaltern. Der Test übergibt einen feindlichen Wert und findet ihn nur in den Args, und ein Consumer, der eine String-Variable übergibt, kompiliert nicht."
+          }
+        },
+        {
+          "id": "typed",
+          "valid": true,
+          "title": {
+            "en": "Typed columns with Eq as a method and Gt as a generic function",
+            "de": "Typisierte Spalten mit Eq als Methode und Gt als generischer Funktion"
+          },
+          "file": "solution_typed/query.go",
+          "explanation": {
+            "en": "Column[T] ties a column to a value type. Eq is a method because it only uses T. Gt needs an ordered T, which a method cannot demand of a receiver declared with any, so it is a generic function. Identifiers are constant-only and values are bound. A string for an int column does not compile. Most type safety, most ceremony.",
+            "de": "Column[T] bindet eine Spalte an einen Werttyp. Eq ist eine Methode, weil sie nur T benutzt. Gt braucht ein ordenbares T, was eine Methode von einem mit any deklarierten Empfänger nicht verlangen kann, also ist es eine generische Funktion. Bezeichner sind nur als Konstanten möglich und Werte werden gebunden. Ein String für eine int-Spalte kompiliert nicht. Die meiste Typsicherheit, das meiste Zeremoniell."
+          }
+        },
+        {
+          "id": "fluent",
+          "valid": false,
+          "title": {
+            "en": "Fluent builder Where(column, op, value) with strings",
+            "de": "Fluent-Builder Where(column, op, value) mit Strings"
+          },
+          "file": "solution_fluent/query.go",
+          "explanation": {
+            "en": "Values are bound, so the classic value injection is gone. But column and operator are free strings, so Where(sortColumnFromRequest, \">\", 1) compiles and carries the attack. The consumer test with a string variable compiles, which is the failure.",
+            "de": "Werte werden gebunden, die klassische Wert-Injection ist weg. Aber Spalte und Operator sind freie Strings, Where(sortColumnFromRequest, \">\", 1) kompiliert und trägt den Angriff. Der Consumer-Test mit einer String-Variable kompiliert, das ist der Fehler."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "const": [
+          {
+            "id": "const",
+            "options": [
+              {
+                "id": "compile",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Injection through text is caught by the compiler: a string variable cannot be passed where constant text is required.",
+                  "de": "Injection über Text fängt der Compiler ab: eine String-Variable lässt sich nicht dort übergeben, wo konstanter Text verlangt ist."
+                },
+                "why": {
+                  "en": "The test compiles a consumer with a variable and it fails, while the control with a constant compiles.",
+                  "de": "Der Test kompiliert einen Consumer mit Variable, er scheitert, während die Kontrolle mit Konstante kompiliert."
+                }
+              },
+              {
+                "id": "bound",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Hostile values travel as arguments, so they never appear in the statement text.",
+                  "de": "Feindliche Werte reisen als Argumente und erscheinen nie im Statement-Text."
+                },
+                "why": {
+                  "en": "The test searches the text for the attack and finds nothing.",
+                  "de": "Der Test sucht den Angriff im Text und findet nichts."
+                }
+              },
+              {
+                "id": "dynamic",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Dynamic SQL, such as optional filters or a variable number of IN values, cannot be built from constants alone.",
+                  "de": "Dynamisches SQL, etwa optionale Filter oder eine variable Zahl von IN-Werten, lässt sich nicht allein aus Konstanten bauen."
+                },
+                "why": {
+                  "en": "Offer builders for those cases or a clearly named escape hatch that reviewers can grep.",
+                  "de": "Biete Builder für diese Fälle oder einen klar benannten Notausgang, den Reviewer per grep finden."
+                }
+              },
+              {
+                "id": "runtime",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Placeholder count and argument types are only checked when Build runs, not by the compiler.",
+                  "de": "Zahl der Platzhalter und Argumenttypen werden erst beim Aufruf von Build geprüft, nicht vom Compiler."
+                },
+                "why": {
+                  "en": "The test shows an error for two placeholders and one argument.",
+                  "de": "Der Test zeigt einen Fehler bei zwei Platzhaltern und einem Argument."
+                }
+              },
+              {
+                "id": "concatOk",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Callers can still append conditions with sql += \" AND x = ?\" when needed.",
+                  "de": "Aufrufer können Bedingungen bei Bedarf weiter mit sql += \" AND x = ?\" anhängen."
+                },
+                "why": {
+                  "en": "A string variable is not constant text, so that line stops compiling, by design.",
+                  "de": "Eine String-Variable ist kein konstanter Text, diese Zeile kompiliert nicht mehr, mit Absicht."
+                }
+              }
+            ]
+          }
+        ],
+        "typed": [
+          {
+            "id": "typed",
+            "options": [
+              {
+                "id": "types",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Comparing an int column to a string fails at compile time, and the error appears in the editor.",
+                  "de": "Eine int-Spalte mit einem String zu vergleichen scheitert beim Kompilieren, und der Fehler erscheint im Editor."
+                },
+                "why": {
+                  "en": "The test checks that NewColumn[int](\"age\").Eq(\"ten\") does not compile.",
+                  "de": "Der Test prüft, dass NewColumn[int](\"age\").Eq(\"ten\") nicht kompiliert."
+                }
+              },
+              {
+                "id": "nomethod",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The API is split: col.Eq(v) is a method, but Gt(col, v) is a function, because a method cannot require T to be ordered when the type was declared with any.",
+                  "de": "Die API ist geteilt: col.Eq(v) ist eine Methode, aber Gt(col, v) ist eine Funktion, weil eine Methode nicht verlangen kann, dass T ordenbar ist, wenn der Typ mit any deklariert wurde."
+                },
+                "why": {
+                  "en": "The test shows the type checker rejecting > on such a T. Go 1.27 generic methods add type parameters of their own and do not change this.",
+                  "de": "Der Test zeigt, dass der Typprüfer > auf so einem T ablehnt. Generische Methoden in Go 1.27 fügen eigene Typparameter hinzu und ändern daran nichts."
+                }
+              },
+              {
+                "id": "boilerplate",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Every column needs a declaration, by hand or by code generation, and the declaration is the one place where a wrong type can still slip in.",
+                  "de": "Jede Spalte braucht eine Deklaration, von Hand oder per Codegenerierung, und diese Deklaration ist die Stelle, an der ein falscher Typ noch durchrutschen kann."
+                },
+                "why": {
+                  "en": "The compiler checks usage against the declaration, not the declaration against the database.",
+                  "de": "Der Compiler prüft die Nutzung gegen die Deklaration, nicht die Deklaration gegen die Datenbank."
+                }
+              },
+              {
+                "id": "escape",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Joins, subqueries and database functions do not fit the typed model, so an escape hatch is needed anyway.",
+                  "de": "Joins, Subqueries und Datenbankfunktionen passen nicht ins typisierte Modell, ein Notausgang wird trotzdem gebraucht."
+                },
+                "why": {
+                  "en": "Keep it explicit, named and rare.",
+                  "de": "Halte ihn ausdrücklich, benannt und selten."
+                }
+              },
+              {
+                "id": "all",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Typed columns make every injection impossible.",
+                  "de": "Typisierte Spalten machen jede Injection unmöglich."
+                },
+                "why": {
+                  "en": "They prevent injection through names and values built here. An escape hatch or a raw fragment elsewhere reopens it.",
+                  "de": "Sie verhindern Injection über hier gebaute Namen und Werte. Ein Notausgang oder ein rohes Fragment anderswo öffnet sie wieder."
+                }
+              }
+            ]
+          }
+        ],
+        "fluent": [
+          {
+            "id": "fluent",
+            "options": [
+              {
+                "id": "read",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It reads well and is easy to learn, and it is the shape most users expect from a builder.",
+                  "de": "Es liest sich gut und ist leicht zu lernen, und es ist die Form, die Nutzer von einem Builder erwarten."
+                },
+                "why": {
+                  "en": "Autocomplete makes it pleasant to use.",
+                  "de": "Autovervollständigung macht es angenehm."
+                }
+              },
+              {
+                "id": "values",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Values are bound, so the classic where-name-equals-input injection no longer works.",
+                  "de": "Werte werden gebunden, die klassische Injection bei 'Name gleich Eingabe' funktioniert nicht mehr."
+                },
+                "why": {
+                  "en": "The test finds the hostile value in args, not in the text.",
+                  "de": "Der Test findet den feindlichen Wert in den Args, nicht im Text."
+                }
+              },
+              {
+                "id": "ident",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The column is a free string, so Where(userSort, ...) compiles and an attacker controls the SQL structure.",
+                  "de": "Die Spalte ist ein freier String, Where(userSort, ...) kompiliert und ein Angreifer steuert die SQL-Struktur."
+                },
+                "why": {
+                  "en": "The test compiles exactly that.",
+                  "de": "Der Test kompiliert genau das."
+                }
+              },
+              {
+                "id": "op",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The operator is a free string too, so \"= 1 OR 1=1 --\" is a valid argument.",
+                  "de": "Der Operator ist ebenfalls ein freier String, \"= 1 OR 1=1 --\" ist ein gültiges Argument."
+                },
+                "why": {
+                  "en": "Use named operator values instead of strings, or separate methods such as Eq and Gt.",
+                  "de": "Nutze benannte Operator-Werte statt Strings oder getrennte Methoden wie Eq und Gt."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Binding values makes the whole statement injection-safe.",
+                  "de": "Das Binden von Werten macht das ganze Statement injection-sicher."
+                },
+                "why": {
+                  "en": "Only the values. Identifiers and operators cannot be bound and stay open.",
+                  "de": "Nur die Werte. Bezeichner und Operatoren lassen sich nicht binden und bleiben offen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Separate text from data. Values are always bound as arguments, and everything that becomes SQL text, such as tables, columns and operators, must be a constant, which an unexported string type enforces at compile time because only constants convert to it. Typed columns add value-type checking, but a method cannot demand more of T than its type does, so constrained conditions such as Gt stay functions, and declaring columns is the price. Every escape hatch must be named, rare and greppable. Test the guarantees: a hostile value is absent from the text, and a consumer that passes a string variable does not compile, with a control that does.",
+        "de": "Trenne Text von Daten. Werte werden immer als Argumente gebunden, und alles, was SQL-Text wird, wie Tabellen, Spalten und Operatoren, muss eine Konstante sein, was ein unexportierter String-Typ zur Compile-Zeit erzwingt, weil nur Konstanten in ihn konvertieren. Typisierte Spalten ergänzen die Prüfung des Werttyps, aber eine Methode kann von T nicht mehr verlangen als ihr Typ, eingeschränkte Bedingungen wie Gt bleiben also Funktionen, und das Deklarieren von Spalten ist der Preis. Jeder Notausgang muss benannt, selten und per grep auffindbar sein. Teste die Garantien: ein feindlicher Wert fehlt im Text, und ein Consumer, der eine String-Variable übergibt, kompiliert nicht, mit einer Kontrolle, die kompiliert."
+      }
+    }
+  ]
+}

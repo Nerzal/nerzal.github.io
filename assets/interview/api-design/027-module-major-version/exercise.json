@@ -1,0 +1,624 @@
+{
+  "id": "module-major-version",
+  "track": "api-design",
+  "order": 27,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you plan a v2 without stranding v1 users?",
+    "de": "Wie planst du ein v2, ohne v1-Nutzer zurückzulassen?"
+  },
+  "description": {
+    "en": "Go interview exercise: plan a v2 of a database client with a /v2 module path and compare a v1 shim over v2 with type aliases and //go:fix inline, a frozen v1 and an in-place breaking change, checked by type-checking old and migrating consumers.",
+    "de": "Go-Interviewübung: ein v2 eines Datenbank-Clients mit /v2-Modulpfad planen und einen v1-Shim über v2 mit Type Aliases und //go:fix inline, ein eingefrorenes v1 und eine Breaking Change an Ort und Stelle vergleichen, geprüft durch Typprüfung alter und migrierender Consumer."
+  },
+  "intro": {
+    "en": "The v1 API has an exported connection field, positional timeout seconds, a Query that hides errors and an untyped Row. Fixing these is a breaking change, and thousands of programs import the module.",
+    "de": "Die v1-API hat ein exportiertes Verbindungsfeld, positionale Timeout-Sekunden, eine Query, die Fehler versteckt, und ein untypisiertes Row. Das zu beheben ist eine Breaking Change, und tausende Programme importieren das Modul."
+  },
+  "godoc": [
+    "context.Background",
+    "time.Duration"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every API line that can only change with a new major version. Keyboard: Tab and Space.",
+        "de": "Markiere jede API-Zeile, die sich nur mit einer neuen Major-Version ändern lässt. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/db.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "conn",
+          "line": 16,
+          "acceptedLines": [
+            16
+          ],
+          "note": {
+            "en": "Finding 1: The exported Conn field is part of the v1 API. Callers may use it, so changing the transport is a breaking change.",
+            "de": "Fund 1: Das exportierte Feld Conn gehört zur v1-API. Aufrufer nutzen es womöglich, die Transportschicht zu ändern ist eine Breaking Change."
+          }
+        },
+        {
+          "id": "open",
+          "line": 22,
+          "acceptedLines": [
+            22
+          ],
+          "note": {
+            "en": "Finding 2: Open takes positional timeout seconds and no context. Adding options or a context changes the signature, which only a new major version may do.",
+            "de": "Fund 2: Open nimmt positionale Timeout-Sekunden und keinen Context. Optionen oder einen Context zu ergänzen ändert die Signatur, was nur eine neue Major-Version darf."
+          }
+        },
+        {
+          "id": "query",
+          "line": 27,
+          "acceptedLines": [
+            27
+          ],
+          "note": {
+            "en": "Finding 3: Query returns nil for every failure. Returning an error is a different signature and also changes behaviour, so it belongs in the break.",
+            "de": "Fund 3: Query gibt bei jedem Fehler nil zurück. Einen Fehler zurückzugeben ist eine andere Signatur und ändert auch das Verhalten, gehört also in den Bruch."
+          }
+        },
+        {
+          "id": "row",
+          "line": 12,
+          "acceptedLines": [
+            12
+          ],
+          "note": {
+            "en": "Finding 4: Row is a map of interface{}. A typed Row would also be a breaking change, so batch it with the others.",
+            "de": "Fund 4: Row ist eine Map von interface{}. Ein typisiertes Row wäre ebenfalls eine Breaking Change, bündle es mit den anderen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "conn",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "hyrum",
+              "correct": true,
+              "text": {
+                "en": "Exported fields are used. Once callers read Conn, changing it breaks them even if the docs never promised it.",
+                "de": "Exportierte Felder werden benutzt. Sobald Aufrufer Conn lesen, bricht eine Änderung sie, auch wenn die Doku nie etwas versprach."
+              },
+              "why": {
+                "en": "Keep fields unexported in v2 and expose behaviour through methods.",
+                "de": "Halte Felder in v2 unexportiert und biete Verhalten über Methoden an."
+              }
+            },
+            {
+              "id": "together",
+              "correct": true,
+              "text": {
+                "en": "Plan all breaks for one release, because every major version costs migration effort for every user.",
+                "de": "Plane alle Brüche für ein Release, denn jede Major-Version kostet jeden Nutzer Migrationsaufwand."
+              },
+              "why": {
+                "en": "Collect them in an issue for the next major, and avoid a v3 a year later.",
+                "de": "Sammle sie in einem Issue für die nächste Major-Version und vermeide ein v3 ein Jahr später."
+              }
+            },
+            {
+              "id": "minor",
+              "correct": false,
+              "text": {
+                "en": "Making the field unexported is fine in a minor release because it is rarely used.",
+                "de": "Das Feld zu unexportieren ist in einem Minor-Release in Ordnung, weil es selten genutzt wird."
+              },
+              "why": {
+                "en": "Even a few users count: removing an exported identifier breaks every importer that uses it.",
+                "de": "Auch wenige Nutzer zählen: einen exportierten Bezeichner zu entfernen bricht jeden Importeur, der ihn nutzt."
+              }
+            }
+          ]
+        },
+        {
+          "id": "open",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "sig",
+              "correct": true,
+              "text": {
+                "en": "Adding a parameter changes the function type. A variadic options parameter keeps calls compiling but not function values or interfaces.",
+                "de": "Einen Parameter zu ergänzen ändert den Funktionstyp. Ein variadischer Options-Parameter lässt Aufrufe kompilieren, aber keine Funktionswerte oder Interfaces."
+              },
+              "why": {
+                "en": "A new function name, such as OpenContext, is the compatible alternative inside v1.",
+                "de": "Ein neuer Funktionsname wie OpenContext ist die kompatible Alternative innerhalb von v1."
+              }
+            },
+            {
+              "id": "suffix",
+              "correct": true,
+              "text": {
+                "en": "A breaking redesign belongs in a module whose path ends in /v2, as the Go modules reference requires for major versions 2 and up.",
+                "de": "Ein brechender Neuentwurf gehört in ein Modul, dessen Pfad auf /v2 endet, wie die Go-Modules-Referenz es für Major-Versionen ab 2 verlangt."
+              },
+              "why": {
+                "en": "The import path becomes example.com/db/v2 and the package keeps its name.",
+                "de": "Der Importpfad wird example.com/db/v2, und das Paket behält seinen Namen."
+              }
+            },
+            {
+              "id": "tag",
+              "correct": false,
+              "text": {
+                "en": "Tagging v2.0.0 on the same module path is enough.",
+                "de": "v2.0.0 auf demselben Modulpfad zu taggen genügt."
+              },
+              "why": {
+                "en": "Modules at v2 and above need the /v2 suffix in their path. The exceptions are gopkg.in paths and +incompatible versions of repositories that have no go.mod.",
+                "de": "Module ab v2 brauchen das Suffix /v2 in ihrem Pfad. Ausnahmen sind gopkg.in-Pfade und +incompatible-Versionen von Repositories ohne go.mod."
+              }
+            }
+          ]
+        },
+        {
+          "id": "query",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 27
+          },
+          "options": [
+            {
+              "id": "silent",
+              "correct": true,
+              "text": {
+                "en": "Errors that become nil rows are impossible to tell from an empty result, so the fix changes behaviour and must be announced.",
+                "de": "Fehler, die zu nil-Rows werden, sind von einem leeren Ergebnis nicht zu unterscheiden, die Korrektur ändert also das Verhalten und muss angekündigt werden."
+              },
+              "why": {
+                "en": "This is a security-relevant bug class when callers act on 'no rows'.",
+                "de": "Das ist eine sicherheitsrelevante Fehlerklasse, wenn Aufrufer auf 'keine Zeilen' reagieren."
+              }
+            },
+            {
+              "id": "v1fix",
+              "correct": true,
+              "text": {
+                "en": "v1 may need fixes while users migrate, so the plan must say who patches it and for how long.",
+                "de": "v1 braucht womöglich Fixes, während Nutzer migrieren, der Plan muss also sagen, wer es wie lange patcht."
+              },
+              "why": {
+                "en": "Announce a support window and a date.",
+                "de": "Kündige ein Support-Fenster und ein Datum an."
+              }
+            },
+            {
+              "id": "ignore",
+              "correct": false,
+              "text": {
+                "en": "Users who need errors can check for nil rows.",
+                "de": "Nutzer, die Fehler brauchen, können auf nil-Rows prüfen."
+              },
+              "why": {
+                "en": "A nil slice also means no matching rows. That is the bug.",
+                "de": "Ein nil-Slice bedeutet auch keine passenden Zeilen. Das ist der Bug."
+              }
+            }
+          ]
+        },
+        {
+          "id": "row",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 12
+          },
+          "options": [
+            {
+              "id": "alias",
+              "correct": true,
+              "text": {
+                "en": "A type without methods can be forwarded with a type alias, so v1 Row and v2 Row become one type and values need no conversion.",
+                "de": "Ein Typ ohne Methoden lässt sich mit einem Type Alias weiterreichen, v1-Row und v2-Row werden zu einem Typ und Werte brauchen keine Umwandlung."
+              },
+              "why": {
+                "en": "A type with methods cannot be aliased if the methods change.",
+                "de": "Ein Typ mit Methoden lässt sich nicht aliasen, wenn sich die Methoden ändern."
+              }
+            },
+            {
+              "id": "clientalias",
+              "correct": false,
+              "text": {
+                "en": "Client can be an alias of the v2 client too, so v1 code keeps compiling.",
+                "de": "Client kann ebenfalls ein Alias des v2-Clients sein, v1-Code kompiliert weiter."
+              },
+              "why": {
+                "en": "An alias takes the v2 method set. v1 Query(sql) []Row would disappear, so v1 code stops compiling. Keep a v1 Client type that wraps the v2 one.",
+                "de": "Ein Alias übernimmt den v2-Methodensatz. Das v1-Query(sql) []Row verschwände, v1-Code kompiliert nicht mehr. Behalte einen v1-Client-Typ, der den v2-Client umhüllt."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "You will ship all four breaks in one v2. Thousands of programs import v1, and some of them import libraries that import v2. Which plans keep v1 users working and let them migrate step by step?",
+        "de": "Du lieferst alle vier Brüche in einem v2 aus. Tausende Programme importieren v1, und manche importieren Bibliotheken, die v2 importieren. Welche Pläne halten v1-Nutzer lauffähig und lassen sie schrittweise migrieren?"
+      },
+      "choices": [
+        {
+          "id": "shim",
+          "valid": true,
+          "title": {
+            "en": "v2 under /v2, v1 becomes a deprecated shim over v2",
+            "de": "v2 unter /v2, v1 wird ein veralteter Shim über v2"
+          },
+          "file": "solution_shim/v1/db.go",
+          "explanation": {
+            "en": "The last 1.x release forwards to v2. Method-free declarations (Row, DefaultPort, Quote) are aliases or wrappers with //go:fix inline, so go fix (Go 1.26) and gopls can rewrite call sites, as described at go.dev/blog/inliner. Client stays a v1 type with its old methods and offers V2() for call-by-call migration. Old code compiles, Row values flow into v2 without conversion, and fixes in v2 reach v1 users.",
+            "de": "Das letzte 1.x-Release leitet an v2 weiter. Deklarationen ohne Methoden (Row, DefaultPort, Quote) sind Aliase oder Wrapper mit //go:fix inline, sodass go fix (Go 1.26) und gopls Aufrufstellen umschreiben können, wie go.dev/blog/inliner es beschreibt. Client bleibt ein v1-Typ mit seinen alten Methoden und bietet V2() für die Migration Aufruf für Aufruf. Alter Code kompiliert, Row-Werte fließen ohne Umwandlung in v2, und Fixes in v2 erreichen v1-Nutzer."
+          }
+        },
+        {
+          "id": "flagday",
+          "valid": false,
+          "title": {
+            "en": "Freeze v1, ship an independent v2",
+            "de": "v1 einfrieren, ein unabhängiges v2 ausliefern"
+          },
+          "file": "solution_flagday/v2/db.go",
+          "explanation": {
+            "en": "Both versions can be imported side by side because /v2 is another path. But v1 and v2 share nothing: a v1 Row is not assignable to a v2 Row, there is no bridge, and every v1 fix has to be made twice or not at all. The bridge consumer does not compile.",
+            "de": "Beide Versionen lassen sich nebeneinander importieren, weil /v2 ein anderer Pfad ist. Aber v1 und v2 teilen nichts: ein v1-Row ist nicht an ein v2-Row zuweisbar, es gibt keine Brücke, und jeder v1-Fix muss doppelt oder gar nicht gemacht werden. Der Brücken-Consumer kompiliert nicht."
+          }
+        },
+        {
+          "id": "inplace",
+          "valid": false,
+          "title": {
+            "en": "Break the API in v1.9 on the same import path",
+            "de": "Die API in v1.9 auf demselben Importpfad brechen"
+          },
+          "file": "solution_inplace/db.go",
+          "explanation": {
+            "en": "One import path and no shim, but every program that calls db.Open(addr, 5) stops compiling as soon as any dependency pulls in v1.9. Semantic import versioning exists to prevent this. The old consumer does not compile.",
+            "de": "Ein Importpfad und kein Shim, aber jedes Programm, das db.Open(addr, 5) aufruft, kompiliert nicht mehr, sobald eine Abhängigkeit v1.9 hereinzieht. Semantic Import Versioning existiert, um das zu verhindern. Der alte Consumer kompiliert nicht."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "shim": [
+          {
+            "id": "shim",
+            "options": [
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "v1 code compiles unchanged, and the bridge consumer converts a v1 Row to a v2 Row by plain assignment.",
+                  "de": "v1-Code kompiliert unverändert, und der Brücken-Consumer wandelt ein v1-Row durch einfache Zuweisung in ein v2-Row."
+                },
+                "why": {
+                  "en": "Both consumer checks pass in the test, and Open(\"localhost\", 5) reaches v2 as a five-second timeout.",
+                  "de": "Beide Consumer-Prüfungen bestehen im Test, und Open(\"localhost\", 5) erreicht v2 als Fünf-Sekunden-Timeout."
+                }
+              },
+              {
+                "id": "fixes",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A security fix in v2 reaches v1 users once they update, because v1 delegates and there is one implementation to patch.",
+                  "de": "Ein Sicherheitsfix in v2 erreicht v1-Nutzer nach dem Update, weil v1 delegiert und es nur eine Implementierung zu patchen gibt."
+                },
+                "why": {
+                  "en": "The v1 line then needs only the shim, no second code base.",
+                  "de": "Die v1-Linie braucht dann nur den Shim, keine zweite Codebasis."
+                }
+              },
+              {
+                "id": "fix",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "//go:fix inline marks forwarding declarations, and go fix (Go 1.26) and gopls can rewrite call sites to the v2 form.",
+                  "de": "//go:fix inline markiert weiterleitende Deklarationen, und go fix (Go 1.26) und gopls können Aufrufstellen auf die v2-Form umschreiben."
+                },
+                "why": {
+                  "en": "The blog states that the inliner also works on types and constants and is conservative, so review the diffs.",
+                  "de": "Der Blog sagt, dass der Inliner auch für Typen und Konstanten funktioniert und konservativ ist, prüfe also die Diffs."
+                }
+              },
+              {
+                "id": "manual",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Open and Query have no directive because they return the v1 Client and use its unexported state, so those calls need manual migration.",
+                  "de": "Open und Query haben keine Direktive, weil sie den v1-Client zurückgeben und dessen unexportierten Zustand nutzen, diese Aufrufe müssen manuell migriert werden."
+                },
+                "why": {
+                  "en": "V2() gives a place to hand over a client while migrating.",
+                  "de": "V2() bietet eine Stelle, um einen Client während der Migration zu übergeben."
+                }
+              },
+              {
+                "id": "weight",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The 1.x module now depends on the 2.x module, so programs that still import v1 also build v2.",
+                  "de": "Das 1.x-Modul hängt nun vom 2.x-Modul ab, Programme, die noch v1 importieren, bauen auch v2."
+                },
+                "why": {
+                  "en": "One implementation costs this extra dependency.",
+                  "de": "Eine einzige Implementierung kostet diese zusätzliche Abhängigkeit."
+                }
+              },
+              {
+                "id": "aliasClient",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Making Client an alias of the v2 client would also keep v1 code compiling.",
+                  "de": "Client zum Alias des v2-Clients zu machen würde v1-Code ebenfalls kompilieren lassen."
+                },
+                "why": {
+                  "en": "The alias carries the v2 methods, so v1 c.Query(sql) would no longer exist. Only method-free or unchanged types can be aliased.",
+                  "de": "Der Alias bringt die v2-Methoden mit, v1-c.Query(sql) gäbe es nicht mehr. Nur Typen ohne Methoden oder mit unveränderten Methoden lassen sich aliasen."
+                }
+              }
+            ]
+          }
+        ],
+        "flagday": [
+          {
+            "id": "flagday",
+            "options": [
+              {
+                "id": "side",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Both majors can be imported in one program, because the /v2 suffix makes it a different import path.",
+                  "de": "Beide Majors lassen sich in einem Programm importieren, weil das /v2-Suffix einen anderen Importpfad ergibt."
+                },
+                "why": {
+                  "en": "Without it, gradual migration is impossible.",
+                  "de": "Ohne das ist schrittweise Migration unmöglich."
+                }
+              },
+              {
+                "id": "clean",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "v2 has no legacy code and no shim to maintain.",
+                  "de": "v2 hat keinen Legacy-Code und keinen Shim zu pflegen."
+                },
+                "why": {
+                  "en": "It costs the maintainer least and users most.",
+                  "de": "Es kostet den Maintainer am wenigsten und die Nutzer am meisten."
+                }
+              },
+              {
+                "id": "types",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "v1 Row and v2 Row are different types, so every boundary between old and new code needs a conversion function.",
+                  "de": "v1-Row und v2-Row sind verschiedene Typen, jede Grenze zwischen altem und neuem Code braucht eine Umwandlungsfunktion."
+                },
+                "why": {
+                  "en": "The bridge consumer fails to compile.",
+                  "de": "Der Brücken-Consumer kompiliert nicht."
+                }
+              },
+              {
+                "id": "security",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A vulnerability in shared logic has to be fixed in two code bases, or v1 users stay vulnerable.",
+                  "de": "Eine Schwachstelle in geteilter Logik muss in zwei Codebasen behoben werden, sonst bleiben v1-Nutzer verwundbar."
+                },
+                "why": {
+                  "en": "State a support end date for v1 up front.",
+                  "de": "Nenne vorab ein Support-Ende für v1."
+                }
+              },
+              {
+                "id": "auto",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "v1 users get v2 fixes automatically.",
+                  "de": "v1-Nutzer bekommen v2-Fixes automatisch."
+                },
+                "why": {
+                  "en": "The two modules share no code. Nothing flows from v2 to v1.",
+                  "de": "Die beiden Module teilen keinen Code. Nichts fließt von v2 nach v1."
+                }
+              }
+            ]
+          }
+        ],
+        "inplace": [
+          {
+            "id": "inplace",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "One import path and one code base, with no shim and no second module.",
+                  "de": "Ein Importpfad und eine Codebasis, ohne Shim und ohne zweites Modul."
+                },
+                "why": {
+                  "en": "Only the maintainer benefits from this.",
+                  "de": "Davon profitiert nur der Maintainer."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Every caller of Open(addr, 5) and c.Query(sql) stops compiling after the update.",
+                  "de": "Jeder Aufrufer von Open(addr, 5) und c.Query(sql) kompiliert nach dem Update nicht mehr."
+                },
+                "why": {
+                  "en": "The old consumer check fails.",
+                  "de": "Die Prüfung des alten Consumers scheitert."
+                }
+              },
+              {
+                "id": "mvs",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Go selects the highest required version in the dependency graph, so one dependency that needs v1.9 breaks every other module in the same build that still uses the old API.",
+                  "de": "Go wählt die höchste geforderte Version im Abhängigkeitsgraphen, eine Abhängigkeit, die v1.9 braucht, bricht jedes andere Modul im selben Build, das die alte API nutzt."
+                },
+                "why": {
+                  "en": "A major break therefore needs a new import path.",
+                  "de": "Ein Major-Bruch braucht deshalb einen neuen Importpfad."
+                }
+              },
+              {
+                "id": "semver",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It violates semantic versioning, so users can no longer trust that minor updates are safe.",
+                  "de": "Es verletzt Semantic Versioning, Nutzer können nicht mehr darauf vertrauen, dass Minor-Updates sicher sind."
+                },
+                "why": {
+                  "en": "Trust in minor updates is the main asset of a library with many users.",
+                  "de": "Das Vertrauen in Minor-Updates ist das wichtigste Gut einer Library mit vielen Nutzern."
+                }
+              },
+              {
+                "id": "notice",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A clear release note makes the break acceptable in a minor release.",
+                  "de": "Eine klare Release-Notiz macht den Bruch in einem Minor-Release akzeptabel."
+                },
+                "why": {
+                  "en": "Build tools do not read release notes. Compilation breaks first.",
+                  "de": "Build-Werkzeuge lesen keine Release-Notizen. Zuerst bricht die Kompilierung."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Bundle every break into one major release and publish it under a /v2 module path, as the Go modules reference requires, so both majors can coexist in one build. Make the last 1.x release a deprecated shim over v2: alias method-free types and constants, keep a v1 type where methods differ and give it a bridge accessor, and mark forwarding declarations with //go:fix inline so go fix and gopls (Go 1.26, go.dev/blog/inliner) can rewrite call sites. Say how long v1 is supported. Verify the plan with consumers: old code compiles against 1.x, and a v1 value passes into v2 code. Never break the API in place on the v1 path.",
+        "de": "Bündle jeden Bruch in ein Major-Release und veröffentliche es unter einem /v2-Modulpfad, wie es die Go-Modules-Referenz verlangt, damit beide Majors in einem Build koexistieren können. Mache das letzte 1.x-Release zu einem veralteten Shim über v2: aliase Typen ohne Methoden und Konstanten, behalte einen v1-Typ dort, wo Methoden abweichen, und gib ihm einen Brücken-Accessor, und markiere weiterleitende Deklarationen mit //go:fix inline, damit go fix und gopls (Go 1.26, go.dev/blog/inliner) Aufrufstellen umschreiben können. Sage, wie lange v1 unterstützt wird. Prüfe den Plan mit Consumern: alter Code kompiliert gegen 1.x, und ein v1-Wert lässt sich an v2-Code übergeben. Brich die API nie an Ort und Stelle auf dem v1-Pfad."
+      }
+    }
+  ]
+}

@@ -1,0 +1,570 @@
+{
+  "id": "observability-surface",
+  "track": "api-design",
+  "order": 29,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What should a database client expose for observability?",
+    "de": "Was sollte ein Datenbank-Client für Observability anbieten?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace exported mutable counters in a database client with a Stats snapshot like sql.DBStats, an observer callback, or expvar, and test exact counts under concurrency, independence of several clients and how the stats struct can grow.",
+    "de": "Go-Interviewübung: exportierte veränderliche Zähler eines Datenbank-Clients durch einen Stats-Snapshot wie sql.DBStats, einen Observer-Callback oder expvar ersetzen und exakte Zählung bei Nebenläufigkeit, Unabhängigkeit mehrerer Clients und das Wachstum des Stats-Structs testen."
+  },
+  "intro": {
+    "en": "A client exposes a pointer to its counters, which dashboards read and some programs even reset. The team wants a stable way to export request counts to any metrics backend, without making every user depend on one metrics library.",
+    "de": "Ein Client gibt einen Pointer auf seine Zähler heraus, den Dashboards lesen und manche Programme sogar zurücksetzen. Das Team will einen stabilen Weg, Anfragezahlen an jedes Metrik-Backend zu exportieren, ohne dass jeder Nutzer von einer Metrik-Library abhängt."
+  },
+  "godoc": [
+    "database/sql.DB.Stats",
+    "sync/atomic.Int64.Add",
+    "expvar.Publish"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes the exported counters unsafe or hard to evolve. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die die exportierten Zähler unsicher oder schwer weiterzuentwickeln macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "pointer",
+          "line": 13,
+          "acceptedLines": [
+            13
+          ],
+          "note": {
+            "en": "Finding 1: The exported pointer hands the client's internal state to callers, who can reset or change the counters.",
+            "de": "Fund 1: Der exportierte Pointer gibt den internen Zustand des Clients an Aufrufer weiter, die die Zähler zurücksetzen oder ändern können."
+          }
+        },
+        {
+          "id": "race",
+          "line": 22,
+          "acceptedLines": [
+            20,
+            21,
+            22,
+            24
+          ],
+          "note": {
+            "en": "Finding 2: The counters are plain integers changed from every goroutine and read by dashboards at the same time. That is a data race and loses updates.",
+            "de": "Fund 2: Die Zähler sind einfache Ganzzahlen, die jede Goroutine ändert, während Dashboards sie lesen. Das ist ein Data Race und verliert Updates."
+          }
+        },
+        {
+          "id": "width",
+          "line": 6,
+          "acceptedLines": [
+            6,
+            7,
+            8
+          ],
+          "note": {
+            "en": "Finding 3: The fields are plain int, which is 32 bits on some platforms, and their names and types are now API that can never change.",
+            "de": "Fund 3: Die Felder sind einfaches int, auf manchen Plattformen 32 Bit, und ihre Namen und Typen sind nun API, die sich nie ändern darf."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "pointer",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 13
+          },
+          "options": [
+            {
+              "id": "owner",
+              "correct": true,
+              "text": {
+                "en": "The client must be the only writer of its counters. A caller that resets one corrupts rates computed from it.",
+                "de": "Der Client muss der einzige Schreiber seiner Zähler sein. Ein Aufrufer, der einen zurücksetzt, verfälscht daraus berechnete Raten."
+              },
+              "why": {
+                "en": "Return a copy, as database/sql's DB.Stats does.",
+                "de": "Gib eine Kopie zurück, wie DB.Stats in database/sql."
+              }
+            },
+            {
+              "id": "evolve",
+              "correct": true,
+              "text": {
+                "en": "Callers hold the pointer, so the client can never replace or restructure the type behind it.",
+                "de": "Aufrufer halten den Pointer, der Client kann den Typ dahinter nie ersetzen oder umbauen."
+              },
+              "why": {
+                "en": "A value returned by a method keeps the internals private.",
+                "de": "Ein von einer Methode zurückgegebener Wert hält die Interna privat."
+              }
+            },
+            {
+              "id": "cheap",
+              "correct": false,
+              "text": {
+                "en": "Sharing a pointer is the cheapest way to export counters because nothing is copied.",
+                "de": "Einen Pointer zu teilen ist der billigste Weg, Zähler zu exportieren, weil nichts kopiert wird."
+              },
+              "why": {
+                "en": "Copying three integers costs nanoseconds. A data race costs wrong numbers.",
+                "de": "Drei Ganzzahlen zu kopieren kostet Nanosekunden. Ein Data Race kostet falsche Zahlen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "race",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "lost",
+              "correct": true,
+              "text": {
+                "en": "Two goroutines doing c.Stats.Requests++ can both read the same value, so counts are lost.",
+                "de": "Zwei Goroutinen mit c.Stats.Requests++ können beide denselben Wert lesen, Zählungen gehen verloren."
+              },
+              "why": {
+                "en": "Use sync/atomic types such as atomic.Int64, or a mutex.",
+                "de": "Nutze sync/atomic-Typen wie atomic.Int64 oder einen Mutex."
+              }
+            },
+            {
+              "id": "race",
+              "correct": true,
+              "text": {
+                "en": "The race detector reports it, and under the Go memory model the result of a data race is not defined.",
+                "de": "Der Race-Detector meldet es, und im Go-Speichermodell ist das Ergebnis eines Data Race nicht definiert."
+              },
+              "why": {
+                "en": "Run the tests with -race in CI.",
+                "de": "Führe die Tests in der CI mit -race aus."
+              }
+            },
+            {
+              "id": "approx",
+              "correct": false,
+              "text": {
+                "en": "Counters are only approximate anyway, so a race does no harm.",
+                "de": "Zähler sind ohnehin nur ungefähr, ein Race schadet nicht."
+              },
+              "why": {
+                "en": "Approximate is a property of timing, not of correctness. Racy counters can also tear or be optimised in surprising ways.",
+                "de": "Ungefähr ist eine Eigenschaft des Timings, nicht der Korrektheit. Racy Zähler können außerdem reißen oder überraschend optimiert werden."
+              }
+            }
+          ]
+        },
+        {
+          "id": "width",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 6
+          },
+          "options": [
+            {
+              "id": "int",
+              "correct": true,
+              "text": {
+                "en": "An int counter overflows after about two billion requests on a 32-bit platform. Use int64.",
+                "de": "Ein int-Zähler läuft auf einer 32-Bit-Plattform nach etwa zwei Milliarden Anfragen über. Nutze int64."
+              },
+              "why": {
+                "en": "A busy service reaches that in days.",
+                "de": "Ein ausgelasteter Dienst erreicht das in Tagen."
+              }
+            },
+            {
+              "id": "api",
+              "correct": true,
+              "text": {
+                "en": "Exported field names are a promise. Removing or retyping one breaks callers, so start small and add fields later.",
+                "de": "Exportierte Feldnamen sind ein Versprechen. Eines zu entfernen oder umzutypen bricht Aufrufer, fange also klein an und ergänze Felder später."
+              },
+              "why": {
+                "en": "Document that fields may be added.",
+                "de": "Dokumentiere, dass Felder ergänzt werden können."
+              }
+            },
+            {
+              "id": "dep",
+              "correct": false,
+              "text": {
+                "en": "The library should import a metrics package so users get metrics without writing code.",
+                "de": "Die Library sollte ein Metrik-Paket importieren, damit Nutzer Metriken ohne eigenen Code bekommen."
+              },
+              "why": {
+                "en": "Then every user's go.mod carries that package and its transitive dependencies, and version conflicts become the library's problem. Offer a neutral surface and let adapters live elsewhere.",
+                "de": "Dann trägt die go.mod jedes Nutzers dieses Paket und seine transitiven Abhängigkeiten, und Versionskonflikte werden zum Problem der Library. Biete eine neutrale Oberfläche an und lass Adapter anderswo leben."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Counts must be exact under concurrency, several clients must coexist in one program, and the library must not force a metrics library on its users. Which designs meet that?",
+        "de": "Zählungen müssen bei Nebenläufigkeit exakt sein, mehrere Clients müssen in einem Programm koexistieren, und die Library darf ihren Nutzern keine Metrik-Library aufzwingen. Welche Designs erfüllen das?"
+      },
+      "choices": [
+        {
+          "id": "snapshot",
+          "valid": true,
+          "title": {
+            "en": "Stats() returns a snapshot struct, like sql.DBStats",
+            "de": "Stats() liefert ein Snapshot-Struct, wie sql.DBStats"
+          },
+          "file": "solution_snapshot/client.go",
+          "explanation": {
+            "en": "Counters are atomic.Int64 inside the client, Stats() returns a plain copy, and callers poll it from their own metrics code. No dependency, no callbacks on the request path. Under eight goroutines the count is exact, and changing a returned snapshot does not change the client.",
+            "de": "Die Zähler sind intern atomic.Int64, Stats() gibt eine einfache Kopie zurück, und Aufrufer pollen sie aus ihrem eigenen Metrik-Code. Keine Abhängigkeit, keine Callbacks auf dem Request-Pfad. Mit acht Goroutinen ist die Zählung exakt, und eine Änderung eines zurückgegebenen Snapshots ändert den Client nicht."
+          }
+        },
+        {
+          "id": "observer",
+          "valid": true,
+          "title": {
+            "en": "Observer callback that receives an Event per request",
+            "de": "Observer-Callback, der pro Anfrage ein Event erhält"
+          },
+          "file": "solution_observer/client.go",
+          "explanation": {
+            "en": "The client pushes an Event and keeps no counters. Users aggregate in whatever backend they use, and the Event struct can gain fields such as latency. The observer runs on the request path, may run concurrently and must be fast. Counts through an atomic observer are exact.",
+            "de": "Der Client schiebt ein Event und führt keine Zähler. Nutzer aggregieren in ihrem Backend, und das Event-Struct kann Felder wie Latenz bekommen. Der Observer läuft auf dem Request-Pfad, kann nebenläufig laufen und muss schnell sein. Zählungen über einen atomaren Observer sind exakt."
+          }
+        },
+        {
+          "id": "expvar",
+          "valid": false,
+          "title": {
+            "en": "Publish counters in the process-wide expvar registry",
+            "de": "Zähler in der prozessweiten expvar-Registry veröffentlichen"
+          },
+          "file": "solution_expvar/client.go",
+          "explanation": {
+            "en": "expvar is in the standard library and the counters are atomic. But the registry is global: a second client with the same name panics, and there is no function to remove a published variable. A library that registers global names breaks programs with more than one client or with tests that construct clients repeatedly.",
+            "de": "expvar steckt in der Standardbibliothek und die Zähler sind atomar. Aber die Registry ist global: ein zweiter Client mit demselben Namen löst eine Panic aus, und es gibt keine Funktion, um eine veröffentlichte Variable zu entfernen. Eine Library, die globale Namen registriert, bricht Programme mit mehr als einem Client oder Tests, die Clients wiederholt bauen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "snapshot": [
+          {
+            "id": "snapshot",
+            "options": [
+              {
+                "id": "copy",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The returned value is a copy, so callers can store, subtract and compare readings without touching the client.",
+                  "de": "Der zurückgegebene Wert ist eine Kopie, Aufrufer können Messwerte speichern, subtrahieren und vergleichen, ohne den Client anzufassen."
+                },
+                "why": {
+                  "en": "TestSnapshotIsACopy changes a returned value and the client stays the same.",
+                  "de": "TestSnapshotIsACopy ändert einen zurückgegebenen Wert, und der Client bleibt gleich."
+                }
+              },
+              {
+                "id": "pull",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The pull model costs the request path only atomic adds, and the user chooses the scrape interval.",
+                  "de": "Das Pull-Modell kostet den Request-Pfad nur atomare Additionen, und der Nutzer wählt das Scrape-Intervall."
+                },
+                "why": {
+                  "en": "database/sql.DB.Stats follows the same pattern.",
+                  "de": "database/sql.DB.Stats folgt demselben Muster."
+                }
+              },
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Fields can be added in a minor release, but adding a slice or map field makes Stats non-comparable and breaks callers that use ==.",
+                  "de": "Felder lassen sich in einem Minor-Release ergänzen, aber ein Slice- oder Map-Feld macht Stats nicht vergleichbar und bricht Aufrufer, die == nutzen."
+                },
+                "why": {
+                  "en": "The test adds a slice field and the comparing consumer no longer compiles. Document 'do not compare'.",
+                  "de": "Der Test ergänzt ein Slice-Feld, und der vergleichende Consumer kompiliert nicht mehr. Dokumentiere 'nicht vergleichen'."
+                }
+              },
+              {
+                "id": "tear",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Each counter is loaded separately, so InFlight and Requests can disagree by one request, and the snapshot is not a transaction.",
+                  "de": "Jeder Zähler wird einzeln geladen, InFlight und Requests können sich um eine Anfrage widersprechen, der Snapshot ist keine Transaktion."
+                },
+                "why": {
+                  "en": "Document the guarantee as 'consistent enough for monitoring'.",
+                  "de": "Dokumentiere die Garantie als 'konsistent genug für Monitoring'."
+                }
+              },
+              {
+                "id": "histogram",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A snapshot of counters also gives latency percentiles for free.",
+                  "de": "Ein Snapshot von Zählern liefert Latenz-Perzentile gratis."
+                },
+                "why": {
+                  "en": "Counters cannot express distributions. Latency needs per-request data, which is the observer's job.",
+                  "de": "Zähler können keine Verteilungen ausdrücken. Latenz braucht Daten pro Anfrage, das ist die Aufgabe des Observers."
+                }
+              }
+            ]
+          }
+        ],
+        "observer": [
+          {
+            "id": "observer",
+            "options": [
+              {
+                "id": "neutral",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "No dependency, and any backend (Prometheus, OpenTelemetry, logs) attaches with a few lines of adapter code in the user's module.",
+                  "de": "Keine Abhängigkeit, und jedes Backend (Prometheus, OpenTelemetry, Logs) lässt sich mit wenigen Zeilen Adapter-Code im Modul des Nutzers anschließen."
+                },
+                "why": {
+                  "en": "The library stays free of any vendor release cycle.",
+                  "de": "Die Library bleibt frei vom Releasezyklus jedes Anbieters."
+                }
+              },
+              {
+                "id": "detail",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Per-request events can carry latency and error type, which counters cannot.",
+                  "de": "Ereignisse pro Anfrage können Latenz und Fehlertyp tragen, was Zähler nicht können."
+                },
+                "why": {
+                  "en": "The Event struct can grow by adding fields.",
+                  "de": "Das Event-Struct kann durch Felder wachsen."
+                }
+              },
+              {
+                "id": "hotpath",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The observer runs synchronously on every request, so a slow observer slows every call, and a panic in it crashes the request.",
+                  "de": "Der Observer läuft synchron bei jeder Anfrage, ein langsamer Observer bremst jeden Aufruf, und eine Panic darin bricht die Anfrage ab."
+                },
+                "why": {
+                  "en": "Document 'fast, non-blocking, concurrent-safe' and keep the call out of locks.",
+                  "de": "Dokumentiere 'schnell, nicht blockierend, nebenläufig sicher' und halte den Aufruf aus Locks heraus."
+                }
+              },
+              {
+                "id": "burden",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Every user must aggregate and be concurrency-safe, so simple counting needs more code than reading a struct.",
+                  "de": "Jeder Nutzer muss aggregieren und nebenläufig sicher sein, einfaches Zählen braucht mehr Code als das Lesen eines Structs."
+                },
+                "why": {
+                  "en": "Ship an optional aggregator in a separate package or module.",
+                  "de": "Liefere einen optionalen Aggregator in einem eigenen Paket oder Modul."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "An observer cannot affect request latency because it only reports.",
+                  "de": "Ein Observer kann die Latenz nicht beeinflussen, weil er nur meldet."
+                },
+                "why": {
+                  "en": "It runs inline. Anything it does adds to the request time.",
+                  "de": "Er läuft inline. Alles, was er tut, addiert sich zur Anfragezeit."
+                }
+              }
+            ]
+          }
+        ],
+        "expvar": [
+          {
+            "id": "expvar",
+            "options": [
+              {
+                "id": "std",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is in the standard library, needs no dependency and exposes variables as JSON over HTTP when an HTTP handler is mounted.",
+                  "de": "Es steckt in der Standardbibliothek, braucht keine Abhängigkeit und stellt Variablen als JSON über HTTP bereit, wenn ein HTTP-Handler eingehängt ist."
+                },
+                "why": {
+                  "en": "The counters are atomic, and the concurrency test passes.",
+                  "de": "Die Zähler sind atomar, und der Nebenläufigkeitstest besteht."
+                }
+              },
+              {
+                "id": "panic",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Two clients that use the same name make the second constructor panic, which the test provokes.",
+                  "de": "Zwei Clients mit demselben Namen lassen den zweiten Konstruktor panicen, was der Test auslöst."
+                },
+                "why": {
+                  "en": "Libraries must not claim names in a process-wide namespace.",
+                  "de": "Libraries dürfen keine Namen in einem prozessweiten Namensraum beanspruchen."
+                }
+              },
+              {
+                "id": "lifetime",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Published variables cannot be removed, so short-lived clients and repeated tests leave entries behind.",
+                  "de": "Veröffentlichte Variablen lassen sich nicht entfernen, kurzlebige Clients und wiederholte Tests hinterlassen Einträge."
+                },
+                "why": {
+                  "en": "The package has Publish and Do, and no function to delete.",
+                  "de": "Das Paket hat Publish und Do, aber keine Funktion zum Löschen."
+                }
+              },
+              {
+                "id": "app",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Exposing metrics over expvar is a choice for the application. A library can offer values and let the application publish them.",
+                  "de": "Metriken über expvar bereitzustellen ist eine Entscheidung der Anwendung. Eine Library kann Werte anbieten und die Anwendung veröffentlicht sie."
+                },
+                "why": {
+                  "en": "Application code can wrap Stats() in an expvar.Func.",
+                  "de": "Anwendungscode kann Stats() in eine expvar.Func einpacken."
+                }
+              },
+              {
+                "id": "scoped",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The names are scoped to the client, so several clients are safe.",
+                  "de": "Die Namen gehören zum Client, mehrere Clients sind also sicher."
+                },
+                "why": {
+                  "en": "The registry is process-wide. Scope exists only if the caller invents unique names, and even then entries stay forever.",
+                  "de": "Die Registry ist prozessweit. Einen Gültigkeitsbereich gibt es nur, wenn der Aufrufer eindeutige Namen erfindet, und selbst dann bleiben Einträge für immer."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Expose a neutral surface and keep vendor integration out of the core module. A Stats() method that returns a plain struct of int64 values, backed by atomic counters, is the stdlib pattern from sql.DB.Stats and is trivial to poll. Add an observer callback only where per-request detail such as latency is needed, and document that it runs inline and concurrently. Treat the stats fields as API: start small, add fields later, tell users not to compare whole structs, because a slice or map field breaks == in a minor release. Never register global names in expvar or a default Prometheus registry from a library, and ship adapters for specific backends as separate modules so users do not inherit their dependencies.",
+        "de": "Biete eine neutrale Oberfläche an und halte Anbieter-Integration aus dem Kernmodul heraus. Eine Methode Stats(), die ein einfaches Struct aus int64-Werten liefert, gestützt von atomaren Zählern, ist das Stdlib-Muster von sql.DB.Stats und lässt sich leicht pollen. Ergänze einen Observer-Callback nur dort, wo Details pro Anfrage wie Latenz gebraucht werden, und dokumentiere, dass er inline und nebenläufig läuft. Behandle die Stats-Felder als API: fange klein an, ergänze Felder später und sage Nutzern, dass sie ganze Structs nicht vergleichen sollen, weil ein Slice- oder Map-Feld == in einem Minor-Release bricht. Registriere aus einer Library nie globale Namen in expvar oder einer Standard-Prometheus-Registry und liefere Adapter für bestimmte Backends als eigene Module, damit Nutzer deren Abhängigkeiten nicht erben."
+      }
+    }
+  ]
+}

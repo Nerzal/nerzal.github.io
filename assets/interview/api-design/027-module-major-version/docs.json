@@ -1,0 +1,14 @@
+{
+  "Background": {
+    "title": "context.Background",
+    "signature": "func Background() Context",
+    "text": "Background returns a non-nil, empty Context. It is never canceled, has no values, and has no deadline. It is typically used by the main function, initialization, and tests, and as the top-level Context for incoming requests.",
+    "url": "https://pkg.go.dev/context#Background"
+  },
+  "Duration": {
+    "title": "time.Duration",
+    "signature": "type Duration int64",
+    "text": "A Duration represents the elapsed time between two instants as an int64 nanosecond count. The representation limits the largest representable duration to approximately 290 years.",
+    "url": "https://pkg.go.dev/time#Duration"
+  }
+}

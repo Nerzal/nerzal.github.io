@@ -1,0 +1,20 @@
+{
+  "Add": {
+    "title": "atomic.(*Int64).Add",
+    "signature": "func (x *Int64) Add(delta int64) (new int64)",
+    "text": "Add atomically adds delta to x and returns the new value.",
+    "url": "https://pkg.go.dev/sync/atomic#Int64.Add"
+  },
+  "Publish": {
+    "title": "expvar.Publish",
+    "signature": "func Publish(name string, v Var)",
+    "text": "Publish declares a named exported variable. This should be called from a package's init function when it creates its Vars. If the name is already registered then this will log.Panic.",
+    "url": "https://pkg.go.dev/expvar#Publish"
+  },
+  "Stats": {
+    "title": "sql.(*DB).Stats",
+    "signature": "func (db *DB) Stats() DBStats",
+    "text": "Stats returns database statistics.",
+    "url": "https://pkg.go.dev/database/sql#DB.Stats"
+  }
+}

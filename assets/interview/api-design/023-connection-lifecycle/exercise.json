@@ -1,0 +1,636 @@
+{
+  "id": "connection-lifecycle",
+  "track": "api-design",
+  "order": 23,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "What should Open, Ping and Close promise?",
+    "de": "Was sollten Open, Ping und Close versprechen?"
+  },
+  "description": {
+    "en": "Go interview exercise: define Open, Ping and Close for a database client, with lazy versus eager connect, an idempotent Close that returns an error for io.Closer, and in-flight Rows that survive Close, proven by a fake link.",
+    "de": "Go-Interviewübung: Open, Ping und Close eines Datenbank-Clients festlegen, mit lazy gegenüber eager Verbinden, einem idempotenten Close mit Fehlerrückgabe für io.Closer und laufenden Rows, die Close überleben, bewiesen mit einem Fake-Link."
+  },
+  "intro": {
+    "en": "Open dials the server, so an application cannot start while the database restarts. Close has no result, panics when it is called twice, and pulls the connection away from Rows that are still being read.",
+    "de": "Open wählt den Server sofort an, die Anwendung startet also nicht, während die Datenbank neu startet. Close hat kein Ergebnis, löst bei zweitem Aufruf eine Panic aus und zieht Rows, die noch gelesen werden, die Verbindung weg."
+  },
+  "godoc": [
+    "database/sql.Open",
+    "io.Closer"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line where the lifecycle promise is wrong or missing. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, in der das Lebenszyklus-Versprechen falsch oder nicht vorhanden ist. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/db.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "dial",
+          "line": 16,
+          "acceptedLines": [
+            16
+          ],
+          "note": {
+            "en": "Finding 1: Open dials immediately, so the application fails at startup whenever the server is briefly unreachable.",
+            "de": "Fund 1: Open wählt sofort an, die Anwendung scheitert beim Start, sobald der Server kurz nicht erreichbar ist."
+          }
+        },
+        {
+          "id": "signature",
+          "line": 31,
+          "acceptedLines": [
+            31
+          ],
+          "note": {
+            "en": "Finding 2: Close returns nothing. *DB is not an io.Closer, and a failed close cannot be reported.",
+            "de": "Fund 2: Close liefert nichts zurück. *DB ist kein io.Closer, und ein fehlgeschlagenes Schließen lässt sich nicht melden."
+          }
+        },
+        {
+          "id": "nil",
+          "line": 33,
+          "acceptedLines": [
+            33
+          ],
+          "note": {
+            "en": "Finding 3: Close sets the link to nil, so a second call panics and every later call fails with a nil dereference.",
+            "de": "Fund 3: Close setzt den Link auf nil, ein zweiter Aufruf löst eine Panic aus, und jeder spätere Aufruf scheitert mit einer Nil-Dereferenzierung."
+          }
+        },
+        {
+          "id": "rows",
+          "line": 38,
+          "acceptedLines": [
+            38
+          ],
+          "note": {
+            "en": "Finding 4: Rows reads db.link on every call, so Close under an open Rows takes the connection away mid-iteration.",
+            "de": "Fund 4: Rows liest bei jedem Aufruf db.link, ein Close unter einer offenen Rows nimmt die Verbindung mitten in der Iteration weg."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "dial",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "startup",
+              "correct": true,
+              "text": {
+                "en": "Container orchestration starts the app and the database together, so a dial in Open turns a short delay into a crash loop.",
+                "de": "Container-Orchestrierung startet App und Datenbank zusammen, ein Dial in Open macht aus einer kurzen Verzögerung eine Crash-Schleife."
+              },
+              "why": {
+                "en": "database/sql.Open does not connect for this reason and leaves verification to Ping.",
+                "de": "database/sql.Open verbindet deshalb nicht und überlässt die Prüfung Ping."
+              }
+            },
+            {
+              "id": "blocking",
+              "correct": true,
+              "text": {
+                "en": "A constructor that blocks on the network has no context and no timeout the caller can set.",
+                "de": "Ein Konstruktor, der auf das Netzwerk wartet, hat keinen Context und kein Timeout, das der Aufrufer setzen könnte."
+              },
+              "why": {
+                "en": "Ping can take a context. Open cannot sensibly.",
+                "de": "Ping kann einen Context nehmen. Open sinnvollerweise nicht."
+              }
+            },
+            {
+              "id": "failfast",
+              "correct": false,
+              "text": {
+                "en": "Failing fast in Open is always better because misconfiguration shows at startup.",
+                "de": "Schnelles Scheitern in Open ist immer besser, weil Fehlkonfiguration beim Start auffällt."
+              },
+              "why": {
+                "en": "Argument errors can still be reported by Open. Reachability is a runtime fact that Ping reports on demand.",
+                "de": "Argumentfehler kann Open weiter melden. Erreichbarkeit ist ein Laufzeitfakt, den Ping auf Anfrage meldet."
+              }
+            }
+          ]
+        },
+        {
+          "id": "signature",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 31
+          },
+          "options": [
+            {
+              "id": "closer",
+              "correct": true,
+              "text": {
+                "en": "Many helpers expect io.Closer: defer-based cleanup, errors.Join of close errors, resource groups.",
+                "de": "Viele Helfer erwarten io.Closer: defer-basiertes Aufräumen, errors.Join von Close-Fehlern, Ressourcengruppen."
+              },
+              "why": {
+                "en": "Only a method Close() error satisfies it.",
+                "de": "Nur eine Methode Close() error erfüllt es."
+              }
+            },
+            {
+              "id": "flush",
+              "correct": true,
+              "text": {
+                "en": "Closing a connection can fail, for example when buffered data cannot be flushed, and the caller wants to know.",
+                "de": "Das Schließen einer Verbindung kann scheitern, etwa wenn gepufferte Daten nicht geschrieben werden können, und der Aufrufer will das wissen."
+              },
+              "why": {
+                "en": "Swallowing it hides data loss.",
+                "de": "Es zu verschlucken versteckt Datenverlust."
+              }
+            },
+            {
+              "id": "noerror",
+              "correct": false,
+              "text": {
+                "en": "Close cannot meaningfully fail, so no result is needed.",
+                "de": "Close kann sinnvoll nicht scheitern, ein Ergebnis ist nicht nötig."
+              },
+              "why": {
+                "en": "The ignored link.Close() error shows the information exists and is dropped.",
+                "de": "Der ignorierte Fehler von link.Close() zeigt, dass die Information existiert und verworfen wird."
+              }
+            }
+          ]
+        },
+        {
+          "id": "nil",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 33
+          },
+          "options": [
+            {
+              "id": "twice",
+              "correct": true,
+              "text": {
+                "en": "Defer and an explicit Close in an error path are common, so Close must be safe to call twice.",
+                "de": "Defer und ein explizites Close im Fehlerpfad sind üblich, Close muss also zweimal aufrufbar sein."
+              },
+              "why": {
+                "en": "os.File returns an error on the second Close, but a database handle shared by many goroutines is better served by a quiet second call.",
+                "de": "os.File gibt beim zweiten Close einen Fehler zurück, ein von vielen Goroutinen geteiltes Datenbank-Handle ist mit einem stillen zweiten Aufruf besser bedient."
+              }
+            },
+            {
+              "id": "panic",
+              "correct": true,
+              "text": {
+                "en": "A panic in a library's cleanup path kills the application instead of reporting a state error.",
+                "de": "Eine Panic im Aufräumpfad einer Library beendet die Anwendung, statt einen Zustandsfehler zu melden."
+              },
+              "why": {
+                "en": "Return ErrClosed from later calls instead.",
+                "de": "Gib stattdessen bei späteren Aufrufen ErrClosed zurück."
+              }
+            },
+            {
+              "id": "caller",
+              "correct": false,
+              "text": {
+                "en": "Callers should track whether they already closed, so the library can stay simple.",
+                "de": "Aufrufer sollten selbst merken, ob sie schon geschlossen haben, damit die Library einfach bleibt."
+              },
+              "why": {
+                "en": "Shared handles make that bookkeeping error-prone, and the library already has the state.",
+                "de": "Geteilte Handles machen diese Buchführung fehleranfällig, und die Library hat den Zustand ohnehin."
+              }
+            }
+          ]
+        },
+        {
+          "id": "rows",
+          "codeLine": {
+            "file": "problem/db.go",
+            "line": 38
+          },
+          "options": [
+            {
+              "id": "inflight",
+              "correct": true,
+              "text": {
+                "en": "Close should stop new work and let in-flight work finish, as a graceful shutdown does.",
+                "de": "Close sollte neue Arbeit stoppen und laufende Arbeit beenden lassen, wie ein Graceful Shutdown."
+              },
+              "why": {
+                "en": "The fixed version counts open Rows and closes the link after the last one.",
+                "de": "Die korrigierte Version zählt offene Rows und schließt den Link nach der letzten."
+              }
+            },
+            {
+              "id": "race",
+              "correct": true,
+              "text": {
+                "en": "With goroutines, the nil assignment is also a data race against readers of db.link.",
+                "de": "Mit Goroutinen ist die Nil-Zuweisung zusätzlich ein Data Race gegen Leser von db.link."
+              },
+              "why": {
+                "en": "Guard shared state with a mutex or avoid shared mutable state.",
+                "de": "Schütze geteilten Zustand mit einem Mutex oder vermeide geteilten veränderlichen Zustand."
+              }
+            },
+            {
+              "id": "user",
+              "correct": false,
+              "text": {
+                "en": "A user who closes while reading gets what they asked for.",
+                "de": "Wer beim Lesen schließt, bekommt, was er verlangt hat."
+              },
+              "why": {
+                "en": "Shutdown paths run concurrently with request handlers. The library should define what happens to them.",
+                "de": "Shutdown-Pfade laufen nebenläufig zu Request-Handlern. Die Library sollte festlegen, was mit ihnen geschieht."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "The application must start while the database restarts, shut down gracefully, and put the client into generic cleanup code. Which lifecycle design fits?",
+        "de": "Die Anwendung muss starten, während die Datenbank neu startet, sauber herunterfahren und den Client in generischen Aufräumcode geben können. Welcher Lebenszyklus passt?"
+      },
+      "choices": [
+        {
+          "id": "lazy",
+          "valid": true,
+          "title": {
+            "en": "Lazy Open, Ping connects, idempotent Close that waits for open Rows",
+            "de": "Lazy Open, Ping verbindet, idempotentes Close, das auf offene Rows wartet"
+          },
+          "file": "solution_lazy/db.go",
+          "explanation": {
+            "en": "Open checks arguments and does not touch the network, so it keeps the (*DB, error) signature. Ping and Query connect on first use. Close returns error, is safe to call twice and closes the link after the last open Rows. The fake link sees zero dials in Open, no close before Rows.Close and exactly one close in the end.",
+            "de": "Open prüft Argumente und berührt das Netzwerk nicht, behält also die Signatur (*DB, error). Ping und Query verbinden bei erster Nutzung. Close gibt error zurück, ist zweimal aufrufbar und schließt den Link nach der letzten offenen Rows. Der Fake-Link sieht null Dials in Open, kein Close vor Rows.Close und am Ende genau ein Close."
+          }
+        },
+        {
+          "id": "eager",
+          "valid": false,
+          "title": {
+            "en": "Keep the eager dial, fix Close",
+            "de": "Eager-Dial behalten, Close reparieren"
+          },
+          "file": "solution_eager/db.go",
+          "explanation": {
+            "en": "Close is now idempotent, returns error and waits for open Rows. But Open still dials and fails while the server is down. The test calls Open with a dialer that fails and sees an error plus one dial at startup.",
+            "de": "Close ist jetzt idempotent, gibt error zurück und wartet auf offene Rows. Aber Open wählt weiter an und scheitert, solange der Server unten ist. Der Test ruft Open mit einem scheiternden Dialer auf und sieht einen Fehler plus einen Dial beim Start."
+          }
+        },
+        {
+          "id": "immediate",
+          "valid": false,
+          "title": {
+            "en": "Lazy Open and idempotent Close that closes the link at once",
+            "de": "Lazy Open und idempotentes Close, das den Link sofort schließt"
+          },
+          "file": "solution_immediate/db.go",
+          "explanation": {
+            "en": "Open is lazy, Ping exists and Close is safe to call twice and satisfies io.Closer. But Close closes the link while a Rows is still open, so iteration stops. The test sees one close before Rows.Close and Next returning false.",
+            "de": "Open ist lazy, Ping existiert, und Close ist zweimal aufrufbar und erfüllt io.Closer. Aber Close schließt den Link, während eine Rows noch offen ist, die Iteration bricht ab. Der Test sieht ein Close vor Rows.Close und Next liefert false."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "lazy": [
+          {
+            "id": "lazy",
+            "options": [
+              {
+                "id": "startup",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The application starts while the database is down, and Ping gives health checks a place to ask.",
+                  "de": "Die Anwendung startet, während die Datenbank unten ist, und Ping gibt Health-Checks eine Stelle zum Nachfragen."
+                },
+                "why": {
+                  "en": "Open returned no error and made no dial in the test.",
+                  "de": "Open lieferte im Test keinen Fehler und wählte nicht an."
+                }
+              },
+              {
+                "id": "graceful",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Rows that are open during Close finish, so a shutdown does not corrupt a running read.",
+                  "de": "Rows, die bei Close offen sind, laufen zu Ende, ein Shutdown beschädigt kein laufendes Lesen."
+                },
+                "why": {
+                  "en": "The link closes once, after the last Rows.Close.",
+                  "de": "Der Link schließt einmal, nach dem letzten Rows.Close."
+                }
+              },
+              {
+                "id": "closer",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "*DB satisfies io.Closer, so it fits generic cleanup helpers.",
+                  "de": "*DB erfüllt io.Closer und passt zu generischen Aufräum-Helfern."
+                },
+                "why": {
+                  "en": "The compat consumer assigns it to io.Closer and compiles.",
+                  "de": "Der Kompatibilitäts-Consumer weist es io.Closer zu und kompiliert."
+                }
+              },
+              {
+                "id": "late",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "A wrong address or a firewall problem shows up at the first Query, not at Open, unless the application calls Ping.",
+                  "de": "Eine falsche Adresse oder ein Firewall-Problem zeigt sich erst bei der ersten Query, nicht bei Open, solange die Anwendung Ping nicht aufruft."
+                },
+                "why": {
+                  "en": "Document Ping as the startup check and show it in a godoc example.",
+                  "de": "Dokumentiere Ping als Startprüfung und zeige es in einem godoc-Beispiel."
+                }
+              },
+              {
+                "id": "verify",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A successful Open proves that the database is reachable and the credentials are valid.",
+                  "de": "Ein erfolgreiches Open beweist, dass die Datenbank erreichbar und die Zugangsdaten gültig sind."
+                },
+                "why": {
+                  "en": "It proves only that the arguments are well formed. Call Ping to verify reachability.",
+                  "de": "Es beweist nur, dass die Argumente wohlgeformt sind. Rufe Ping auf, um die Erreichbarkeit zu prüfen."
+                }
+              },
+              {
+                "id": "leak",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A Rows that is never closed keeps the link open after Close, so callers must still close their Rows.",
+                  "de": "Eine Rows, die nie geschlossen wird, hält den Link nach Close offen, Aufrufer müssen ihre Rows also weiterhin schließen."
+                },
+                "why": {
+                  "en": "That is the same contract as database/sql.Rows. Say it in the docs, and consider a close timeout.",
+                  "de": "Das ist derselbe Vertrag wie bei database/sql.Rows. Sage es in der Doku und erwäge ein Close-Timeout."
+                }
+              }
+            ]
+          }
+        ],
+        "eager": [
+          {
+            "id": "eager",
+            "options": [
+              {
+                "id": "early",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A wrong address fails at startup, where an operator sees it first.",
+                  "de": "Eine falsche Adresse scheitert beim Start, wo ein Betreiber sie als Erstes sieht."
+                },
+                "why": {
+                  "en": "Configuration problems surface before the application serves traffic.",
+                  "de": "Konfigurationsprobleme zeigen sich, bevor die Anwendung Verkehr bedient."
+                }
+              },
+              {
+                "id": "crash",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "An app that starts before its database gets an error from Open and may crash-loop.",
+                  "de": "Eine App, die vor ihrer Datenbank startet, bekommt einen Fehler von Open und läuft womöglich in eine Crash-Schleife."
+                },
+                "why": {
+                  "en": "The test shows Open failing when the dialer fails.",
+                  "de": "Der Test zeigt, dass Open scheitert, wenn der Dialer scheitert."
+                }
+              },
+              {
+                "id": "ctx",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Open has no context, so the caller cannot bound the dial time.",
+                  "de": "Open hat keinen Context, der Aufrufer kann die Dial-Zeit nicht begrenzen."
+                },
+                "why": {
+                  "en": "Adding OpenContext later duplicates the API surface.",
+                  "de": "OpenContext später zu ergänzen verdoppelt die API-Oberfläche."
+                }
+              },
+              {
+                "id": "close",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Close is idempotent and waits for open Rows, same as the lazy version.",
+                  "de": "Close ist idempotent und wartet auf offene Rows, wie in der Lazy-Version."
+                },
+                "why": {
+                  "en": "Those parts of the fix are independent of when Open connects.",
+                  "de": "Diese Teile der Korrektur sind unabhängig davon, wann Open verbindet."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Nothing changes for callers, so the fix is fully invisible.",
+                  "de": "Für Aufrufer ändert sich nichts, die Korrektur ist völlig unsichtbar."
+                },
+                "why": {
+                  "en": "Close now returns error and no longer panics, which callers can observe. Even a quiet fix is a behaviour change worth a note.",
+                  "de": "Close gibt jetzt error zurück und löst keine Panic mehr aus, was Aufrufer bemerken können. Auch eine stille Korrektur ist eine Verhaltensänderung, die eine Notiz verdient."
+                }
+              }
+            ]
+          }
+        ],
+        "immediate": [
+          {
+            "id": "immediate",
+            "options": [
+              {
+                "id": "simple",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Close releases the connection right away, which is easy to reason about.",
+                  "de": "Close gibt die Verbindung sofort frei, das ist leicht nachzuvollziehen."
+                },
+                "why": {
+                  "en": "Resource release is predictable and needs no reference counting.",
+                  "de": "Die Freigabe ist vorhersehbar und braucht keine Referenzzählung."
+                }
+              },
+              {
+                "id": "inflight",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Readers that are mid-iteration lose their connection, and their errors look like random network failures.",
+                  "de": "Leser mitten in der Iteration verlieren ihre Verbindung, und ihre Fehler wirken wie zufällige Netzwerkfehler."
+                },
+                "why": {
+                  "en": "The test sees one link close before Rows.Close and Next returning false.",
+                  "de": "Der Test sieht ein Link-Close vor Rows.Close und Next liefert false."
+                }
+              },
+              {
+                "id": "idempotent",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The second Close returns nil, and the compat consumer still satisfies io.Closer.",
+                  "de": "Das zweite Close liefert nil, und der Kompatibilitäts-Consumer erfüllt weiter io.Closer."
+                },
+                "why": {
+                  "en": "These two goals are met even without waiting for Rows.",
+                  "de": "Diese beiden Ziele werden auch ohne Warten auf Rows erreicht."
+                }
+              },
+              {
+                "id": "contract",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Documenting 'Close cancels in-flight Rows' is possible, but it must be a deliberate, tested promise.",
+                  "de": "'Close bricht laufende Rows ab' lässt sich dokumentieren, muss aber ein bewusstes, getestetes Versprechen sein."
+                },
+                "why": {
+                  "en": "Without that promise in the docs, callers cannot plan for it.",
+                  "de": "Ohne dieses Versprechen in der Doku können Aufrufer nicht damit planen."
+                }
+              },
+              {
+                "id": "always",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Waiting for in-flight work in Close is always wrong because Close would hang.",
+                  "de": "In Close auf laufende Arbeit zu warten ist immer falsch, weil Close hängen würde."
+                },
+                "why": {
+                  "en": "Here Close does not wait. It marks the DB closed and the last Rows.Close closes the link. Blocking is not needed.",
+                  "de": "Hier wartet Close nicht. Es markiert die DB als geschlossen, und das letzte Rows.Close schließt den Link. Blockieren ist nicht nötig."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Make construction cheap and put the network behind explicit calls: Open validates arguments only, Ping(ctx) answers 'is it reachable', and the first Query connects on demand, as database/sql does. Close returns error so the type is an io.Closer, is idempotent, makes later calls fail with a sentinel such as ErrClosed instead of panicking, and lets in-flight Rows finish before the link closes. Say in the docs what Close does to running work, and test the lifecycle with a fake link that counts dials and closes.",
+        "de": "Halte die Konstruktion billig und leg das Netzwerk hinter ausdrückliche Aufrufe: Open prüft nur Argumente, Ping(ctx) beantwortet 'ist er erreichbar', und die erste Query verbindet bei Bedarf, wie database/sql es tut. Close gibt error zurück, damit der Typ ein io.Closer ist, ist idempotent, lässt spätere Aufrufe mit einem Sentinel wie ErrClosed scheitern statt Panic auszulösen und lässt laufende Rows zu Ende laufen, bevor der Link schließt. Sage in der Doku, was Close mit laufender Arbeit macht, und teste den Lebenszyklus mit einem Fake-Link, der Dials und Closes zählt."
+      }
+    }
+  ]
+}

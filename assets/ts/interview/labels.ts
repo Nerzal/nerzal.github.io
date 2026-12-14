@@ -23,7 +23,6 @@ export interface Labels {
   readonly shouldNotSelect: string;
   readonly yourChoice: string;
   readonly lineLabel: string;
-  readonly docsInCode: string;
   readonly docClose: string;
   readonly docOpen: string;
   readonly score: string;
@@ -67,7 +66,6 @@ const english: Labels = {
   shouldNotSelect: 'false, should not be selected',
   yourChoice: 'Your choice',
   lineLabel: 'Line {line}',
-  docsInCode: 'Documentation for calls in this code',
   docClose: 'Close documentation',
   docOpen: 'Show documentation for {name}',
   score: 'Score',
@@ -111,7 +109,6 @@ const german: Labels = {
   shouldNotSelect: 'stimmt nicht, gehört nicht ausgewählt',
   yourChoice: 'Deine Wahl',
   lineLabel: 'Zeile {line}',
-  docsInCode: 'Dokumentation zu den Aufrufen im Code',
   docClose: 'Dokumentation schließen',
   docOpen: 'Dokumentation zu {name} zeigen',
   score: 'Punkte',

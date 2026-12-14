@@ -1,0 +1,564 @@
+{
+  "id": "retry-policy-api",
+  "track": "api-design",
+  "order": 22,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Who decides whether a call is retried?",
+    "de": "Wer entscheidet, ob ein Aufruf wiederholt wird?"
+  },
+  "description": {
+    "en": "Go interview exercise: stop a database client from silently retrying writes, and compare a client-wide RetryPolicy option, a per-call idempotency option and SQL prefix sniffing, checked with a flaky fake server and a v1 compatibility test.",
+    "de": "Go-Interviewübung: einen Datenbank-Client daran hindern, Schreibzugriffe still zu wiederholen, und eine Client-Option RetryPolicy, eine Idempotenz-Option pro Aufruf und das Erkennen von SQL-Präfixen vergleichen, geprüft mit einem unzuverlässigen Fake-Server und einem v1-Kompatibilitätstest."
+  },
+  "intro": {
+    "en": "Every call is retried up to three times when the server reports a transient error. A user's INSERT ran twice because the server had already applied it before the connection dropped.",
+    "de": "Jeder Aufruf wird bis zu dreimal wiederholt, wenn der Server einen vorübergehenden Fehler meldet. Das INSERT eines Nutzers lief doppelt, weil der Server es schon angewendet hatte, bevor die Verbindung abbrach."
+  },
+  "godoc": [
+    "errors.Is",
+    "context.WithTimeout"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that decides, without the caller's knowledge, whether a call is repeated. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die ohne Wissen des Aufrufers entscheidet, ob ein Aufruf wiederholt wird. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "exec",
+          "line": 16,
+          "acceptedLines": [
+            16
+          ],
+          "note": {
+            "en": "Finding 1: Exec shares the retry loop with Query, so writes are repeated like reads.",
+            "de": "Fund 1: Exec teilt die Retry-Schleife mit Query, Schreibzugriffe werden wie Lesezugriffe wiederholt."
+          }
+        },
+        {
+          "id": "limit",
+          "line": 21,
+          "acceptedLines": [
+            21
+          ],
+          "note": {
+            "en": "Finding 2: The three attempts are a constant. Callers can neither lower nor raise them, and cannot turn retries off.",
+            "de": "Fund 2: Die drei Versuche sind eine Konstante. Aufrufer können sie weder senken noch erhöhen noch Retries abschalten."
+          }
+        },
+        {
+          "id": "decision",
+          "line": 22,
+          "acceptedLines": [
+            22
+          ],
+          "note": {
+            "en": "Finding 3: The decision looks only at the error class. A transient error after the server applied the statement says nothing about whether repeating is safe.",
+            "de": "Fund 3: Die Entscheidung betrachtet nur die Fehlerklasse. Ein vorübergehender Fehler, nachdem der Server das Statement angewendet hat, sagt nichts darüber, ob Wiederholen sicher ist."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "exec",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 16
+          },
+          "options": [
+            {
+              "id": "double",
+              "correct": true,
+              "text": {
+                "en": "A write that succeeded on the server but failed on the way back runs a second time.",
+                "de": "Ein Schreibzugriff, der auf dem Server gelang, aber auf dem Rückweg scheiterte, läuft ein zweites Mal."
+              },
+              "why": {
+                "en": "The fake server applies the statement and then reports a transient error, so the problem's INSERT shows two executions.",
+                "de": "Der Fake-Server wendet das Statement an und meldet dann einen vorübergehenden Fehler, das INSERT des Problems zeigt zwei Ausführungen."
+              }
+            },
+            {
+              "id": "owner",
+              "correct": true,
+              "text": {
+                "en": "Only the caller knows whether a statement is idempotent, for example an UPSERT keyed by a request ID.",
+                "de": "Nur der Aufrufer weiß, ob ein Statement idempotent ist, zum Beispiel ein UPSERT mit Request-ID."
+              },
+              "why": {
+                "en": "The library needs a way to be told.",
+                "de": "Die Library braucht eine Möglichkeit, es gesagt zu bekommen."
+              }
+            },
+            {
+              "id": "harmless",
+              "correct": false,
+              "text": {
+                "en": "Repeating is harmless because a retry only happens after a failure.",
+                "de": "Wiederholen ist harmlos, weil ein Retry nur nach einem Fehler passiert."
+              },
+              "why": {
+                "en": "The failure may have happened after the effect. Retries after an unknown outcome are exactly the risky case.",
+                "de": "Der Fehler kann nach der Wirkung aufgetreten sein. Retries bei unbekanntem Ausgang sind genau der riskante Fall."
+              }
+            }
+          ]
+        },
+        {
+          "id": "limit",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 21
+          },
+          "options": [
+            {
+              "id": "config",
+              "correct": true,
+              "text": {
+                "en": "Some users want no retries because their load balancer already retries, and others want more.",
+                "de": "Manche Nutzer wollen keine Retries, weil ihr Load Balancer schon wiederholt, andere wollen mehr."
+              },
+              "why": {
+                "en": "A policy value with MaxAttempts covers both.",
+                "de": "Ein Policy-Wert mit MaxAttempts deckt beides ab."
+              }
+            },
+            {
+              "id": "amplify",
+              "correct": true,
+              "text": {
+                "en": "Stacked retries multiply: three layers with three attempts each can send nine requests to a struggling server.",
+                "de": "Gestapelte Retries multiplizieren sich: drei Schichten mit je drei Versuchen können neun Requests an einen überlasteten Server senden."
+              },
+              "why": {
+                "en": "Callers need to see and control the setting to avoid retry storms.",
+                "de": "Aufrufer müssen die Einstellung sehen und steuern können, um Retry-Stürme zu vermeiden."
+              }
+            },
+            {
+              "id": "sane",
+              "correct": false,
+              "text": {
+                "en": "Three is a sensible number, so a constant is fine.",
+                "de": "Drei ist eine vernünftige Zahl, eine Konstante genügt."
+              },
+              "why": {
+                "en": "The right number depends on the caller's deadline and on retries in layers above or below.",
+                "de": "Die richtige Zahl hängt von der Deadline des Aufrufers und von Retries in Schichten darüber oder darunter ab."
+              }
+            }
+          ]
+        },
+        {
+          "id": "decision",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 22
+          },
+          "options": [
+            {
+              "id": "class",
+              "correct": true,
+              "text": {
+                "en": "Whether an error is transient is a fact about the error. Whether a retry is safe is a fact about the statement.",
+                "de": "Ob ein Fehler vorübergehend ist, ist eine Tatsache über den Fehler. Ob ein Retry sicher ist, ist eine Tatsache über das Statement."
+              },
+              "why": {
+                "en": "Check both before repeating a call.",
+                "de": "Prüfe beides, bevor du einen Aufruf wiederholst."
+              }
+            },
+            {
+              "id": "sql",
+              "correct": true,
+              "text": {
+                "en": "Guessing from the SQL text fails for comments, CTEs and functions with side effects.",
+                "de": "Aus dem SQL-Text zu raten scheitert bei Kommentaren, CTEs und Funktionen mit Seiteneffekten."
+              },
+              "why": {
+                "en": "A SELECT may call a function that writes. A prefix check cannot know.",
+                "de": "Ein SELECT kann eine Funktion aufrufen, die schreibt. Eine Präfixprüfung kann das nicht wissen."
+              }
+            },
+            {
+              "id": "ctx",
+              "correct": false,
+              "text": {
+                "en": "A deadline on the call also bounds the retries, so the decision is complete.",
+                "de": "Eine Deadline am Aufruf begrenzt auch die Retries, die Entscheidung ist also vollständig."
+              },
+              "why": {
+                "en": "The client takes no context at all. A context-aware version must check ctx.Done between attempts.",
+                "de": "Der Client nimmt gar keinen Context an. Eine Context-fähige Version muss ctx.Done zwischen den Versuchen prüfen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "A v1 program stores the client behind an interface with Exec(string) error. The server may apply a write and still report a transient error. How should the library expose retries without breaking v1 callers?",
+        "de": "Ein v1-Programm hält den Client hinter einem Interface mit Exec(string) error. Der Server kann einen Schreibzugriff anwenden und trotzdem einen vorübergehenden Fehler melden. Wie soll die Library Retries anbieten, ohne v1-Aufrufer zu brechen?"
+      },
+      "choices": [
+        {
+          "id": "policy",
+          "valid": true,
+          "title": {
+            "en": "Client-wide RetryPolicy, writes opt in with ExecIdempotent",
+            "de": "RetryPolicy am Client, Schreibzugriffe per ExecIdempotent freischalten"
+          },
+          "file": "solution_policy/client.go",
+          "explanation": {
+            "en": "New(server, options...) keeps v1 calls compiling. Query retries by the policy (three attempts by default, WithRetry changes it, MaxAttempts 1 turns it off). Exec runs once. ExecIdempotent is the caller's explicit statement that a repeat is safe. The test sees one INSERT run and two SELECT runs, and the v1 consumer still compiles.",
+            "de": "New(server, options...) lässt v1-Aufrufe kompilieren. Query wiederholt nach Policy (standardmäßig drei Versuche, WithRetry ändert das, MaxAttempts 1 schaltet ab). Exec läuft einmal. ExecIdempotent ist die ausdrückliche Aussage des Aufrufers, dass eine Wiederholung sicher ist. Der Test sieht einen INSERT-Lauf und zwei SELECT-Läufe, und der v1-Consumer kompiliert weiter."
+          }
+        },
+        {
+          "id": "percall",
+          "valid": false,
+          "title": {
+            "en": "Per-call option Exec(sql, Idempotent())",
+            "de": "Option pro Aufruf: Exec(sql, Idempotent())"
+          },
+          "file": "solution_percall/client.go",
+          "explanation": {
+            "en": "Behaviour is right: Exec runs once unless Idempotent() is passed. But adding a variadic parameter changes the method's type from func(string) error. A v1 program that stores *Client behind an interface with Exec(string) error no longer compiles. The compat test fails on exactly that.",
+            "de": "Das Verhalten stimmt: Exec läuft einmal, außer Idempotent() wird übergeben. Aber ein variadischer Parameter ändert den Typ der Methode gegenüber func(string) error. Ein v1-Programm, das *Client hinter einem Interface mit Exec(string) error ablegt, kompiliert nicht mehr. Der Kompatibilitätstest scheitert genau daran."
+          }
+        },
+        {
+          "id": "hidden",
+          "valid": false,
+          "title": {
+            "en": "Keep hidden retries, skip statements that start with INSERT, UPDATE or DELETE",
+            "de": "Versteckte Retries behalten, Statements mit INSERT, UPDATE oder DELETE am Anfang auslassen"
+          },
+          "file": "solution_hidden/client.go",
+          "explanation": {
+            "en": "No API change, but the guess is wrong for /* audit */ INSERT, for WITH ... DELETE and for a SELECT that calls a writing function. The test runs the commented INSERT twice again.",
+            "de": "Keine API-Änderung, aber die Vermutung stimmt nicht für /* audit */ INSERT, für WITH ... DELETE und für ein SELECT, das eine schreibende Funktion aufruft. Der Test führt das kommentierte INSERT wieder zweimal aus."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "policy": [
+          {
+            "id": "policy",
+            "options": [
+              {
+                "id": "explicit",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Safety is the default: a write is repeated only when the caller states that it is idempotent.",
+                  "de": "Sicherheit ist der Default: ein Schreibzugriff wird nur wiederholt, wenn der Aufrufer ihn als idempotent kennzeichnet."
+                },
+                "why": {
+                  "en": "The test shows one INSERT execution after a transient failure.",
+                  "de": "Der Test zeigt eine INSERT-Ausführung nach einem vorübergehenden Fehler."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Existing code keeps compiling, including code that holds the client behind an interface with Exec(string) error.",
+                  "de": "Bestehender Code kompiliert weiter, auch Code, der den Client hinter einem Interface mit Exec(string) error hält."
+                },
+                "why": {
+                  "en": "A new method and a variadic constructor option are additive changes.",
+                  "de": "Eine neue Methode und eine variadische Konstruktor-Option sind additive Änderungen."
+                }
+              },
+              {
+                "id": "behaviour",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Exec no longer retries, which is a behaviour change that some v1 programs may notice as more surfaced errors.",
+                  "de": "Exec wiederholt nicht mehr, das ist eine Verhaltensänderung, die manche v1-Programme als mehr sichtbare Fehler bemerken."
+                },
+                "why": {
+                  "en": "Fixing a data-corruption risk justifies it. Put it in the release notes.",
+                  "de": "Ein Risiko für Datenfehler zu beheben rechtfertigt sie. Schreibe es in die Release-Notes."
+                }
+              },
+              {
+                "id": "two",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Two methods per write kind (Exec and ExecIdempotent) grow the API surface and may double again for context variants.",
+                  "de": "Zwei Methoden pro Schreibart (Exec und ExecIdempotent) vergrößern die API-Oberfläche und verdoppeln sich bei Context-Varianten womöglich erneut."
+                },
+                "why": {
+                  "en": "Options on a per-call parameter would avoid that, at the compat cost shown in the other choice.",
+                  "de": "Optionen als Parameter pro Aufruf würden das vermeiden, mit dem Kompatibilitätspreis der anderen Wahl."
+                }
+              },
+              {
+                "id": "sniff",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The library can still decide idempotency itself by looking at the statement.",
+                  "de": "Die Library kann Idempotenz weiter selbst anhand des Statements entscheiden."
+                },
+                "why": {
+                  "en": "It cannot. The policy exists so the caller says it, and a guess would reintroduce the bug.",
+                  "de": "Kann sie nicht. Die Policy existiert, damit der Aufrufer es sagt, und eine Vermutung brächte den Bug zurück."
+                }
+              }
+            ]
+          }
+        ],
+        "percall": [
+          {
+            "id": "percall",
+            "options": [
+              {
+                "id": "local",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The idempotency claim sits at the call site, next to the statement it is about.",
+                  "de": "Die Idempotenz-Aussage steht an der Aufrufstelle, direkt beim betroffenen Statement."
+                },
+                "why": {
+                  "en": "The claim sits next to the statement it describes, and no second method name is needed.",
+                  "de": "Die Aussage steht neben dem Statement, das sie beschreibt, und ein zweiter Methodenname ist nicht nötig."
+                }
+              },
+              {
+                "id": "extensible",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "More call options such as a per-call timeout can be added later without new methods.",
+                  "de": "Weitere Aufruf-Optionen wie ein Timeout pro Aufruf lassen sich später ohne neue Methoden ergänzen."
+                },
+                "why": {
+                  "en": "Existing calls keep compiling because new options are extra arguments.",
+                  "de": "Bestehende Aufrufe kompilieren weiter, weil neue Optionen zusätzliche Argumente sind."
+                }
+              },
+              {
+                "id": "signature",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Exec(sql string, options ...CallOption) is a different type than Exec(sql string) error, so it no longer satisfies the old interface.",
+                  "de": "Exec(sql string, options ...CallOption) ist ein anderer Typ als Exec(sql string) error und erfüllt das alte Interface nicht mehr."
+                },
+                "why": {
+                  "en": "The same applies to method values assigned to func(string) error. This breaks callers in a minor release.",
+                  "de": "Dasselbe gilt für Methodenwerte, die einer func(string) error zugewiesen werden. Das bricht Aufrufer in einem Minor-Release."
+                }
+              },
+              {
+                "id": "major",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It is only acceptable together with a major version bump, for example in a /v2 module.",
+                  "de": "Es ist nur zusammen mit einem Major-Sprung akzeptabel, etwa in einem /v2-Modul."
+                },
+                "why": {
+                  "en": "Go's compatibility rule for modules treats exported method signatures as API.",
+                  "de": "Die Kompatibilitätsregel für Go-Module behandelt Signaturen exportierter Methoden als API."
+                }
+              },
+              {
+                "id": "variadicSafe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Adding a variadic parameter is always backward compatible.",
+                  "de": "Einen variadischen Parameter hinzuzufügen ist immer abwärtskompatibel."
+                },
+                "why": {
+                  "en": "Calls compile, but method values, interface satisfaction and function types do not.",
+                  "de": "Aufrufe kompilieren, aber Methodenwerte, Interface-Erfüllung und Funktionstypen nicht."
+                }
+              }
+            ]
+          }
+        ],
+        "hidden": [
+          {
+            "id": "hidden",
+            "options": [
+              {
+                "id": "small",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "No new API and no new decision for the caller.",
+                  "de": "Keine neue API und keine neue Entscheidung für den Aufrufer."
+                },
+                "why": {
+                  "en": "The v1 consumer compiles, because nothing is exported anew.",
+                  "de": "Der v1-Consumer kompiliert, weil nichts Neues exportiert wird."
+                }
+              },
+              {
+                "id": "comment",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A leading comment hides the keyword, so /* audit */ INSERT is retried.",
+                  "de": "Ein führender Kommentar versteckt das Schlüsselwort, /* audit */ INSERT wird wiederholt."
+                },
+                "why": {
+                  "en": "The test shows two runs of that INSERT.",
+                  "de": "Der Test zeigt zwei Läufe dieses INSERT."
+                }
+              },
+              {
+                "id": "sideeffect",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A SELECT can call a function that writes, and WITH ... DELETE starts with WITH.",
+                  "de": "Ein SELECT kann eine schreibende Funktion aufrufen, und WITH ... DELETE beginnt mit WITH."
+                },
+                "why": {
+                  "en": "Only the database knows the effects of a statement.",
+                  "de": "Nur die Datenbank kennt die Wirkung eines Statements."
+                }
+              },
+              {
+                "id": "magic",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Callers cannot predict or override the behaviour, and a parser upgrade would change it silently.",
+                  "de": "Aufrufer können das Verhalten weder vorhersagen noch überschreiben, und ein Parser-Upgrade würde es still ändern."
+                },
+                "why": {
+                  "en": "Hidden magic is the opposite of an API an AI coding agent or a human can use correctly first time.",
+                  "de": "Versteckte Magie ist das Gegenteil einer API, die ein KI-Coding-Agent oder ein Mensch gleich beim ersten Mal richtig nutzt."
+                }
+              },
+              {
+                "id": "complete",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Extending the keyword list to MERGE, UPSERT and CALL makes it complete.",
+                  "de": "Die Schlüsselwortliste um MERGE, UPSERT und CALL zu erweitern macht sie vollständig."
+                },
+                "why": {
+                  "en": "Every dialect has more, and comments and CTEs remain. The list never ends.",
+                  "de": "Jeder Dialekt hat mehr, und Kommentare und CTEs bleiben. Die Liste endet nie."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "A retry is only safe when two things hold: the error is transient and the statement is idempotent. The library can know the first, only the caller knows the second, so make it explicit. Expose the policy as a client option (WithRetry, MaxAttempts 1 disables), keep reads on by default, run plain writes once, and let callers opt writes in with a clearly named method or option. Prefer additive changes: a variadic parameter on an existing method looks harmless but changes its type and breaks interface satisfaction. Never guess idempotency from SQL text. Honour the context between attempts and document that stacked retries multiply load.",
+        "de": "Ein Retry ist nur sicher, wenn zwei Dinge gelten: der Fehler ist vorübergehend und das Statement ist idempotent. Das Erste kann die Library wissen, das Zweite nur der Aufrufer, also mach es ausdrücklich. Biete die Policy als Client-Option an (WithRetry, MaxAttempts 1 schaltet ab), lass Lesezugriffe standardmäßig aktiv, führe einfache Schreibzugriffe einmal aus und lass Aufrufer Schreibzugriffe über eine klar benannte Methode oder Option freischalten. Bevorzuge additive Änderungen: ein variadischer Parameter an einer bestehenden Methode wirkt harmlos, ändert aber ihren Typ und bricht die Interface-Erfüllung. Rate Idempotenz nie aus dem SQL-Text. Beachte den Context zwischen den Versuchen und dokumentiere, dass sich gestapelte Retries als Last vervielfachen."
+      }
+    }
+  ]
+}

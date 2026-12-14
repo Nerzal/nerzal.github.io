@@ -1,0 +1,26 @@
+{
+  "IsValue": {
+    "title": "driver.IsValue",
+    "signature": "func IsValue(v any) bool",
+    "text": "IsValue reports whether v is a valid Value parameter type.",
+    "url": "https://pkg.go.dev/database/sql/driver#IsValue"
+  },
+  "NamedValueChecker": {
+    "title": "driver.NamedValueChecker",
+    "signature": "type NamedValueChecker interface { // CheckNamedValue is called before passing arguments to the driver // and is called in place of any ColumnConverter. CheckNamedValue must do type // validation and conversion as appropriate for the driver. CheckNamedValue(*NamedValue) error }",
+    "text": "NamedValueChecker may be optionally implemented by Conn or Stmt. It provides the driver more control to handle Go and database types beyond the default Value types allowed.\n\nThe database/sql package checks for value checkers in the following order, stopping at the first found match: Stmt.NamedValueChecker, Conn.NamedValueChecker, Stmt.ColumnConverter, DefaultParameterConverter.",
+    "url": "https://pkg.go.dev/database/sql/driver#NamedValueChecker"
+  },
+  "Pinger": {
+    "title": "driver.Pinger",
+    "signature": "type Pinger interface { Ping(ctx context.Context) error }",
+    "text": "Pinger is an optional interface that may be implemented by a Conn.\n\nIf a Conn does not implement Pinger, the database/sql.DB.Ping and database/sql.DB.PingContext will check if there is at least one Conn available.",
+    "url": "https://pkg.go.dev/database/sql/driver#Pinger"
+  },
+  "QueryerContext": {
+    "title": "driver.QueryerContext",
+    "signature": "type QueryerContext interface { QueryContext(ctx context.Context, query string, args []NamedValue) (Rows, error) }",
+    "text": "QueryerContext is an optional interface that may be implemented by a Conn.\n\nIf a Conn does not implement QueryerContext, the database/sql.DB.Query will fall back to Queryer; if the Conn does not implement Queryer either, database/sql.DB.Query will first prepare a query, execute the statement, and then close the statement.",
+    "url": "https://pkg.go.dev/database/sql/driver#QueryerContext"
+  }
+}

@@ -1,0 +1,582 @@
+{
+  "id": "struct-scanning",
+  "track": "api-design",
+  "order": 24,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Positional Scan, reflection or generics: how should rows reach structs?",
+    "de": "Positionales Scan, Reflection oder Generics: wie kommen Zeilen in Structs?"
+  },
+  "description": {
+    "en": "Go interview exercise: add struct scanning next to Scan(dest ...any) with db tags, either as a reflection method or a generic ScanStruct[T] method that needs Go 1.27, and show why mapping by field order silently swaps values.",
+    "de": "Go-Interviewübung: Struct-Scanning neben Scan(dest ...any) mit db-Tags ergänzen, entweder als Reflection-Methode oder als generische Methode ScanStruct[T], die Go 1.27 braucht, und zeigen, warum das Mapping nach Feldreihenfolge Werte still vertauscht."
+  },
+  "intro": {
+    "en": "Users scan rows with Scan(dest ...any) and hit panics when the SELECT list and the destinations disagree. You are asked to add struct scanning without breaking existing callers.",
+    "de": "Nutzer scannen Zeilen mit Scan(dest ...any) und bekommen Panics, wenn SELECT-Liste und Ziele nicht übereinstimmen. Du sollst Struct-Scanning ergänzen, ohne bestehende Aufrufer zu brechen."
+  },
+  "godoc": [
+    "database/sql.Rows.Scan",
+    "reflect.StructTag.Get",
+    "reflect.Value.Set"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line where Scan's design causes silent errors or crashes. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, in der das Design von Scan stille Fehler oder Abstürze verursacht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/rows.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "positional",
+          "line": 15,
+          "acceptedLines": [
+            15
+          ],
+          "note": {
+            "en": "Finding 1: Scan maps by position. Reordering the SELECT list silently changes which variable receives which column.",
+            "de": "Fund 1: Scan mappt nach Position. Wird die SELECT-Liste umsortiert, bekommt still eine andere Variable eine andere Spalte."
+          }
+        },
+        {
+          "id": "count",
+          "line": 17,
+          "acceptedLines": [
+            17
+          ],
+          "note": {
+            "en": "Finding 2: dest[i] panics with an index error when fewer destinations than columns are passed. Callers get a crash instead of a message.",
+            "de": "Fund 2: dest[i] löst eine Index-Panic aus, wenn weniger Ziele als Spalten übergeben werden. Aufrufer bekommen einen Absturz statt einer Meldung."
+          }
+        },
+        {
+          "id": "assert",
+          "line": 19,
+          "acceptedLines": [
+            19,
+            21
+          ],
+          "note": {
+            "en": "Finding 3: The unchecked type assertion panics when the column is NULL or has another type. A database value can crash the program.",
+            "de": "Fund 3: Die ungeprüfte Typzusicherung löst eine Panic aus, wenn die Spalte NULL ist oder einen anderen Typ hat. Ein Datenbankwert kann das Programm abstürzen lassen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "positional",
+          "codeLine": {
+            "file": "problem/rows.go",
+            "line": 15
+          },
+          "options": [
+            {
+              "id": "reorder",
+              "correct": true,
+              "text": {
+                "en": "A harmless-looking edit of the SELECT list changes which destination gets which value, and same-typed columns give no error at all.",
+                "de": "Eine harmlos wirkende Änderung der SELECT-Liste ändert, welches Ziel welchen Wert bekommt, und gleich getypte Spalten liefern gar keinen Fehler."
+              },
+              "why": {
+                "en": "Names survive reordering, positions do not.",
+                "de": "Namen überstehen Umsortieren, Positionen nicht."
+              }
+            },
+            {
+              "id": "wide",
+              "correct": true,
+              "text": {
+                "en": "Tables with 30 columns need 30 pointers in exactly the right order, which is hard to review and hard for generated code to get right.",
+                "de": "Tabellen mit 30 Spalten brauchen 30 Pointer in genau der richtigen Reihenfolge, das ist schwer zu prüfen und für generierten Code schwer richtig zu treffen."
+              },
+              "why": {
+                "en": "A struct with tags states the mapping once.",
+                "de": "Ein Struct mit Tags beschreibt das Mapping einmal."
+              }
+            },
+            {
+              "id": "fast",
+              "correct": false,
+              "text": {
+                "en": "Positional scanning is the only fast option, so it must stay the only API.",
+                "de": "Positionales Scanning ist die einzige schnelle Option und muss deshalb die einzige API bleiben."
+              },
+              "why": {
+                "en": "It is cheapest, but a cached reflection mapping is close, and speed is measurable with a benchmark before deciding.",
+                "de": "Es ist am billigsten, aber ein gecachtes Reflection-Mapping kommt nahe, und die Geschwindigkeit lässt sich vor der Entscheidung mit einem Benchmark messen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "count",
+          "codeLine": {
+            "file": "problem/rows.go",
+            "line": 17
+          },
+          "options": [
+            {
+              "id": "panic",
+              "correct": true,
+              "text": {
+                "en": "A library reachable from request handlers should return an error for caller mistakes, not panic.",
+                "de": "Eine Library, die aus Request-Handlern erreichbar ist, sollte für Aufrufer-Fehler einen Fehler zurückgeben, nicht panicen."
+              },
+              "why": {
+                "en": "The message should include both counts.",
+                "de": "Die Meldung sollte beide Zahlen enthalten."
+              }
+            },
+            {
+              "id": "agent",
+              "correct": true,
+              "text": {
+                "en": "A coding agent that gets the count wrong needs an error text it can act on, and a panic stack trace is a poor feedback signal.",
+                "de": "Ein Coding-Agent, der die Anzahl falsch hat, braucht eine Fehlermeldung, mit der er handeln kann, und ein Panic-Stacktrace ist ein schlechtes Feedback-Signal."
+              },
+              "why": {
+                "en": "Say '3 destinations for 2 columns'.",
+                "de": "Schreibe '3 Ziele für 2 Spalten'."
+              }
+            },
+            {
+              "id": "docs",
+              "correct": false,
+              "text": {
+                "en": "Documenting that the counts must match is enough.",
+                "de": "Zu dokumentieren, dass die Anzahlen übereinstimmen müssen, genügt."
+              },
+              "why": {
+                "en": "Documentation does not stop a crash in production. Validate input at the API boundary.",
+                "de": "Dokumentation verhindert keinen Absturz in Produktion. Validiere Eingaben an der API-Grenze."
+              }
+            }
+          ]
+        },
+        {
+          "id": "assert",
+          "codeLine": {
+            "file": "problem/rows.go",
+            "line": 19
+          },
+          "options": [
+            {
+              "id": "null",
+              "correct": true,
+              "text": {
+                "en": "NULL arrives as nil, and value.(int64) on nil panics.",
+                "de": "NULL kommt als nil an, und value.(int64) auf nil löst eine Panic aus."
+              },
+              "why": {
+                "en": "Use the two-value form and return an error, or define how nil maps to the zero value.",
+                "de": "Nutze die Zwei-Werte-Form und gib einen Fehler zurück oder lege fest, wie nil auf den Nullwert abgebildet wird."
+              }
+            },
+            {
+              "id": "data",
+              "correct": true,
+              "text": {
+                "en": "The crash is triggered by data, not by code, so tests with clean data will not find it.",
+                "de": "Der Absturz wird von Daten ausgelöst, nicht von Code, Tests mit sauberen Daten finden ihn nicht."
+              },
+              "why": {
+                "en": "Add a test row with nil and with an unexpected type.",
+                "de": "Ergänze eine Testzeile mit nil und mit einem unerwarteten Typ."
+              }
+            },
+            {
+              "id": "db",
+              "correct": false,
+              "text": {
+                "en": "The database guarantees the column type, so the assertion is safe.",
+                "de": "Die Datenbank garantiert den Spaltentyp, die Zusicherung ist sicher."
+              },
+              "why": {
+                "en": "A migration, a view or a NULL breaks that assumption without any code change.",
+                "de": "Eine Migration, eine View oder ein NULL brechen diese Annahme ohne Codeänderung."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Add struct scanning without breaking v1 callers of Scan(dest ...any). Column order must not matter, and bad input must produce an error that names the problem. Which designs meet that?",
+        "de": "Ergänze Struct-Scanning, ohne v1-Aufrufer von Scan(dest ...any) zu brechen. Die Spaltenreihenfolge darf keine Rolle spielen, und schlechte Eingaben müssen einen Fehler erzeugen, der das Problem nennt. Welche Designs erfüllen das?"
+      },
+      "choices": [
+        {
+          "id": "tags",
+          "valid": true,
+          "title": {
+            "en": "Method ScanStruct(dst any) with reflection and db tags",
+            "de": "Methode ScanStruct(dst any) mit Reflection und db-Tags"
+          },
+          "file": "solution_tags/rows.go",
+          "explanation": {
+            "en": "ScanStruct is added next to Scan, so v1 callers compile unchanged. It maps by tag, so a reordered SELECT list still fills the right fields, an unknown column returns an error that names it, a non-pointer destination returns an error instead of panicking, and a db tag on an unexported field is reported instead of ignored. Scan itself now returns errors instead of panicking.",
+            "de": "ScanStruct kommt neben Scan hinzu, v1-Aufrufer kompilieren unverändert. Es mappt nach Tag, eine umsortierte SELECT-Liste füllt also weiter die richtigen Felder, eine unbekannte Spalte liefert einen Fehler, der sie nennt, ein Ziel ohne Pointer liefert einen Fehler statt einer Panic, und ein db-Tag auf einem unexportierten Feld wird gemeldet statt ignoriert. Scan selbst gibt jetzt Fehler zurück statt zu paniken."
+          }
+        },
+        {
+          "id": "generic",
+          "valid": true,
+          "title": {
+            "en": "Generic method rows.ScanStruct[T any]() (T, error)",
+            "de": "Generische Methode rows.ScanStruct[T any]() (T, error)"
+          },
+          "file": "solution_generic/rows.go",
+          "explanation": {
+            "en": "Go 1.27 allows methods with their own type parameters. The caller gets a T and never passes a pointer, which removes the non-pointer mistake. Inside it is still reflection and tags, so the same behaviour tests pass. T that is not a struct is a runtime error. The price is a minimum Go version of 1.27 and a method that cannot be part of an interface.",
+            "de": "Go 1.27 erlaubt Methoden mit eigenen Typparametern. Der Aufrufer bekommt ein T und übergibt nie einen Pointer, was den Fehler 'kein Pointer' beseitigt. Intern ist es weiter Reflection mit Tags, dieselben Verhaltenstests bestehen. Ein T, das kein Struct ist, ist ein Laufzeitfehler. Der Preis ist eine Mindestversion Go 1.27 und eine Methode, die nicht Teil eines Interfaces sein kann."
+          }
+        },
+        {
+          "id": "order",
+          "valid": false,
+          "title": {
+            "en": "ScanStruct that fills fields in declaration order",
+            "de": "ScanStruct, das Felder in Deklarationsreihenfolge füllt"
+          },
+          "file": "solution_order/rows.go",
+          "explanation": {
+            "en": "It avoids tags, but it only moves the positional mapping from the call site into the struct definition. With the SELECT list id, city, name and a struct ID, Name, City, the city lands in Name without any error. Reordering a struct field becomes a silent data bug.",
+            "de": "Es kommt ohne Tags aus, verlagert das positionale Mapping aber nur von der Aufrufstelle in die Struct-Definition. Bei der SELECT-Liste id, city, name und dem Struct ID, Name, City landet die Stadt in Name, ohne Fehler. Ein Struct-Feld umzusortieren wird zum stillen Datenfehler."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "tags": [
+          {
+            "id": "tags",
+            "options": [
+              {
+                "id": "name",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The mapping uses names, so reordering the SELECT list or the struct fields is safe.",
+                  "de": "Das Mapping nutzt Namen, Umsortieren der SELECT-Liste oder der Struct-Felder ist sicher."
+                },
+                "why": {
+                  "en": "The test scans id, city, name into a struct declared ID, Name, City and gets the right values.",
+                  "de": "Der Test scannt id, city, name in ein Struct mit ID, Name, City und bekommt die richtigen Werte."
+                }
+              },
+              {
+                "id": "errors",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Errors name the column and the type, such as no field of T has the tag db:\"zip\".",
+                  "de": "Fehler nennen Spalte und Typ, etwa no field of T has the tag db:\"zip\"."
+                },
+                "why": {
+                  "en": "A human or an agent can fix this without reading the source.",
+                  "de": "Ein Mensch oder ein Agent kann das beheben, ohne den Quellcode zu lesen."
+                }
+              },
+              {
+                "id": "anyDest",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "The parameter is any, so passing a struct by value compiles and fails only at runtime.",
+                  "de": "Der Parameter ist any, ein Struct als Wert zu übergeben kompiliert und scheitert erst zur Laufzeit."
+                },
+                "why": {
+                  "en": "The function therefore validates and returns an error instead of panicking.",
+                  "de": "Die Funktion validiert deshalb und gibt einen Fehler zurück, statt zu paniken."
+                }
+              },
+              {
+                "id": "perf",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Reflection costs time on each row. Without a per-type cache of field indexes the lookup repeats, so benchmark and cache it.",
+                  "de": "Reflection kostet pro Zeile Zeit. Ohne Cache der Feldindizes pro Typ wiederholt sich das Nachschlagen, also benchmarke und cache es."
+                },
+                "why": {
+                  "en": "This exercise computes the map per call to stay short. A real client keeps a sync.Map keyed by reflect.Type.",
+                  "de": "Diese Übung berechnet die Map pro Aufruf, um kurz zu bleiben. Ein echter Client hält eine sync.Map mit reflect.Type als Schlüssel."
+                }
+              },
+              {
+                "id": "unexportedOk",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Unexported fields with a tag are filled through reflection, so users need not export them.",
+                  "de": "Unexportierte Felder mit Tag werden per Reflection gefüllt, Nutzer müssen sie nicht exportieren."
+                },
+                "why": {
+                  "en": "reflect cannot set unexported fields, and Set would panic. The library reports it instead.",
+                  "de": "reflect kann unexportierte Felder nicht setzen, und Set würde panicen. Die Library meldet es stattdessen."
+                }
+              }
+            ]
+          }
+        ],
+        "generic": [
+          {
+            "id": "generic",
+            "options": [
+              {
+                "id": "typed",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The call site states the result type and receives a value, so no pointer mistake is possible.",
+                  "de": "Die Aufrufstelle nennt den Ergebnistyp und bekommt einen Wert, ein Pointer-Fehler ist nicht möglich."
+                },
+                "why": {
+                  "en": "ScanStruct[user](rows) reads clearly to people and to tools that complete code.",
+                  "de": "ScanStruct[user](rows) liest sich klar für Menschen und für Werkzeuge, die Code vervollständigen."
+                }
+              },
+              {
+                "id": "version",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "A generic method needs go 1.27 or newer, so the library's go.mod and every importing module must raise their language version.",
+                  "de": "Eine generische Methode braucht go 1.27 oder neuer, go.mod der Library und jedes importierenden Moduls müssen die Sprachversion anheben."
+                },
+                "why": {
+                  "en": "The type-checker test rejects the same method under go1.26. A package-level function ScanStruct[T](rows) works on older versions.",
+                  "de": "Der Typprüfer-Test lehnt dieselbe Methode unter go1.26 ab. Eine Paketfunktion ScanStruct[T](rows) funktioniert mit älteren Versionen."
+                }
+              },
+              {
+                "id": "iface",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Interface methods cannot declare type parameters and a generic method cannot implement an interface method, so a user's own Rows interface for mocks cannot contain ScanStruct.",
+                  "de": "Interface-Methoden dürfen keine Typparameter deklarieren und eine generische Methode kann keine Interface-Methode implementieren, ein eigenes Rows-Interface der Nutzer für Mocks kann ScanStruct also nicht enthalten."
+                },
+                "why": {
+                  "en": "go.dev/doc/go1.27 states both limits, and TestGenericMethodLimits checks them.",
+                  "de": "go.dev/doc/go1.27 nennt beide Grenzen, und TestGenericMethodLimits prüft sie."
+                }
+              },
+              {
+                "id": "runtime",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "T is any, so ScanStruct[int] compiles and fails only at runtime. Generics do not constrain 'is a struct'.",
+                  "de": "T ist any, ScanStruct[int] kompiliert und scheitert erst zur Laufzeit. Generics können 'ist ein Struct' nicht einschränken."
+                },
+                "why": {
+                  "en": "The test checks that it returns an error and not a panic.",
+                  "de": "Der Test prüft, dass es einen Fehler und keine Panic liefert."
+                }
+              },
+              {
+                "id": "alloc",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "It always creates a new T, so a caller cannot reuse one struct across rows to save allocations.",
+                  "de": "Es erzeugt immer ein neues T, ein Aufrufer kann ein Struct nicht über Zeilen hinweg wiederverwenden, um Allokationen zu sparen."
+                },
+                "why": {
+                  "en": "Offer both shapes only if a benchmark shows it matters.",
+                  "de": "Biete beide Formen nur an, wenn ein Benchmark zeigt, dass es zählt."
+                }
+              },
+              {
+                "id": "noreflection",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Generics remove reflection, so it is faster than the tag method.",
+                  "de": "Generics entfernen Reflection, es ist schneller als die Tag-Methode."
+                },
+                "why": {
+                  "en": "Type parameters do not give access to field names or tags. The implementation still uses reflect.",
+                  "de": "Typparameter geben keinen Zugriff auf Feldnamen oder Tags. Die Implementierung nutzt weiter reflect."
+                }
+              }
+            ]
+          }
+        ],
+        "order": [
+          {
+            "id": "order",
+            "options": [
+              {
+                "id": "notags",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Users do not have to learn or write tags.",
+                  "de": "Nutzer müssen keine Tags lernen oder schreiben."
+                },
+                "why": {
+                  "en": "Tags are the only thing saved, and they are cheap to write.",
+                  "de": "Gespart werden nur die Tags, und die sind schnell geschrieben."
+                }
+              },
+              {
+                "id": "swap",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Same-typed columns are swapped without any error when the SELECT list and the struct differ in order.",
+                  "de": "Gleich getypte Spalten werden ohne Fehler vertauscht, wenn SELECT-Liste und Struct in der Reihenfolge abweichen."
+                },
+                "why": {
+                  "en": "The test gets Name \"Berlin\" and City \"Ada\".",
+                  "de": "Der Test bekommt Name \"Berlin\" und City \"Ada\"."
+                }
+              },
+              {
+                "id": "refactor",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Tools such as the fieldalignment analyzer reorder struct fields to save memory, and that now changes behaviour.",
+                  "de": "Werkzeuge wie der fieldalignment-Analyzer sortieren Struct-Felder um, um Speicher zu sparen, und das ändert nun das Verhalten."
+                },
+                "why": {
+                  "en": "A refactoring that must not change behaviour becomes dangerous.",
+                  "de": "Ein Refactoring, das das Verhalten nicht ändern darf, wird gefährlich."
+                }
+              },
+              {
+                "id": "errors",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Error messages can only name a column position, not a column or field name.",
+                  "de": "Fehlermeldungen können nur eine Spaltenposition nennen, keinen Spalten- oder Feldnamen."
+                },
+                "why": {
+                  "en": "Compare with the tag version, which says which column and which tag.",
+                  "de": "Vergleiche mit der Tag-Version, die sagt, welche Spalte und welcher Tag."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is safer than tags because it cannot go wrong when names change.",
+                  "de": "Es ist sicherer als Tags, weil es bei Namensänderungen nicht schiefgehen kann."
+                },
+                "why": {
+                  "en": "Names are explicit. Positions are implicit, and implicit mapping is what failed in finding 1.",
+                  "de": "Namen sind ausdrücklich. Positionen sind implizit, und implizites Mapping ist das, was in Fund 1 scheiterte."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Keep Scan(dest ...any) as the stable, fastest path and make it return errors instead of panicking. Add struct scanning that maps by name through db tags, either as a method that takes a pointer or as a generic ScanStruct[T], remembering that generic methods need Go 1.27 and cannot be part of interfaces, so a package-level function is the portable form. Never map by field order. Validate at the boundary: non-pointer destination, unknown column, tagged unexported field, type mismatch, each with a message that names the column and says what to change. Cache reflection results per type, benchmark before claiming speed, and keep the old API for v1 so the addition is a minor release.",
+        "de": "Behalte Scan(dest ...any) als stabilen, schnellsten Weg und lass es Fehler zurückgeben statt zu paniken. Ergänze Struct-Scanning, das per db-Tag nach Namen mappt, entweder als Methode mit Pointer oder als generisches ScanStruct[T], und denke daran, dass generische Methoden Go 1.27 brauchen und nicht Teil von Interfaces sein können, die portable Form ist also eine Paketfunktion. Mappe nie nach Feldreihenfolge. Validiere an der Grenze: Ziel ohne Pointer, unbekannte Spalte, getaggtes unexportiertes Feld, Typkonflikt, jeweils mit einer Meldung, die die Spalte nennt und sagt, was zu ändern ist. Cache Reflection-Ergebnisse pro Typ, benchmarke, bevor du Geschwindigkeit behauptest, und behalte die alte API für v1, damit die Ergänzung ein Minor-Release bleibt."
+      }
+    }
+  ]
+}

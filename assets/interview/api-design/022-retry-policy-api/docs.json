@@ -1,0 +1,14 @@
+{
+  "Is": {
+    "title": "errors.Is",
+    "signature": "func Is(err, target error) bool",
+    "text": "Is reports whether any error in err's tree matches target. The target must be comparable.\n\nThe tree consists of err itself, followed by the errors obtained by repeatedly calling its Unwrap() error or Unwrap() []error method. When err wraps multiple errors, Is examines err followed by a depth-first traversal of its children.",
+    "url": "https://pkg.go.dev/errors#Is"
+  },
+  "WithTimeout": {
+    "title": "context.WithTimeout",
+    "signature": "func WithTimeout(parent Context, timeout time.Duration) (Context, CancelFunc)",
+    "text": "WithTimeout returns WithDeadline(parent, time.Now().Add(timeout)).\n\nCanceling this context releases resources associated with it, so code should call cancel as soon as the operations running in this Context complete:",
+    "url": "https://pkg.go.dev/context#WithTimeout"
+  }
+}

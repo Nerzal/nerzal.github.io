@@ -1,0 +1,14 @@
+{
+  "ParseDuration": {
+    "title": "time.ParseDuration",
+    "signature": "func ParseDuration(s string) (Duration, error)",
+    "text": "ParseDuration parses a duration string. A duration string is a possibly signed sequence of decimal numbers, each with optional fraction and a unit suffix, such as \"300ms\", \"-1.5h\" or \"2h45m\". Valid time units are \"ns\", \"us\" (or \"µs\"), \"ms\", \"s\", \"m\", \"h\".",
+    "url": "https://pkg.go.dev/time#ParseDuration"
+  },
+  "Run": {
+    "title": "testing.(*T).Run",
+    "signature": "func (t *T) Run(name string, f func(t *T)) bool",
+    "text": "Run runs f as a subtest of t called name. It runs f in a separate goroutine and blocks until f returns or calls t.Parallel to become a parallel test. Run reports whether f succeeded (or at least did not fail before calling t.Parallel).\n\nRun may be called simultaneously from multiple goroutines, but all such calls must return before the outer test function for t returns.",
+    "url": "https://pkg.go.dev/testing#T.Run"
+  }
+}

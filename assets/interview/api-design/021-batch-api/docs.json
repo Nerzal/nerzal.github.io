@@ -1,0 +1,14 @@
+{
+  "As": {
+    "title": "errors.As",
+    "signature": "func As(err error, target any) bool",
+    "text": "As finds the first error in err's tree that matches target, and if one is found, sets target to that error value and returns true. Otherwise, it returns false.\n\nFor most uses, prefer AsType. As is equivalent to AsType but sets its target argument rather than returning the matching error and doesn't require its target argument to implement error.",
+    "url": "https://pkg.go.dev/errors#As"
+  },
+  "Flush": {
+    "title": "bufio.(*Writer).Flush",
+    "signature": "func (b *Writer) Flush() error",
+    "text": "Flush writes any buffered data to the underlying io.Writer.",
+    "url": "https://pkg.go.dev/bufio#Writer.Flush"
+  }
+}

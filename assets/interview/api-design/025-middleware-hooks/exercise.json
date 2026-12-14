@@ -1,0 +1,625 @@
+{
+  "id": "middleware-hooks",
+  "track": "api-design",
+  "order": 25,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you add tracing hooks without importing a vendor SDK?",
+    "de": "Wie ergänzt du Tracing-Hooks, ohne ein Vendor-SDK zu importieren?"
+  },
+  "description": {
+    "en": "Go interview exercise: replace a vendor-shaped global tracer in a database client with hooks, comparing a struct of optional funcs, a callback interface and optional interfaces by whether v1 implementers still compile after the next hook is added.",
+    "de": "Go-Interviewübung: einen am Vendor orientierten globalen Tracer in einem Datenbank-Client durch Hooks ersetzen und ein Struct mit optionalen Funktionen, ein Callback-Interface und optionale Interfaces danach vergleichen, ob v1-Implementierungen nach dem nächsten Hook noch kompilieren."
+  },
+  "intro": {
+    "en": "The client calls a package-level Tracer shaped like one vendor's span API and puts the SQL text into a span attribute. Teams that only want metrics must implement spans, and the next hook would break every implementation.",
+    "de": "Der Client ruft einen globalen Tracer auf, der der Span-API eines Anbieters nachgebildet ist, und schreibt den SQL-Text in ein Span-Attribut. Teams, die nur Metriken wollen, müssen Spans implementieren, und der nächste Hook würde jede Implementierung brechen."
+  },
+  "godoc": [
+    "net/http/httptrace.ClientTrace",
+    "context.WithValue"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that makes this tracing API hard to use or hard to evolve. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die diese Tracing-API schwer nutzbar oder schwer weiterzuentwickeln macht. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "global",
+          "line": 21,
+          "acceptedLines": [
+            21
+          ],
+          "note": {
+            "en": "Finding 1: DefaultTracer is a package variable shared by every client in the process. Two clients cannot trace differently, and tests that set it race.",
+            "de": "Fund 1: DefaultTracer ist eine Paketvariable, die jeder Client im Prozess teilt. Zwei Clients können nicht verschieden tracen, und Tests, die sie setzen, geraten in einen Race."
+          }
+        },
+        {
+          "id": "shape",
+          "line": 14,
+          "acceptedLines": [
+            14,
+            15,
+            16,
+            17
+          ],
+          "note": {
+            "en": "Finding 2: Span copies one vendor's model (attributes, errors, End). A metrics-only user must implement all of it, and other tracers must map onto that shape.",
+            "de": "Fund 2: Span kopiert das Modell eines Anbieters (Attribute, Fehler, End). Wer nur Metriken will, muss alles implementieren, und andere Tracer müssen sich auf diese Form abbilden."
+          }
+        },
+        {
+          "id": "statement",
+          "line": 33,
+          "acceptedLines": [
+            33
+          ],
+          "note": {
+            "en": "Finding 3: The full SQL text becomes a span attribute by default, which can leak personal data to the tracing backend.",
+            "de": "Fund 3: Der vollständige SQL-Text wird standardmäßig zum Span-Attribut, was personenbezogene Daten an das Tracing-Backend leaken kann."
+          }
+        },
+        {
+          "id": "grow",
+          "line": 10,
+          "acceptedLines": [
+            10,
+            11,
+            12
+          ],
+          "note": {
+            "en": "Finding 4: Adding a method to Tracer breaks every implementation outside the library. The interface can never grow in a minor release.",
+            "de": "Fund 4: Eine Methode zu Tracer hinzuzufügen bricht jede Implementierung außerhalb der Library. Das Interface kann in einem Minor-Release nie wachsen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "global",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 21
+          },
+          "options": [
+            {
+              "id": "race",
+              "correct": true,
+              "text": {
+                "en": "Setting a package variable while clients run is a data race, and parallel tests cannot isolate each other.",
+                "de": "Eine Paketvariable zu setzen, während Clients laufen, ist ein Data Race, und parallele Tests können sich nicht isolieren."
+              },
+              "why": {
+                "en": "Pass hooks to the constructor, so the scope is one client.",
+                "de": "Übergib Hooks an den Konstruktor, dann ist der Gültigkeitsbereich ein Client."
+              }
+            },
+            {
+              "id": "mixed",
+              "correct": true,
+              "text": {
+                "en": "A program with a primary database and an analytics database often wants different observability for each.",
+                "de": "Ein Programm mit Haupt- und Analytics-Datenbank will oft für jede eine andere Observability."
+              },
+              "why": {
+                "en": "One global setting cannot express that.",
+                "de": "Eine globale Einstellung kann das nicht ausdrücken."
+              }
+            },
+            {
+              "id": "simple",
+              "correct": false,
+              "text": {
+                "en": "A global is the simplest way to wire tracing across a large codebase.",
+                "de": "Eine globale Variable ist der einfachste Weg, Tracing in einer großen Codebasis zu verdrahten."
+              },
+              "why": {
+                "en": "It is easy to write and costly to test. A global provider such as OpenTelemetry's is for the application to choose, and a library should not force one.",
+                "de": "Sie ist leicht zu schreiben und teuer zu testen. Einen globalen Provider wie den von OpenTelemetry wählt die Anwendung, eine Library sollte keinen aufzwingen."
+              }
+            }
+          ]
+        },
+        {
+          "id": "shape",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "coupling",
+              "correct": true,
+              "text": {
+                "en": "Importing the vendor is avoided, but its vocabulary is not: names, lifecycle and attribute model still leak into the API.",
+                "de": "Der Import des Anbieters wird vermieden, sein Vokabular nicht: Namen, Lebenszyklus und Attributmodell dringen weiter in die API."
+              },
+              "why": {
+                "en": "Events such as 'query started' and 'query ended' with plain data are neutral.",
+                "de": "Ereignisse wie 'Query gestartet' und 'Query beendet' mit einfachen Daten sind neutral."
+              }
+            },
+            {
+              "id": "metrics",
+              "correct": true,
+              "text": {
+                "en": "A metrics user needs only the duration and the error. A span interface forces it to implement unrelated methods.",
+                "de": "Wer Metriken will, braucht nur Dauer und Fehler. Ein Span-Interface zwingt zu nicht benötigten Methoden."
+              },
+              "why": {
+                "en": "Hooks that can be nil let each user take what they need.",
+                "de": "Hooks, die nil sein dürfen, lassen jeden Nutzer nehmen, was er braucht."
+              }
+            },
+            {
+              "id": "standard",
+              "correct": false,
+              "text": {
+                "en": "A library should copy the dominant vendor's API because users will adapt to it anyway.",
+                "de": "Eine Library sollte die API des dominierenden Anbieters kopieren, weil Nutzer sich ohnehin anpassen."
+              },
+              "why": {
+                "en": "Then the library is tied to that vendor's release cycle and ideas. Stdlib examples such as net/http/httptrace.ClientTrace use plain callbacks.",
+                "de": "Dann ist die Library an Releasezyklus und Ideen dieses Anbieters gebunden. Stdlib-Beispiele wie net/http/httptrace.ClientTrace nutzen einfache Callbacks."
+              }
+            }
+          ]
+        },
+        {
+          "id": "statement",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 33
+          },
+          "options": [
+            {
+              "id": "pii",
+              "correct": true,
+              "text": {
+                "en": "Statements can contain literals such as email addresses, so a default that exports them breaks privacy rules without anyone deciding it.",
+                "de": "Statements können Literale wie E-Mail-Adressen enthalten, ein Default, der sie exportiert, bricht Datenschutzregeln, ohne dass jemand es entschieden hat."
+              },
+              "why": {
+                "en": "Pass the statement to the hook and let the application decide what to record. Prefer parameterised text.",
+                "de": "Gib das Statement an den Hook und lass die Anwendung entscheiden, was aufgezeichnet wird. Bevorzuge parametrisierten Text."
+              }
+            },
+            {
+              "id": "cardinality",
+              "correct": true,
+              "text": {
+                "en": "As a metric label, raw SQL text has unbounded cardinality and can overload a metrics backend.",
+                "de": "Als Metrik-Label hat roher SQL-Text unbegrenzte Kardinalität und kann ein Metrik-Backend überlasten."
+              },
+              "why": {
+                "en": "Offer a normalised statement name or an operation type.",
+                "de": "Biete einen normalisierten Statement-Namen oder einen Operationstyp an."
+              }
+            },
+            {
+              "id": "debug",
+              "correct": false,
+              "text": {
+                "en": "The SQL text is needed for debugging, so it should always be exported.",
+                "de": "Der SQL-Text wird zum Debuggen gebraucht, er sollte deshalb immer exportiert werden."
+              },
+              "why": {
+                "en": "Debugging is a choice the operator makes. Make it opt-in.",
+                "de": "Debugging ist eine Entscheidung des Betreibers. Mache es zur Option."
+              }
+            }
+          ]
+        },
+        {
+          "id": "grow",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 10
+          },
+          "options": [
+            {
+              "id": "break",
+              "correct": true,
+              "text": {
+                "en": "A type that implements Tracer in another module stops compiling as soon as the interface has one more method.",
+                "de": "Ein Typ, der Tracer in einem anderen Modul implementiert, kompiliert nicht mehr, sobald das Interface eine Methode mehr hat."
+              },
+              "why": {
+                "en": "The compat check below shows this by adding a method and type-checking an old implementation.",
+                "de": "Die Kompatibilitätsprüfung unten zeigt das, indem sie eine Methode ergänzt und eine alte Implementierung typprüft."
+              }
+            },
+            {
+              "id": "embed",
+              "correct": true,
+              "text": {
+                "en": "Embedding an unimplemented base struct is a known workaround, but it must be offered from the start.",
+                "de": "Ein Basis-Struct zum Einbetten ist ein bekannter Workaround, muss aber von Anfang an angeboten werden."
+              },
+              "why": {
+                "en": "Otherwise every implementer has to change once.",
+                "de": "Sonst muss jeder Implementierer einmal ändern."
+              }
+            },
+            {
+              "id": "major",
+              "correct": false,
+              "text": {
+                "en": "Interfaces can grow in a minor release when the new method is documented in the release notes.",
+                "de": "Interfaces dürfen in einem Minor-Release wachsen, wenn die neue Methode in den Release-Notes steht."
+              },
+              "why": {
+                "en": "Semantic versioning counts a new method on an interface that others implement as a breaking change.",
+                "de": "Semantic Versioning zählt eine neue Methode an einem Interface, das andere implementieren, als Breaking Change."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Replace the global vendor-shaped tracer with hooks that need no vendor SDK. In the next release the client will report one more event, and v1 users must not have to change code. Which designs meet that?",
+        "de": "Ersetze den globalen, am Vendor orientierten Tracer durch Hooks, die kein Vendor-SDK brauchen. Im nächsten Release meldet der Client ein weiteres Ereignis, und v1-Nutzer dürfen ihren Code nicht ändern müssen. Welche Designs erfüllen das?"
+      },
+      "choices": [
+        {
+          "id": "funcs",
+          "valid": true,
+          "title": {
+            "en": "Hooks struct of optional funcs, passed with WithHooks",
+            "de": "Hooks-Struct mit optionalen Funktionen, übergeben mit WithHooks"
+          },
+          "file": "solution_funcs/client.go",
+          "explanation": {
+            "en": "No vendor types, no global state. A nil field is skipped, QueryStart returns the context that QueryEnd later receives so a span can travel. Adding a field such as ConnectStart does not break callers who use keyed fields. The test adds that field and the old consumer still compiles.",
+            "de": "Keine Vendor-Typen, kein globaler Zustand. Ein nil-Feld wird übersprungen, QueryStart gibt den Context zurück, den QueryEnd später erhält, damit ein Span mitreisen kann. Ein Feld wie ConnectStart zu ergänzen bricht keine Aufrufer, die benannte Felder nutzen. Der Test ergänzt das Feld, und der alte Consumer kompiliert weiter."
+          }
+        },
+        {
+          "id": "optional",
+          "valid": true,
+          "title": {
+            "en": "Small Tracer interface plus optional interfaces such as PingTracer",
+            "de": "Kleines Tracer-Interface plus optionale Interfaces wie PingTracer"
+          },
+          "file": "solution_optional/client.go",
+          "explanation": {
+            "en": "Two methods are required, further events arrive through optional interfaces that the client discovers with a type assertion. A new optional interface does not break anyone. The cost is shown in a test: a wrapper that embeds Tracer hides the optional PingEnd of the value it wraps.",
+            "de": "Zwei Methoden sind Pflicht, weitere Ereignisse kommen über optionale Interfaces, die der Client per Type Assertion entdeckt. Ein neues optionales Interface bricht niemanden. Der Preis steht in einem Test: ein Wrapper, der Tracer einbettet, versteckt das optionale PingEnd des umhüllten Werts."
+          }
+        },
+        {
+          "id": "iface",
+          "valid": false,
+          "title": {
+            "en": "Tracer interface with QueryStart and QueryEnd, no vendor types",
+            "de": "Tracer-Interface mit QueryStart und QueryEnd, ohne Vendor-Typen"
+          },
+          "file": "solution_iface/client.go",
+          "explanation": {
+            "en": "Neutral and instance-scoped, and a nil tracer is safe. But the interface is the whole contract: the first time the client reports another event, a method must be added and every existing implementation stops compiling. The test adds ConnectStart and the old tracer no longer satisfies Tracer.",
+            "de": "Neutral und auf die Instanz begrenzt, und ein nil-Tracer ist sicher. Aber das Interface ist der ganze Vertrag: sobald der Client ein weiteres Ereignis meldet, muss eine Methode ergänzt werden, und jede bestehende Implementierung kompiliert nicht mehr. Der Test ergänzt ConnectStart, und der alte Tracer erfüllt Tracer nicht mehr."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "funcs": [
+          {
+            "id": "funcs",
+            "options": [
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "New hooks are new fields, so v1 users with keyed literals keep compiling.",
+                  "de": "Neue Hooks sind neue Felder, v1-Nutzer mit benannten Literalen kompilieren weiter."
+                },
+                "why": {
+                  "en": "Standard library precedent: net/http/httptrace.ClientTrace is a struct of optional callbacks.",
+                  "de": "Stdlib-Vorbild: net/http/httptrace.ClientTrace ist ein Struct aus optionalen Callbacks."
+                }
+              },
+              {
+                "id": "pick",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Users set only what they need, for example one func for latency metrics, and nil costs nothing.",
+                  "de": "Nutzer setzen nur, was sie brauchen, etwa eine Funktion für Latenzmetriken, und nil kostet nichts."
+                },
+                "why": {
+                  "en": "No Nop types and no embedding tricks.",
+                  "de": "Keine Nop-Typen und keine Einbettungs-Tricks."
+                }
+              },
+              {
+                "id": "unkeyed",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A caller who writes Hooks{a, b} with unkeyed fields breaks when a field is added, so the docs must demand keyed fields.",
+                  "de": "Ein Aufrufer, der Hooks{a, b} ohne Feldnamen schreibt, bricht bei jedem neuen Feld, die Doku muss also benannte Felder verlangen."
+                },
+                "why": {
+                  "en": "go vet's composites check flags unkeyed literals of imported structs, which helps.",
+                  "de": "Der composites-Check von go vet meldet unbenannte Literale importierter Structs, das hilft."
+                }
+              },
+              {
+                "id": "state",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Funcs share no state, so a tracer that needs a start time has to carry it in the context.",
+                  "de": "Funktionen teilen keinen Zustand, ein Tracer, der eine Startzeit braucht, muss sie im Context tragen."
+                },
+                "why": {
+                  "en": "QueryStart therefore returns a context.",
+                  "de": "QueryStart gibt deshalb einen Context zurück."
+                }
+              },
+              {
+                "id": "mandatory",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Every hook is required, so the compiler tells users what they forgot.",
+                  "de": "Jeder Hook ist Pflicht, der Compiler sagt Nutzern, was sie vergessen haben."
+                },
+                "why": {
+                  "en": "Hooks are optional by design. A nil field is skipped and the test uses a Hooks value with one field.",
+                  "de": "Hooks sind absichtlich optional. Ein nil-Feld wird übersprungen, und der Test nutzt einen Hooks-Wert mit einem Feld."
+                }
+              }
+            ]
+          }
+        ],
+        "optional": [
+          {
+            "id": "optional",
+            "options": [
+              {
+                "id": "grow",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "A new event is a new optional interface, so existing implementations compile and keep working.",
+                  "de": "Ein neues Ereignis ist ein neues optionales Interface, bestehende Implementierungen kompilieren und laufen weiter."
+                },
+                "why": {
+                  "en": "The client asks with a type assertion, as net/http does with Flusher and Hijacker.",
+                  "de": "Der Client fragt per Type Assertion, wie net/http es bei Flusher und Hijacker tut."
+                }
+              },
+              {
+                "id": "wrapper",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A wrapper that embeds the Tracer interface hides the optional methods of the wrapped value, so events are lost without an error.",
+                  "de": "Ein Wrapper, der das Tracer-Interface einbettet, versteckt die optionalen Methoden des umhüllten Werts, Ereignisse gehen ohne Fehler verloren."
+                },
+                "why": {
+                  "en": "TestOptionalInterfaceIsLostByWrappers shows PingEnd never arriving.",
+                  "de": "TestOptionalInterfaceIsLostByWrappers zeigt, dass PingEnd nie ankommt."
+                }
+              },
+              {
+                "id": "discover",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Optional interfaces are hard to discover. A user reads the Tracer docs and never learns about PingTracer.",
+                  "de": "Optionale Interfaces sind schwer zu entdecken. Ein Nutzer liest die Tracer-Doku und erfährt nie von PingTracer."
+                },
+                "why": {
+                  "en": "Link them from the Tracer doc comment and show them in an example.",
+                  "de": "Verlinke sie im Doc-Kommentar von Tracer und zeige sie in einem Beispiel."
+                }
+              },
+              {
+                "id": "assert",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Every event needs a type assertion at the call site, which costs a little per call and clutters the client code.",
+                  "de": "Jedes Ereignis braucht eine Type Assertion an der Aufrufstelle, das kostet etwas pro Aufruf und verstopft den Client-Code."
+                },
+                "why": {
+                  "en": "Resolve the assertions once in WithTracer and store the results.",
+                  "de": "Löse die Assertions einmal in WithTracer auf und speichere die Ergebnisse."
+                }
+              },
+              {
+                "id": "static",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The compiler checks that a tracer implements PingEnd correctly.",
+                  "de": "Der Compiler prüft, ob ein Tracer PingEnd richtig implementiert."
+                },
+                "why": {
+                  "en": "Nothing requires a type to implement PingTracer. A typo in the method name makes it silently not a PingTracer. Add a compile-time assertion in your own code.",
+                  "de": "Nichts verlangt, dass ein Typ PingTracer implementiert. Ein Tippfehler im Methodennamen macht ihn still zu keinem PingTracer. Ergänze eine Compile-Zeit-Assertion in eigenem Code."
+                }
+              }
+            ]
+          }
+        ],
+        "iface": [
+          {
+            "id": "iface",
+            "options": [
+              {
+                "id": "clear",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "One interface lists everything a tracer must handle, and the compiler enforces it.",
+                  "de": "Ein Interface listet alles auf, was ein Tracer behandeln muss, und der Compiler erzwingt es."
+                },
+                "why": {
+                  "en": "It is the easiest shape to understand and to document.",
+                  "de": "Es ist die am einfachsten zu verstehende und zu dokumentierende Form."
+                }
+              },
+              {
+                "id": "scope",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is scoped to one client and a nil tracer is replaced by a no-op, so there is no global state.",
+                  "de": "Es gilt für einen Client, und ein nil-Tracer wird durch ein No-op ersetzt, es gibt keinen globalen Zustand."
+                },
+                "why": {
+                  "en": "That already fixes findings 1 and 3.",
+                  "de": "Das behebt bereits Fund 1 und Fund 3."
+                }
+              },
+              {
+                "id": "break",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Adding ConnectStart later breaks every implementation outside the library.",
+                  "de": "ConnectStart später zu ergänzen bricht jede Implementierung außerhalb der Library."
+                },
+                "why": {
+                  "en": "The compat test adds the method and the old tracer fails to type-check.",
+                  "de": "Der Kompatibilitätstest ergänzt die Methode, und der alte Tracer besteht die Typprüfung nicht."
+                }
+              },
+              {
+                "id": "nop",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "An exported Nop base struct to embed would soften that, but only if every user embeds it from day one.",
+                  "de": "Ein exportiertes Nop-Basis-Struct zum Einbetten würde das abmildern, aber nur, wenn jeder Nutzer es von Anfang an einbettet."
+                },
+                "why": {
+                  "en": "Embedding also hides which methods the user really handles.",
+                  "de": "Einbetten versteckt außerdem, welche Methoden der Nutzer wirklich behandelt."
+                }
+              },
+              {
+                "id": "minor",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Adding the method in a minor release is fine because only the library calls it.",
+                  "de": "Die Methode in einem Minor-Release zu ergänzen ist in Ordnung, weil nur die Library sie aufruft."
+                },
+                "why": {
+                  "en": "Every implementer must add the method, and they are the ones whose code stops compiling.",
+                  "de": "Jeder Implementierer muss die Methode ergänzen, und deren Code kompiliert nicht mehr."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Expose neutral events with plain data and let adapters in separate modules translate them to a vendor SDK, so the core module has no tracing dependency. Scope hooks to a client through an option, never to a global. Choose the shape by how it grows: a struct of optional funcs or optional interfaces can gain events in a minor release, while one required interface cannot, because adding a method breaks implementers. State the costs: unkeyed literals and an undiscoverable optional interface, and wrappers that hide optional methods. Do not put raw SQL into attributes by default, and prove growth in a test that adds the new hook and type-checks an old consumer.",
+        "de": "Biete neutrale Ereignisse mit einfachen Daten an und überlass Adaptern in getrennten Modulen die Übersetzung zu einem Vendor-SDK, damit das Kernmodul keine Tracing-Abhängigkeit hat. Binde Hooks über eine Option an einen Client, nie an eine globale Variable. Wähle die Form danach, wie sie wächst: ein Struct aus optionalen Funktionen oder optionale Interfaces können in einem Minor-Release Ereignisse bekommen, ein einzelnes Pflicht-Interface nicht, weil eine neue Methode Implementierer bricht. Nenne die Kosten: unbenannte Literale, ein schwer auffindbares optionales Interface und Wrapper, die optionale Methoden verstecken. Schreibe rohes SQL nicht standardmäßig in Attribute und beweise das Wachstum mit einem Test, der den neuen Hook ergänzt und einen alten Consumer typprüft."
+      }
+    }
+  ]
+}

@@ -1,0 +1,639 @@
+{
+  "id": "sql-driver-compat",
+  "track": "api-design",
+  "order": 26,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Should a database client implement database/sql/driver or only a native API?",
+    "de": "Soll ein Datenbank-Client database/sql/driver implementieren oder nur eine native API?"
+  },
+  "description": {
+    "en": "Go interview exercise: compare a Prepare-only database/sql driver, a driver with QueryerContext, ExecerContext, Pinger and NamedValueChecker, and a native API, measuring round trips, Ping and argument handling through database/sql itself.",
+    "de": "Go-Interviewübung: einen database/sql-Treiber nur mit Prepare, einen Treiber mit QueryerContext, ExecerContext, Pinger und NamedValueChecker und eine native API vergleichen, mit Messung von Round Trips, Ping und Argumentbehandlung durch database/sql selbst."
+  },
+  "intro": {
+    "en": "A database client ships a database/sql driver that implements only the required interfaces. Users report extra round trips, a Ping that never fails and errors for their own argument types.",
+    "de": "Ein Datenbank-Client liefert einen database/sql-Treiber, der nur die Pflicht-Interfaces implementiert. Nutzer melden zusätzliche Round Trips, ein Ping, das nie fehlschlägt, und Fehler für ihre eigenen Argumenttypen."
+  },
+  "godoc": [
+    "database/sql/driver.QueryerContext",
+    "database/sql/driver.Pinger",
+    "database/sql/driver.NamedValueChecker",
+    "database/sql/driver.IsValue"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that costs database/sql users correctness or performance. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die Nutzer von database/sql Korrektheit oder Leistung kostet. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/driver.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "prepare",
+          "line": 31,
+          "acceptedLines": [
+            31
+          ],
+          "note": {
+            "en": "Finding 1: Prepare is the only way to run a statement. Without QueryerContext and ExecerContext, database/sql prepares, executes and closes the statement for every db.Query.",
+            "de": "Fund 1: Prepare ist der einzige Weg, ein Statement auszuführen. Ohne QueryerContext und ExecerContext bereitet database/sql für jede db.Query das Statement vor, führt es aus und schließt es."
+          }
+        },
+        {
+          "id": "conn",
+          "line": 29,
+          "acceptedLines": [
+            29
+          ],
+          "note": {
+            "en": "Finding 2: conn has no Pinger, so db.PingContext only checks that a connection exists. It does not ask the server. There is no NamedValueChecker either.",
+            "de": "Fund 2: conn hat keinen Pinger, db.PingContext prüft also nur, dass eine Verbindung existiert. Der Server wird nicht gefragt. Einen NamedValueChecker gibt es ebenfalls nicht."
+          }
+        },
+        {
+          "id": "exec",
+          "line": 49,
+          "acceptedLines": [
+            49,
+            52
+          ],
+          "note": {
+            "en": "Finding 3: Stmt.Exec and Stmt.Query take []driver.Value: no context for cancellation, no named arguments, and only the basic value types.",
+            "de": "Fund 3: Stmt.Exec und Stmt.Query nehmen []driver.Value: kein Context für Abbruch, keine benannten Argumente und nur die einfachen Werttypen."
+          }
+        },
+        {
+          "id": "begin",
+          "line": 40,
+          "acceptedLines": [
+            40
+          ],
+          "note": {
+            "en": "Finding 4: Begin always fails, so db.Begin and every transaction helper built on it do not work.",
+            "de": "Fund 4: Begin schlägt immer fehl, db.Begin und jeder darauf aufbauende Transaktionshelfer funktionieren nicht."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "prepare",
+          "codeLine": {
+            "file": "problem/driver.go",
+            "line": 31
+          },
+          "options": [
+            {
+              "id": "rt",
+              "correct": true,
+              "text": {
+                "en": "Each db.QueryContext costs a prepare round trip and a query round trip, so latency doubles for simple statements.",
+                "de": "Jede db.QueryContext kostet einen Prepare- und einen Query-Round-Trip, die Latenz verdoppelt sich bei einfachen Statements."
+              },
+              "why": {
+                "en": "The test counts one prepare and one query for a single SELECT.",
+                "de": "Der Test zählt ein Prepare und eine Query für ein einzelnes SELECT."
+              }
+            },
+            {
+              "id": "doc",
+              "correct": true,
+              "text": {
+                "en": "pkg.go.dev/database/sql/driver documents the fallback: without QueryerContext, DB.Query falls back to Queryer, and without that it prepares, executes and closes.",
+                "de": "pkg.go.dev/database/sql/driver dokumentiert den Fallback: ohne QueryerContext fällt DB.Query auf Queryer zurück, und ohne das wird vorbereitet, ausgeführt und geschlossen."
+              },
+              "why": {
+                "en": "The same applies to ExecContext.",
+                "de": "Dasselbe gilt für ExecContext."
+              }
+            },
+            {
+              "id": "free",
+              "correct": false,
+              "text": {
+                "en": "The prepare step is free because the server caches plans.",
+                "de": "Der Prepare-Schritt ist kostenlos, weil der Server Pläne cacht."
+              },
+              "why": {
+                "en": "A cached plan still needs a network round trip to find out about it.",
+                "de": "Auch ein gecachter Plan braucht einen Netzwerk-Round-Trip, um davon zu erfahren."
+              }
+            }
+          ]
+        },
+        {
+          "id": "conn",
+          "codeLine": {
+            "file": "problem/driver.go",
+            "line": 29
+          },
+          "options": [
+            {
+              "id": "ping",
+              "correct": true,
+              "text": {
+                "en": "Health checks and startup probes call db.PingContext, and a Ping that never reaches the server reports 'healthy' during an outage.",
+                "de": "Health-Checks und Startup-Probes rufen db.PingContext auf, und ein Ping, der den Server nie erreicht, meldet bei einem Ausfall 'gesund'."
+              },
+              "why": {
+                "en": "The doc says that without Pinger, DB.Ping checks that at least one Conn is available.",
+                "de": "Die Doku sagt, dass DB.Ping ohne Pinger prüft, ob mindestens eine Conn verfügbar ist."
+              }
+            },
+            {
+              "id": "named",
+              "correct": true,
+              "text": {
+                "en": "NamedValueChecker gives the driver control over argument types beyond the default Value types, for example a user's own ID type.",
+                "de": "NamedValueChecker gibt dem Treiber Kontrolle über Argumenttypen jenseits der Standard-Werttypen, etwa einen eigenen ID-Typ des Nutzers."
+              },
+              "why": {
+                "en": "Without it, an array type fails in the default converter.",
+                "de": "Ohne ihn scheitert ein Array-Typ im Standard-Konverter."
+              }
+            },
+            {
+              "id": "pool",
+              "correct": false,
+              "text": {
+                "en": "The pool checks connections itself, so the driver needs nothing more.",
+                "de": "Der Pool prüft Verbindungen selbst, der Treiber braucht nichts weiter."
+              },
+              "why": {
+                "en": "The pool can only call what the driver offers. SessionResetter and Validator exist for the rest.",
+                "de": "Der Pool kann nur aufrufen, was der Treiber anbietet. SessionResetter und Validator gibt es für den Rest."
+              }
+            }
+          ]
+        },
+        {
+          "id": "exec",
+          "codeLine": {
+            "file": "problem/driver.go",
+            "line": 49
+          },
+          "options": [
+            {
+              "id": "ctx",
+              "correct": true,
+              "text": {
+                "en": "Without context, a canceled request cannot stop a running statement through the driver.",
+                "de": "Ohne Context kann eine abgebrochene Anfrage ein laufendes Statement nicht über den Treiber stoppen."
+              },
+              "why": {
+                "en": "The context variants exist because timeouts and cancellation are normal in servers.",
+                "de": "Die Context-Varianten existieren, weil Timeouts und Abbruch in Servern normal sind."
+              }
+            },
+            {
+              "id": "values",
+              "correct": true,
+              "text": {
+                "en": "driver.Value is limited to nil, int64, float64, bool, []byte, string and time.Time, so richer types need conversion by someone.",
+                "de": "driver.Value ist auf nil, int64, float64, bool, []byte, string und time.Time begrenzt, reichere Typen brauchen also jemanden, der sie umwandelt."
+              },
+              "why": {
+                "en": "NamedValueChecker is that someone.",
+                "de": "NamedValueChecker ist dieser Jemand."
+              }
+            },
+            {
+              "id": "legacy",
+              "correct": false,
+              "text": {
+                "en": "These signatures are fine because database/sql adapts them for the driver.",
+                "de": "Diese Signaturen sind in Ordnung, weil database/sql sie für den Treiber anpasst."
+              },
+              "why": {
+                "en": "It adapts by dropping what the old interface cannot carry, such as the context.",
+                "de": "Es passt an, indem es weglässt, was das alte Interface nicht tragen kann, etwa den Context."
+              }
+            }
+          ]
+        },
+        {
+          "id": "begin",
+          "codeLine": {
+            "file": "problem/driver.go",
+            "line": 40
+          },
+          "options": [
+            {
+              "id": "tx",
+              "correct": true,
+              "text": {
+                "en": "Transactions are central to database use, and an always-failing Begin disables migrations and most ORMs.",
+                "de": "Transaktionen sind zentral für Datenbanknutzung, ein immer scheiterndes Begin legt Migrationen und die meisten ORMs lahm."
+              },
+              "why": {
+                "en": "ConnBeginTx adds context and TxOptions, so isolation levels can be passed.",
+                "de": "ConnBeginTx fügt Context und TxOptions hinzu, damit Isolationslevel übergeben werden können."
+              }
+            },
+            {
+              "id": "options",
+              "correct": true,
+              "text": {
+                "en": "A driver must return an error for isolation or read-only options it cannot honour, not ignore them.",
+                "de": "Ein Treiber muss für Isolations- oder Read-only-Optionen, die er nicht erfüllen kann, einen Fehler zurückgeben und sie nicht ignorieren."
+              },
+              "why": {
+                "en": "The ConnBeginTx doc requires this.",
+                "de": "Die ConnBeginTx-Doku verlangt das."
+              }
+            },
+            {
+              "id": "optional",
+              "correct": false,
+              "text": {
+                "en": "Not every database has transactions, so failing is the honest implementation for all of them.",
+                "de": "Nicht jede Datenbank hat Transaktionen, Scheitern ist also für alle die ehrliche Implementierung."
+              },
+              "why": {
+                "en": "If the server has transactions, the driver should expose them.",
+                "de": "Hat der Server Transaktionen, sollte der Treiber sie anbieten."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Users want one round trip per query, a Ping that reaches the server, custom argument types, and the ability to hand the client to tools that expect *sql.DB. Which designs meet all of that?",
+        "de": "Nutzer wollen einen Round Trip pro Query, ein Ping, das den Server erreicht, eigene Argumenttypen und die Möglichkeit, den Client Werkzeugen zu übergeben, die *sql.DB erwarten. Welche Designs erfüllen all das?"
+      },
+      "choices": [
+        {
+          "id": "full",
+          "valid": true,
+          "title": {
+            "en": "Implement QueryerContext, ExecerContext, Pinger and NamedValueChecker",
+            "de": "QueryerContext, ExecerContext, Pinger und NamedValueChecker implementieren"
+          },
+          "file": "solution_full/driver.go",
+          "explanation": {
+            "en": "database/sql users get one round trip per query, a Ping that asks the server and accepted custom argument types, and the type stays an *sql.DB for migration tools and ORMs. The checker returns driver.ErrSkip for types database/sql already handles, found with driver.IsValue. The test measures all three through database/sql itself.",
+            "de": "Nutzer von database/sql bekommen einen Round Trip pro Query, ein Ping, das den Server fragt, und akzeptierte eigene Argumenttypen, und der Typ bleibt ein *sql.DB für Migrationswerkzeuge und ORMs. Der Checker gibt driver.ErrSkip für Typen zurück, die database/sql schon behandelt, erkannt mit driver.IsValue. Der Test misst alle drei durch database/sql selbst."
+          }
+        },
+        {
+          "id": "partial",
+          "valid": false,
+          "title": {
+            "en": "Add only QueryerContext and ExecerContext",
+            "de": "Nur QueryerContext und ExecerContext ergänzen"
+          },
+          "file": "solution_partial/driver.go",
+          "explanation": {
+            "en": "The round trips drop to one and context cancellation is honoured. But Ping still reports health during an outage, and a user type such as point is rejected by the default converter. Half of the findings remain.",
+            "de": "Die Round Trips sinken auf einen, und der Context-Abbruch wird beachtet. Aber Ping meldet bei einem Ausfall weiter Gesundheit, und ein Nutzertyp wie point wird vom Standard-Konverter abgelehnt. Die Hälfte der Funde bleibt."
+          }
+        },
+        {
+          "id": "native",
+          "valid": false,
+          "title": {
+            "en": "Drop database/sql and offer a native client",
+            "de": "database/sql aufgeben und einen nativen Client anbieten"
+          },
+          "file": "solution_native/client.go",
+          "explanation": {
+            "en": "The native client is the best on every measure the test takes: one round trip, a real Ping and any argument type. But it cannot be handed to anything that wants an *sql.DB, and it gives up the pool, so the compat check that opens it through sql.OpenDB does not compile.",
+            "de": "Der native Client ist bei allem, was der Test misst, am besten: ein Round Trip, ein echtes Ping und jeder Argumenttyp. Aber man kann ihn nichts übergeben, das einen *sql.DB will, und er gibt den Pool auf, der Kompatibilitäts-Check, der ihn über sql.OpenDB öffnet, kompiliert also nicht."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "full": [
+          {
+            "id": "full",
+            "options": [
+              {
+                "id": "rt",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "db.QueryContext now costs one server call, and the context reaches the driver.",
+                  "de": "db.QueryContext kostet jetzt einen Serveraufruf, und der Context erreicht den Treiber."
+                },
+                "why": {
+                  "en": "The test counts one call and no prepare.",
+                  "de": "Der Test zählt einen Aufruf und kein Prepare."
+                }
+              },
+              {
+                "id": "ping",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "PingContext fails when the server has gone away after the connection was made.",
+                  "de": "PingContext scheitert, wenn der Server nach dem Verbindungsaufbau verschwunden ist."
+                },
+                "why": {
+                  "en": "Health endpoints become truthful.",
+                  "de": "Health-Endpunkte werden wahrheitsgemäß."
+                }
+              },
+              {
+                "id": "ecosystem",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Anything that accepts *sql.DB or a driver.Connector, such as migration tools and ORMs, works without adapters.",
+                  "de": "Alles, was *sql.DB oder einen driver.Connector akzeptiert, etwa Migrationswerkzeuge und ORMs, funktioniert ohne Adapter."
+                },
+                "why": {
+                  "en": "Compatibility with that ecosystem is the main reason to implement the standard interfaces.",
+                  "de": "Kompatibilität mit diesem Ökosystem ist der Hauptgrund, die Standard-Interfaces zu implementieren."
+                }
+              },
+              {
+                "id": "surface",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Each optional interface is a promise to honour context, argument conversion and error semantics. Mistakes are visible to every user of database/sql.",
+                  "de": "Jedes optionale Interface ist ein Versprechen, Context, Argumentkonvertierung und Fehlersemantik einzuhalten. Fehler sind für jeden Nutzer von database/sql sichtbar."
+                },
+                "why": {
+                  "en": "Test through database/sql, as this exercise does, not only through your own methods.",
+                  "de": "Teste durch database/sql, wie diese Übung, nicht nur durch eigene Methoden."
+                }
+              },
+              {
+                "id": "checker",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "CheckNamedValue runs before the default conversion, so a checker that handles a broad interface such as fmt.Stringer changes types database/sql would pass through, time.Time included.",
+                  "de": "CheckNamedValue läuft vor der Standardkonvertierung, ein Checker, der ein breites Interface wie fmt.Stringer behandelt, verändert Typen, die database/sql sonst durchreicht, auch time.Time."
+                },
+                "why": {
+                  "en": "Return driver.ErrSkip early, using driver.IsValue.",
+                  "de": "Gib früh driver.ErrSkip zurück und nutze driver.IsValue."
+                }
+              },
+              {
+                "id": "limit",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Implementing the interfaces makes the driver as expressive as a native API.",
+                  "de": "Die Interfaces zu implementieren macht den Treiber so ausdrucksstark wie eine native API."
+                },
+                "why": {
+                  "en": "database/sql's model (rows, args, pool) limits what you can express, for example per-query options or streaming protocols. Native APIs can be richer.",
+                  "de": "Das Modell von database/sql (Rows, Args, Pool) begrenzt, was du ausdrücken kannst, etwa Optionen pro Query oder Streaming-Protokolle. Native APIs können reicher sein."
+                }
+              }
+            ]
+          }
+        ],
+        "partial": [
+          {
+            "id": "partial",
+            "options": [
+              {
+                "id": "rt",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "One round trip per query and cancellation through context, which are the most visible fixes.",
+                  "de": "Ein Round Trip pro Query und Abbruch per Context, die sichtbarsten Korrekturen."
+                },
+                "why": {
+                  "en": "The test sees one server call.",
+                  "de": "Der Test sieht einen Serveraufruf."
+                }
+              },
+              {
+                "id": "ping",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "PingContext still succeeds during an outage, so health checks report healthy.",
+                  "de": "PingContext gelingt bei einem Ausfall weiterhin, Health-Checks melden gesund."
+                },
+                "why": {
+                  "en": "Add Pinger. It is one small method.",
+                  "de": "Ergänze Pinger. Es ist eine kleine Methode."
+                }
+              },
+              {
+                "id": "types",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "A user's own argument types fail in the default converter. The error names an unsupported type.",
+                  "de": "Eigene Argumenttypen der Nutzer scheitern im Standard-Konverter. Der Fehler nennt einen nicht unterstützten Typ."
+                },
+                "why": {
+                  "en": "NamedValueChecker is the supported hook. ColumnConverter is deprecated in its favour.",
+                  "de": "NamedValueChecker ist der unterstützte Hook. ColumnConverter ist zu seinen Gunsten veraltet."
+                }
+              },
+              {
+                "id": "incremental",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It can ship as a minor release and be extended later, because every interface is optional.",
+                  "de": "Es kann als Minor-Release ausgeliefert und später erweitert werden, weil jedes Interface optional ist."
+                },
+                "why": {
+                  "en": "database/sql discovers them by type assertion.",
+                  "de": "database/sql entdeckt sie per Type Assertion."
+                }
+              },
+              {
+                "id": "done",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Context support completes the driver, since the rest is rarely used.",
+                  "de": "Context-Unterstützung vervollständigt den Treiber, der Rest wird selten gebraucht."
+                },
+                "why": {
+                  "en": "Ping and argument conversion are used in every production service with a health endpoint or custom types.",
+                  "de": "Ping und Argumentkonvertierung nutzt jeder Produktionsdienst mit Health-Endpunkt oder eigenen Typen."
+                }
+              }
+            ]
+          }
+        ],
+        "native": [
+          {
+            "id": "native",
+            "options": [
+              {
+                "id": "best",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Full freedom: streaming, per-call options, typed results and no driver.Value limits.",
+                  "de": "Volle Freiheit: Streaming, Optionen pro Aufruf, typisierte Ergebnisse und keine driver.Value-Grenzen."
+                },
+                "why": {
+                  "en": "The test shows one round trip and any argument type.",
+                  "de": "Der Test zeigt einen Round Trip und jeden Argumenttyp."
+                }
+              },
+              {
+                "id": "tools",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "It cannot be passed to code that wants *sql.DB. Migration tools, ORMs and instrumentation wrappers for database/sql need an adapter.",
+                  "de": "Es lässt sich nicht an Code übergeben, der *sql.DB will. Migrationswerkzeuge, ORMs und Instrumentierungs-Wrapper für database/sql brauchen einen Adapter."
+                },
+                "why": {
+                  "en": "The compat check with sql.OpenDB fails to compile.",
+                  "de": "Der Kompatibilitäts-Check mit sql.OpenDB kompiliert nicht."
+                }
+              },
+              {
+                "id": "pool",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "You rebuild what database/sql provides: pooling, connection limits and lifetime, transactions that pin a connection.",
+                  "de": "Du baust nach, was database/sql liefert: Pooling, Verbindungslimits und -lebensdauer, Transaktionen, die eine Verbindung festhalten."
+                },
+                "why": {
+                  "en": "Each of those is a source of subtle bugs.",
+                  "de": "Jedes davon ist eine Quelle subtiler Bugs."
+                }
+              },
+              {
+                "id": "both",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Offering both is common: a native API for features that do not fit, and a database/sql driver for the standard ecosystem.",
+                  "de": "Beides anzubieten ist üblich: eine native API für Funktionen, die nicht passen, und ein database/sql-Treiber für das Standard-Ökosystem."
+                },
+                "why": {
+                  "en": "Share the protocol layer between them.",
+                  "de": "Teile die Protokollschicht zwischen beiden."
+                }
+              },
+              {
+                "id": "simpler",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "It is less code than a driver because no optional interfaces have to be learned.",
+                  "de": "Es ist weniger Code als ein Treiber, weil keine optionalen Interfaces gelernt werden müssen."
+                },
+                "why": {
+                  "en": "A pool, retries and transactions you must write yourself outweigh the interface knowledge.",
+                  "de": "Pool, Retries und Transaktionen, die du selbst schreibst, wiegen schwerer als das Interface-Wissen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Implement the standard driver interfaces and the optional ones that matter, because database/sql falls back to slower or weaker behaviour when they are missing (pkg.go.dev/database/sql/driver). QueryerContext and ExecerContext remove the prepare round trip, Pinger makes Ping real, NamedValueChecker handles your own argument types and should return driver.ErrSkip for everything it does not own, and ConnBeginTx gives transactions with options. Keep the native API for what database/sql cannot express and share the protocol code. Test through database/sql with a counting fake server, not through your own methods.",
+        "de": "Implementiere die Standard-Treiber-Interfaces und die optionalen, auf die es ankommt, denn database/sql fällt auf langsameres oder schwächeres Verhalten zurück, wenn sie fehlen (pkg.go.dev/database/sql/driver). QueryerContext und ExecerContext entfernen den Prepare-Round-Trip, Pinger macht Ping echt, NamedValueChecker behandelt eigene Argumenttypen und sollte für alles, was ihm nicht gehört, driver.ErrSkip zurückgeben, und ConnBeginTx liefert Transaktionen mit Optionen. Behalte die native API für das, was database/sql nicht ausdrücken kann, und teile den Protokollcode. Teste durch database/sql mit einem zählenden Fake-Server, nicht durch eigene Methoden."
+      }
+    }
+  ]
+}

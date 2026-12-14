@@ -1,0 +1,623 @@
+{
+  "id": "ai-friendly-api",
+  "track": "api-design",
+  "order": 30,
+  "level": "expert",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "How do you design a Go API that humans and coding agents use correctly first time?",
+    "de": "Wie entwirfst du eine Go-API, die Menschen und Coding-Agenten gleich beim ersten Mal richtig nutzen?"
+  },
+  "description": {
+    "en": "Go interview exercise: evaluate a map-of-strings options API against functional options, a Request struct and five query methods, with go/types checks for one entry point and no stringly-typed parameters, a runnable godoc example, and errors that contain the fix.",
+    "de": "Go-Interviewübung: eine API mit String-Map als Optionen gegen Functional Options, ein Request-Struct und fünf Query-Methoden bewerten, mit go/types-Prüfungen auf einen Einstiegspunkt und keine String-Parameter, ein lauffähiges godoc-Beispiel und Fehler, die die Korrektur enthalten."
+  },
+  "intro": {
+    "en": "Coding agents complete code from names, signatures, docs and error messages. The client has one method that takes an operation name and a map of string options, and its errors only say that something is invalid.",
+    "de": "Coding-Agenten vervollständigen Code anhand von Namen, Signaturen, Doku und Fehlermeldungen. Der Client hat eine Methode, die einen Operationsnamen und eine Map aus String-Optionen nimmt, und seine Fehler sagen nur, dass etwas ungültig ist."
+  },
+  "godoc": [
+    "testing.T.Run",
+    "time.ParseDuration"
+  ],
+  "steps": [
+    {
+      "type": "mark-lines",
+      "id": "mark",
+      "title": {
+        "en": "Mark",
+        "de": "Markieren"
+      },
+      "prompt": {
+        "en": "Select every line that would make a caller or a coding agent guess. Keyboard: Tab and Space.",
+        "de": "Markiere jede Zeile, die einen Aufrufer oder einen Coding-Agenten zum Raten bringt. Per Tastatur: Tab und Leertaste."
+      },
+      "file": "problem/client.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "signature",
+          "line": 15,
+          "acceptedLines": [
+            15
+          ],
+          "note": {
+            "en": "Finding 1: The operation and the options are strings and a map. Neither the compiler nor autocomplete can tell a caller which values exist.",
+            "de": "Fund 1: Operation und Optionen sind Strings und eine Map. Weder Compiler noch Autovervollständigung können einem Aufrufer sagen, welche Werte es gibt."
+          }
+        },
+        {
+          "id": "doc",
+          "line": 14,
+          "acceptedLines": [
+            14
+          ],
+          "note": {
+            "en": "Finding 2: The only schema of the options is a doc comment, so a caller or an agent must read prose and guess spelling.",
+            "de": "Fund 2: Das einzige Schema der Optionen ist ein Doc-Kommentar, ein Aufrufer oder Agent muss Prosa lesen und die Schreibweise raten."
+          }
+        },
+        {
+          "id": "typo",
+          "line": 19,
+          "acceptedLines": [
+            19,
+            24
+          ],
+          "note": {
+            "en": "Finding 3: Options are looked up by key, so a misspelled key such as timout is silently ignored and the call runs without the timeout.",
+            "de": "Fund 3: Optionen werden per Schlüssel nachgeschlagen, ein falsch geschriebener Schlüssel wie timout wird still ignoriert, und der Aufruf läuft ohne Timeout."
+          }
+        },
+        {
+          "id": "error",
+          "line": 17,
+          "acceptedLines": [
+            17,
+            21,
+            26
+          ],
+          "note": {
+            "en": "Finding 4: The errors say 'invalid' and nothing else: not which option, which value, or what would work.",
+            "de": "Fund 4: Die Fehler sagen 'invalid' und sonst nichts: weder welche Option noch welcher Wert noch was funktionieren würde."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "reasons",
+      "title": {
+        "en": "Explain",
+        "de": "Begründen"
+      },
+      "prompt": {
+        "en": "Several statements per finding can be true.",
+        "de": "Pro Fund können mehrere Aussagen stimmen."
+      },
+      "groups": [
+        {
+          "id": "signature",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 15
+          },
+          "options": [
+            {
+              "id": "compile",
+              "correct": true,
+              "text": {
+                "en": "Typed parameters turn mistakes into compile errors, which an agent sees immediately and can fix in the same step.",
+                "de": "Typisierte Parameter machen Fehler zu Compile-Fehlern, die ein Agent sofort sieht und im selben Schritt beheben kann."
+              },
+              "why": {
+                "en": "A runtime error needs a test run first.",
+                "de": "Ein Laufzeitfehler braucht erst einen Testlauf."
+              }
+            },
+            {
+              "id": "discover",
+              "correct": true,
+              "text": {
+                "en": "Exported names show up in autocomplete and in pkg.go.dev, strings do not.",
+                "de": "Exportierte Namen erscheinen in der Autovervollständigung und auf pkg.go.dev, Strings nicht."
+              },
+              "why": {
+                "en": "WithTimeout can be found by typing With.",
+                "de": "WithTimeout lässt sich finden, indem man With tippt."
+              }
+            },
+            {
+              "id": "flex",
+              "correct": false,
+              "text": {
+                "en": "A map of options is flexible, so new options need no API change.",
+                "de": "Eine Map aus Optionen ist flexibel, neue Optionen brauchen keine API-Änderung."
+              },
+              "why": {
+                "en": "Flexibility without a schema means every caller guesses. A new typed option is an additive change too.",
+                "de": "Flexibilität ohne Schema heißt, dass jeder Aufrufer rät. Eine neue typisierte Option ist ebenfalls eine additive Änderung."
+              }
+            }
+          ]
+        },
+        {
+          "id": "doc",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 14
+          },
+          "options": [
+            {
+              "id": "only",
+              "correct": true,
+              "text": {
+                "en": "Prose is the only place that lists the valid ops and keys, and nothing checks that it matches the code.",
+                "de": "Prosa ist der einzige Ort, der gültige Ops und Schlüssel auflistet, und nichts prüft, ob sie zum Code passt."
+              },
+              "why": {
+                "en": "Types and examples are checked by the compiler and by go test.",
+                "de": "Typen und Beispiele werden vom Compiler und von go test geprüft."
+              }
+            },
+            {
+              "id": "example",
+              "correct": true,
+              "text": {
+                "en": "A runnable Example function with an Output comment shows the call shape and fails the build when it stops working.",
+                "de": "Eine lauffähige Example-Funktion mit Output-Kommentar zeigt die Aufrufform und lässt den Build scheitern, wenn sie nicht mehr funktioniert."
+              },
+              "why": {
+                "en": "pkg.go.dev renders it next to the function.",
+                "de": "pkg.go.dev zeigt sie neben der Funktion an."
+              }
+            },
+            {
+              "id": "enough",
+              "correct": false,
+              "text": {
+                "en": "A good doc comment is enough because agents read documentation well.",
+                "de": "Ein guter Doc-Kommentar reicht, weil Agenten Dokumentation gut lesen."
+              },
+              "why": {
+                "en": "They read it, and still guess where the comment is vague. Names and types remove the guess.",
+                "de": "Sie lesen sie und raten trotzdem, wo der Kommentar vage ist. Namen und Typen beseitigen das Raten."
+              }
+            }
+          ]
+        },
+        {
+          "id": "typo",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 19
+          },
+          "options": [
+            {
+              "id": "silent",
+              "correct": true,
+              "text": {
+                "en": "An ignored key is the worst failure mode: no error, and the behaviour differs from what the caller wrote.",
+                "de": "Ein ignorierter Schlüssel ist der schlimmste Fehlermodus: kein Fehler, und das Verhalten weicht von dem ab, was der Aufrufer schrieb."
+              },
+              "why": {
+                "en": "Reject unknown keys, or better, avoid keys.",
+                "de": "Weise unbekannte Schlüssel zurück oder vermeide besser Schlüssel."
+              }
+            },
+            {
+              "id": "typed",
+              "correct": true,
+              "text": {
+                "en": "With a function name or a struct field, a typo does not compile.",
+                "de": "Bei einem Funktionsnamen oder Struct-Feld kompiliert ein Tippfehler nicht."
+              },
+              "why": {
+                "en": "The compiler is the cheapest validator.",
+                "de": "Der Compiler ist der billigste Validator."
+              }
+            },
+            {
+              "id": "lenient",
+              "correct": false,
+              "text": {
+                "en": "Ignoring unknown keys keeps old programs working when options are removed.",
+                "de": "Unbekannte Schlüssel zu ignorieren hält alte Programme lauffähig, wenn Optionen entfallen."
+              },
+              "why": {
+                "en": "Removing an option is a breaking change in any case. Deprecate the function instead and keep it working.",
+                "de": "Eine Option zu entfernen ist in jedem Fall eine Breaking Change. Veralte stattdessen die Funktion und halte sie lauffähig."
+              }
+            }
+          ]
+        },
+        {
+          "id": "error",
+          "codeLine": {
+            "file": "problem/client.go",
+            "line": 17
+          },
+          "options": [
+            {
+              "id": "fix",
+              "correct": true,
+              "text": {
+                "en": "A good error names the argument, the bad value and a working alternative, such as write WithTimeout(5 * time.Second).",
+                "de": "Ein guter Fehler nennt das Argument, den falschen Wert und eine funktionierende Alternative, etwa write WithTimeout(5 * time.Second)."
+              },
+              "why": {
+                "en": "An agent can paste the suggested call, and a human saves a documentation lookup.",
+                "de": "Ein Agent kann den vorgeschlagenen Aufruf übernehmen, und ein Mensch spart das Nachschlagen in der Doku."
+              }
+            },
+            {
+              "id": "test",
+              "correct": true,
+              "text": {
+                "en": "Error text is part of the user experience, so test it: assert that the message contains the fix.",
+                "de": "Fehlertext gehört zur Nutzererfahrung, also teste ihn: prüfe, dass die Meldung die Korrektur enthält."
+              },
+              "why": {
+                "en": "The tests below check for 5 * time.Second.",
+                "de": "Die Tests unten prüfen auf 5 * time.Second."
+              }
+            },
+            {
+              "id": "terse",
+              "correct": false,
+              "text": {
+                "en": "Short errors are better because long messages clutter logs.",
+                "de": "Kurze Fehler sind besser, weil lange Meldungen die Logs füllen."
+              },
+              "why": {
+                "en": "One precise sentence costs little. 'invalid option' costs a debugging session.",
+                "de": "Ein präziser Satz kostet wenig. 'invalid option' kostet eine Debugging-Sitzung."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "single-choice",
+      "id": "fix",
+      "title": {
+        "en": "Fix",
+        "de": "Beheben"
+      },
+      "prompt": {
+        "en": "Redesign the call so that a human or an agent gets it right on the first try. Which shapes meet all four rules: one obvious entry point, no stringly-typed parameters, a runnable example, and errors that say how to fix?",
+        "de": "Entwirf den Aufruf so neu, dass ein Mensch oder ein Agent ihn beim ersten Versuch richtig schreibt. Welche Formen erfüllen alle vier Regeln: ein offensichtlicher Einstiegspunkt, keine String-Parameter, ein lauffähiges Beispiel und Fehler, die sagen, wie man sie behebt?"
+      },
+      "choices": [
+        {
+          "id": "options",
+          "valid": true,
+          "title": {
+            "en": "One Query method with typed functional options",
+            "de": "Eine Query-Methode mit typisierten Functional Options"
+          },
+          "file": "solution_options/client.go",
+          "explanation": {
+            "en": "A single entry point, Query(ctx, sql, options ...Option). Options are named, typed functions, so a typo does not compile. WithTimeout(5) compiles as five nanoseconds, so it is validated and the error says write WithTimeout(5 * time.Second). A runnable Example shows the call. The test finds one entry point, no map or ...any parameters, an example with Output and a fix in the error.",
+            "de": "Ein einziger Einstiegspunkt, Query(ctx, sql, options ...Option). Optionen sind benannte, typisierte Funktionen, ein Tippfehler kompiliert nicht. WithTimeout(5) kompiliert als fünf Nanosekunden, wird also validiert, und der Fehler sagt write WithTimeout(5 * time.Second). Ein lauffähiges Example zeigt den Aufruf. Der Test findet einen Einstiegspunkt, keine map- oder ...any-Parameter, ein Beispiel mit Output und eine Korrektur im Fehler."
+          }
+        },
+        {
+          "id": "request",
+          "valid": true,
+          "title": {
+            "en": "One Query method with a Request struct",
+            "de": "Eine Query-Methode mit Request-Struct"
+          },
+          "file": "solution_request/client.go",
+          "explanation": {
+            "en": "A single entry point, Query(ctx, Request). All settings are visible as typed, documented fields, and misspelled field names do not compile. Zero values mean documented defaults, and Timeout: 5 is validated like the option. The same four checks pass.",
+            "de": "Ein einziger Einstiegspunkt, Query(ctx, Request). Alle Einstellungen sind als typisierte, dokumentierte Felder sichtbar, falsch geschriebene Feldnamen kompilieren nicht. Nullwerte bedeuten dokumentierte Defaults, und Timeout: 5 wird wie die Option validiert. Dieselben vier Prüfungen bestehen."
+          }
+        },
+        {
+          "id": "many",
+          "valid": false,
+          "title": {
+            "en": "Five query methods that each add one setting",
+            "de": "Fünf Query-Methoden, die je eine Einstellung ergänzen"
+          },
+          "file": "solution_many/client.go",
+          "explanation": {
+            "en": "Everything is typed and the errors are good, but Query, QueryContext, QueryWithTimeout, QueryWithRetries and RunQuery all run a query. A reader or an agent has to choose, and combining a timeout with retries has no method. The test counts five entry points.",
+            "de": "Alles ist typisiert und die Fehler sind gut, aber Query, QueryContext, QueryWithTimeout, QueryWithRetries und RunQuery führen alle eine Query aus. Ein Leser oder Agent muss wählen, und ein Timeout mit Retries zu kombinieren hat keine Methode. Der Test zählt fünf Einstiegspunkte."
+          }
+        }
+      ]
+    },
+    {
+      "type": "choice-followup",
+      "id": "tradeoffs",
+      "title": {
+        "en": "Trade-offs",
+        "de": "Abwägen"
+      },
+      "prompt": {
+        "en": "Which statements about your choice are true?",
+        "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "choiceStep": "fix",
+      "groupsByChoice": {
+        "options": [
+          {
+            "id": "options",
+            "options": [
+              {
+                "id": "one",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "There is one obvious way to run a query, so an agent has nothing to choose between and a human has one page to read.",
+                  "de": "Es gibt einen offensichtlichen Weg, eine Query auszuführen, ein Agent muss nichts abwägen und ein Mensch liest eine Seite."
+                },
+                "why": {
+                  "en": "The test finds exactly one exported entry point.",
+                  "de": "Der Test findet genau einen exportierten Einstiegspunkt."
+                }
+              },
+              {
+                "id": "compile",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "WithTimeout(\"5s\") does not compile and a misspelled option name does not compile, so mistakes show up in the editor.",
+                  "de": "WithTimeout(\"5s\") kompiliert nicht und ein falsch geschriebener Optionsname kompiliert nicht, Fehler zeigen sich im Editor."
+                },
+                "why": {
+                  "en": "No parameter of the API is a string map or ...any.",
+                  "de": "Kein Parameter der API ist eine String-Map oder ...any."
+                }
+              },
+              {
+                "id": "units",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "WithTimeout(5) compiles because the constant converts to time.Duration, and it means five nanoseconds. The type cannot catch this, only validation can.",
+                  "de": "WithTimeout(5) kompiliert, weil die Konstante in time.Duration konvertiert, und bedeutet fünf Nanosekunden. Der Typ kann das nicht abfangen, nur Validierung."
+                },
+                "why": {
+                  "en": "The error says write WithTimeout(5 * time.Second), and the test asserts it.",
+                  "de": "Der Fehler sagt write WithTimeout(5 * time.Second), und der Test prüft es."
+                }
+              },
+              {
+                "id": "surface",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Each option adds an exported name, and the API listing grows with With* functions that have to be read together.",
+                  "de": "Jede Option fügt einen exportierten Namen hinzu, und die API-Liste wächst um With*-Funktionen, die zusammen gelesen werden müssen."
+                },
+                "why": {
+                  "en": "Group them in the package doc and show two in the Example.",
+                  "de": "Gruppiere sie in der Paket-Doku und zeige zwei im Example."
+                }
+              },
+              {
+                "id": "nocompile",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "The compiler also rejects WithTimeout(5) because 5 has no unit.",
+                  "de": "Der Compiler lehnt auch WithTimeout(5) ab, weil 5 keine Einheit hat."
+                },
+                "why": {
+                  "en": "An untyped constant converts silently to time.Duration. The mistake survives compilation and needs a runtime check.",
+                  "de": "Eine untypisierte Konstante wird still zu time.Duration. Der Fehler übersteht die Kompilierung und braucht eine Laufzeitprüfung."
+                }
+              }
+            ]
+          }
+        ],
+        "request": [
+          {
+            "id": "request",
+            "options": [
+              {
+                "id": "visible",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "All settings are visible in one struct, and autocomplete lists each field with its doc comment.",
+                  "de": "Alle Einstellungen sind in einem Struct sichtbar, und die Autovervollständigung listet jedes Feld mit seinem Doc-Kommentar."
+                },
+                "why": {
+                  "en": "An agent sees the whole option space without searching.",
+                  "de": "Ein Agent sieht den gesamten Optionsraum ohne zu suchen."
+                }
+              },
+              {
+                "id": "compat",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "New fields can be added later without breaking callers who use keyed fields.",
+                  "de": "Neue Felder lassen sich später ergänzen, ohne Aufrufer zu brechen, die benannte Felder nutzen."
+                },
+                "why": {
+                  "en": "Callers who write Request{\"SELECT 1\", 0, 0} unkeyed would break, and go vet flags such literals for imported structs.",
+                  "de": "Aufrufer, die Request{\"SELECT 1\", 0, 0} ohne Namen schreiben, würden brechen, und go vet meldet solche Literale für importierte Structs."
+                }
+              },
+              {
+                "id": "zero",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "The zero value is ambiguous: Timeout 0 means a 30 second default and Retries 0 means none. A caller who writes Timeout: 0 expecting no timeout gets the default.",
+                  "de": "Der Nullwert ist mehrdeutig: Timeout 0 bedeutet 30 Sekunden Default und Retries 0 bedeutet keine. Wer Timeout: 0 schreibt und kein Timeout erwartet, bekommt den Default."
+                },
+                "why": {
+                  "en": "Document every zero value, or use a distinct constant such as NoTimeout.",
+                  "de": "Dokumentiere jeden Nullwert oder nutze eine eigene Konstante wie NoTimeout."
+                }
+              },
+              {
+                "id": "units",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "Timeout: 5 compiles as five nanoseconds, so the same validation as for the option is needed.",
+                  "de": "Timeout: 5 kompiliert als fünf Nanosekunden, es braucht dieselbe Validierung wie bei der Option."
+                },
+                "why": {
+                  "en": "The error says write Timeout: 5 * time.Second.",
+                  "de": "Der Fehler sagt write Timeout: 5 * time.Second."
+                }
+              },
+              {
+                "id": "safe",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Typed fields make a nonsense value impossible.",
+                  "de": "Typisierte Felder machen einen unsinnigen Wert unmöglich."
+                },
+                "why": {
+                  "en": "Typed means the right kind of value. Timeout: 5 and Retries: -1 are valid Go and invalid for the library.",
+                  "de": "Typisiert heißt die richtige Art Wert. Timeout: 5 und Retries: -1 sind gültiges Go und für die Library ungültig."
+                }
+              }
+            ]
+          }
+        ],
+        "many": [
+          {
+            "id": "many",
+            "options": [
+              {
+                "id": "name",
+                "correct": true,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Each name says what it does, and there is no options type to learn for the simple case.",
+                  "de": "Jeder Name sagt, was er tut, und für den einfachen Fall gibt es keinen Options-Typ zu lernen."
+                },
+                "why": {
+                  "en": "Query(ctx, sql) is the shortest possible call.",
+                  "de": "Query(ctx, sql) ist der kürzestmögliche Aufruf."
+                }
+              },
+              {
+                "id": "choice",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Five names run one query. A reader or agent has to pick one, and a model may pick any of them, so code in the same project looks inconsistent.",
+                  "de": "Fünf Namen führen eine Query aus. Ein Leser oder Agent muss eine wählen, ein Modell wählt womöglich irgendeine, und Code im selben Projekt wirkt uneinheitlich."
+                },
+                "why": {
+                  "en": "The test lists five entry points and the Example covers only one of them.",
+                  "de": "Der Test listet fünf Einstiegspunkte, und das Example deckt nur einen davon ab."
+                }
+              },
+              {
+                "id": "combine",
+                "correct": true,
+                "tag": {
+                  "en": "Problem",
+                  "de": "Problem"
+                },
+                "text": {
+                  "en": "Timeout and retries together have no method, so the caller needs a sixth method or loses a setting.",
+                  "de": "Timeout und Retries zusammen haben keine Methode, der Aufrufer braucht eine sechste Methode oder verliert eine Einstellung."
+                },
+                "why": {
+                  "en": "The number of methods grows with the number of combinations.",
+                  "de": "Die Zahl der Methoden wächst mit der Zahl der Kombinationen."
+                }
+              },
+              {
+                "id": "alias",
+                "correct": true,
+                "tag": {
+                  "en": "Con",
+                  "de": "Contra"
+                },
+                "text": {
+                  "en": "QueryContext and RunQuery are aliases that only exist for familiarity, and they must be documented and tested forever.",
+                  "de": "QueryContext und RunQuery sind Aliase, die nur der Vertrautheit dienen, und müssen für immer dokumentiert und getestet werden."
+                },
+                "why": {
+                  "en": "Deprecated aliases would at least tell the reader which name to prefer.",
+                  "de": "Als veraltet markierte Aliase würden dem Leser wenigstens sagen, welchen Namen er bevorzugen soll."
+                }
+              },
+              {
+                "id": "free",
+                "correct": false,
+                "tag": {
+                  "en": "Pro",
+                  "de": "Pro"
+                },
+                "text": {
+                  "en": "Aliases cost nothing, so offering the name people expect is always a good idea.",
+                  "de": "Aliase kosten nichts, den erwarteten Namen anzubieten ist immer eine gute Idee."
+                },
+                "why": {
+                  "en": "They cost choice, documentation and tests, and every alias doubles the ways a code base can spell one operation.",
+                  "de": "Sie kosten Wahl, Dokumentation und Tests, und jeder Alias verdoppelt die Schreibweisen einer Operation in einer Codebasis."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Zusammenfassung"
+      },
+      "modelAnswer": {
+        "en": "Design for guessing: offer one obvious way to do each thing, give it a discoverable name, and type every option so the compiler rejects typos and wrong kinds. Typing does not catch a missing unit, because an untyped constant converts to time.Duration, so validate and write errors that name the argument, the bad value and a working replacement. Ship a runnable Example for the main call, because go test keeps it correct and pkg.go.dev shows it. Avoid aliases and per-setting method variants, and document every zero value. Then test the experience itself: a go/types check that counts entry points and stringly-typed parameters, an example that runs, and assertions that error messages contain the fix.",
+        "de": "Entwirf für das Raten: biete für jede Sache einen offensichtlichen Weg an, gib ihm einen auffindbaren Namen und typisiere jede Option, damit der Compiler Tippfehler und falsche Arten ablehnt. Typen fangen eine fehlende Einheit nicht ab, weil eine untypisierte Konstante in time.Duration konvertiert, also validiere und schreibe Fehler, die das Argument, den falschen Wert und einen funktionierenden Ersatz nennen. Liefere ein lauffähiges Example für den Hauptaufruf, denn go test hält es korrekt und pkg.go.dev zeigt es an. Vermeide Aliase und Methodenvarianten pro Einstellung und dokumentiere jeden Nullwert. Teste dann die Erfahrung selbst: eine go/types-Prüfung, die Einstiegspunkte und String-Parameter zählt, ein Beispiel, das läuft, und Prüfungen, dass Fehlermeldungen die Korrektur enthalten."
+      }
+    }
+  ]
+}

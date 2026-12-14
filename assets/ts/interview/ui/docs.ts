@@ -86,40 +86,34 @@ function placeNear(panel: HTMLElement, trigger: HTMLElement): void {
 }
 
 /** Turns call sites in highlighted code (an identifier directly followed by "(") into documentation buttons. */
-export function linkCallSites(container: HTMLElement, docs: DocPanel, labels: Labels): void {
+/**
+ * Turns highlighted call sites with known docs into doc triggers (hover on desktop, tap on phones).
+ * Inside a line label (mark-lines) a <button> is not allowed, so the trigger is a focusable span there.
+ */
+export function linkCallSites(container: HTMLElement, docs: DocPanel, labels: Labels, insideLabel = false): void {
   const candidates = container.querySelectorAll<HTMLSpanElement>('span.nx, span.nf, span.nb, span.fm');
   for (const span of candidates) {
     const name = span.textContent;
     if (!docs.names.has(name) || !(span.nextSibling?.textContent ?? '').startsWith('(')) continue;
-    const button = element('button', {
-      type: 'button',
+    const attributes = {
       class: `iv-doc-call ${span.className}`,
       'aria-label': format(labels.docOpen, { name }),
       'aria-expanded': 'false',
       'aria-haspopup': 'dialog',
-    }, [name]);
-    wireDocTrigger(button, name, docs);
-    span.replaceWith(button);
+    };
+    const trigger = insideLabel
+      ? element('span', { ...attributes, role: 'button', tabindex: '0' }, [name])
+      : element('button', { ...attributes, type: 'button' }, [name]);
+    if (insideLabel) {
+      trigger.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        trigger.click();
+      });
+    }
+    wireDocTrigger(trigger, name, docs);
+    span.replaceWith(trigger);
   }
-}
-
-export function docChips(html: string, docs: DocPanel, labels: Labels): HTMLElement | null {
-  const names = [...docs.names].filter((name) => new RegExp(`>${name}<\\/span><span class="p">\\(`).test(html)).sort();
-  if (names.length === 0) return null;
-  return element('div', { class: 'iv-doc-chips', role: 'group', 'aria-label': labels.docsInCode }, [
-    element('span', { class: 'iv-doc-chips-label' }, [labels.docsInCode]),
-    ...names.map((name) => {
-      const chip = element('button', {
-        type: 'button',
-        class: 'iv-doc-chip',
-        'aria-label': format(labels.docOpen, { name }),
-        'aria-expanded': 'false',
-        'aria-haspopup': 'dialog',
-      }, [name]);
-      wireDocTrigger(chip, name, docs);
-      return chip;
-    }),
-  ]);
 }
 
 function wireDocTrigger(trigger: HTMLElement, name: string, docs: DocPanel): void {

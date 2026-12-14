@@ -277,6 +277,15 @@
 
 /* ── Docs ─────────────────────────────────────────────────── */
 
+/* Package qualifier in calls like regexp.MustCompile; Chroma colours it like the function name. */
+.iv .chroma .iv-pkg {
+    color: #ffcb6b;
+}
+
+[data-theme="light"] .iv .chroma .iv-pkg {
+    color: #8a5a00;
+}
+
 .iv-doc-call {
     font: inherit;
     color: inherit;
@@ -291,36 +300,6 @@
 .iv-doc-call:hover,
 .iv-doc-call[aria-expanded="true"] {
     text-decoration-color: currentcolor;
-}
-
-.iv-doc-chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.iv-doc-chips-label {
-    color: var(--text-muted);
-    font-size: 0.875rem;
-    margin-right: 0.25rem;
-}
-
-.iv-doc-chip {
-    min-height: 2.75rem;
-    padding: 0 0.875rem;
-    border: 1px solid var(--iv-line);
-    border-radius: 999px;
-    background: var(--iv-surface);
-    color: var(--text-color);
-    font-family: var(--iv-mono);
-    font-size: 0.8125rem;
-    cursor: pointer;
-}
-
-.iv-doc-chip:hover,
-.iv-doc-chip[aria-expanded="true"] {
-    border-color: var(--highlight-color);
 }
 
 .iv-doc-panel {

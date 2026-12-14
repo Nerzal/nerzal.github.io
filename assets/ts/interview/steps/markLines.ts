@@ -2,7 +2,8 @@ import { element, uniqueId } from '../dom';
 import { attemptScore, evaluateMarks } from '../domain/evaluate';
 import { format } from '../labels';
 import type { MarkLinesStep } from '../types';
-import { docChips } from '../ui/docs';
+import { markPackageQualifiers } from '../ui/code';
+import { linkCallSites } from '../ui/docs';
 import type { StepRenderer } from './context';
 import { actions, button, createFeedback } from './shared';
 
@@ -43,6 +44,8 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
   });
 
   const codeBlock = element('div', { class: 'iv-code iv-code--pick chroma', role: 'group', 'aria-label': step.file }, lineRows);
+  markPackageQualifiers(codeBlock);
+  linkCallSites(codeBlock, context.docs, labels, true);
   const checkButton = button(labels.check, 'primary', () => { check(); });
   const revealButton = button(labels.reveal, 'secondary', () => { finish(true); });
   revealButton.hidden = true;
@@ -90,7 +93,6 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
 
   return element('div', { class: 'iv-step iv-step--mark' }, [
     codeBlock,
-    docChips(lines.join('\n'), context.docs, labels),
     feedback.element,
     actions(checkButton, revealButton),
   ]);

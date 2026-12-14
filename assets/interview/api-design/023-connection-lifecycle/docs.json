@@ -1,0 +1,14 @@
+{
+  "Closer": {
+    "title": "io.Closer",
+    "signature": "type Closer interface { Close() error }",
+    "text": "Closer is the interface that wraps the basic Close method.\n\nThe behavior of Close after the first call is undefined. Specific implementations may document their own behavior.",
+    "url": "https://pkg.go.dev/io#Closer"
+  },
+  "Open": {
+    "title": "sql.Open",
+    "signature": "func Open(driverName, dataSourceName string) (*DB, error)",
+    "text": "Open opens a database specified by its database driver name and a driver-specific data source name, usually consisting of at least a database name and connection information.\n\nMost users will open a database via a driver-specific connection helper function that returns a *DB. No database drivers are included in the Go standard library. See https://golang.org/s/sqldrivers for a list of third-party drivers.",
+    "url": "https://pkg.go.dev/database/sql#Open"
+  }
+}
