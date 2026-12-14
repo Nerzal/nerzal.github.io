@@ -5,6 +5,7 @@ cascade:
     omit_title_text: true
 menu:
     main:
+        name: "Training"
         weight: 5
 ---
 
