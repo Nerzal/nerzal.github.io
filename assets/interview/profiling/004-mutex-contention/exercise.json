@@ -195,7 +195,7 @@
               },
               "text": {
                 "en": "The delay column is the time goroutines spent waiting for the lock, summed over all of them: 6316.01 ms below problem.(*Counters).Increment.",
-                "de": "Die Spalte delay ist die Zeit, die Goroutinen auf das Lock gewartet haben, über alle summiert: 6316.01 ms unter problem.(*Counters).Increment."
+                "de": "Die Spalte delay ist die Zeit, die Goroutinen auf das Lock gewartet haben, über alle summiert: 6316,01 ms unter problem.(*Counters).Increment."
               },
               "why": {
                 "en": "Because it is a sum over 16 waiting goroutines it is not a share of wall-clock time. Read it as a ranking: which lock costs the most waiting.",
@@ -215,7 +215,7 @@
               },
               "why": {
                 "en": "The delay is charged to the goroutine that releases the lock. That is why sync.(*Mutex).Unlock is the flat top entry here (98.2%). Go up to the caller, problem.(*Counters).Increment, to learn which lock it is. Compare the block profile in the next exercise, which charges the waiter.",
-                "de": "Die Wartezeit wird der Goroutine angerechnet, die das Lock freigibt. Deshalb ist sync.(*Mutex).Unlock hier der oberste flat-Eintrag (98.2%). Geh zum Aufrufer, problem.(*Counters).Increment, um zu erfahren, welches Lock es ist. Vergleiche das Block-Profil in der nächsten Übung, das den Wartenden belastet."
+                "de": "Die Wartezeit wird der Goroutine angerechnet, die das Lock freigibt. Deshalb ist sync.(*Mutex).Unlock hier der oberste flat-Eintrag (98,2 %). Geh zum Aufrufer, problem.(*Counters).Increment, um zu erfahren, welches Lock es ist. Vergleiche das Block-Profil in der nächsten Übung, das die Zeit dem Wartenden zurechnet."
               }
             },
             {
@@ -231,7 +231,7 @@
               },
               "why": {
                 "en": "A goroutine that waits for a lock is parked and uses no CPU. The CPU profile stays flat while latency is high, which is exactly the symptom here.",
-                "de": "Eine Goroutine, die auf ein Lock wartet, ist geparkt und verbraucht keine CPU. Das CPU-Profil bleibt flach, während die Latenz hoch ist, genau das Symptom hier."
+                "de": "Eine Goroutine, die auf ein Lock wartet, ist geparkt und verbraucht keine CPU. Das CPU-Profil bleibt flach, während die Latenz hoch ist, und genau das ist das Symptom hier."
               }
             },
             {
@@ -243,7 +243,7 @@
               },
               "text": {
                 "en": "runtime.unlock is the lock to fix, it has 112.93 ms.",
-                "de": "runtime.unlock ist das Lock, das du beheben musst, es hat 112.93 ms."
+                "de": "runtime.unlock ist das Lock, das du beheben musst, es hat 112,93 ms."
               },
               "why": {
                 "en": "That is the Go runtime's own internal lock, which the profile also reports. You cannot change it, and it is 1-2 percent of the delay. Follow the frames of your own code.",
@@ -351,7 +351,7 @@
               },
               "text": {
                 "en": "Sharding the keys over 64 mutexes is the big win: about 26 ns/op against about 163 for one mutex, and the mutex delay drops from 6316.01 ms to 37.08 ms.",
-                "de": "Die Keys auf 64 Mutexe zu verteilen bringt den großen Gewinn: etwa 26 ns/op gegenüber etwa 163 bei einem Mutex, und die Mutex-Wartezeit sinkt von 6316.01 ms auf 37.08 ms."
+                "de": "Die Keys auf 64 Mutexe zu verteilen bringt den großen Gewinn: etwa 26 ns/op gegenüber etwa 163 bei einem Mutex, und die Mutex-Wartezeit sinkt von 6316,01 ms auf 37,08 ms."
               },
               "why": {
                 "en": "Calls for different keys no longer meet at the same lock. Median of 3 runs on a 24-thread machine; fewer cores mean less contention, so measure on your own hardware.",
@@ -371,7 +371,7 @@
               },
               "why": {
                 "en": "The shard count is a tuning knob, and the code gets longer. Measure with the real key distribution before you pick a number.",
-                "de": "Die Shard-Zahl ist ein Stellrad, und der Code wird länger. Miss mit der echten Key-Verteilung, bevor du eine Zahl wählst."
+                "de": "Die Shard-Zahl ist eine Stellschraube, und der Code wird länger. Miss mit der echten Key-Verteilung, bevor du eine Zahl wählst."
               }
             },
             {
@@ -399,7 +399,7 @@
               },
               "text": {
                 "en": "RWMutex pays off when readers hold the lock for a long time and writes are rare, not for very short critical sections.",
-                "de": "RWMutex lohnt sich, wenn Leser das Lock lange halten und Schreibzugriffe selten sind, nicht bei sehr kurzen kritischen Abschnitten."
+                "de": "RWMutex lohnt sich, wenn Leser das Lock lange halten und Schreibzugriffe selten sind, bei sehr kurzen kritischen Abschnitten dagegen nicht."
               },
               "why": {
                 "en": "That is the case where overlapping readers save real waiting. Check with a benchmark of your real read/write mix, as above.",
@@ -451,7 +451,7 @@
           },
           "explanation": {
             "en": "This removes the shared lock for unrelated keys. ShardedCounters in variants.go measures about 26 ns/op instead of about 163, and the mutex profile shows 37.08 ms delay instead of 6316.01 ms. Re-profile afterwards: a hot key would show up as the next entry.",
-            "de": "Das entfernt das gemeinsame Lock für unabhängige Keys. ShardedCounters in variants.go misst etwa 26 ns/op statt etwa 163, und das Mutex-Profil zeigt 37.08 ms Wartezeit statt 6316.01 ms. Profile danach erneut: Ein heißer Key würde als nächster Eintrag auftauchen."
+            "de": "Das entfernt das gemeinsame Lock für unabhängige Keys. ShardedCounters in variants.go misst etwa 26 ns/op statt etwa 163, und das Mutex-Profil zeigt 37,08 ms Wartezeit statt 6316,01 ms. Profile danach erneut: Ein heißer Key würde als nächster Eintrag auftauchen."
           }
         },
         {
@@ -513,7 +513,7 @@
       },
       "modelAnswer": {
         "en": "When latency is bad but the CPU profile is flat, goroutines are probably waiting, so I enable the mutex profile with runtime.SetMutexProfileFraction (a fraction above 1 in production) and read delay and contentions. The delay is charged at Unlock, so I follow the frame up to my own code: here problem.(*Counters).Increment with 6316.01 ms summed delay, 99 percent of the profile. The shared lock is the single mutex over the whole map. Sharding it over 64 mutexes took the write-only benchmark from about 163 to about 26 ns/op and the delay to 37.08 ms. RWMutex did not help in this workload (ranges overlap for reads, slower for writes) because the critical section is tiny. Sharding trades simplicity for hot-key and all-keys cases, so I re-profile after the change.",
-        "de": "Wenn die Latenz schlecht, das CPU-Profil aber flach ist, warten Goroutinen wahrscheinlich. Also aktiviere ich das Mutex-Profil mit runtime.SetMutexProfileFraction (in Produktion mit einem Wert über 1) und lese delay und contentions. Die Wartezeit wird beim Unlock angerechnet, also folge ich dem Frame hoch zu meinem Code: hier problem.(*Counters).Increment mit 6316.01 ms summierter Wartezeit, 99 Prozent des Profils. Das gemeinsame Lock ist der eine Mutex über die ganze Map. Sharding auf 64 Mutexe brachte den Write-only-Benchmark von etwa 163 auf etwa 26 ns/op und die Wartezeit auf 37.08 ms. RWMutex half in diesem Workload nicht (Bereiche überlappen bei Lesezugriffen, langsamer bei Schreibzugriffen), weil der kritische Abschnitt winzig ist. Sharding tauscht Einfachheit gegen Hot-Key- und Alle-Keys-Fälle, also profile ich nach der Änderung erneut."
+        "de": "Wenn die Latenz schlecht, das CPU-Profil aber flach ist, warten Goroutinen wahrscheinlich. Also aktiviere ich das Mutex-Profil mit runtime.SetMutexProfileFraction (in Produktion mit einem Wert über 1) und lese delay und contentions. Die Wartezeit wird beim Unlock angerechnet, also folge ich dem Frame hoch zu meinem Code: hier problem.(*Counters).Increment mit 6316,01 ms summierter Wartezeit, 99 Prozent des Profils. Das gemeinsame Lock ist der eine Mutex über die ganze Map. Sharding auf 64 Mutexe brachte den Write-only-Benchmark von etwa 163 auf etwa 26 ns/op und die Wartezeit auf 37,08 ms. RWMutex half in diesem Workload nicht (die Wertebereiche überlappen sich bei Lesezugriffen, bei Schreibzugriffen ist es langsamer), weil der kritische Abschnitt winzig ist. Sharding macht den Code komplizierter und bringt Sonderfälle bei heißen Keys und bei Abfragen über alle Keys, also ziehe ich nach der Änderung erneut ein Profil."
       },
       "chart": {
         "title": {

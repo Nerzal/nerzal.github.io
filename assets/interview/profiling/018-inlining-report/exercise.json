@@ -6,7 +6,7 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "How do you read -gcflags=-m=2 to see why a function stopped being inlined?",
-    "de": "Wie liest du -gcflags=-m=2, um zu sehen, warum eine Funktion nicht mehr inlined wird?"
+    "de": "Wie liest du -gcflags=-m=2, um zu sehen, warum eine Funktion nicht mehr geinlinet wird?"
   },
   "description": {
     "en": "Go interview exercise: read the inlining decisions of go build -gcflags=-m=2 (can inline, cannot inline, cost, budget 80), find the change that broke inlining and measure the effect with a benchmark.",
@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A pull request added an argument check with a descriptive panic message to a tiny helper called in a hot loop. The benchmark got slower, though the check almost never fires. You compare the compiler's inlining report for the versions before and after.",
-    "de": "Ein Pull Request hat einem winzigen Helfer, der in einer heißen Schleife aufgerufen wird, eine Argumentprüfung mit beschreibender panic-Meldung hinzugefügt. Der Benchmark wurde langsamer, obwohl die Prüfung fast nie auslöst. Du vergleichst den Inlining-Report des Compilers für die Versionen davor und danach."
+    "de": "Ein Pull Request hat einer winzigen Hilfsfunktion, die in einer heißen Schleife aufgerufen wird, eine Argumentprüfung mit beschreibender panic-Meldung hinzugefügt. Der Benchmark wurde langsamer, obwohl die Prüfung fast nie auslöst. Du vergleichst den Inlining-Report des Compilers für die Versionen davor und danach."
   },
   "steps": [
     {
@@ -26,7 +26,7 @@
       },
       "prompt": {
         "en": "go build -gcflags=-m=2 was run for three versions of Clamp. Mark the line that says a version of Clamp is not inlined, and the line of the version that fits the inlining budget with the least room to spare.",
-        "de": "go build -gcflags=-m=2 lief für drei Versionen von Clamp. Markiere die Zeile, die sagt, dass eine Version von Clamp nicht inlined wird, und die Zeile der Version, die mit der geringsten Reserve ins Inlining-Budget passt."
+        "de": "go build -gcflags=-m=2 lief für drei Versionen von Clamp. Markiere die Zeile, die sagt, dass eine Version von Clamp nicht geinlinet wird, und die Zeile der Version, die mit der geringsten Reserve ins Inlining-Budget passt."
       },
       "file": "inline-report.txt",
       "findings": [
@@ -148,11 +148,11 @@
               "correct": true,
               "text": {
                 "en": "Moving the panic into a function marked //go:noinline brings the cost to 79. The inlined Clamp contains only a plain call for the rare error path, and the benchmark returns to 1425 ns/op.",
-                "de": "Das Auslagern des panic in eine mit //go:noinline markierte Funktion bringt die Kosten auf 79. Das inlinte Clamp enthält nur einen einfachen Aufruf für den seltenen Fehlerpfad, und der Benchmark liegt wieder bei 1425 ns/op."
+                "de": "Das Auslagern des panic in eine mit //go:noinline markierte Funktion bringt die Kosten auf 79. Das geinlinete Clamp enthält nur einen einfachen Aufruf für den seltenen Fehlerpfad, und der Benchmark liegt wieder bei 1425 ns/op."
               },
               "why": {
                 "en": "The three runs we made gave 1.4 to 1.8 µs for before and fixed against 6.5 to 6.9 µs for after.",
-                "de": "Die drei Läufe, die wir gemacht haben, ergaben 1,4 bis 1,8 µs für before und fixed gegen 6,5 bis 6,9 µs für after."
+                "de": "Unsere drei Läufe ergaben 1,4 bis 1,8 µs für before und fixed, 6,5 bis 6,9 µs für after."
               }
             },
             {
@@ -176,7 +176,7 @@
               },
               "why": {
                 "en": "Go has no directive that forces inlining, and it would not be wise: it grows the binary and can slow other code. Check hot functions in a profile first, as in the PGO exercise.",
-                "de": "Go hat keine Direktive, die Inlining erzwingt, und es wäre auch nicht klug: Es vergrößert die Binärdatei und kann anderen Code verlangsamen. Prüfe zuerst heiße Funktionen in einem Profil, wie in der PGO-Übung."
+                "de": "Go hat keine Direktive, die Inlining erzwingt, und es wäre auch nicht klug: Es vergrößert das Binary und kann anderen Code verlangsamen. Prüfe zuerst heiße Funktionen in einem Profil, wie in der PGO-Übung."
               }
             }
           ]
@@ -208,7 +208,7 @@
           },
           "explanation": {
             "en": "Right. The cold error path leaves the body of Clamp, and the cost drops from 86 to 79. Without //go:noinline the helper would be inlined back and the cost would rise again.",
-            "de": "Richtig. Der kalte Fehlerpfad verlässt den Rumpf von Clamp, und die Kosten sinken von 86 auf 79. Ohne //go:noinline würde der Helfer wieder hineininlined und die Kosten stiegen erneut."
+            "de": "Richtig. Der kalte Fehlerpfad verlässt den Rumpf von Clamp, und die Kosten sinken von 86 auf 79. Ohne //go:noinline würde der Compiler die Hilfsfunktion wieder inlinen, und die Kosten stiegen erneut."
           }
         },
         {
@@ -254,7 +254,7 @@
       },
       "modelAnswer": {
         "en": "go build -gcflags=-m=2 prints one decision per function: can inline with its cost, or cannot inline with the reason (here: cost 86 exceeds budget 80), plus inlining call to at each call site that was inlined. A small change, here a fmt.Sprintf in a panic, can push a function over the budget of 80. The cost shows up in the benchmark: 6880 ns/op instead of 1647 ns/op for 4096 calls. Move cold paths such as error messages into a separate //go:noinline function to get back to 79 and 1425 ns/op.",
-        "de": "go build -gcflags=-m=2 gibt pro Funktion eine Entscheidung aus: can inline mit den Kosten oder cannot inline mit dem Grund (hier: cost 86 exceeds budget 80), dazu inlining call to an jeder Aufrufstelle, die inlined wurde. Eine kleine Änderung, hier ein fmt.Sprintf in einem panic, kann eine Funktion über das Budget von 80 heben. Die Kosten zeigen sich im Benchmark: 6880 ns/op statt 1647 ns/op für 4096 Aufrufe. Lagere kalte Pfade wie Fehlermeldungen in eine eigene //go:noinline-Funktion aus, um wieder bei 79 und 1425 ns/op zu landen."
+        "de": "go build -gcflags=-m=2 gibt pro Funktion eine Entscheidung aus: can inline mit den Kosten oder cannot inline mit dem Grund (hier: cost 86 exceeds budget 80), dazu inlining call to an jeder Aufrufstelle, die geinlinet wurde. Eine kleine Änderung, hier ein fmt.Sprintf in einem panic, kann eine Funktion über das Budget von 80 treiben. Die Kosten zeigen sich im Benchmark: 6880 ns/op statt 1647 ns/op für 4096 Aufrufe. Lagere kalte Pfade wie Fehlermeldungen in eine eigene //go:noinline-Funktion aus, um wieder bei 79 und 1425 ns/op zu landen."
       },
       "chart": {
         "title": {

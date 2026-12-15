@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: read percentiles and a latency histogram, see why CPU and mutex profiles average away the tail, and use per-request evidence to attribute p99 and p99.9 to different causes.",
-    "de": "Go-Interviewübung: Perzentile und ein Latenz-Histogramm lesen, sehen, warum CPU- und Mutex-Profil den Tail wegmitteln, und mit Evidenz pro Request p99 und p99.9 verschiedenen Ursachen zuordnen."
+    "de": "Go-Interviewübung: Perzentile und ein Latenz-Histogramm lesen, sehen, warum CPU- und Mutex-Profil den Tail wegmitteln, und mit Messdaten pro Request p99 und p99.9 verschiedenen Ursachen zuordnen."
   },
   "intro": {
     "en": "A handler with a 32 µs mean has a p99 of 251 µs and a p99.9 above 2 ms. Two things are slow: an expensive code path for one request in 50 and a maintenance task that holds the shared lock for 2 ms. You decide what a profile can and cannot tell you and which fix matches which SLO.",
@@ -349,7 +349,7 @@
           ],
           "source": {
             "en": "run-baseline.json: every request is tagged by the harness with whether it took the heavy path and how long it waited for the lock.",
-            "de": "run-baseline.json: Der Harness markiert jeden Request danach, ob er den schweren Pfad nahm und wie lange er auf das Lock wartete."
+            "de": "run-baseline.json: Das Test-Harness markiert bei jedem Request, ob er den schweren Pfad nahm und wie lange er auf das Lock wartete."
           }
         }
       ],
@@ -362,7 +362,7 @@
               "correct": true,
               "text": {
                 "en": "The CPU profile cannot tell the heavy path from the light one. Both go through problem.(*Service).Handle into SHA-256, which is 85.2% flat. A heavy request is 2% of the requests but about 20% of the hashing work, and the profile shows that as one bar, not as a slow few.",
-                "de": "Das CPU-Profil kann den schweren vom leichten Pfad nicht unterscheiden. Beide laufen über problem.(*Service).Handle in SHA-256, das 85,2 % flat ausmacht. Ein schwerer Request ist 2 % der Requests, aber etwa 20 % der Hash-Arbeit, und das Profil zeigt das als einen Balken, nicht als wenige langsame."
+                "de": "Das CPU-Profil kann den schweren vom leichten Pfad nicht unterscheiden. Beide laufen über problem.(*Service).Handle in SHA-256, das 85,2 % flat ausmacht. Ein schwerer Request ist 2 % der Requests, aber etwa 20 % der Hash-Arbeit, und das Profil zeigt das als einen Balken, nicht als wenige langsame Requests."
               },
               "why": {
                 "en": "A profile aggregates over all requests. Tail causes that are rare per request need a per-request view: a tag, a trace task or a log of slow requests.",
@@ -378,11 +378,11 @@
               "correct": true,
               "text": {
                 "en": "The mutex profile blames the holder, not the waiters: 98.6% of the 1,052 ms delay sits under problem.(*Service).Maintain, which unlocks, and 1.0% under Handle.",
-                "de": "Das Mutex-Profil beschuldigt den Halter, nicht die Wartenden: 98,6 % der 1.052 ms Delay liegen unter problem.(*Service).Maintain, das entsperrt, und 1,0 % unter Handle."
+                "de": "Das Mutex-Profil rechnet die Wartezeit dem Halter zu, nicht den Wartenden: 98,6 % der 1.052 ms Delay liegen unter problem.(*Service).Maintain, das entsperrt, und 1,0 % unter Handle."
               },
               "why": {
                 "en": "That is exactly the cause of the 1 to 4 ms cluster: a 2 ms hold every few milliseconds. The profile does not say how many requests it hurt; the decomposition does.",
-                "de": "Das ist genau die Ursache des Clusters bei 1 bis 4 ms: ein Halten von 2 ms alle paar Millisekunden. Das Profil sagt nicht, wie viele Requests es traf; die Zerlegung tut es."
+                "de": "Das ist genau die Ursache des Clusters bei 1 bis 4 ms: ein Lock, das alle paar Millisekunden 2 ms lang gehalten wird. Das Profil sagt nicht, wie viele Requests es traf; die Zerlegung tut es."
               },
               "tag": {
                 "en": "True",
@@ -466,7 +466,7 @@
           },
           "explanation": {
             "en": "p99 fell from 250.7-254.5 µs to 29.0-32.3 µs, under the 100 µs target. p99.9 stayed at 2,048-2,055 µs, because the lock hold was not touched. The price: whatever replaces the heavy path (a cache, a queue) must be correct and bounded, and it belongs to a different SLO.",
-            "de": "Die p99 sank von 250,7-254,5 µs auf 29,0-32,3 µs, unter das Ziel von 100 µs. Die p99.9 blieb bei 2.048-2.055 µs, weil das Halten des Locks nicht angefasst wurde. Der Preis: Was den schweren Pfad ersetzt (ein Cache, eine Queue), muss korrekt und begrenzt sein und gehört zu einem anderen SLO."
+            "de": "Die p99 sank von 250,7-254,5 µs auf 29,0-32,3 µs, unter das Ziel von 100 µs. Die p99.9 blieb bei 2.048-2.055 µs, weil die Lock-Haltezeit nicht angefasst wurde. Der Preis: Was den schweren Pfad ersetzt (ein Cache, eine Queue), muss korrekt und begrenzt sein und gehört zu einem anderen SLO."
           }
         },
         {
@@ -474,7 +474,7 @@
           "valid": false,
           "title": {
             "en": "Shorten the lock hold in maintenance",
-            "de": "Das Halten des Locks in der Wartung verkürzen"
+            "de": "Die Lock-Haltezeit in der Wartung verkürzen"
           },
           "body": {
             "en": "Do the maintenance work outside the lock and only publish the result under it.",
@@ -482,7 +482,7 @@
           },
           "explanation": {
             "en": "p99.9 fell from 2,078-2,092 µs to 263-299 µs, but p99 only to 200.4-224 µs, still twice the target. This is the right first change for a p99.9 SLO. For this one it is the second change.",
-            "de": "Die p99.9 sank von 2.078-2.092 µs auf 263-299 µs, die p99 aber nur auf 200,4-224 µs, noch das Doppelte des Ziels. Für ein p99.9-SLO ist das die richtige erste Änderung. Für dieses ist es die zweite."
+            "de": "Die p99.9 sank von 2.078-2.092 µs auf 263-299 µs, die p99 aber nur auf 200,4-224 µs, noch das Doppelte des Ziels. Für ein p99.9-SLO ist das die richtige erste Änderung. Für das SLO dieser Aufgabe ist es die zweite."
           }
         },
         {
@@ -498,7 +498,7 @@
           },
           "explanation": {
             "en": "Both causes are per request, not load-dependent: the heavy path costs the same on a quiet instance and the maintenance still holds the lock for 2 ms. The harness here is closed loop and does not measure queueing under rising load, so this exercise cannot show a benefit.",
-            "de": "Beide Ursachen gelten pro Request und sind nicht lastabhängig: Der schwere Pfad kostet auf einer ruhigen Instanz dasselbe, und die Wartung hält das Lock weiterhin 2 ms. Der Harness hier ist ein Closed Loop und misst kein Queueing bei steigender Last, diese Übung kann also keinen Nutzen zeigen."
+            "de": "Beide Ursachen gelten pro Request und sind nicht lastabhängig: Der schwere Pfad kostet auf einer ruhigen Instanz dasselbe, und die Wartung hält das Lock weiterhin 2 ms. Das Test-Harness hier arbeitet als Closed Loop und misst kein Queueing bei steigender Last, diese Übung kann also keinen Nutzen zeigen."
           }
         },
         {
@@ -528,7 +528,7 @@
       },
       "modelAnswer": {
         "en": "Mean 32 µs, p50 20 µs, p99 251 µs, p99.9 2,085 µs: the mean hides the tail, and the histogram has three modes, so I expect several causes. A profile averages over requests, so neither profile gives the tail: the CPU profile shows SHA-256 at 85.2% for light and heavy requests alike, and the mutex profile blames the holder, problem.(*Service).Maintain, for 98.6% of 1,052 ms. I tag each request with the heavy path and with its lock wait. Result: p99 is mostly the heavy path (52-57% of the slowest 1%), p99.9 is entirely lock waits. I fix by SLO. For p99 below 100 µs the heavy path goes first: p99 falls to 29-32 µs and p99.9 stays at 2.05 ms. For a p99.9 target the lock hold goes first: p99.9 falls to 263-299 µs. Both together: p99 29-34 µs, p99.9 88-95 µs. Tails need per-request evidence such as tags, trace tasks or logs, and histograms that I can merge across instances; my closed-loop harness would understate queueing under real arrivals.",
-        "de": "Mittelwert 32 µs, p50 20 µs, p99 251 µs, p99.9 2.085 µs: Der Mittelwert versteckt den Tail, und das Histogramm hat drei Modi, ich erwarte also mehrere Ursachen. Ein Profil mittelt über Requests, daher liefert keins der Profile den Tail: Das CPU-Profil zeigt SHA-256 mit 85,2 % für leichte und schwere Requests gleichermaßen, und das Mutex-Profil beschuldigt den Halter, problem.(*Service).Maintain, mit 98,6 % von 1.052 ms. Ich markiere jeden Request mit dem schweren Pfad und seiner Lock-Wartezeit. Ergebnis: Die p99 ist überwiegend der schwere Pfad (52-57 % der langsamsten 1 %), die p99.9 besteht ganz aus Lock-Wartezeiten. Ich behebe nach SLO. Für p99 unter 100 µs kommt der schwere Pfad zuerst: Die p99 sinkt auf 29-32 µs, die p99.9 bleibt bei 2,05 ms. Für ein p99.9-Ziel kommt das Halten des Locks zuerst: Die p99.9 sinkt auf 263-299 µs. Beides zusammen: p99 29-34 µs, p99.9 88-95 µs. Tails brauchen Evidenz pro Request wie Tags, Trace-Tasks oder Logs und Histogramme, die ich über Instanzen zusammenführen kann; mein Closed-Loop-Harness würde Queueing unter echten Ankünften unterschätzen."
+        "de": "Mittelwert 32 µs, p50 20 µs, p99 251 µs, p99.9 2.085 µs: Der Mittelwert versteckt den Tail, und das Histogramm hat drei Modi, ich erwarte also mehrere Ursachen. Ein Profil mittelt über Requests, daher liefert keins der Profile den Tail: Das CPU-Profil zeigt SHA-256 mit 85,2 % für leichte und schwere Requests gleichermaßen, und das Mutex-Profil rechnet 98,6 % von 1.052 ms dem Halter zu, problem.(*Service).Maintain. Ich markiere jeden Request mit dem schweren Pfad und seiner Lock-Wartezeit. Ergebnis: Die p99 ist überwiegend der schwere Pfad (52-57 % der langsamsten 1 %), die p99.9 besteht ganz aus Lock-Wartezeiten. Ich behebe nach SLO. Für p99 unter 100 µs kommt der schwere Pfad zuerst: Die p99 sinkt auf 29-32 µs, die p99.9 bleibt bei 2,05 ms. Für ein p99.9-Ziel kommt die Lock-Haltezeit zuerst: Die p99.9 sinkt auf 263-299 µs. Beides zusammen: p99 29-34 µs, p99.9 88-95 µs. Tails brauchen Belege pro Request wie Tags, Trace-Tasks oder Logs und Histogramme, die ich über Instanzen zusammenführen kann; mein Closed-Loop-Harness würde Queueing unter echten Ankünften unterschätzen."
       },
       "chart": {
         "title": {
@@ -557,7 +557,7 @@
           {
             "label": {
               "en": "p99, no lock hold",
-              "de": "p99, ohne Lock-Halten"
+              "de": "p99, ohne Lock-Haltezeit"
             },
             "value": 215.9,
             "display": "216 µs",
@@ -584,7 +584,7 @@
           {
             "label": {
               "en": "p99.9, no lock hold",
-              "de": "p99.9, ohne Lock-Halten"
+              "de": "p99.9, ohne Lock-Haltezeit"
             },
             "value": 297.5,
             "display": "298 µs",

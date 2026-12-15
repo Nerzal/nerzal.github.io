@@ -133,7 +133,7 @@
               },
               "why": {
                 "en": "The benchmark reports 67109047 B/op for Buffers against 16000112 B/op for Tokens, about 4.2 times as many bytes and about 3.2 times as many cycles.",
-                "de": "Der Benchmark meldet 67109047 B/op für Buffers gegen 16000112 B/op für Tokens, etwa 4,2-mal so viele Bytes und etwa 3,2-mal so viele Zyklen."
+                "de": "Der Benchmark meldet 67109047 B/op für Buffers gegenüber 16000112 B/op für Tokens, etwa 4,2-mal so viele Bytes und etwa 3,2-mal so viele Zyklen."
               }
             },
             {
@@ -141,7 +141,7 @@
               "correct": true,
               "text": {
                 "en": "The object count drives the allocator work. Every make or & costs a call into the allocator, so Tokens spends 47.58% of its CPU samples in runtime.mallocgcSmallScanNoHeaderSC2.",
-                "de": "Die Objektanzahl bestimmt die Arbeit des Allokators. Jedes make oder & kostet einen Aufruf in den Allokator, deshalb steckt Tokens mit 47,58 % seiner CPU-Messungen in runtime.mallocgcSmallScanNoHeaderSC2."
+                "de": "Die Objektanzahl bestimmt die Arbeit des Allokators. Jedes make oder & kostet einen Aufruf in den Allokator, deshalb steckt Tokens mit 47,58 % seiner CPU-Samples in runtime.mallocgcSmallScanNoHeaderSC2."
               },
               "why": {
                 "en": "That is the CPU profile of BenchmarkTokens: 1,000,000 allocs/op, each one a trip through mallocgc.",
@@ -153,11 +153,11 @@
               "correct": true,
               "text": {
                 "en": "Large buffers cost zeroing time instead. In the Buffers CPU profile runtime.memclrNoHeapPointers has 18.32% flat.",
-                "de": "Große Puffer kosten stattdessen Zeit zum Nullen. Im CPU-Profil von Buffers hat runtime.memclrNoHeapPointers 18,32 % flat."
+                "de": "Große Puffer kosten stattdessen Zeit zum Nullsetzen. Im CPU-Profil von Buffers hat runtime.memclrNoHeapPointers 18,32 % flat."
               },
               "why": {
                 "en": "make([]byte, 1<<20) must return zeroed memory, and 64 MiB per call is a lot to clear.",
-                "de": "make([]byte, 1<<20) muss genullten Speicher liefern, und 64 MiB pro Aufruf sind viel zu löschen."
+                "de": "make([]byte, 1<<20) muss mit Nullen gefüllten Speicher liefern, und 64 MiB pro Aufruf sind viel zum Nullsetzen."
               }
             },
             {
@@ -233,7 +233,7 @@
           },
           "explanation": {
             "en": "Both functions keep only the last object alive, so almost nothing is live. inuse_* finds leaks and large live heaps, not allocation churn.",
-            "de": "Beide Funktionen halten nur das letzte Objekt am Leben, es lebt also fast nichts. inuse_* findet Lecks und große lebende Heaps, keinen Allokationsdurchsatz."
+            "de": "Beide Funktionen halten nur das letzte Objekt am Leben, also ist fast nichts live. inuse_* findet Leaks und große lebende Heaps, kein hohes Allokationsaufkommen."
           }
         }
       ]
@@ -247,7 +247,7 @@
       },
       "modelAnswer": {
         "en": "alloc_space and alloc_objects can name different functions. Here Buffers allocated 64 MB in 92 objects and Tokens 15.26 MB in 1,000,000 objects. Bytes decide how often the GC starts (21.32 against 6.742 cycles per call). The object count decides how much time the allocator itself needs (47.58% of the CPU samples of Tokens sit in mallocgc). Pick the view that matches the symptom, and confirm with -benchmem and gc counters.",
-        "de": "alloc_space und alloc_objects können verschiedene Funktionen nennen. Hier allokierte Buffers 64 MB in 92 Objekten und Tokens 15,26 MB in 1.000.000 Objekten. Bytes bestimmen, wie oft der GC startet (21,32 gegen 6,742 Zyklen pro Aufruf). Die Objektanzahl bestimmt, wie viel Zeit der Allokator selbst braucht (47,58 % der CPU-Messungen von Tokens liegen in mallocgc). Wähle die Sicht, die zum Symptom passt, und bestätige mit -benchmem und GC-Zählern."
+        "de": "alloc_space und alloc_objects können verschiedene Funktionen nennen. Hier allokierte Buffers 64 MB in 92 Objekten und Tokens 15,26 MB in 1.000.000 Objekten. Bytes bestimmen, wie oft der GC startet (21,32 gegenüber 6,742 Zyklen pro Aufruf). Die Objektanzahl bestimmt, wie viel Zeit der Allokator selbst braucht (47,58 % der CPU-Samples von Tokens liegen in mallocgc). Wähle die Sicht, die zum Symptom passt, und bestätige mit -benchmem und GC-Zählern."
       },
       "chart": {
         "title": {

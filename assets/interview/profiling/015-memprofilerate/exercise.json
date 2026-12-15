@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: compare a heap profile at the default runtime.MemProfileRate of 512 KiB with -memprofilerate=1 and learn why small allocations can be missing and when to change the rate.",
-    "de": "Go-Interviewübung: ein Heap-Profil mit der Standard-MemProfileRate von 512 KiB mit -memprofilerate=1 vergleichen und lernen, warum kleine Allokationen fehlen können und wann man die Rate ändert."
+    "de": "Go-Interviewübung: ein Heap-Profil mit der Standard-MemProfileRate von 512 KiB mit -memprofilerate=1 vergleichen und lernen, warum kleine Allokationen fehlen können und wann du die Rate änderst."
   },
   "intro": {
     "en": "A test calls three functions that allocate in different sizes. You profiled it twice, once with the defaults and once with -memprofilerate=1, and the two heap profiles disagree.",
@@ -49,7 +49,7 @@
       "id": "rate",
       "title": {
         "en": "Sampling versus exact",
-        "de": "Sampling gegen exakt"
+        "de": "Sampling oder exakte Zählung"
       },
       "prompt": {
         "en": "Which statements about the two profiles are true?",
@@ -93,7 +93,7 @@
           ],
           "source": {
             "en": "go test -memprofile with the default MemProfileRate and with -memprofilerate=1, then go tool pprof -top -focus=problem, Go 1.27.4. Default values are one run of four.",
-            "de": "go test -memprofile mit der Standard-MemProfileRate und mit -memprofilerate=1, dann go tool pprof -top -focus=problem, Go 1.27.4. Die Standardwerte sind ein Lauf von vier."
+            "de": "go test -memprofile mit der Standard-MemProfileRate und mit -memprofilerate=1, dann go tool pprof -top -focus=problem, Go 1.27.4. Die Standardwerte stammen aus einem von vier Läufen."
           }
         }
       ],
@@ -118,11 +118,11 @@
               "correct": true,
               "text": {
                 "en": "Large allocations are caught reliably: Big shows 12.23 MB against an exact 12.50 MB. Small allocations are hit only by chance.",
-                "de": "Große Allokationen werden zuverlässig erfasst: Big zeigt 12,23 MB gegen exakt 12,50 MB. Kleine Allokationen werden nur zufällig getroffen."
+                "de": "Große Allokationen werden zuverlässig erfasst: Big zeigt 12,23 MB gegenüber exakt 12,50 MB. Kleine Allokationen werden nur zufällig getroffen."
               },
               "why": {
                 "en": "Big allocates 64 KiB at a time, so every eighth allocation or so is sampled. Tiny allocates 32 bytes at a time and 15.6 KiB in total, far below one sample per 512 KiB.",
-                "de": "Big allokiert jeweils 64 KiB, ungefähr jede achte Allokation wird gesampelt. Tiny allokiert jeweils 32 Byte und insgesamt 15,6 KiB, weit unter einer Stichprobe pro 512 KiB."
+                "de": "Big allokiert jeweils 64 KiB, ungefähr jede achte Allokation wird erfasst. Tiny allokiert jeweils 32 Byte und insgesamt 15,6 KiB, weit unter einer Stichprobe pro 512 KiB."
               }
             },
             {
@@ -146,7 +146,7 @@
               },
               "why": {
                 "en": "It allocates 500 times. A missing row in a sampled profile only says its share is small.",
-                "de": "Sie allokiert 500-mal. Eine fehlende Zeile in einem gesampelten Profil sagt nur, dass ihr Anteil klein ist."
+                "de": "Sie allokiert 500-mal. Eine fehlende Zeile in einem Sampling-Profil sagt nur, dass ihr Anteil klein ist."
               }
             }
           ]
@@ -194,7 +194,7 @@
           },
           "explanation": {
             "en": "Every allocation would capture a stack trace. That is a large slowdown for a service that allocates all the time. The default rate exists to make always-on profiling cheap.",
-            "de": "Jede Allokation würde einen Stacktrace erfassen. Das bremst einen Dienst, der ständig allokiert, stark. Die Standardrate existiert, damit dauerhaftes Profiling billig bleibt."
+            "de": "Jede Allokation würde einen Stacktrace erfassen. Das bremst einen Dienst, der ständig allokiert, stark. Die Standardrate existiert, damit dauerhaftes Profiling günstig bleibt."
           }
         },
         {
@@ -210,7 +210,7 @@
           },
           "explanation": {
             "en": "A sampled profile finds large consumers. It is not evidence about small ones, so absence says little about them.",
-            "de": "Ein gesampeltes Profil findet große Verbraucher. Über kleine sagt es nichts, ihr Fehlen beweist also wenig."
+            "de": "Ein Sampling-Profil findet große Verbraucher. Über kleine sagt es nichts, ihr Fehlen beweist also wenig."
           }
         }
       ]
@@ -224,7 +224,7 @@
       },
       "modelAnswer": {
         "en": "Heap profiles sample: by default one stack trace per 512 KiB allocated (runtime.MemProfileRate), scaled up to estimates. Large allocations show up reliably (Big: 12.23 MB against 12.50 MB exact), small ones can be missing (Tiny: 500 allocations, 0.02 MB, not listed in any of our default runs). Use -memprofilerate=1 for tests and short reproductions that need exact counts, and keep the default in production.",
-        "de": "Heap-Profile sampeln: Standardmäßig wird ein Stacktrace pro 512 KiB allokierter Daten aufgenommen (runtime.MemProfileRate) und auf Schätzwerte hochgerechnet. Große Allokationen erscheinen zuverlässig (Big: 12,23 MB gegen exakt 12,50 MB), kleine können fehlen (Tiny: 500 Allokationen, 0,02 MB, in keinem unserer Standardläufe aufgelistet). Nutze -memprofilerate=1 für Tests und kurze Reproduktionen, die exakte Zahlen brauchen, und behalte in Produktion den Standard."
+        "de": "Heap-Profile beruhen auf Sampling: Standardmäßig wird ein Stacktrace pro 512 KiB allokierter Daten aufgenommen (runtime.MemProfileRate) und auf Schätzwerte hochgerechnet. Große Allokationen erscheinen zuverlässig (Big: 12,23 MB gegenüber exakt 12,50 MB), kleine können fehlen (Tiny: 500 Allokationen, 0,02 MB, in keinem unserer Standardläufe aufgelistet). Nutze -memprofilerate=1 für Tests und kurze Reproduktionen, die exakte Zahlen brauchen, und behalte in Produktion den Standard."
       },
       "chart": {
         "title": {

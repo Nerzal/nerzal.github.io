@@ -128,11 +128,11 @@
               "correct": true,
               "text": {
                 "en": "A lower allocation rate means fewer cycles, not cheaper ones. The reuse run has 3 cycles, all during start-up while the cache fills (3, 8 and 16 MB). After that nothing triggers a cycle.",
-                "de": "Eine niedrigere Allokationsrate bedeutet weniger Zyklen, nicht billigere. Der Reuse-Lauf hat 3 Zyklen, alle beim Start, während sich der Cache füllt (3, 8 und 16 MB). Danach löst nichts mehr einen Zyklus aus."
+                "de": "Eine niedrigere Allokationsrate bedeutet weniger Zyklen, nicht günstigere. Der Reuse-Lauf hat 3 Zyklen, alle beim Start, während sich der Cache füllt (3, 8 und 16 MB). Danach löst nichts mehr einen Zyklus aus."
               },
               "why": {
                 "en": "Each steady cycle in the first run still has to mark the same 32 MB of live data. The way to save work is to make fewer cycles.",
-                "de": "Jeder eingeschwungene Zyklus im ersten Lauf muss weiterhin dieselben 32 MB lebender Daten markieren. Arbeit spart man, indem man weniger Zyklen erzeugt."
+                "de": "Jeder eingeschwungene Zyklus im ersten Lauf muss weiterhin dieselben 32 MB lebender Daten markieren. Arbeit sparst du nur mit weniger Zyklen."
               }
             },
             {
@@ -140,7 +140,7 @@
               "correct": true,
               "text": {
                 "en": "GOGC=200 halves the cycles (18 to 9) and buys that with memory: the heap before a cycle reaches 111 MB, against 64 to 78 MB with GOGC=100.",
-                "de": "GOGC=200 halbiert die Zyklen (18 auf 9) und erkauft das mit Speicher: Der Heap vor einem Zyklus erreicht 111 MB, gegen 64 bis 78 MB bei GOGC=100."
+                "de": "GOGC=200 halbiert die Zyklen (18 auf 9) und erkauft das mit Speicher: Der Heap vor einem Zyklus erreicht 111 MB, gegenüber 64 bis 78 MB bei GOGC=100."
               },
               "why": {
                 "en": "More headroom between cycles is a trade of memory for GC frequency. If the process runs in a container with a memory limit, this trade can end in an OOM kill.",
@@ -220,7 +220,7 @@
           },
           "explanation": {
             "en": "Each request would add 256 KiB that is never freed, so memory grows without bound until the process is killed.",
-            "de": "Jeder Request würde 256 KiB hinzufügen, die nie freigegeben werden, der Speicher wüchse ohne Grenze, bis der Prozess beendet wird."
+            "de": "Jeder Request würde 256 KiB belegen, die nie freigegeben werden, der Speicher wüchse unbegrenzt, bis der Prozess beendet wird."
           }
         }
       ]

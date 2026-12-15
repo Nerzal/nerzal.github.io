@@ -87,7 +87,7 @@
           ],
           "source": {
             "en": "go tool pprof -top on cpu-unbuffered.pprof (pprof.StartCPUProfile around problem.WriteRecords, 2,000,000 records of 32 bytes to an os.File). Go 1.27.4, Windows, last of three runs.",
-            "de": "go tool pprof -top auf cpu-unbuffered.pprof (pprof.StartCPUProfile um problem.WriteRecords, 2.000.000 Records à 32 Byte in eine os.File). Go 1.27.4, Windows, letzter von drei Läufen."
+            "de": "go tool pprof -top auf cpu-unbuffered.pprof (pprof.StartCPUProfile um problem.WriteRecords, 2.000.000 Records à 32 Byte in eine Datei (os.File)). Go 1.27.4, Windows, letzter von drei Läufen."
           }
         },
         {
@@ -169,7 +169,7 @@
               },
               "why": {
                 "en": "A CPU profile samples time. The second signal, the call count, turns 'the kernel is slow' into 'we call the kernel far too often'.",
-                "de": "Ein CPU-Profil sampelt Zeit. Das zweite Signal, die Aufrufzahl, macht aus 'der Kernel ist langsam' ein 'wir rufen den Kernel viel zu oft auf'."
+                "de": "Ein CPU-Profil misst Zeit per Sampling. Das zweite Signal, die Aufrufzahl, macht aus 'der Kernel ist langsam' ein 'wir rufen den Kernel viel zu oft auf'."
               },
               "tag": {
                 "en": "True",
@@ -185,7 +185,7 @@
               },
               "why": {
                 "en": "Per-call overhead dominates for tiny writes. A faster disk would change the buffered case, not the 2,000,000 calls.",
-                "de": "Der Aufwand pro Aufruf dominiert bei winzigen Schreibvorgängen. Eine schnellere Platte würde den gepufferten Fall ändern, nicht die 2.000.000 Aufrufe."
+                "de": "Der Aufwand pro Aufruf dominiert bei winzigen Schreibvorgängen. Eine schnellere Festplatte würde den gepufferten Fall ändern, nicht die 2.000.000 Aufrufe."
               },
               "tag": {
                 "en": "True",
@@ -213,7 +213,7 @@
               "correct": false,
               "text": {
                 "en": "Own code is at 0.2% flat, so the loop is innocent and the OS or the disk is the bottleneck.",
-                "de": "Der eigene Code liegt bei 0,2 % flat, die Schleife ist also unschuldig, und das Betriebssystem oder die Platte ist der Engpass."
+                "de": "Der eigene Code liegt bei 0,2 % flat, die Schleife ist also unschuldig, und das Betriebssystem oder die Festplatte ist der Engpass."
               },
               "why": {
                 "en": "That reads flat as blame. The loop causes the calls, and 977 calls instead of 2,000,000 already removes about 98% of the time.",
@@ -293,11 +293,11 @@
           "valid": false,
           "title": {
             "en": "Buy a faster disk",
-            "de": "Eine schnellere Platte kaufen"
+            "de": "Eine schnellere Festplatte kaufen"
           },
           "body": {
             "en": "The kernel is the bottleneck, so upgrade the storage.",
-            "de": "Der Kernel ist der Engpass, also das Storage aufrüsten."
+            "de": "Der Kernel ist der Engpass, also den Datenspeicher aufrüsten."
           },
           "explanation": {
             "en": "The same 64,000,000 bytes take 71-93 ms when sent in 977 calls, so the device is not the limit. Hardware cannot remove per-call overhead that your loop multiplies by 2,000,000.",
@@ -315,7 +315,7 @@
       },
       "prompt": {
         "en": "You re-profile with the buffered writer. Which conclusions hold?",
-        "de": "Du profilst erneut mit dem gepufferten Writer. Welche Schlüsse gelten?"
+        "de": "Du nimmst mit dem gepufferten Writer ein neues Profil auf. Welche Schlüsse gelten?"
       },
       "tables": [
         {
@@ -405,11 +405,11 @@
               "correct": true,
               "text": {
                 "en": "The error from Flush must be returned. Without it, a full disk or a closed file shows up as silently missing records.",
-                "de": "Der Fehler von Flush muss zurückgegeben werden. Ohne ihn zeigen sich eine volle Platte oder eine geschlossene Datei als stillschweigend fehlende Records."
+                "de": "Der Fehler von Flush muss zurückgegeben werden. Ohne ihn fallen eine volle Festplatte oder eine geschlossene Datei nur dadurch auf, dass Records stillschweigend fehlen."
               },
               "why": {
                 "en": "bufio.Writer keeps the first error and returns it on later writes and on Flush. The deferred-close pattern without a Flush check loses the last chunk.",
-                "de": "bufio.Writer merkt sich den ersten Fehler und gibt ihn bei späteren Schreibvorgängen und bei Flush zurück. Ein Defer-Close ohne Flush-Prüfung verliert das letzte Teilstück."
+                "de": "bufio.Writer merkt sich den ersten Fehler und gibt ihn bei späteren Schreibvorgängen und bei Flush zurück. Das Muster mit defer Close() ohne Flush-Prüfung verliert das letzte Teilstück."
               },
               "tag": {
                 "en": "True",
@@ -421,11 +421,11 @@
               "correct": false,
               "text": {
                 "en": "bufio.Writer writes in the background, so the caller no longer waits for the disk.",
-                "de": "bufio.Writer schreibt im Hintergrund, der Aufrufer wartet also nicht mehr auf die Platte."
+                "de": "bufio.Writer schreibt im Hintergrund, der Aufrufer wartet also nicht mehr auf die Festplatte."
               },
               "why": {
                 "en": "It is synchronous: the Write that fills the buffer makes the system call on the caller's goroutine. It only makes far fewer of them.",
-                "de": "Er ist synchron: Das Write, das den Puffer füllt, macht den Systemaufruf in der Goroutine des Aufrufers. Es macht nur sehr viel weniger davon."
+                "de": "Er arbeitet synchron: Der Write-Aufruf, der den Puffer füllt, macht den Systemaufruf in der Goroutine des Aufrufers. Es sind nur sehr viel weniger Aufrufe."
               },
               "tag": {
                 "en": "False",
@@ -461,7 +461,7 @@
       },
       "modelAnswer": {
         "en": "Almost all samples sit in one tower ending in runtime.cgocall, so the process spends its time inside the kernel call, not in my code. I check the second signal, the number of calls: 2,000,000 Write calls of 32 bytes, about 2.2 µs each. The bytes are not the problem, because the same 64,000,000 bytes take 71 to 93 ms in 977 calls. I wrap the file in a bufio.Writer, return the Flush error and read with bufio.NewReaderSize. Write time falls from 4,406-4,959 ms to 71-93 ms and read time from 3,128-3,182 ms to 27-30 ms. The trade-off is that a crash loses the unflushed chunk, so durable logs flush on a timer or after important records. All numbers come from Windows with Go 1.27.4; the frame names differ on Linux, the call count does not.",
-        "de": "Fast alle Samples liegen in einem Turm, der in runtime.cgocall endet, der Prozess verbringt seine Zeit also im Kernel-Aufruf und nicht in meinem Code. Ich prüfe das zweite Signal, die Zahl der Aufrufe: 2.000.000 Write-Aufrufe à 32 Byte, etwa 2,2 µs pro Aufruf. Die Bytes sind nicht das Problem, denn dieselben 64.000.000 Byte brauchen 71 bis 93 ms in 977 Aufrufen. Ich packe die Datei in einen bufio.Writer, gebe den Flush-Fehler zurück und lese mit bufio.NewReaderSize. Die Schreibzeit sinkt von 4.406-4.959 ms auf 71-93 ms, die Lesezeit von 3.128-3.182 ms auf 27-30 ms. Der Preis: Ein Absturz verliert das ungeflushte Stück, dauerhafte Logs flushen deshalb per Timer oder nach wichtigen Records. Alle Zahlen stammen von Windows mit Go 1.27.4; die Frame-Namen unterscheiden sich unter Linux, die Aufrufzahl nicht."
+        "de": "Fast alle Samples liegen in einem Turm, der in runtime.cgocall endet, der Prozess verbringt seine Zeit also im Kernel-Aufruf und nicht in meinem Code. Ich prüfe das zweite Signal, die Zahl der Aufrufe: 2.000.000 Write-Aufrufe à 32 Byte, etwa 2,2 µs pro Aufruf. Die Bytes sind nicht das Problem, denn dieselben 64.000.000 Byte brauchen 71 bis 93 ms in 977 Aufrufen. Ich packe die Datei in einen bufio.Writer, gebe den Flush-Fehler zurück und lese mit bufio.NewReaderSize. Die Schreibzeit sinkt von 4.406-4.959 ms auf 71-93 ms, die Lesezeit von 3.128-3.182 ms auf 27-30 ms. Der Preis: Ein Absturz verliert das ungeflushte Stück, wer Logs dauerhaft sichern muss, flusht deshalb per Timer oder nach wichtigen Records. Alle Zahlen stammen von Windows mit Go 1.27.4; die Frame-Namen unterscheiden sich unter Linux, die Aufrufzahl nicht."
       },
       "chart": {
         "title": {

@@ -109,7 +109,7 @@
               },
               "why": {
                 "en": "Importing it registers /debug/pprof on the default mux. On a public port anyone can read your stacks and trigger a profile run. Serve it on a separate listener that is only reachable internally.",
-                "de": "Der Import registriert /debug/pprof am Default-Mux. Auf einem öffentlichen Port kann jeder deine Stacks lesen und einen Profillauf auslösen. Biete es auf einem eigenen Listener an, der nur intern erreichbar ist."
+                "de": "Der Import registriert /debug/pprof am Default-Mux. Auf einem öffentlichen Port kann jeder deine Stacks lesen und einen Profillauf auslösen. Stell es stattdessen auf einem eigenen Listener bereit, der nur intern erreichbar ist."
               }
             },
             {
@@ -121,11 +121,11 @@
               },
               "text": {
                 "en": "Profile only once production falls over.",
-                "de": "Erst profilen, wenn die Produktion umkippt."
+                "de": "Erst ein Profil ziehen, wenn die Produktion umkippt."
               },
               "why": {
                 "en": "By then you have no baseline to compare against. Profile while the system is slow but still running, and keep the profile of a calm period for comparison.",
-                "de": "Dann hast du keine Baseline zum Vergleichen. Profile, solange das System langsam, aber noch erreichbar ist, und bewahre das Profil einer ruhigen Phase als Vergleich auf."
+                "de": "Dann hast du keine Baseline zum Vergleichen. Zieh Profile, solange das System langsam ist, aber noch läuft, und bewahre das Profil einer ruhigen Phase als Vergleich auf."
               }
             }
           ]

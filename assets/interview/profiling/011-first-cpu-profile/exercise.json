@@ -38,7 +38,7 @@
           ],
           "note": {
             "en": "problem.hashWord has flat 3.02s (92.64%). Almost every sample landed inside its loop, so this is where the CPU time goes.",
-            "de": "problem.hashWord hat flat 3,02 s (92,64 %). Fast jede Messung landete in ihrer Schleife, hier geht die CPU-Zeit hin."
+            "de": "problem.hashWord hat flat 3,02 s (92,64 %). Fast jedes Sample landete in ihrer Schleife, hier geht die CPU-Zeit hin."
           }
         }
       ],
@@ -100,7 +100,7 @@
           ],
           "source": {
             "en": "Total samples 3.26s over a 3.36s run. go tool pprof -top and -top -cum on cpu.pprof, Go 1.27.4.",
-            "de": "Gesamt 3,26 s Messzeit bei einem 3,36-s-Lauf. go tool pprof -top und -top -cum auf cpu.pprof, Go 1.27.4."
+            "de": "Samples gesamt: 3,26 s bei einem Lauf von 3,36 s. go tool pprof -top und -top -cum auf cpu.pprof, Go 1.27.4."
           }
         }
       ],
@@ -141,7 +141,7 @@
               },
               "why": {
                 "en": "The top of the cum list is the entry point: BenchmarkScore and testing.(*B).runN have cum 3.17s and flat 0. Optimising them means nothing, you follow the chain down to the function with the high flat value.",
-                "de": "Oben in der cum-Liste steht der Einstiegspunkt: BenchmarkScore und testing.(*B).runN haben cum 3,17 s und flat 0. Sie zu optimieren ergibt nichts, du folgst der Kette nach unten bis zur Funktion mit dem hohen flat-Wert."
+                "de": "Oben in der cum-Liste steht der Einstiegspunkt: BenchmarkScore und testing.(*B).runN haben cum 3,17 s und flat 0. Sie zu optimieren bringt nichts, du folgst der Kette nach unten bis zur Funktion mit dem hohen flat-Wert."
               }
             },
             {
@@ -201,7 +201,7 @@
           },
           "explanation": {
             "en": "Score has the highest cum of the problem code, but only because it calls scoreWord for every word. Its own code takes 0.01s, there is nothing to find inside it.",
-            "de": "Score hat das höchste cum im Problemcode, aber nur weil es für jedes Wort scoreWord aufruft. Der eigene Code braucht 0,01 s, darin gibt es nichts zu finden."
+            "de": "Score hat das höchste cum im Problemcode, aber nur, weil es für jedes Wort scoreWord aufruft. Der eigene Code braucht 0,01 s, darin gibt es nichts zu finden."
           }
         },
         {
@@ -236,7 +236,7 @@
       "chart": {
         "title": {
           "en": "Share of the 3.26s of samples",
-          "de": "Anteil an den 3,26 s Messzeit"
+          "de": "Anteil an den 3,26 s Sample-Zeit"
         },
         "rows": [
           {

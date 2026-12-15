@@ -113,7 +113,7 @@
               },
               "why": {
                 "en": "Nearly every row is negative here because the fix removed a per-line string. MakeNoZero is positive because the pre-sized builder allocates once.",
-                "de": "Fast jede Zeile ist hier negativ, weil der Fix einen String pro Zeile entfernt hat. MakeNoZero ist positiv, weil der vorab dimensionierte Builder einmal allokiert."
+                "de": "Fast jede Zeile ist hier negativ, weil der Fix einen String pro Zeile entfernt hat. MakeNoZero ist positiv, weil der Builder mit vorab reservierter Größe nur einmal allokiert."
               }
             },
             {
@@ -227,7 +227,7 @@
       },
       "modelAnswer": {
         "en": "Record the same workload before and after a change with the same settings, then run go tool pprof -top -diff_base=before.pprof after.pprof. Negative rows allocate less after the change, positive rows allocate more (here +32kB for the new Grow call). With -diff_base the percentages are relative to the old profile. Allocation diffs prove allocation savings, so quote them as such and measure speed separately.",
-        "de": "Nimm dieselbe Last vor und nach einer Änderung mit denselben Einstellungen auf und führe dann go tool pprof -top -diff_base=before.pprof after.pprof aus. Negative Zeilen allokieren nach der Änderung weniger, positive mehr (hier +32 kB für den neuen Grow-Aufruf). Mit -diff_base sind die Prozente relativ zum alten Profil. Allokations-Diffs belegen Allokationsersparnis, nenne sie auch so und miss die Geschwindigkeit getrennt."
+        "de": "Nimm dieselbe Last vor und nach einer Änderung mit denselben Einstellungen auf und führe dann go tool pprof -top -diff_base=before.pprof after.pprof aus. Negative Zeilen allokieren nach der Änderung weniger, positive mehr (hier +32 kB für den neuen Grow-Aufruf). Mit -diff_base sind die Prozente relativ zum alten Profil. Ein Allokations-Diff belegt nur eingesparte Allokationen, formuliere es auch so und miss die Geschwindigkeit getrennt."
       }
     }
   ]

@@ -169,7 +169,7 @@
               },
               "why": {
                 "en": "Garbage does not appear there. What is left is what the program holds on to. In this profile 20.80 MB (95.7%) of it sits below problem.newSession.",
-                "de": "Müll taucht dort nicht auf. Übrig bleibt, was das Programm festhält. In diesem Profil hängen 20.80 MB (95.7%) unter problem.newSession."
+                "de": "Müll taucht dort nicht auf. Übrig bleibt, was das Programm festhält. In diesem Profil hängen 20,80 MB (95,7 %) unter problem.newSession."
               }
             },
             {
@@ -181,11 +181,11 @@
               },
               "text": {
                 "en": "alloc_space is the leak view: its top entry, internal/bytealg.MakeNoZero with 359.55 MB, is what grows.",
-                "de": "alloc_space ist die Leak-Ansicht: Der oberste Eintrag, internal/bytealg.MakeNoZero mit 359.55 MB, wächst."
+                "de": "alloc_space ist die Leak-Ansicht: Der oberste Eintrag, internal/bytealg.MakeNoZero mit 359,55 MB, wächst."
               },
               "why": {
                 "en": "alloc_space counts every byte ever allocated, freed or not. MakeNoZero is the 8 KB response buffer per request: 94.2% of all allocated bytes, but none of it is retained.",
-                "de": "alloc_space zählt jedes jemals allokierte Byte, freigegeben oder nicht. MakeNoZero ist der 8-KB-Antwortpuffer pro Request: 94.2% aller allokierten Bytes, aber nichts davon bleibt erhalten."
+                "de": "alloc_space zählt jedes jemals allokierte Byte, freigegeben oder nicht. MakeNoZero ist der 8-KB-Antwortpuffer pro Request: 94,2 % aller allokierten Bytes, aber nichts davon bleibt erhalten."
               }
             },
             {
@@ -327,11 +327,11 @@
               },
               "text": {
                 "en": "problem.loadHistory grew from 3.07 MB to 15.36 MB for 5 times the requests: a leak.",
-                "de": "problem.loadHistory ist von 3.07 MB auf 15.36 MB gewachsen, bei 5-fachen Requests: ein Leak."
+                "de": "problem.loadHistory ist von 3,07 MB auf 15,36 MB gewachsen, bei 5-mal so vielen Requests: ein Leak."
               },
               "why": {
                 "en": "Memory that scales with the number of requests and never shrinks is the signature of an unbounded cache.",
-                "de": "Speicher, der mit der Zahl der Requests skaliert und nie schrumpft, ist die Signatur eines unbegrenzten Caches."
+                "de": "Speicher, der mit der Zahl der Requests skaliert und nie schrumpft, ist typisch für einen unbegrenzten Cache."
               }
             },
             {
@@ -343,7 +343,7 @@
               },
               "text": {
                 "en": "problem.loadPreferences grew the same way, from 1.02 MB to 5.12 MB.",
-                "de": "problem.loadPreferences ist genauso gewachsen, von 1.02 MB auf 5.12 MB."
+                "de": "problem.loadPreferences ist genauso gewachsen, von 1,02 MB auf 5,12 MB."
               },
               "why": {
                 "en": "Both are fields of the session that the global map keeps alive. It is one leak with two allocation sites.",
@@ -359,11 +359,11 @@
               },
               "text": {
                 "en": "problem.loadTemplates is the first thing to fix: it is retained, and 10.8% of the early snapshot.",
-                "de": "problem.loadTemplates sollte zuerst weg: Es bleibt erhalten und macht 10.8% des frühen Schnappschusses aus."
+                "de": "problem.loadTemplates sollte zuerst weg: Es bleibt erhalten und macht 10,8 % des frühen Schnappschusses aus."
               },
               "why": {
                 "en": "It stays at 0.52 MB in both snapshots, built once behind a sync.Once. Large and stable is a fixed cost, not a leak. Its share only looks big early on (10.8%), later it is 2.4%.",
-                "de": "Es bleibt in beiden Schnappschüssen bei 0.52 MB, einmal hinter einem sync.Once aufgebaut. Groß und stabil ist ein Fixkosten-Posten, kein Leak. Der Anteil wirkt nur früh groß (10.8%), später sind es 2.4%."
+                "de": "Es bleibt in beiden Schnappschüssen bei 0,52 MB, einmal hinter einem sync.Once aufgebaut. Groß und stabil sind Fixkosten, kein Leak. Der Anteil wirkt nur früh groß (10,8 %), später sind es 2,4 %."
               }
             },
             {
@@ -406,7 +406,7 @@
           ],
           "note": {
             "en": "loadHistory holds 15.36 MB (70.7%) of the retained heap, one slice per cached session.",
-            "de": "loadHistory hält 15.36 MB (70.7%) des behaltenen Heaps, ein Slice pro gecachter Session."
+            "de": "loadHistory hält 15,36 MB (70,7 %) des festgehaltenen Heaps, ein Slice pro gecachter Session."
           }
         },
         {
@@ -416,7 +416,7 @@
           ],
           "note": {
             "en": "loadPreferences holds 5.12 MB (23.6%), the second field of the same session.",
-            "de": "loadPreferences hält 5.12 MB (23.6%), das zweite Feld derselben Session."
+            "de": "loadPreferences hält 5,12 MB (23,6 %), das zweite Feld derselben Session."
           }
         }
       ],
@@ -427,7 +427,7 @@
           ],
           "text": {
             "en": "Retained, but 0.52 MB in both snapshots. A fixed cost, not growth.",
-            "de": "Bleibt erhalten, aber 0.52 MB in beiden Schnappschüssen. Fixkosten, kein Wachstum."
+            "de": "Bleibt erhalten, aber 0,52 MB in beiden Schnappschüssen. Fixkosten, kein Wachstum."
           }
         },
         {
@@ -454,7 +454,7 @@
       },
       "prompt": {
         "en": "The profile tells you what is retained. Now mark the two lines that make it live forever.",
-        "de": "Das Profil sagt dir, was behalten wird. Markiere jetzt die zwei Zeilen, die es ewig leben lassen."
+        "de": "Das Profil sagt dir, was festgehalten wird. Markiere jetzt die zwei Zeilen, die es dauerhaft am Leben halten."
       },
       "file": "problem/problem.go",
       "findings": [
@@ -508,7 +508,7 @@
           },
           "explanation": {
             "en": "In fixed.go the cache holds at most 500 sessions. With the same 5,000 requests the retained memory under newSession is 2.08 MB instead of 20.80 MB, and it stays flat as traffic grows.",
-            "de": "In fixed.go hält der Cache höchstens 500 Sessions. Bei denselben 5.000 Requests liegt der behaltene Speicher unter newSession bei 2.08 MB statt 20.80 MB und bleibt bei mehr Traffic flach."
+            "de": "In fixed.go hält der Cache höchstens 500 Sessions. Bei denselben 5.000 Requests liegt der festgehaltene Speicher unter newSession bei 2,08 MB statt 20,80 MB und bleibt bei mehr Traffic flach."
           }
         },
         {
@@ -520,7 +520,7 @@
           },
           "body": {
             "en": "Force a collection every minute so the memory is released.",
-            "de": "Jede Minute eine Collection erzwingen, damit der Speicher freigegeben wird."
+            "de": "Jede Minute eine Garbage Collection erzwingen, damit der Speicher freigegeben wird."
           },
           "explanation": {
             "en": "The GC only frees unreachable memory. The map still references every session, so nothing is collected.",
@@ -556,7 +556,7 @@
           },
           "explanation": {
             "en": "A pool is a cache for reusing temporary objects, not storage. Sessions are state the service needs, so losing them at any GC would break users.",
-            "de": "Ein Pool ist ein Cache zum Wiederverwenden temporärer Objekte, kein Speicher. Sessions sind Zustand, den der Dienst braucht. Sie bei jedem GC zu verlieren, würde Nutzer stören."
+            "de": "Ein Pool ist ein Cache zum Wiederverwenden temporärer Objekte, kein Speicher. Sessions sind Zustand, den der Dienst braucht. Gehen sie bei jedem GC verloren, bekommen die Nutzer Fehler."
           }
         }
       ]
@@ -570,12 +570,12 @@
       },
       "modelAnswer": {
         "en": "A leak is growth in inuse_space, so I look at that view, not at alloc_space: its top entry, 359.55 MB of response buffers, is only garbage the GC reclaims. One snapshot shows what is big; to prove a leak I take two snapshots apart in time and diff them with go tool pprof -base. Here loadHistory and loadPreferences grew from 4.16 MB to 20.80 MB under newSession for 5 times the requests, while loadTemplates stayed at 0.52 MB, so that one is a fixed cost. The cause is a package-level map that never evicts. I bound the cache by size or TTL, and I check that the in-use heap stays flat afterwards (2.08 MB with a 500-entry cap). runtime.GC() and GOMEMLIMIT do not help, because the data is still reachable. In production I get the snapshots from /debug/pprof/heap on the internal port.",
-        "de": "Ein Leak ist Wachstum in inuse_space, also schaue ich in diese Ansicht und nicht in alloc_space: Der oberste Eintrag, 359.55 MB Antwortpuffer, ist nur Müll, den der GC einsammelt. Ein Schnappschuss zeigt, was groß ist; für den Nachweis eines Leaks ziehe ich zwei Schnappschüsse mit zeitlichem Abstand und vergleiche sie mit go tool pprof -base. Hier sind loadHistory und loadPreferences unter newSession von 4.16 MB auf 20.80 MB gewachsen, bei 5-fachen Requests, während loadTemplates bei 0.52 MB blieb und damit Fixkosten ist. Die Ursache ist eine Map auf Package-Ebene ohne Verdrängung. Ich begrenze den Cache per Größe oder TTL und prüfe danach, dass der Heap flach bleibt (2.08 MB bei 500 Einträgen). runtime.GC() und GOMEMLIMIT helfen nicht, weil die Daten weiter erreichbar sind. In Produktion hole ich die Schnappschüsse von /debug/pprof/heap auf dem internen Port."
+        "de": "Ein Leak ist Wachstum in inuse_space, also schaue ich in diese Ansicht und nicht in alloc_space: Der oberste Eintrag, 359,55 MB Antwortpuffer, ist nur Müll, den der GC einsammelt. Ein Schnappschuss zeigt, was groß ist; für den Nachweis eines Leaks ziehe ich zwei Schnappschüsse mit zeitlichem Abstand und vergleiche sie mit go tool pprof -base. Hier sind loadHistory und loadPreferences unter newSession von 4,16 MB auf 20,80 MB gewachsen, bei 5-mal so vielen Requests, während loadTemplates bei 0,52 MB blieb und damit Fixkosten ist. Die Ursache ist eine Map auf Package-Ebene ohne Verdrängung. Ich begrenze den Cache per Größe oder TTL und prüfe danach, dass der Heap flach bleibt (2,08 MB bei 500 Einträgen). runtime.GC() und GOMEMLIMIT helfen nicht, weil die Daten weiter erreichbar sind. In Produktion hole ich die Schnappschüsse von /debug/pprof/heap auf dem internen Port."
       },
       "chart": {
         "title": {
           "en": "Retained heap below problem.newSession (MB, inuse_space)",
-          "de": "Behaltener Heap unter problem.newSession (MB, inuse_space)"
+          "de": "Festgehaltener Heap unter problem.newSession (MB, inuse_space)"
         },
         "rows": [
           {

@@ -6,7 +6,7 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Request p99 is 175 ms but the CPU profile looks fine: where is the time?",
-    "de": "Request-p99 liegt bei 175 ms, aber das CPU-Profil sieht gut aus: Wo ist die Zeit?"
+    "de": "Request-p99 liegt bei 175 ms, aber das CPU-Profil sieht gut aus: Wo bleibt die Zeit?"
   },
   "description": {
     "en": "Go interview exercise: find scheduling delay caused by a goroutine storm with runtime/metrics and go tool trace -pprof=sched, then bound the concurrency and check the trade-off in batch time.",
@@ -22,7 +22,7 @@
       "id": "read",
       "title": {
         "en": "CPU profile versus trace",
-        "de": "CPU-Profil gegen Trace"
+        "de": "CPU-Profil und Trace im Vergleich"
       },
       "prompt": {
         "en": "A request path shares 4 processors with a batch job that starts one goroutine per item. Request p99 is about 175 ms, yet the CPU profile has no frame that looks wrong. Which statements are true?",
@@ -120,7 +120,7 @@
               },
               "why": {
                 "en": "The profile covers the whole 1.50 s run while the storm lasts about 0.26 s, so the average load looks modest (1.54 s of samples). The signal sits in a time window the aggregate hides.",
-                "de": "Das Profil deckt den gesamten Lauf von 1,50 s ab, der Sturm dauert aber nur etwa 0,26 s, die mittlere Last wirkt also moderat (1,54 s Samples). Das Signal liegt in einem Zeitfenster, das der Aggregatwert versteckt."
+                "de": "Das Profil deckt den gesamten Lauf von 1,50 s ab, der Sturm dauert aber nur etwa 0,26 s, die mittlere Last wirkt also moderat (1,54 s Samples). Das Signal liegt in einem Zeitfenster, das der Gesamtwert verdeckt."
               },
               "tag": {
                 "en": "True",
@@ -315,7 +315,7 @@
           "valid": false,
           "title": {
             "en": "Make Crunch cheaper",
-            "de": "Crunch billiger machen"
+            "de": "Crunch schneller machen"
           },
           "body": {
             "en": "Cut the work per item so the storm ends sooner.",
@@ -461,11 +461,11 @@
               "correct": false,
               "text": {
                 "en": "The numbers prove tracing is cheap, because the traced run had the same p99 range as the untraced ones.",
-                "de": "Die Zahlen beweisen, dass Tracing billig ist, weil der getracete Lauf denselben p99-Bereich hatte wie die ungetraceten."
+                "de": "Die Zahlen beweisen, dass Tracing günstig ist, weil der Lauf mit Trace denselben p99-Bereich hatte wie die Läufe ohne."
               },
               "why": {
                 "en": "The traced run is one of three, its p99 of 174.6 ms sits inside the 114.5-183.8 ms range, and with a storm this size the spread between runs is larger than any tracing effect we could separate. Trace overhead was not measured here.",
-                "de": "Der getracete Lauf ist einer von dreien, seine p99 von 174,6 ms liegt im Bereich 114,5-183,8 ms, und bei einem Sturm dieser Größe ist die Streuung zwischen den Läufen größer als jeder Tracing-Effekt, den wir trennen könnten. Der Trace-Overhead wurde hier nicht gemessen."
+                "de": "Der Lauf mit Trace ist einer von dreien, seine p99 von 174,6 ms liegt im Bereich 114,5-183,8 ms, und bei einem Sturm dieser Größe ist die Streuung zwischen den Läufen größer als jeder Tracing-Effekt, den wir trennen könnten. Der Trace-Overhead wurde hier nicht gemessen."
               },
               "tag": {
                 "en": "False",

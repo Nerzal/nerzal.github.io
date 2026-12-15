@@ -117,7 +117,7 @@
               "correct": true,
               "text": {
                 "en": "B/op is the number of bytes allocated on the heap per call, allocs/op the number of separate allocations. Both are counted exactly, not sampled.",
-                "de": "B/op ist die Anzahl der pro Aufruf auf dem Heap allokierten Bytes, allocs/op die Anzahl einzelner Allokationen. Beide werden exakt gezählt, nicht gesampelt."
+                "de": "B/op ist die Anzahl der pro Aufruf auf dem Heap allokierten Bytes, allocs/op die Anzahl einzelner Allokationen. Beide werden exakt gezählt, nicht per Sampling geschätzt."
               },
               "why": {
                 "en": "The columns appear because of -benchmem or b.ReportAllocs(). They come from the runtime's allocation counters, so they hardly move between runs.",
@@ -197,7 +197,7 @@
           },
           "body": {
             "en": "The same single-goroutine code makes the same number of allocations on every machine and in every run. Concurrent or network code can differ by a few.",
-            "de": "Derselbe Single-Goroutine-Code macht auf jeder Maschine und in jedem Lauf dieselbe Anzahl Allokationen. Nebenläufiger oder Netzwerk-Code kann um einige abweichen."
+            "de": "Derselbe Code mit einer einzigen Goroutine macht auf jeder Maschine und in jedem Lauf dieselbe Anzahl Allokationen. Nebenläufiger Code oder Netzwerkcode kann um einige abweichen."
           },
           "explanation": {
             "en": "Right. 283, 92 and 86 stayed identical across our runs while ns/op moved by about 20%. Allocations also drive garbage collection work, so fewer of them usually helps the whole program, not only this function.",
@@ -217,7 +217,7 @@
           },
           "explanation": {
             "en": "Not always. It is a strong hint, not a rule: JoinBuilder has 92 allocs/op against 86 for JoinPrealloc, a difference of 7%, while ns/op differs by about 37%. Confirm with ns/op over several runs.",
-            "de": "Nicht immer. Es ist ein starker Hinweis, aber keine Regel: JoinBuilder hat 92 allocs/op gegen 86 bei JoinPrealloc, ein Unterschied von 7 %, während ns/op um etwa 37 % abweicht. Bestätige es mit ns/op über mehrere Läufe."
+            "de": "Nicht immer. Es ist ein starker Hinweis, aber keine Regel: JoinBuilder hat 92 allocs/op gegenüber 86 bei JoinPrealloc, ein Unterschied von 7 %, während ns/op um etwa 37 % abweicht. Bestätige es mit ns/op über mehrere Läufe."
           }
         },
         {
@@ -233,7 +233,7 @@
           },
           "explanation": {
             "en": "b.Loop() measures time too. ns/op is just the noisier number, so you quote it after the stable one and with several runs.",
-            "de": "b.Loop() misst auch die Zeit. ns/op ist nur die unruhigere Zahl, du nennst sie nach der stabilen und mit mehreren Läufen."
+            "de": "b.Loop() misst auch die Zeit. ns/op ist nur die verrauschtere Zahl, du nennst sie nach der stabilen und mit mehreren Läufen."
           }
         }
       ]

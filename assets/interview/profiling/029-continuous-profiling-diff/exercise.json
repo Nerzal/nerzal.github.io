@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A deploy added one validation stage and traffic grew by 25% in the same window. You have eight CPU profiles from before and eight from after, collected at varying load. You compare them three ways and decide how much evidence is enough.",
-    "de": "Ein Deploy hat eine Validierungsstufe hinzugefügt, und im selben Zeitraum wuchs der Traffic um 25 %. Du hast acht CPU-Profile von vorher und acht von nachher, aufgenommen bei wechselnder Last. Du vergleichst sie auf drei Arten und entscheidest, wie viel Evidenz genug ist."
+    "de": "Ein Deploy hat eine Validierungsstufe hinzugefügt, und im selben Zeitraum wuchs der Traffic um 25 %. Du hast acht CPU-Profile von vorher und acht von nachher, aufgenommen bei wechselnder Last. Du vergleichst sie auf drei Arten und entscheidest, wie viele Belege genug sind."
   },
   "steps": [
     {
@@ -169,7 +169,7 @@
       },
       "prompt": {
         "en": "Each profile is 1.3 to 2.8 s of CPU samples, so each per-request number carries sampling noise. Which statements about the evidence are true?",
-        "de": "Jedes Profil enthält 1,3 bis 2,8 s CPU-Samples, jede Pro-Request-Zahl trägt also Sampling-Rauschen. Welche Aussagen zur Evidenz stimmen?"
+        "de": "Jedes Profil enthält 1,3 bis 2,8 s CPU-Samples, jede Pro-Request-Zahl trägt also Sampling-Rauschen. Welche Aussagen zur Beweislage stimmen?"
       },
       "tables": [
         {
@@ -301,7 +301,7 @@
               "correct": true,
               "text": {
                 "en": "With 3 profiles on each side the smallest possible two-sided p of the rank-sum test is 0.1, so no result can reach the usual 0.05. With 4 per side it is 0.029. For continuous profiling, plan at least 4 profiles per side.",
-                "de": "Mit 3 Profilen pro Seite ist das kleinstmögliche zweiseitige p des Rangsummentests 0,1, kein Ergebnis kann also die üblichen 0,05 erreichen. Mit 4 pro Seite sind es 0,029. Plane für Continuous Profiling mindestens 4 Profile pro Seite ein."
+                "de": "Mit 3 Profilen pro Seite ist das kleinstmögliche zweiseitige p des Rangsummentests 0,1, kein Ergebnis kann also die üblichen 0,05 erreichen. Mit 4 pro Seite sind es 0,029. Plane für kontinuierliches Profiling mindestens 4 Profile pro Seite ein."
               },
               "why": {
                 "en": "The table shows it directly: the first 3 against the first 3 profiles give 0.1 although every after profile is slower. It is a property of the test, not of the data.",
@@ -317,7 +317,7 @@
               "correct": true,
               "text": {
                 "en": "With 8 against 8 the total moves from a mean of 78.15 to 88.10 µs per request (+12.7%) with p = 0.00031, while the A/A comparison of the before profiles gives p = 0.886. The regression is real, and the measured +12.7% is near the true +14.3% of added work.",
-                "de": "Mit 8 gegen 8 steigt die Summe von einem Mittelwert von 78,15 auf 88,10 µs pro Request (+12,7 %) mit p = 0,00031, während der A/A-Vergleich der Profile vorher p = 0,886 ergibt. Die Regression ist real, und die gemessenen +12,7 % liegen nahe an den wahren +14,3 % zusätzlicher Arbeit."
+                "de": "Mit 8 gegen 8 steigt der Gesamtwert von einem Mittelwert von 78,15 auf 88,10 µs pro Request (+12,7 %) mit p = 0,00031, während der A/A-Vergleich der Profile vorher p = 0,886 ergibt. Die Regression ist real, und die gemessenen +12,7 % liegen nahe an den wahren +14,3 % zusätzlicher Arbeit."
               },
               "why": {
                 "en": "An A/A test splits profiles of the same build and checks that the method finds nothing. A method that reports differences between identical builds cannot be trusted with the real comparison.",
@@ -353,7 +353,7 @@
               },
               "why": {
                 "en": "Test every stage you want to talk about, or say only what the data supports: one stage added about 10.7 µs per request, the others show no change we could separate from noise.",
-                "de": "Teste jede Stufe, über die du sprechen willst, oder sage nur, was die Daten stützen: Eine Stufe fügte etwa 10,7 µs pro Request hinzu, die anderen zeigen keine Änderung, die wir vom Rauschen trennen konnten."
+                "de": "Teste jede Stufe, über die du sprechen willst, oder sag nur, was die Daten stützen: Eine Stufe fügte etwa 10,7 µs pro Request hinzu, die anderen zeigen keine Änderung, die wir vom Rauschen trennen konnten."
               },
               "tag": {
                 "en": "True",
@@ -417,7 +417,7 @@
           },
           "body": {
             "en": "About 10.9 µs of the 88.1 µs per request come from the new stage: 12.3% more CPU per request. Keep, make cheaper, sample, or move it off the request path.",
-            "de": "Etwa 10,9 µs der 88,1 µs pro Request kommen von der neuen Stufe: 12,3 % mehr CPU pro Request. Behalten, billiger machen, sampeln oder aus dem Request-Pfad nehmen."
+            "de": "Etwa 10,9 µs der 88,1 µs pro Request kommen von der neuen Stufe: 12,3 % mehr CPU pro Request. Behalten, günstiger machen, nur auf einem Teil der Requests ausführen oder aus dem Request-Pfad nehmen."
           },
           "explanation": {
             "en": "The per-request view puts the whole increase in one stage that the deploy added, and the other stages show nothing separable from noise. At 25% more traffic the CPU bill is 1.25 x 1.127 = 1.41 times the old one, so capacity planning has to use that number, not the raw per-request percentage.",
@@ -483,7 +483,7 @@
       },
       "modelAnswer": {
         "en": "After a deploy, the raw pprof diff says almost everything got more expensive: Serve plus 5.16 s, Handle plus 2.00 s. But traffic rose by 25%, so I do not trust it. -normalize removes the load effect and the absolute change with it, and then shows Handle and Encode as improved because a new stage took 12.19% of the share. I compare per request instead: eight profiles on each side, CPU samples divided by requests. Total per request went from 78.15 to 88.10 µs (plus 12.7%, p = 0.00031 over 8 against 8), the A/A split of the before profiles gave p = 0.886, and three profiles per side could never get below p = 0.1. The increase sits in problem.Validate at 10.71 µs per request, and Handle, Encode and Parse show nothing separable from noise (p = 0.798, 0.105, 0.878). With 25% more traffic the CPU bill is about 1.41 times the old one. I report the cost and leave the keep-or-remove decision to the owner of the new stage.",
-        "de": "Nach einem Deploy sagt der rohe pprof-Diff, fast alles sei teurer geworden: Serve plus 5,16 s, Handle plus 2,00 s. Aber der Traffic stieg um 25 %, ich traue ihm also nicht. -normalize entfernt den Lasteffekt und mit ihm die absolute Änderung, und zeigt dann Handle und Encode als verbessert, weil eine neue Stufe 12,19 % des Anteils übernahm. Ich vergleiche stattdessen pro Request: acht Profile pro Seite, CPU-Samples geteilt durch Requests. Die Summe pro Request ging von 78,15 auf 88,10 µs (plus 12,7 %, p = 0,00031 bei 8 gegen 8), die A/A-Teilung der Profile vorher ergab p = 0,886, und drei Profile pro Seite könnten nie unter p = 0,1 kommen. Der Anstieg liegt in problem.Validate mit 10,71 µs pro Request, und Handle, Encode und Parse zeigen nichts, das sich vom Rauschen trennen ließe (p = 0,798, 0,105, 0,878). Bei 25 % mehr Traffic ist die CPU-Rechnung etwa das 1,41-Fache der alten. Ich berichte die Kosten und überlasse die Entscheidung über Behalten oder Entfernen dem Verantwortlichen der neuen Stufe."
+        "de": "Nach einem Deploy sagt der rohe pprof-Diff, fast alles sei teurer geworden: Serve plus 5,16 s, Handle plus 2,00 s. Aber der Traffic stieg um 25 %, ich traue ihm also nicht. -normalize entfernt den Lasteffekt und mit ihm die absolute Änderung, und zeigt dann Handle und Encode als verbessert, weil eine neue Stufe 12,19 % des Anteils übernahm. Ich vergleiche stattdessen pro Request: acht Profile pro Seite, CPU-Samples geteilt durch Requests. Der Gesamtwert pro Request ging von 78,15 auf 88,10 µs (plus 12,7 %, p = 0,00031 bei 8 gegen 8), die A/A-Teilung der Profile vorher ergab p = 0,886, und drei Profile pro Seite könnten nie unter p = 0,1 kommen. Der Anstieg liegt in problem.Validate mit 10,71 µs pro Request, und Handle, Encode und Parse zeigen nichts, das sich vom Rauschen trennen ließe (p = 0,798, 0,105, 0,878). Bei 25 % mehr Traffic ist die CPU-Rechnung etwa das 1,41-Fache der alten. Ich melde die Kosten und überlasse die Entscheidung über Behalten oder Entfernen dem Verantwortlichen der neuen Stufe."
       },
       "chart": {
         "title": {

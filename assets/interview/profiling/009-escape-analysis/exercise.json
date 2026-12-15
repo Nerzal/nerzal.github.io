@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: read real go build -gcflags=-m output, mark the lines where values escape to the heap (returned pointer, interface boxing, closure capture, large buffer) and confirm each fix with allocs/op.",
-    "de": "Go-Interviewübung: echte go build -gcflags=-m-Ausgabe lesen, die Zeilen markieren, in denen Werte auf den Heap escapen (zurückgegebener Zeiger, Interface-Boxing, Closure-Capture, großer Puffer), und jeden Fix mit allocs/op bestätigen."
+    "de": "Go-Interviewübung: die echte Ausgabe von go build -gcflags=-m lesen, die Zeilen markieren, in denen Werte auf den Heap escapen (zurückgegebener Zeiger, Interface-Boxing, von einer Closure eingefangene Variable, großer Puffer), und jeden Fix mit allocs/op bestätigen."
   },
   "intro": {
     "en": "Your alloc profile points at small helper functions that look harmless. The compiler can tell you why each one allocates. You have the -m output and a benchmark of four slow and four fixed variants.",
@@ -113,7 +113,7 @@
               },
               "why": {
                 "en": "The output of both is in this folder (escape-analysis.txt and escape-analysis-reasons.txt).",
-                "de": "Die Ausgabe von beiden liegt in diesem Ordner (escape-analysis.txt und escape-analysis-reasons.txt)."
+                "de": "Die Ausgabe beider Varianten liegt in diesem Ordner (escape-analysis.txt und escape-analysis-reasons.txt)."
               }
             },
             {
@@ -129,7 +129,7 @@
               },
               "why": {
                 "en": "can inline lines are about inlining, not allocation. Filter them out when you look for allocations.",
-                "de": "can inline-Zeilen betreffen Inlining, nicht Allokation. Filtere sie heraus, wenn du Allokationen suchst."
+                "de": "Zeilen mit can inline betreffen das Inlining, nicht die Allokation. Filtere sie heraus, wenn du Allokationen suchst."
               }
             },
             {
@@ -270,7 +270,7 @@
           },
           "explanation": {
             "en": "The caller gets a copy. 1 alloc and 16 B per call become 0 allocs and 0 B, about 11 ns become about 1 ns. A two-word struct is cheap to copy. For large structs, measure before you copy.",
-            "de": "Der Aufrufer bekommt eine Kopie. 1 Allokation und 16 B pro Aufruf werden zu 0 Allokationen und 0 B, etwa 11 ns werden zu etwa 1 ns. Ein Struct aus zwei Wörtern ist billig zu kopieren. Bei großen Structs miss, bevor du kopierst."
+            "de": "Der Aufrufer bekommt eine Kopie. 1 Allokation und 16 B pro Aufruf werden zu 0 Allokationen und 0 B, etwa 11 ns werden zu etwa 1 ns. Ein Struct aus zwei Wörtern ist günstig zu kopieren. Bei großen Structs miss, bevor du kopierst."
           }
         },
         {
@@ -286,7 +286,7 @@
           },
           "explanation": {
             "en": "A pool adds synchronisation and lifetime rules to save 16 bytes. Returning a value solves it without any of that.",
-            "de": "Ein Pool bringt Synchronisation und Lebensdauer-Regeln, um 16 Byte zu sparen. Einen Wert zurückzugeben löst es ohne all das."
+            "de": "Ein Pool bringt Synchronisation und Lebensdauerregeln, um 16 Byte zu sparen. Ein zurückgegebener Wert löst das Problem ohne all das."
           }
         },
         {
@@ -302,7 +302,7 @@
           },
           "explanation": {
             "en": "The value still escapes through the returned pointer, and now it cannot even be inlined. The escape is in the signature, not in the inlining.",
-            "de": "Der Wert escapt weiterhin über den zurückgegebenen Zeiger und kann jetzt nicht mal mehr gelinet werden. Das Escapen liegt in der Signatur, nicht im Inlining."
+            "de": "Der Wert escapt weiterhin über den zurückgegebenen Zeiger und kann jetzt nicht mal mehr geinlinet werden. Das Escapen liegt in der Signatur, nicht im Inlining."
           }
         },
         {
@@ -332,7 +332,7 @@
       },
       "prompt": {
         "en": "Which statements about the remaining fixes hold, judging by the table and the compiler output?",
-        "de": "Welche Aussagen zu den übrigen Fixes gelten, nach Tabelle und Compiler-Ausgabe beurteilt?"
+        "de": "Welche Aussagen zu den übrigen Fixes gelten laut Tabelle und Compiler-Ausgabe?"
       },
       "groups": [
         {
@@ -351,7 +351,7 @@
               },
               "why": {
                 "en": "The interface conversion is what allocates. fmt functions take ...any, so every int passed to fmt.Sprintf boxes the same way, which strconv avoids.",
-                "de": "Die Interface-Konvertierung ist es, die allokiert. fmt-Funktionen nehmen ...any, jeder an fmt.Sprintf übergebene int wird also genauso geboxt, was strconv vermeidet."
+                "de": "Die Konvertierung in ein Interface allokiert. fmt-Funktionen nehmen ...any, jeder an fmt.Sprintf übergebene int wird also genauso geboxt, was strconv vermeidet."
               }
             },
             {
@@ -383,7 +383,7 @@
               },
               "why": {
                 "en": "The allocation of a large buffer also costs zeroing time and GC work, which is why it shows up in ns/op, unlike the 16-byte cases.",
-                "de": "Die Allokation eines großen Puffers kostet auch Zeit zum Nullen und GC-Arbeit, deshalb zeigt sie sich in ns/op, anders als die 16-Byte-Fälle."
+                "de": "Die Allokation eines großen Puffers kostet auch Zeit zum Nullsetzen und GC-Arbeit, deshalb zeigt sie sich in ns/op, anders als die 16-Byte-Fälle."
               }
             },
             {
@@ -411,7 +411,7 @@
               },
               "text": {
                 "en": "A fixed function is faster only because it is inlined.",
-                "de": "Eine behobene Funktion ist nur schneller, weil sie gelinet wird."
+                "de": "Eine behobene Funktion ist nur schneller, weil sie geinlinet wird."
               },
               "why": {
                 "en": "The slow variants are inlinable too (can inline lines in the output), and still allocate. Inlining and escaping are separate decisions.",
@@ -431,7 +431,7 @@
       },
       "modelAnswer": {
         "en": "When a benchmark shows allocs/op that the code does not make obvious, I ask the compiler: go build -gcflags=-m=2 prints moved to heap and escapes to heap with the reason. The reasons I look for are returning the address of a local (LastEvent: 1 alloc, 16 B), converting to an interface (Boxed: 9 allocs, 192 B), a closure that captures and outlives its variable (NewCounter: 2 allocs), and a value too large for the stack (Staging: 131072 B). Each has a plain fix: return a value, keep concrete types, let the caller own the state or the buffer. The fixed variants show 0 B and 0 allocs in the benchmark. I only do this where the profile points: alloc_space and alloc_objects tell me which allocations matter, and -benchmem allocs/op confirms the fix exactly, while ns/op needs several runs.",
-        "de": "Wenn ein Benchmark allocs/op zeigt, die der Code nicht offensichtlich macht, frage ich den Compiler: go build -gcflags=-m=2 gibt moved to heap und escapes to heap mit dem Grund aus. Die Gründe, nach denen ich suche, sind die Adresse einer lokalen Variable zurückzugeben (LastEvent: 1 Allokation, 16 B), die Umwandlung in ein Interface (Boxed: 9 Allokationen, 192 B), eine Closure, die ihre Variable einfängt und überlebt (NewCounter: 2 Allokationen), und ein Wert, der für den Stack zu groß ist (Staging: 131072 B). Jeder hat einen einfachen Fix: einen Wert zurückgeben, konkrete Typen behalten, den Aufrufer Zustand oder Puffer besitzen lassen. Die behobenen Varianten zeigen im Benchmark 0 B und 0 Allokationen. Ich mache das nur dort, wohin das Profil zeigt: alloc_space und alloc_objects sagen mir, welche Allokationen zählen, und -benchmem allocs/op bestätigt den Fix exakt, während ns/op mehrere Läufe braucht."
+        "de": "Wenn ein Benchmark allocs/op zeigt, die der Code nicht offensichtlich macht, frage ich den Compiler: go build -gcflags=-m=2 gibt moved to heap und escapes to heap mit dem Grund aus. Ich suche nach vier Gründen: die Adresse einer lokalen Variable wird zurückgegeben (LastEvent: 1 Allokation, 16 B), ein Wert wird in ein Interface umgewandelt (Boxed: 9 Allokationen, 192 B), eine Closure fängt eine Variable ein und überlebt sie (NewCounter: 2 Allokationen), oder ein Wert ist für den Stack zu groß (Staging: 131072 B). Für jeden gibt es einen einfachen Fix: einen Wert zurückgeben, konkrete Typen behalten, den Aufrufer Zustand oder Puffer besitzen lassen. Die behobenen Varianten zeigen im Benchmark 0 B und 0 Allokationen. Ich mache das nur dort, wohin das Profil zeigt: alloc_space und alloc_objects sagen mir, welche Allokationen zählen, und -benchmem allocs/op bestätigt den Fix exakt, während ns/op mehrere Läufe braucht."
       },
       "chart": {
         "title": {

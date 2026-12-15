@@ -6,7 +6,7 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Tail latency without a hot spot: what does the execution trace show that profiles do not?",
-    "de": "Tail-Latenz ohne Hotspot: Was zeigt der Execution-Trace, das Profile nicht zeigen?"
+    "de": "Tail-Latenz ohne Hotspot: Was zeigt der Execution Trace, das Profile nicht zeigen?"
   },
   "description": {
     "en": "Go interview exercise: use go test -trace, go tool trace -pprof=sched, sync and syscall and runtime/metrics to separate scheduler queueing, GC and lock waits in a request fan-out.",
@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A service starts one goroutine per request. Under bursts its p99 latency is far above the p50, but the CPU profile is flat, there is no leak and no single hot lock. You have runtime metrics and an execution trace from a reproduction with 2,000 requests on 4 processors.",
-    "de": "Ein Dienst startet pro Request eine Goroutine. Bei Lastspitzen liegt die p99-Latenz weit über dem p50, aber das CPU-Profil ist flach, es gibt kein Leak und kein einzelnes heißes Lock. Du hast Runtime-Metriken und einen Execution-Trace aus einer Reproduktion mit 2.000 Requests auf 4 Prozessoren."
+    "de": "Ein Dienst startet pro Request eine Goroutine. Bei Lastspitzen liegt die p99-Latenz weit über dem p50, aber das CPU-Profil ist flach, es gibt kein Leak und kein einzelnes heißes Lock. Du hast Runtime-Metriken und einen Execution Trace aus einer Reproduktion mit 2.000 Requests auf 4 Prozessoren."
   },
   "steps": [
     {
@@ -26,7 +26,7 @@
       },
       "prompt": {
         "en": "A service that fans out one goroutine per request has a p99 request latency far above its p50. CPU profile, heap profile and mutex profile show nothing striking. Which statements about the execution trace are true?",
-        "de": "Ein Dienst, der pro Request eine Goroutine startet, hat eine p99-Request-Latenz weit über dem p50. CPU-, Heap- und Mutex-Profil zeigen nichts Auffälliges. Welche Aussagen zum Execution-Trace stimmen?"
+        "de": "Ein Dienst, der pro Request eine Goroutine startet, hat eine p99-Request-Latenz weit über dem p50. CPU-, Heap- und Mutex-Profil zeigen nichts Auffälliges. Welche Aussagen zum Execution Trace stimmen?"
       },
       "groups": [
         {
@@ -45,7 +45,7 @@
               },
               "why": {
                 "en": "A CPU profile only samples what is running. Time that a goroutine spends runnable in the queue produces no sample, so queueing latency is invisible there but visible in the trace.",
-                "de": "Ein CPU-Profil sampelt nur, was läuft. Zeit, die eine Goroutine lauffähig in der Warteschlange verbringt, erzeugt kein Sample. Queueing-Latenz ist dort unsichtbar, im Trace aber sichtbar."
+                "de": "Ein CPU-Profil nimmt nur Samples von dem, was läuft. Zeit, die eine Goroutine lauffähig in der Warteschlange verbringt, erzeugt kein Sample. Queueing-Latenz ist dort unsichtbar, im Trace aber sichtbar."
               }
             },
             {
@@ -61,7 +61,7 @@
               },
               "why": {
                 "en": "The browser UI shows goroutine analysis, the processor timeline and the GC. For production, trace a short window of seconds, not the whole process lifetime.",
-                "de": "Die Browser-Oberfläche zeigt Goroutine-Analyse, Prozessor-Zeitleiste und GC. In Produktion tracest du ein kurzes Fenster von Sekunden, nicht die ganze Lebenszeit des Prozesses."
+                "de": "Die Browser-Oberfläche zeigt Goroutine-Analyse, Prozessor-Zeitleiste und GC. In Produktion zeichnest du nur ein kurzes Fenster von Sekunden auf, nicht die ganze Lebenszeit des Prozesses."
               }
             },
             {
@@ -77,7 +77,7 @@
               },
               "why": {
                 "en": "The four kinds are the scheduler latency, synchronisation blocking, syscall blocking and network blocking profile. The tables below come from exactly these commands.",
-                "de": "Die vier Arten sind Scheduler-Latenz-, Synchronisations-Blockier-, Syscall-Blockier- und Netzwerk-Blockierprofil. Die Tabellen unten stammen aus genau diesen Befehlen."
+                "de": "Die vier Arten sind das Profil der Scheduler-Latenz sowie die Blockierprofile für Synchronisation, Syscalls und Netzwerk. Die Tabellen unten stammen aus genau diesen Befehlen."
               }
             },
             {
@@ -93,7 +93,7 @@
               },
               "why": {
                 "en": "Metrics are cheap enough to export continuously. They are histograms, so you only get bucket bounds, not exact values.",
-                "de": "Metriken sind billig genug, um dauerhaft exportiert zu werden. Es sind Histogramme, du bekommst also nur Bucket-Grenzen, keine exakten Werte."
+                "de": "Metriken sind günstig genug, um dauerhaft exportiert zu werden. Es sind Histogramme, du bekommst also nur Bucket-Grenzen, keine exakten Werte."
               }
             },
             {
@@ -287,7 +287,7 @@
           ],
           "source": {
             "en": "Synchronisation blocking profile from the same trace: time goroutines were blocked on mutexes, channels and the like, summed over all goroutines.",
-            "de": "Synchronisations-Blockierprofil aus demselben Trace: Zeit, die Goroutinen auf Mutexe, Channels und Ähnliches geblockt waren, über alle Goroutinen summiert."
+            "de": "Synchronisations-Blockierprofil aus demselben Trace: Zeit, die Goroutinen auf Mutexe, Channels und Ähnliches blockiert waren, über alle Goroutinen summiert."
           }
         },
         {
@@ -337,7 +337,7 @@
               },
               "text": {
                 "en": "The tail is scheduler queueing: p99 scheduler latency is 100.6633-134.2177 ms against a p50 of about 0.0001 ms.",
-                "de": "Der Tail ist Scheduler-Queueing: Die p99-Scheduler-Latenz liegt bei 100.6633-134.2177 ms gegenüber einem p50 von etwa 0.0001 ms."
+                "de": "Der Tail ist Scheduler-Queueing: Die p99-Scheduler-Latenz liegt bei 100,6633-134,2177 ms gegenüber einem p50 von etwa 0,0001 ms."
               },
               "why": {
                 "en": "2,000 goroutines become runnable at once and only 4 processors drain them. The first ones start immediately, the last ones wait for most of the run.",
@@ -353,11 +353,11 @@
               },
               "text": {
                 "en": "GC stop-the-world pauses explain the tail: GC ran 25 times in 148.5-210.3 ms.",
-                "de": "GC-Stop-the-World-Pausen erklären den Tail: Der GC lief 25 Mal in 148.5-210.3 ms."
+                "de": "GC-Stop-the-World-Pausen erklären den Tail: Der GC lief 25 Mal in 148,5-210,3 ms."
               },
               "why": {
                 "en": "The p99 GC pause is at most 5.2429 ms, far below the 100.6633-134.2177 ms scheduler latency tail. Frequent cycles are a different cost: 4.12-4.75 percent of the CPU time.",
-                "de": "Die p99-GC-Pause liegt bei höchstens 5.2429 ms, also etwa um den Faktor 20 unter dem Scheduler-Latenz-Tail. Häufige Zyklen sind ein anderer Kostenpunkt: 4.12-4.75 Prozent der CPU-Zeit."
+                "de": "Die p99-GC-Pause liegt bei höchstens 5,2429 ms, also etwa um den Faktor 20 unter dem Scheduler-Latenz-Tail. Häufige Zyklen sind ein anderer Kostenpunkt: 4,12-4,75 Prozent der CPU-Zeit."
               }
             },
             {
@@ -369,11 +369,11 @@
               },
               "text": {
                 "en": "Allocation is part of the waiting: under runtime.makeslice, runtime.gcAssistAlloc accounts for 1529.39 ms (10.1%) of the scheduler latency in this run, as goroutines that allocate during a GC cycle are made to help.",
-                "de": "Allokation gehört zum Warten: Unter runtime.makeslice macht runtime.gcAssistAlloc in diesem Lauf 1529.39 ms (10.1%) der Scheduler-Latenz aus, weil Goroutinen, die während eines GC-Zyklus allokieren, mithelfen müssen."
+                "de": "Allokation gehört zum Warten: Unter runtime.makeslice macht runtime.gcAssistAlloc in diesem Lauf 1529,39 ms (10,1 %) der Scheduler-Latenz aus, weil Goroutinen, die während eines GC-Zyklus allokieren, mithelfen müssen."
               },
               "why": {
                 "en": "Each request allocates a fresh 256 KB buffer and that is the allocation that has to pay. The share changes from run to run, so read it as a contributor and not as a precise number.",
-                "de": "Jeder Request allokiert einen frischen 256-KB-Puffer, und diese Allokation muss zahlen. Der Anteil ändert sich von Lauf zu Lauf, lies es also als Beitrag und nicht als genaue Zahl."
+                "de": "Jeder Request allokiert einen frischen 256-KB-Puffer, und diese Allokation muss zahlen. Der Anteil ändert sich von Lauf zu Lauf, lies ihn also als Beitrag, nicht als genaue Zahl."
               }
             },
             {
@@ -385,11 +385,11 @@
               },
               "text": {
                 "en": "The biggest synchronisation wait is not the cache mutex but the log write: internal/poll.(*fdMutex).rwlock below os.(*File).WriteString, 89320.19 ms (97.9%).",
-                "de": "Das größte Synchronisations-Warten ist nicht der Cache-Mutex, sondern das Log-Schreiben: internal/poll.(*fdMutex).rwlock unter os.(*File).WriteString, 89320.19 ms (97.9%)."
+                "de": "Das größte Synchronisations-Warten ist nicht der Cache-Mutex, sondern das Schreiben ins Log: internal/poll.(*fdMutex).rwlock unter os.(*File).WriteString, 89320,19 ms (97,9 %)."
               },
               "why": {
                 "en": "An os.File serialises writes with an internal lock. The obvious suspect, Cache.mutex, is far smaller in the committed run. Without the sync view you would have fixed the wrong lock.",
-                "de": "Ein os.File serialisiert Schreibzugriffe mit einem internen Lock. Der naheliegende Verdächtige, Cache.mutex, ist im abgelegten Lauf weit kleiner. Ohne die Sync-Sicht aus dem Trace hättest du das falsche Lock repariert."
+                "de": "Ein os.File serialisiert Schreibzugriffe mit einem internen Lock. Der naheliegende Verdächtige, Cache.mutex, ist im eingecheckten Lauf weit kleiner. Ohne die Sync-Sicht aus dem Trace hättest du das falsche Lock repariert."
               }
             },
             {
@@ -405,7 +405,7 @@
               },
               "why": {
                 "en": "The whole syscall profile adds up to 1.11 ms. The writes themselves are fast, the waiting is for the lock around them.",
-                "de": "Das gesamte Syscall-Profil summiert sich auf 1.11 ms. Die Writes selbst sind schnell, gewartet wird auf das Lock darum."
+                "de": "Das gesamte Syscall-Profil summiert sich auf 1,11 ms. Die Writes selbst sind schnell, gewartet wird auf das Lock drumherum."
               }
             },
             {
@@ -417,11 +417,11 @@
               },
               "text": {
                 "en": "89320.19 ms of synchronisation delay means the run was blocked for over a minute.",
-                "de": "89320.19 ms Synchronisationswartezeit bedeuten, dass der Lauf über eine Minute blockiert war."
+                "de": "89320,19 ms Synchronisationswartezeit bedeuten, dass der Lauf über eine Minute blockiert war."
               },
               "why": {
                 "en": "The trace profiles sum over all 2,000 goroutines, and the run takes only 148.5-210.3 ms. Use the numbers to rank causes. Also ignore frames like runtime.traceLocker.stack in the sched view: that is the tracer's own cost.",
-                "de": "Die Trace-Profile summieren über alle 2.000 Goroutinen, und der Lauf dauert nur 148,5-210,3 ms. Nutze die Zahlen, um Ursachen zu ordnen. Ignoriere auch Frames wie runtime.traceLocker.stack in der Sched-Ansicht: Das sind die Kosten des Tracers selbst."
+                "de": "Die Trace-Profile summieren über alle 2.000 Goroutinen, und der Lauf dauert nur 148,5-210,3 ms. Nutze die Zahlen, um Ursachen zu gewichten. Ignoriere auch Frames wie runtime.traceLocker.stack in der Sched-Ansicht: Das sind die Kosten des Tracers selbst."
               }
             }
           ]
@@ -453,7 +453,7 @@
           },
           "explanation": {
             "en": "In three runs p99 scheduler latency fell from 100.6633-134.2177 ms to 0.6554-1.0486 ms, GC cycles from 25 to 0, and wall time from 148.5-210.3 ms to 124.5-132.5 ms. Throughput barely moves because the work is CPU-bound. What changes is where the waiting happens: requests now queue in front of the channel and not in the scheduler, so you need a bounded queue or backpressure there.",
-            "de": "In drei Läufen sank die p99-Scheduler-Latenz von 100.6633-134.2177 ms auf 0.6554-1.0486 ms, die GC-Zyklen von 25 auf 0 und die Wandzeit von 148.5-210.3 ms auf 124.5-132.5 ms. Der Durchsatz ändert sich kaum, weil die Arbeit CPU-gebunden ist. Es ändert sich, wo gewartet wird: Requests stehen jetzt vor dem Channel an und nicht im Scheduler, du brauchst dort also eine begrenzte Queue oder Backpressure."
+            "de": "In drei Läufen sank die p99-Scheduler-Latenz von 100,6633-134,2177 ms auf 0,6554-1,0486 ms, die GC-Zyklen von 25 auf 0 und die Wanduhrzeit von 148,5-210,3 ms auf 124,5-132,5 ms. Der Durchsatz ändert sich kaum, weil die Arbeit CPU-gebunden ist. Es ändert sich, wo gewartet wird: Requests stehen jetzt vor dem Channel an und nicht im Scheduler, du brauchst dort also eine begrenzte Queue oder Backpressure."
           }
         },
         {
@@ -469,7 +469,7 @@
           },
           "explanation": {
             "en": "This would cut the number of cycles, but the tail is queueing: 2,000 runnable goroutines on 4 processors. GC takes 4.12-4.75 percent of the CPU. You would pay memory for a small gain.",
-            "de": "Das würde die Zahl der Zyklen senken, aber der Tail ist Queueing: 2.000 lauffähige Goroutinen auf 4 Prozessoren. Der GC braucht 4.12-4.75 Prozent der CPU. Du würdest Speicher für einen kleinen Gewinn zahlen."
+            "de": "Das würde die Zahl der Zyklen senken, aber der Tail ist Queueing: 2.000 lauffähige Goroutinen auf 4 Prozessoren. Der GC braucht 4,12-4,75 Prozent der CPU. Du würdest Speicher für einen kleinen Gewinn zahlen."
           }
         },
         {
@@ -485,7 +485,7 @@
           },
           "explanation": {
             "en": "Only helps if the machine has idle cores. In a container the CPU limit is the real ceiling, and Go 1.25 and later already sets GOMAXPROCS from the cgroup CPU limit, so the number is usually right already. Fewer runnable goroutines is the cheaper fix.",
-            "de": "Hilft nur, wenn die Maschine freie Kerne hat. In einem Container ist das CPU-Limit die echte Obergrenze, und Go 1.25 und neuer setzt GOMAXPROCS bereits aus dem cgroup-CPU-Limit, die Zahl stimmt meist also schon. Weniger lauffähige Goroutinen sind der billigere Fix."
+            "de": "Hilft nur, wenn die Maschine freie Kerne hat. In einem Container ist das CPU-Limit die echte Obergrenze, und ab Go 1.25 setzt die Runtime GOMAXPROCS bereits aus dem cgroup-CPU-Limit, die Zahl stimmt meist also schon. Weniger lauffähige Goroutinen sind der günstigere Fix."
           }
         },
         {
@@ -501,7 +501,7 @@
           },
           "explanation": {
             "en": "The sync view shows the cache lock is minor next to the file write lock (97.9% of the synchronisation wait), and the tail is mostly scheduling anyway.",
-            "de": "Die Sync-Ansicht zeigt, dass das Cache-Lock neben dem Lock des Datei-Schreibens unbedeutend ist (97.9% der Synchronisationswartezeit), und der Tail ist ohnehin überwiegend Scheduling."
+            "de": "Die Sync-Ansicht zeigt, dass das Cache-Lock neben dem Lock des Datei-Schreibens unbedeutend ist (97,9 % der Synchronisationswartezeit), und der Tail ist ohnehin überwiegend Scheduling."
           }
         }
       ]
@@ -515,7 +515,7 @@
       },
       "modelAnswer": {
         "en": "A p99 far above p50 with unremarkable CPU, heap and mutex profiles points at time spent off the CPU, so I take an execution trace of a few seconds, and I look at runtime/metrics first. Here p99 scheduler latency was 100.6633-134.2177 ms against a p50 near zero, while p99 GC pauses were at most 5.2429 ms: the tail is queueing of 2,000 runnable goroutines on 4 processors, plus GC assists in makeslice. go tool trace -pprof=sync showed that the biggest lock wait was the log write, not the cache mutex, and -pprof=syscall showed only 1.11 ms. I would bound the concurrency to the number of processors and reuse buffers with sync.Pool: p99 scheduler latency drops to 0.6554-1.0486 ms and the GC does not run at all. The trade-off is that the waiting moves into a queue that needs a bound and backpressure. I trace short windows, because the trace is an event log and not a sample.",
-        "de": "Ein p99 weit über dem p50 bei unauffälligen CPU-, Heap- und Mutex-Profilen deutet auf Zeit außerhalb der CPU. Also nehme ich einen Execution-Trace von ein paar Sekunden auf und schaue zuerst in runtime/metrics. Hier lag die p99-Scheduler-Latenz bei 100.6633-134.2177 ms gegenüber einem p50 nahe null, während die p99-GC-Pausen bei höchstens 5,2429 ms blieben: Der Tail ist Queueing von 2.000 lauffähigen Goroutinen auf 4 Prozessoren, dazu GC-Assists in makeslice. go tool trace -pprof=sync zeigte, dass das größte Lock-Warten das Log-Schreiben war und nicht der Cache-Mutex, und -pprof=syscall zeigte nur 1.11 ms. Ich würde die Nebenläufigkeit auf die Zahl der Prozessoren begrenzen und Puffer mit sync.Pool wiederverwenden: Die p99-Scheduler-Latenz sinkt auf 0.6554-1.0486 ms, und der GC läuft gar nicht. Der Preis: Das Warten wandert in eine Queue, die eine Grenze und Backpressure braucht. Ich trace kurze Fenster, weil der Trace ein Event-Log ist und kein Sample."
+        "de": "Ein p99 weit über dem p50 bei unauffälligen CPU-, Heap- und Mutex-Profilen deutet auf Zeit außerhalb der CPU. Also nehme ich einen Execution Trace von ein paar Sekunden auf und schaue zuerst in runtime/metrics. Hier lag die p99-Scheduler-Latenz bei 100,6633-134,2177 ms gegenüber einem p50 nahe null, während die p99-GC-Pausen bei höchstens 5,2429 ms blieben: Der Tail ist Queueing von 2.000 lauffähigen Goroutinen auf 4 Prozessoren, dazu GC-Assists in makeslice. go tool trace -pprof=sync zeigte, dass das größte Lock-Warten das Log-Schreiben war und nicht der Cache-Mutex, und -pprof=syscall zeigte nur 1,11 ms. Ich würde die Nebenläufigkeit auf die Zahl der Prozessoren begrenzen und Puffer mit sync.Pool wiederverwenden: Die p99-Scheduler-Latenz sinkt auf 0,6554-1,0486 ms, und der GC läuft gar nicht. Der Preis: Das Warten wandert in eine Queue, die eine Grenze und Backpressure braucht. Ich zeichne nur kurze Fenster auf, weil ein Trace ein Event-Log ist und keine Stichprobe."
       },
       "chart": {
         "title": {

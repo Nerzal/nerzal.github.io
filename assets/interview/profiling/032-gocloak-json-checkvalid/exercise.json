@@ -6,11 +6,11 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Why does encoding/json spend 21 % of its time in checkValid?",
-    "de": "Warum steckt encoding/json 21 % seiner Zeit in checkValid?"
+    "de": "Warum verbringt encoding/json 21 % seiner Zeit in checkValid?"
   },
   "description": {
     "en": "Real gocloak CPU profile of decoding 1000 users: the v1 encoding/json engine spends about 21 % in checkValid, and the Go 1.27 v2 engine removes that pass but slows small marshals by 44 to 50 %.",
-    "de": "Echtes gocloak-CPU-Profil beim Dekodieren von 1000 Usern: Die v1-Engine von encoding/json steckt rund 21 % in checkValid, die v2-Engine von Go 1.27 entfernt diesen Durchgang, macht kleine Marshals aber 44 bis 50 % langsamer."
+    "de": "Echtes gocloak-CPU-Profil beim Dekodieren von 1000 Usern: Die v1-Engine von encoding/json verbringt rund 21 % ihrer Zeit in checkValid, die v2-Engine von Go 1.27 entfernt diesen Durchgang, macht kleine Marshals aber 44 bis 50 % langsamer."
   },
   "intro": {
     "en": "My open-source Keycloak client gocloak decodes lists of users all day. A benchmark that only runs json.Unmarshal on 1000 users shows one frame that has nothing to do with your data. You find it, check the engine comparison for traps and decide how a library should deal with the change.",
@@ -37,7 +37,7 @@
           ],
           "note": {
             "en": "encoding/json.checkValid is 1.25 s of 5.98 s, about 21 %. The v1 engine scans the whole input once to validate it and then decodes it in a second pass. The v2 engine (encoding/json/jsontext) reads the input once.",
-            "de": "encoding/json.checkValid sind 1,25 s von 5,98 s, rund 21 %. Die v1-Engine scannt die ganze Eingabe einmal zum Validieren und dekodiert sie dann in einem zweiten Durchgang. Die v2-Engine (encoding/json/jsontext) liest die Eingabe einmal."
+            "de": "encoding/json.checkValid macht 1,25 s von 5,98 s aus, rund 21 %. Die v1-Engine scannt die ganze Eingabe einmal zum Validieren und dekodiert sie dann in einem zweiten Durchgang. Die v2-Engine (encoding/json/jsontext) liest die Eingabe einmal."
           }
         }
       ],
@@ -185,7 +185,7 @@
               },
               "why": {
                 "en": "Request bodies are small and Keycloak needs milliseconds per call, so it does not show up end to end. It stays in the table because a benchmark that hides regressions is not worth trusting.",
-                "de": "Request-Bodies sind klein und Keycloak braucht Millisekunden pro Aufruf, deshalb zeigt es sich Ende zu Ende nicht. Es bleibt in der Tabelle, weil ein Benchmark, der Regressionen versteckt, kein Vertrauen verdient."
+                "de": "Request-Bodies sind klein und Keycloak braucht Millisekunden pro Aufruf, deshalb zeigt es sich End-to-End nicht. Es bleibt in der Tabelle, weil ein Benchmark, der Regressionen versteckt, kein Vertrauen verdient."
               }
             },
             {
@@ -201,7 +201,7 @@
               },
               "why": {
                 "en": "The end-to-end gain is smaller than the decode gain since HTTP, body reading and the pointer allocations are unchanged.",
-                "de": "Der Gewinn Ende zu Ende ist kleiner als beim Dekodieren, weil HTTP, Body-Lesen und die Pointer-Allokationen gleich bleiben."
+                "de": "Der End-to-End-Gewinn ist kleiner als beim Dekodieren, weil HTTP, Body-Lesen und die Pointer-Allokationen gleich bleiben."
               }
             },
             {
@@ -265,7 +265,7 @@
           },
           "explanation": {
             "en": "Decoding is the hot path for large lists, the regression sits in small request bodies, and callers keep the option to build with GOEXPERIMENT=nojsonv2. gocloak raised its minimum Go version to 1.27 and documents the numbers.",
-            "de": "Dekodieren ist der heiße Pfad bei großen Listen, die Regression liegt in kleinen Request-Bodies, und Aufrufer können weiter mit GOEXPERIMENT=nojsonv2 bauen. gocloak hob die minimale Go-Version auf 1.27 und dokumentiert die Zahlen."
+            "de": "Dekodieren ist der heiße Pfad bei großen Listen, die Regression liegt in kleinen Request-Bodies, und Aufrufer können weiter mit GOEXPERIMENT=nojsonv2 bauen. gocloak hat die minimale Go-Version auf 1.27 angehoben und dokumentiert die Zahlen."
           }
         },
         {
@@ -281,7 +281,7 @@
           },
           "explanation": {
             "en": "A library cannot set the build flags of its callers. Vendoring a v1 copy would also freeze it at today's bugs and give up the 28 to 70 % decoding gain.",
-            "de": "Eine Bibliothek kann die Build-Flags ihrer Aufrufer nicht setzen. Eine vendorte v1-Kopie friert außerdem die heutigen Fehler ein und gibt den Dekodier-Gewinn von 28 bis 70 % auf."
+            "de": "Eine Bibliothek kann die Build-Flags ihrer Aufrufer nicht setzen. Eine mitgelieferte v1-Kopie friert außerdem die heutigen Fehler ein und gibt den Dekodier-Gewinn von 28 bis 70 % auf."
           }
         },
         {
@@ -309,11 +309,11 @@
           },
           "body": {
             "en": "The change waits until a benchmark against a live Keycloak shows 1000 users getting faster.",
-            "de": "Die Änderung wartet, bis ein Benchmark gegen ein Live-Keycloak zeigt, dass 1000 Nutzer schneller werden."
+            "de": "Die Änderung wartet, bis ein Benchmark gegen ein Live-Keycloak zeigt, dass 1000 User schneller werden."
           },
           "explanation": {
             "en": "Live Keycloak hides the effect inside 40 ms of server time. The change still cuts CPU and allocations per call by about 27 %, and that matters under concurrent load.",
-            "de": "Ein echtes Keycloak versteckt den Effekt in 40 ms Serverzeit. Die Änderung senkt CPU und Allokationen pro Aufruf trotzdem um rund 27 % und das zählt bei gleichzeitiger Last."
+            "de": "Ein echtes Keycloak versteckt den Effekt in 40 ms Serverzeit. Die Änderung senkt CPU und Allokationen pro Aufruf trotzdem um rund 27 %, und das zählt bei gleichzeitiger Last."
           }
         }
       ]
@@ -327,7 +327,7 @@
       },
       "modelAnswer": {
         "en": "In the v1 engine, about 21 % of the CPU of decoding 1000 users goes into encoding/json.checkValid, a validation pass over the whole input before the decoding pass. Go 1.27 runs encoding/json on the v2 engine, which reads the input once. Measured against the v1 engine on Go 1.27.4: unmarshalling 1000 users is 35 % faster (3.87 ms to 2.53 ms) and GetUsers(1000) 27 % faster, with 40 % fewer allocations. Marshalling small structs got slower (+50 % user, +44 % client). That does not show up end to end because request bodies are small. Against a live Keycloak the difference for a single call is not significant. The profiles in this exercise were recorded with Go 1.26.2. More in /blog/gocloak-performance-json-v2-http-clients/ and /blog/gocloak-pprof-profiling/.",
-        "de": "In der v1-Engine gehen rund 21 % der CPU beim Dekodieren von 1000 Usern in encoding/json.checkValid, einen Validierungsdurchgang über die ganze Eingabe vor dem Dekodier-Durchgang. Go 1.27 lässt encoding/json auf der v2-Engine laufen, die die Eingabe einmal liest. Gemessen gegen die v1-Engine auf Go 1.27.4: 1000 User zu unmarshallen ist 35 % schneller (3,87 ms auf 2,53 ms) und GetUsers(1000) 27 % schneller, bei 40 % weniger Allokationen. Das Marshalling kleiner Structs wurde langsamer (+50 % User, +44 % Client). Ende zu Ende fällt das nicht auf, weil Request-Bodies klein sind. Gegen ein echtes Keycloak ist der Unterschied für einen einzelnen Aufruf nicht signifikant. Die Profile in dieser Übung entstanden mit Go 1.26.2. Mehr in /de/blog/gocloak-performance-json-v2-http-clients/ und /de/blog/gocloak-pprof-profiling/."
+        "de": "In der v1-Engine gehen rund 21 % der CPU beim Dekodieren von 1000 Usern in encoding/json.checkValid, einen Validierungsdurchgang über die ganze Eingabe vor dem Dekodier-Durchgang. Go 1.27 lässt encoding/json auf der v2-Engine laufen, die die Eingabe einmal liest. Gemessen gegen die v1-Engine auf Go 1.27.4: 1000 User zu unmarshallen ist 35 % schneller (3,87 ms auf 2,53 ms) und GetUsers(1000) 27 % schneller, bei 40 % weniger Allokationen. Das Marshalling kleiner Structs wurde langsamer (+50 % User, +44 % Client). End-to-End fällt das nicht auf, weil Request-Bodies klein sind. Gegen ein echtes Keycloak ist der Unterschied für einen einzelnen Aufruf nicht signifikant. Die Profile in dieser Übung entstanden mit Go 1.26.2. Mehr in /de/blog/gocloak-performance-json-v2-http-clients/ und /de/blog/gocloak-pprof-profiling/."
       },
       "chart": {
         "title": {

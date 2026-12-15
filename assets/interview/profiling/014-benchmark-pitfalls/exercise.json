@@ -38,7 +38,7 @@
           ],
           "note": {
             "en": "BenchmarkMixUnused reports 0.2666 ns/op, about one CPU cycle for a function with several dependent multiplications. The compiler inlined Mix, saw that nobody uses the result and removed the computation. The loop that counts b.N iterations is all that is left.",
-            "de": "BenchmarkMixUnused meldet 0,2666 ns/op, etwa einen CPU-Takt für eine Funktion mit mehreren abhängigen Multiplikationen. Der Compiler hat Mix inlined, gesehen, dass niemand das Ergebnis nutzt, und die Berechnung entfernt. Übrig bleibt nur die Schleife, die b.N Durchläufe zählt."
+            "de": "BenchmarkMixUnused meldet 0,2666 ns/op, etwa einen CPU-Takt für eine Funktion mit mehreren abhängigen Multiplikationen. Der Compiler hat Mix geinlinet, gesehen, dass niemand das Ergebnis nutzt, und die Berechnung entfernt. Übrig bleibt nur die Schleife, die b.N Durchläufe zählt."
           }
         }
       ],
@@ -66,7 +66,7 @@
           ],
           "note": {
             "en": "for index := 0; index < b.N; index++ with a discarded result lets the compiler delete the inlined body. b.Loop() keeps the call and its result alive: 1.764 ns/op instead of 0.2666 ns/op.",
-            "de": "for index := 0; index < b.N; index++ mit verworfenem Ergebnis erlaubt dem Compiler, den inlinten Rumpf zu löschen. b.Loop() hält den Aufruf und sein Ergebnis am Leben: 1,764 ns/op statt 0,2666 ns/op."
+            "de": "for index := 0; index < b.N; index++ mit verworfenem Ergebnis erlaubt dem Compiler, den Rumpf der geinlineten Funktion zu löschen. b.Loop() hält den Aufruf und sein Ergebnis am Leben: 1,764 ns/op statt 0,2666 ns/op."
           }
         },
         {
@@ -77,7 +77,7 @@
           ],
           "note": {
             "en": "numbers() builds 10,000 values on every iteration. The result is 38569 ns/op and 81921 B/op for BenchmarkLargestSetupInside against 8863 ns/op and 0 B/op when the setup runs once before b.Loop().",
-            "de": "numbers() baut in jeder Iteration 10.000 Werte auf. Das Ergebnis sind 38569 ns/op und 81921 B/op bei BenchmarkLargestSetupInside gegen 8863 ns/op und 0 B/op, wenn die Vorbereitung einmal vor b.Loop() läuft."
+            "de": "numbers() baut in jeder Iteration 10.000 Werte auf. Das Ergebnis sind 38569 ns/op und 81921 B/op bei BenchmarkLargestSetupInside gegenüber 8863 ns/op und 0 B/op, wenn die Vorbereitung einmal vor b.Loop() läuft."
           }
         }
       ],
@@ -142,7 +142,7 @@
               "correct": true,
               "text": {
                 "en": "One iteration is dominated by timer resolution and cold caches. BenchmarkMixLoop shows 100 ns/op, 400 ns/op and 200 ns/op in three runs, against about 2 ns/op in a normal run.",
-                "de": "Eine Iteration wird von der Timer-Auflösung und kalten Caches bestimmt. BenchmarkMixLoop zeigt in drei Läufen 100 ns/op, 400 ns/op und 200 ns/op, gegen etwa 2 ns/op in einem normalen Lauf."
+                "de": "Eine Iteration wird von der Timer-Auflösung und kalten Caches bestimmt. BenchmarkMixLoop zeigt in drei Läufen 100 ns/op, 400 ns/op und 200 ns/op, gegenüber etwa 2 ns/op in einem normalen Lauf."
               },
               "why": {
                 "en": "The 1x timings are multiples of 100 ns here, which hints at the clock granularity. They say nothing about the function.",
@@ -170,7 +170,7 @@
               },
               "why": {
                 "en": "B/op and allocs/op do not depend on timer noise. One allocation of 81920 bytes per op is the 10,000-element slice, visible even in a single iteration.",
-                "de": "B/op und allocs/op hängen nicht vom Timerrauschen ab. Eine Allokation von 81920 Bytes pro Op ist die Slice mit 10.000 Elementen, sichtbar schon in einer einzigen Iteration."
+                "de": "B/op und allocs/op hängen nicht vom Timerrauschen ab. Eine Allokation von 81920 Bytes pro Op ist der Slice mit 10.000 Elementen, sichtbar schon in einer einzigen Iteration."
               }
             },
             {
@@ -194,11 +194,11 @@
       "id": "summary",
       "title": {
         "en": "Trust a number only after a sanity check",
-        "de": "Eine Zahl erst nach einem Plausibilitätstest glauben"
+        "de": "Einer Zahl erst nach einer Plausibilitätsprüfung trauen"
       },
       "modelAnswer": {
         "en": "Three things distorted these benchmarks. A discarded result in a b.N loop lets the compiler delete the work: 0.2666 ns/op is about one CPU cycle, which is impossible for a chain of 14 dependent operations, so the fix is b.Loop(). Setup inside the loop gets measured: 38569 ns/op instead of 8863 ns/op, plus 81921 B/op of allocation that the function does not make. A single iteration (-benchtime=1x) measures the timer, so keep the default benchtime. If a number looks too good, divide it by the clock speed first.",
-        "de": "Drei Dinge haben diese Benchmarks verzerrt. Ein verworfenes Ergebnis in einer b.N-Schleife lässt den Compiler die Arbeit löschen: 0,2666 ns/op ist etwa ein CPU-Takt, für eine Kette aus 14 abhängigen Operationen unmöglich, der Fix ist b.Loop(). Vorbereitung in der Schleife wird mitgemessen: 38569 ns/op statt 8863 ns/op, dazu 81921 B/op Allokation, die die Funktion gar nicht macht. Eine einzelne Iteration (-benchtime=1x) misst den Timer, behalte also die Standard-Benchtime. Wenn eine Zahl zu gut aussieht, rechne sie zuerst gegen die Taktrate."
+        "de": "Drei Dinge haben diese Benchmarks verzerrt. Ein verworfenes Ergebnis in einer b.N-Schleife lässt den Compiler die Arbeit löschen: 0,2666 ns/op ist etwa ein CPU-Takt, für eine Kette aus 14 abhängigen Operationen unmöglich, der Fix ist b.Loop(). Vorbereitung in der Schleife wird mitgemessen: 38569 ns/op statt 8863 ns/op, dazu 81921 B/op Allokation, die die Funktion gar nicht macht. Eine einzelne Iteration (-benchtime=1x) misst den Timer, behalte also die Standard-Benchtime. Wenn eine Zahl zu gut aussieht, rechne sie zuerst mit der Taktrate in CPU-Takte um."
       },
       "chart": {
         "title": {

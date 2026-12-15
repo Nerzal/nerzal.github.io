@@ -6,7 +6,7 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "The goroutine count never falls: which profile finds the leaking stack?",
-    "de": "Die Goroutinen-Zahl fällt nie: Welches Profil findet den leakenden Stack?"
+    "de": "Die Goroutinen-Zahl fällt nie: Welches Profil findet den Stack, der sie leakt?"
   },
   "description": {
     "en": "Go interview exercise: find goroutines blocked on a channel send after a timeout with the goroutine profile (debug=1 and debug=2) and fix the leak with a buffered channel or a context.",
@@ -87,7 +87,7 @@
               },
               "why": {
                 "en": "It is a snapshot of all stacks, not a sample over time. Here the profile has 20 goroutines below problem.Fetch.func1 (90.9%).",
-                "de": "Es ist ein Schnappschuss aller Stacks, keine Stichprobe über die Zeit. Hier hängen 20 Goroutinen unter problem.Fetch.func1 (90.9%)."
+                "de": "Es ist ein Schnappschuss aller Stacks, keine Stichprobe über die Zeit. Hier hängen 20 Goroutinen unter problem.Fetch.func1 (90,9 %)."
               }
             },
             {
@@ -99,11 +99,11 @@
               },
               "text": {
                 "en": "?debug=1 groups identical stacks and prefixes each with a count. ?debug=2 prints every goroutine with its state, such as chan send, and how long it waits.",
-                "de": "?debug=1 fasst gleiche Stacks zusammen und stellt jedem eine Anzahl voran. ?debug=2 druckt jede Goroutine mit Zustand, etwa chan send, und Wartezeit."
+                "de": "?debug=1 fasst gleiche Stacks zusammen und stellt jedem eine Anzahl voran. ?debug=2 gibt jede Goroutine mit Zustand, etwa chan send, und Wartezeit aus."
               },
               "why": {
                 "en": "debug=1 answers which stack is the big group. debug=2 answers in which state and for how long, and is the one to read when a few goroutines are stuck for different reasons.",
-                "de": "debug=1 beantwortet, welcher Stack die große Gruppe ist. debug=2 beantwortet Zustand und Dauer und ist die Wahl, wenn wenige Goroutinen aus verschiedenen Gründen hängen."
+                "de": "debug=1 beantwortet, welcher Stack die große Gruppe ist. debug=2 beantwortet Zustand und Dauer und ist die richtige Wahl, wenn einzelne Goroutinen aus unterschiedlichen Gründen hängen."
               }
             },
             {
@@ -208,7 +208,7 @@
               },
               "why": {
                 "en": "An unbuffered send blocks until a receiver is ready. The only receiver was the select, and it has left.",
-                "de": "Ein ungepuffertes Senden blockiert, bis ein Empfänger bereit ist. Der einzige Empfänger war das select, und das ist weg."
+                "de": "Ein Send auf einen ungepufferten Channel blockiert, bis ein Empfänger bereit ist. Der einzige Empfänger war das select, und das ist weg."
               }
             },
             {
@@ -256,7 +256,7 @@
               },
               "why": {
                 "en": "The GC does not collect goroutines. A blocked goroutine is a root and keeps its stack and the channel alive.",
-                "de": "Der GC sammelt keine Goroutinen ein. Eine blockierte Goroutine ist eine Wurzel und hält ihren Stack und den Channel am Leben."
+                "de": "Der GC sammelt keine Goroutinen ein. Eine blockierte Goroutine ist ein GC-Root und hält ihren Stack und den Channel am Leben."
               }
             }
           ]
@@ -284,7 +284,7 @@
           ],
           "note": {
             "en": "The send has no guarantee that somebody receives. After the timeout nobody does.",
-            "de": "Das Senden hat keine Garantie, dass jemand empfängt. Nach dem Timeout tut es niemand."
+            "de": "Nichts garantiert, dass beim Senden jemand empfängt. Nach dem Timeout tut es niemand."
           }
         },
         {
@@ -295,7 +295,7 @@
           ],
           "note": {
             "en": "An unbuffered channel has no room for a value without a receiver. A buffer of 1 lets the one send complete.",
-            "de": "Ein ungepufferter Channel hat ohne Empfänger keinen Platz für einen Wert. Ein Puffer von 1 lässt das eine Senden durchlaufen."
+            "de": "Ein ungepufferter Channel hat ohne Empfänger keinen Platz für einen Wert. Ein Puffer von 1 reicht für das eine Send."
           }
         }
       ],
@@ -338,7 +338,7 @@
           },
           "body": {
             "en": "The goroutine does select { case results <- value: case <-ctx.Done(): }, and the caller cancels the context when it returns.",
-            "de": "Die Goroutine macht select { case results <- value: case <-ctx.Done(): }, und der Aufrufer bricht den Context ab, wenn er zurückkehrt."
+            "de": "Die Goroutine führt select { case results <- value: case <-ctx.Done(): } aus, und der Aufrufer bricht den Context ab, wenn er zurückkehrt."
           },
           "explanation": {
             "en": "This also works and is the better choice when the work itself can be cancelled, because the backend call stops too and does not run to the end for nobody. It costs more code than the buffer.",
@@ -388,7 +388,7 @@
       },
       "modelAnswer": {
         "en": "A rising goroutine count with low CPU and stable memory is a goroutine leak. CPU and heap profiles do not show it, because blocked goroutines use neither. I take the goroutine profile from /debug/pprof/goroutine on the internal port: debug=1 groups identical stacks with a count, here 20 goroutines in problem.Fetch.func1, and debug=2 shows their state, chan send. The cause is an unbuffered channel whose only receiver left through the timeout branch. A buffered channel of capacity 1 fixes it, a context fixes it when the work can also be cancelled. I back the fix with a test that counts goroutines before and after: 20 left behind before the fix, 0 after.",
-        "de": "Eine steigende Goroutinen-Zahl bei niedriger CPU und stabilem Speicher ist ein Goroutine-Leak. CPU- und Heap-Profil zeigen es nicht, weil blockierte Goroutinen keins von beiden verbrauchen. Ich hole das Goroutine-Profil von /debug/pprof/goroutine auf dem internen Port: debug=1 fasst gleiche Stacks mit Anzahl zusammen, hier 20 Goroutinen in problem.Fetch.func1, und debug=2 zeigt ihren Zustand, chan send. Die Ursache ist ein ungepufferter Channel, dessen einziger Empfänger über den Timeout-Zweig ausgestiegen ist. Ein gepufferter Channel mit Kapazität 1 behebt es, ein Context behebt es, wenn auch die Arbeit abbrechbar ist. Den Fix sichere ich mit einem Test, der Goroutinen vorher und nachher zählt: 20 blieben vor dem Fix übrig, 0 danach."
+        "de": "Eine steigende Goroutinen-Zahl bei niedriger CPU und stabilem Speicher ist ein Goroutine-Leak. CPU- und Heap-Profil zeigen es nicht, weil blockierte Goroutinen keins von beiden verbrauchen. Ich hole das Goroutine-Profil von /debug/pprof/goroutine auf dem internen Port: debug=1 fasst gleiche Stacks mit Anzahl zusammen, hier 20 Goroutinen in problem.Fetch.func1, und debug=2 zeigt ihren Zustand, chan send. Die Ursache ist ein ungepufferter Channel, dessen einziger Empfänger über den Timeout-Zweig ausgestiegen ist. Ein gepufferter Channel mit Kapazität 1 behebt es, ein Context ebenfalls, wenn sich auch die Arbeit abbrechen lässt. Den Fix sichere ich mit einem Test ab, der Goroutinen vor und nach den Aufrufen zählt: vorher blieben 20 übrig, nachher 0."
       },
       "chart": {
         "title": {

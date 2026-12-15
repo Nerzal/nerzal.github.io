@@ -10,11 +10,11 @@
   },
   "description": {
     "en": "Go interview exercise: separate a leak from retained free memory with runtime/metrics heap classes, heap profiles and the operating system's resident size, and weigh GOMEMLIMIT against FreeOSMemory.",
-    "de": "Go-Interviewübung: ein Leak von behaltenem freiem Speicher mit den Heap-Klassen aus runtime/metrics, Heap-Profilen und dem Resident-Wert des Betriebssystems trennen und GOMEMLIMIT gegen FreeOSMemory abwägen."
+    "de": "Go-Interviewübung: ein Leak von zurückgehaltenem freiem Speicher mit den Heap-Klassen aus runtime/metrics, Heap-Profilen und dem Resident-Wert des Betriebssystems trennen und GOMEMLIMIT gegen FreeOSMemory abwägen."
   },
   "intro": {
     "en": "After a traffic spike a service stays at 710 MiB although its live data is 100 MiB. You compare two runs of the same spike, one that drops the buffers and one that keeps them, and decide what the numbers allow you to claim.",
-    "de": "Nach einer Lastspitze bleibt ein Dienst bei 710 MiB, obwohl seine lebenden Daten 100 MiB groß sind. Du vergleichst zwei Läufe derselben Spitze, einen, der die Puffer verwirft, und einen, der sie behält, und entscheidest, was die Zahlen dir zu behaupten erlauben."
+    "de": "Nach einer Lastspitze bleibt ein Dienst bei 710 MiB, obwohl seine lebenden Daten 100 MiB groß sind. Du vergleichst zwei Läufe derselben Spitze, einen, der die Puffer verwirft, und einen, der sie behält, und entscheidest, was du aus den Zahlen ableiten darfst."
   },
   "steps": [
     {
@@ -22,7 +22,7 @@
       "id": "diagnose",
       "title": {
         "en": "Leak or retained memory?",
-        "de": "Leak oder behaltener Speicher?"
+        "de": "Leak oder zurückgehaltener Speicher?"
       },
       "prompt": {
         "en": "After a traffic spike a service stays at about 710 MiB of resident memory, although the working set is 100 MiB. Two runs of the same spike differ in one line: one drops the burst buffers, one keeps them reachable. Which statements are true?",
@@ -217,7 +217,7 @@
               "correct": true,
               "text": {
                 "en": "In the leak run the same resident value (709.9 MiB) comes with heap objects of 700.6 MiB and heap free of 0.2 MiB. The discriminator is heap objects after a GC, not resident memory.",
-                "de": "Im Lauf leak kommt derselbe Resident-Wert (709,9 MiB) mit Heap-Objekten von 700,6 MiB und Heap free von 0,2 MiB. Der Unterscheider sind die Heap-Objekte nach einem GC, nicht das Resident Memory."
+                "de": "Im Lauf leak kommt derselbe Resident-Wert (709,9 MiB) mit Heap-Objekten von 700,6 MiB und Heap free von 0,2 MiB. Das Unterscheidungsmerkmal sind die Heap-Objekte nach einem GC, nicht das Resident Memory."
               },
               "why": {
                 "en": "Resident memory is 710 MiB in both runs. The heap profile tells them apart: inuse_space attributes 106 MB to problem.NewBuffers in retained and 752 MB in leak (sampled estimates).",
@@ -269,7 +269,7 @@
               },
               "why": {
                 "en": "After FreeOSMemory the runtime total is still 710.5 to 715.0 MiB while resident is 110.7 to 111.0 MiB. Total counts mapped memory including released pages; total minus released is what the memory limit works with.",
-                "de": "Nach FreeOSMemory liegt das Runtime-Total weiter bei 710,5 bis 715,0 MiB, resident aber bei 110,7 bis 111,0 MiB. Total zählt gemapptes Memory inklusive freigegebener Seiten; total minus released ist die Größe, mit der das Memory-Limit arbeitet."
+                "de": "Nach FreeOSMemory liegt das Runtime-Total weiter bei 710,5 bis 715,0 MiB, resident aber bei 110,7 bis 111,0 MiB. Total zählt gemappter Speicher inklusive freigegebener Seiten; total minus released ist die Größe, mit der das Speicherlimit arbeitet."
               },
               "tag": {
                 "en": "False",
@@ -305,7 +305,7 @@
       },
       "prompt": {
         "en": "The container's memory alarm fires at the retained-run profile above. What do you do?",
-        "de": "Der Memory-Alarm des Containers schlägt bei dem oben gezeigten Profil des Laufs retained an. Was tust du?"
+        "de": "Der Speicheralarm des Containers schlägt bei dem oben gezeigten Profil des Laufs retained an. Was tust du?"
       },
       "choices": [
         {
@@ -313,15 +313,15 @@
           "valid": true,
           "title": {
             "en": "Set a memory limit with headroom below the container limit",
-            "de": "Ein Memory-Limit mit Reserve unter dem Container-Limit setzen"
+            "de": "Ein Speicherlimit mit Reserve unter dem Container-Limit setzen"
           },
           "body": {
             "en": "GOMEMLIMIT or debug.SetMemoryLimit, for example 85-90% of the container limit, so the runtime returns memory when the total nears it.",
             "de": "GOMEMLIMIT oder debug.SetMemoryLimit, etwa 85-90 % des Container-Limits, damit die Runtime Speicher zurückgibt, wenn das Total sich ihm nähert."
           },
           "explanation": {
-            "en": "With a 300 MiB limit below the 714 MiB total, one GC brought resident from 709.8-710.0 MiB down to 112.5-114.8 MiB (heap released 602.5-604.8 MiB). Costs: the runtime now collects more often when the live heap is close to the limit, and reused memory has to be faulted in again at the next spike. The limit covers memory the runtime knows about, not cgo or mmap memory, and the Go GC guide advises leaving 5-10% headroom for that and warns about thrashing near the live heap.",
-            "de": "Mit einem 300-MiB-Limit unter dem 714-MiB-Total brachte ein GC das Resident Memory von 709,8-710,0 MiB auf 112,5-114,9 MiB (Heap released 602,5-604,8 MiB). Kosten: Die Runtime sammelt nun öfter, wenn der Live-Heap nahe am Limit liegt, und zurückgegebener Speicher muss beim nächsten Spike wieder eingelagert werden. Das Limit deckt Speicher ab, den die Runtime kennt, nicht cgo- oder mmap-Speicher, und der Go-GC-Guide rät zu 5-10 % Reserve dafür und warnt vor Thrashing nahe am Live-Heap."
+            "en": "With a 300 MiB limit below the 714 MiB total, one GC brought resident from 709.8-710.0 MiB down to 112.5-114.9 MiB (heap released 602.5-604.8 MiB). Costs: the runtime now collects more often when the live heap is close to the limit, and reused memory has to be faulted in again at the next spike. The limit covers memory the runtime knows about, not cgo or mmap memory, and the Go GC guide advises leaving 5-10% headroom for that and warns about thrashing near the live heap.",
+            "de": "Mit einem 300-MiB-Limit unter dem 714-MiB-Total brachte ein GC das Resident Memory von 709,8-710,0 MiB auf 112,5-114,9 MiB (Heap released 602,5-604,8 MiB). Kosten: Die Runtime sammelt nun öfter, wenn der Live-Heap nahe am Limit liegt, und zurückgegebener Speicher muss bei der nächsten Spitze wieder eingelagert werden. Das Limit deckt Speicher ab, den die Runtime kennt, nicht cgo- oder mmap-Speicher, und der Go-GC-Guide rät zu 5-10 % Reserve dafür und warnt vor Thrashing nahe am Live-Heap."
           }
         },
         {
@@ -345,7 +345,7 @@
           "valid": false,
           "title": {
             "en": "Take heap profiles and diff them to find the leak",
-            "de": "Heap-Profile aufnehmen und diffen, um das Leak zu finden"
+            "de": "Heap-Profile aufnehmen und vergleichen, um das Leak zu finden"
           },
           "body": {
             "en": "Use -diff_base on two inuse_space profiles.",
@@ -439,7 +439,7 @@
               "id": "moved",
               "correct": true,
               "text": {
-                "en": "The limit moved the free memory from heap free (600.2-600.3 MiB before) to heap released (602.5-604.8 MiB after) and resident fell to 112.5-114.8 MiB. Heap objects stayed at 100.6 MiB.",
+                "en": "The limit moved the free memory from heap free (600.2-600.3 MiB before) to heap released (602.5-604.8 MiB after) and resident fell to 112.5-114.9 MiB. Heap objects stayed at 100.6 MiB.",
                 "de": "Das Limit verschob den freien Speicher von Heap free (vorher 600,2-600,3 MiB) nach Heap released (danach 602,5-604,8 MiB), und resident fiel auf 112,5-114,9 MiB. Die Heap-Objekte blieben bei 100,6 MiB."
               },
               "why": {
@@ -476,7 +476,7 @@
               },
               "why": {
                 "en": "Here 300 MiB against a 100 MiB live heap leaves room. At 110 MiB the same workload would collect almost continuously; the Go GC guide calls that thrashing.",
-                "de": "Hier lässt 300 MiB bei einem Live-Heap von 100 MiB Raum. Bei 110 MiB würde dieselbe Last fast ununterbrochen sammeln; der Go-GC-Guide nennt das Thrashing."
+                "de": "Hier lassen 300 MiB bei einem Live-Heap von 100 MiB Raum. Bei 110 MiB würde dieselbe Last fast ununterbrochen sammeln; der Go-GC-Guide nennt das Thrashing."
               },
               "tag": {
                 "en": "True",
@@ -528,7 +528,7 @@
       },
       "modelAnswer": {
         "en": "RSS stays at 710 MiB after a spike although the working set is 100 MiB. Before calling it a leak I separate three explanations with the runtime's own numbers. Heap objects after a GC: 100.5 MiB, unchanged, so nothing reachable grew, and the heap profile attributes about 106 MB, not 752 MB as in the run that keeps its buffers. Heap unused 0.5 MiB: no fragmentation. Heap free 600 MiB: the memory is free inside the runtime and not returned to the operating system yet. runtime.GC() alone did not change resident memory. A memory limit of 300 MiB moved it to heap released and cut resident to 112-115 MiB, FreeOSMemory to 111 MiB, at the price of a GC and of faulting pages in again at the next spike. I would set GOMEMLIMIT with 5-10% headroom below the container limit and keep FreeOSMemory for measurements. Total from runtime/metrics is not RSS. If heap objects had grown instead, I would diff heap profiles.",
-        "de": "Das RSS bleibt nach einer Spitze bei 710 MiB, obwohl das Working Set 100 MiB groß ist. Bevor ich es Leak nenne, trenne ich drei Erklärungen mit den Zahlen der Runtime. Heap-Objekte nach einem GC: 100,5 MiB, unverändert, es ist also nichts Erreichbares gewachsen, und das Heap-Profil schreibt etwa 106 MB zu, nicht 752 MB wie im Lauf, der seine Puffer behält. Heap unused 0,5 MiB: keine Fragmentierung. Heap free 600 MiB: Der Speicher ist in der Runtime frei und noch nicht an das Betriebssystem zurückgegeben. runtime.GC() allein änderte das Resident Memory nicht. Ein Memory-Limit von 300 MiB verschob ihn nach Heap released und senkte resident auf 112-115 MiB, FreeOSMemory auf 111 MiB, zum Preis eines GC und des erneuten Einlagerns von Seiten bei der nächsten Spitze. Ich würde GOMEMLIMIT mit 5-10 % Reserve unter dem Container-Limit setzen und FreeOSMemory für Messungen behalten. Total aus runtime/metrics ist nicht RSS. Wären stattdessen die Heap-Objekte gewachsen, würde ich Heap-Profile diffen."
+        "de": "Das RSS bleibt nach einer Spitze bei 710 MiB, obwohl das Working Set 100 MiB groß ist. Bevor ich es Leak nenne, trenne ich drei Erklärungen mit den Zahlen der Runtime. Heap-Objekte nach einem GC: 100,5 MiB, unverändert, es ist also nichts Erreichbares gewachsen, und das Heap-Profil schreibt etwa 106 MB zu, nicht 752 MB wie im Lauf, der seine Puffer behält. Heap unused 0,5 MiB: keine Fragmentierung. Heap free 600 MiB: Der Speicher ist in der Runtime frei und noch nicht an das Betriebssystem zurückgegeben. runtime.GC() allein änderte das Resident Memory nicht. Ein Speicherlimit von 300 MiB verschob ihn nach Heap released und senkte resident auf 112-115 MiB, FreeOSMemory auf 111 MiB, zum Preis eines GC und des erneuten Einlagerns von Seiten bei der nächsten Spitze. Ich würde GOMEMLIMIT mit 5-10 % Reserve unter dem Container-Limit setzen und FreeOSMemory für Messungen behalten. Total aus runtime/metrics ist nicht RSS. Wären stattdessen die Heap-Objekte gewachsen, würde ich Heap-Profile vergleichen."
       },
       "chart": {
         "title": {

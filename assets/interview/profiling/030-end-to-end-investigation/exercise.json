@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A ranking function takes 14 ms per call and the interviewer asks how you would debug it. You work through the evidence in the order you would collect it: symptoms, hypothesis, profile, second signal, fixes, verification.",
-    "de": "Eine Ranking-Funktion braucht 14 ms pro Aufruf, und die Interviewerin fragt, wie du sie debuggen würdest. Du gehst die Evidenz in der Reihenfolge durch, in der du sie sammeln würdest: Symptome, Hypothese, Profil, zweites Signal, Fixes, Verifikation."
+    "de": "Eine Ranking-Funktion braucht 14 ms pro Aufruf, und im Interview wirst du gefragt, wie du sie debuggen würdest. Du gehst die Belege in der Reihenfolge durch, in der du sie sammeln würdest: Symptome, Hypothese, Profil, zweites Signal, Fixes, Verifikation."
   },
   "steps": [
     {
@@ -83,7 +83,7 @@
               },
               "why": {
                 "en": "A request that waits on I/O or locks would show a gap between wall time and CPU time. With one goroutine and no blocking calls there is no gap to explain.",
-                "de": "Ein Request, der auf I/O oder Locks wartet, zeigt eine Lücke zwischen Wandzeit und CPU-Zeit. Mit einer Goroutine und ohne blockierende Aufrufe gibt es keine Lücke zu erklären."
+                "de": "Ein Request, der auf I/O oder Locks wartet, zeigt eine Lücke zwischen Wanduhrzeit und CPU-Zeit. Mit einer Goroutine und ohne blockierende Aufrufe gibt es keine Lücke zu erklären."
               },
               "tag": {
                 "en": "True",
@@ -115,7 +115,7 @@
               },
               "why": {
                 "en": "2.8% cannot explain 14 ms. Tuning GOGC would work on the wrong 3%.",
-                "de": "2,8 % können 14 ms nicht erklären. GOGC zu tunen würde an den falschen 3 % arbeiten."
+                "de": "2,8 % können 14 ms nicht erklären. Wer GOGC tunt, optimiert die falschen 3 %."
               },
               "tag": {
                 "en": "False",
@@ -167,7 +167,7 @@
           },
           "explanation": {
             "en": "Hypothesis: the call is CPU-bound in its own code. Evidence for it: 1 goroutine, no waiting, the wall time per call equals the compute time. The 48.8 GC cycles per second say allocation matters too, which is the second signal to take after the CPU profile (the GC itself is only 2.8% of the CPU).",
-            "de": "Hypothese: Der Aufruf ist in seinem eigenen Code CPU-gebunden. Belege: 1 Goroutine, kein Warten, die Wandzeit pro Aufruf entspricht der Rechenzeit. Die 48,8 GC-Zyklen pro Sekunde zeigen, dass auch Allokation zählt; das ist das zweite Signal nach dem CPU-Profil (der GC selbst macht nur 2,8 % der CPU aus)."
+            "de": "Hypothese: Der Aufruf ist in seinem eigenen Code CPU-gebunden. Belege: 1 Goroutine, kein Warten, die Wanduhrzeit pro Aufruf entspricht der Rechenzeit. Die 48,8 GC-Zyklen pro Sekunde zeigen, dass auch Allokation zählt; das ist das zweite Signal nach dem CPU-Profil (der GC selbst macht nur 2,8 % der CPU aus)."
           }
         },
         {
@@ -191,7 +191,7 @@
           "valid": false,
           "title": {
             "en": "An execution trace",
-            "de": "Ein Execution-Trace"
+            "de": "Ein Execution Trace"
           },
           "body": {
             "en": "Look for scheduling delay.",
@@ -303,7 +303,7 @@
           ],
           "text": {
             "en": "Map operations. The lookup in the comparator belongs to the sort lever, the assign to the key you choose. Look for the call that causes them.",
-            "de": "Map-Operationen. Der Lookup im Komparator gehört zum Sort-Hebel, das Assign zum gewählten Schlüssel. Suche den Aufruf, der sie verursacht."
+            "de": "Map-Operationen. Der Lookup im Komparator gehört zum Sort-Hebel, das Zuweisen zum gewählten Schlüssel. Suche den Aufruf, der sie verursacht."
           }
         },
         {
@@ -509,7 +509,7 @@
               },
               "why": {
                 "en": "The memory profiler samples (by default about one allocation per 512 KiB) and scales up. Use the percentages and the ranking, not the megabytes, and confirm with B/op and allocs/op from a benchmark.",
-                "de": "Der Memory-Profiler sampelt (standardmäßig etwa eine Allokation pro 512 KiB) und rechnet hoch. Nutze die Prozente und die Rangfolge, nicht die Megabytes, und bestätige mit B/op und allocs/op aus einem Benchmark."
+                "de": "Der Speicherprofiler arbeitet mit Sampling (standardmäßig etwa eine Allokation pro 512 KiB) und rechnet hoch. Nutze die Prozente und die Rangfolge, nicht die Megabytes, und bestätige mit B/op und allocs/op aus einem Benchmark."
               },
               "tag": {
                 "en": "False",
@@ -614,7 +614,7 @@
               },
               "why": {
                 "en": "The struct-key variant still looks up the map in the sort comparator (with a more expensive key), so its sort part gets cheaper only when typed entries are sorted too. Measure the combination, not just the parts.",
-                "de": "Die Variante mit Struct-Schlüssel schlägt im Sortier-Komparator weiter in der Map nach (mit einem teureren Schlüssel), ihr Sortieranteil wird also erst billiger, wenn auch typisierte Einträge sortiert werden. Miss die Kombination, nicht nur die Teile."
+                "de": "Die Variante mit Struct-Schlüssel schlägt im Sortier-Komparator weiter in der Map nach (mit einem teureren Schlüssel), ihr Sortieranteil wird also erst günstiger, wenn auch typisierte Einträge sortiert werden. Miss die Kombination, nicht nur die Teile."
               },
               "tag": {
                 "en": "True",
@@ -642,7 +642,7 @@
               "correct": true,
               "text": {
                 "en": "The fixes have costs. The struct key couples the code to the (region, customer) shape instead of an opaque string, and typed entries copy the totals into a new slice. The output is pinned identical by TestVariantsAgree.",
-                "de": "Die Fixes haben Kosten. Der Struct-Schlüssel koppelt den Code an die Form (Region, Kunde) statt an einen opaken String, und typisierte Einträge kopieren die Summen in ein neues Slice. Die Ausgabe ist durch TestVariantsAgree identisch abgesichert."
+                "de": "Die Fixes haben Kosten. Der Struct-Schlüssel koppelt den Code an die Form (Region, Kunde) statt an einen undurchsichtigen String, und typisierte Einträge kopieren die Summen in ein neues Slice. Dass die Ausgabe identisch bleibt, sichert TestVariantsAgree ab."
               },
               "why": {
                 "en": "Readability matters too. If the endpoint were not on a hot path, the original would be the better code.",

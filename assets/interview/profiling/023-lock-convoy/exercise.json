@@ -6,11 +6,11 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "The mutex profile blames the lock, the CPU profile blames the hash: which do you fix first?",
-    "de": "Das Mutex-Profil beschuldigt das Lock, das CPU-Profil den Hash: Was behebst du zuerst?"
+    "de": "Das Mutex-Profil gibt dem Lock die Schuld, das CPU-Profil dem Hash: Was behebst du zuerst?"
   },
   "description": {
     "en": "Go interview exercise: reconcile a mutex profile and a CPU profile of the same convoy, use core utilisation as the tie-breaker and compare shrinking the critical section with sharding under uniform and hot keys.",
-    "de": "Go-Interviewübung: ein Mutex-Profil und ein CPU-Profil desselben Konvois zusammenbringen, die Kernauslastung als Entscheider nutzen und das Verkleinern des kritischen Abschnitts mit Sharding bei gleichverteilten und heißen Keys vergleichen."
+    "de": "Go-Interviewübung: ein Mutex-Profil und ein CPU-Profil desselben Konvois zusammenbringen, die Kernauslastung als Entscheidungshilfe nutzen und das Verkleinern des kritischen Abschnitts mit Sharding bei gleichverteilten und heißen Keys vergleichen."
   },
   "intro": {
     "en": "A store computes a SHA-256 of every 4 KiB payload while holding its mutex. The CPU profile points at the hash, the mutex profile at the lock. You decide which signal explains the slowdown, which change comes first and what to check before you trust it.",
@@ -139,7 +139,7 @@
               },
               "why": {
                 "en": "Delay is not wall time. Divide it by the run duration to get the average queue length.",
-                "de": "Delay ist nicht Wandzeit. Teile es durch die Laufdauer, dann bekommst du die mittlere Schlangenlänge."
+                "de": "Delay ist nicht Wanduhrzeit. Teile es durch die Laufdauer, dann bekommst du die mittlere Schlangenlänge."
               },
               "tag": {
                 "en": "True",
@@ -171,7 +171,7 @@
               },
               "why": {
                 "en": "The frame is crypto/internal/fips140/sha256.blockSHANI, the hardware-accelerated block function, so there is little to win there. A cheaper hash would shorten the queue in proportion but leave the serialisation in place.",
-                "de": "Der Frame ist crypto/internal/fips140/sha256.blockSHANI, die hardwarebeschleunigte Blockfunktion, dort ist also wenig zu holen. Ein billigerer Hash würde die Schlange proportional verkürzen, die Serialisierung aber bestehen lassen."
+                "de": "Der Frame ist crypto/internal/fips140/sha256.blockSHANI, die hardwarebeschleunigte Blockfunktion, dort ist also wenig zu holen. Ein günstigerer Hash würde die Schlange proportional verkürzen, die Serialisierung aber bestehen lassen."
               },
               "tag": {
                 "en": "False",
@@ -187,7 +187,7 @@
               },
               "why": {
                 "en": "The wall time is 877 to 951 ms. Delay counts every waiting goroutine separately, so it can exceed the wall time many times over.",
-                "de": "Die Wandzeit liegt bei 877 bis 951 ms. Delay zählt jede wartende Goroutine einzeln, es kann die Wandzeit daher um ein Vielfaches übersteigen."
+                "de": "Die Wanduhrzeit liegt bei 877 bis 951 ms. Delay zählt jede wartende Goroutine einzeln, es kann die Wanduhrzeit daher um ein Vielfaches übersteigen."
               },
               "tag": {
                 "en": "False",
@@ -223,7 +223,7 @@
           },
           "explanation": {
             "en": "The critical section shrinks to one map write, so the work can run on all processors. Wall time falls from 877-951 ms to 163-170 ms, and with one hot key it stays at 137-143 ms. The price: the hash is computed even if the write is later skipped, and two writers of the same key can finish in either order, so last-write-wins must be acceptable.",
-            "de": "Der kritische Abschnitt schrumpft auf einen Map-Schreibzugriff, die Arbeit läuft auf allen Prozessoren. Die Wandzeit sinkt von 877-951 ms auf 163-170 ms, und mit einem heißen Key bleibt sie bei 137-143 ms. Der Preis: Der Hash wird auch berechnet, wenn der Schreibzugriff später entfällt, und zwei Schreiber desselben Keys können in beliebiger Reihenfolge fertig werden, Last-write-wins muss also akzeptabel sein."
+            "de": "Der kritische Abschnitt schrumpft auf einen Map-Schreibzugriff, die Arbeit läuft auf allen Prozessoren. Die Wanduhrzeit sinkt von 877-951 ms auf 163-170 ms, und mit einem heißen Key bleibt sie bei 137-143 ms. Der Preis: Der Hash wird auch berechnet, wenn der Schreibzugriff später entfällt, und zwei Schreiber desselben Keys können in beliebiger Reihenfolge fertig werden, Last-write-wins muss also akzeptabel sein."
           }
         },
         {
@@ -239,7 +239,7 @@
           },
           "explanation": {
             "en": "With uniform keys it is the fastest variant here, 131-146 ms. With one hot key every writer lands in the same shard and it is as slow as the original, 836-878 ms. Sharding fixes the symptom for a key distribution you may not have in production; shrinking the critical section does not depend on it.",
-            "de": "Mit gleichverteilten Keys ist es hier die schnellste Variante, 131-146 ms. Mit einem heißen Key landen alle Schreiber im selben Shard, und es ist so langsam wie das Original, 836-878 ms. Sharding behebt das Symptom für eine Key-Verteilung, die du in Produktion vielleicht nicht hast; einen kürzeren kritischen Abschnitt beeinflusst sie nicht."
+            "de": "Mit gleichverteilten Keys ist es hier die schnellste Variante, 131-146 ms. Mit einem heißen Key landen alle Schreiber im selben Shard, und es ist so langsam wie das Original, 836-878 ms. Sharding behebt das Symptom für eine Key-Verteilung, die du in Produktion vielleicht nicht hast; das Verkleinern des kritischen Abschnitts hängt nicht von ihr ab."
           }
         },
         {
@@ -251,11 +251,11 @@
           },
           "body": {
             "en": "Switch to a cheaper checksum because SHA-256 is 70.9% of the CPU profile.",
-            "de": "Auf eine billigere Prüfsumme wechseln, weil SHA-256 70,9 % des CPU-Profils ausmacht."
+            "de": "Auf eine günstigere Prüfsumme wechseln, weil SHA-256 70,9 % des CPU-Profils ausmacht."
           },
           "explanation": {
             "en": "The hash already runs through the SHA-NI block function. A cheaper checksum shortens the queue by a constant factor and changes what the store guarantees. Moving the hash out of the lock gives a factor of about 5 on 8 processors without changing the algorithm.",
-            "de": "Der Hash läuft bereits über die SHA-NI-Blockfunktion. Eine billigere Prüfsumme verkürzt die Schlange um einen konstanten Faktor und ändert, was der Store garantiert. Den Hash aus dem Lock zu holen bringt auf 8 Prozessoren etwa Faktor 5, ohne den Algorithmus zu ändern."
+            "de": "Der Hash läuft bereits über die SHA-NI-Blockfunktion. Eine günstigere Prüfsumme verkürzt die Schlange um einen konstanten Faktor und ändert, was der Store garantiert. Den Hash aus dem Lock zu holen bringt auf 8 Prozessoren etwa Faktor 5, ohne den Algorithmus zu ändern."
           }
         },
         {
@@ -285,13 +285,13 @@
       },
       "prompt": {
         "en": "You profile the outside variant and run the timings for all three variants. Which conclusions hold?",
-        "de": "Du profilst die Variante outside und lässt die Zeiten aller drei Varianten laufen. Welche Schlüsse gelten?"
+        "de": "Du nimmst ein Profil der Variante outside auf und misst die Zeiten aller drei Varianten. Welche Schlüsse gelten?"
       },
       "tables": [
         {
           "title": {
             "en": "Wall time of 16 x 20,000 puts, three runs each",
-            "de": "Wandzeit von 16 x 20.000 Puts, je drei Läufe"
+            "de": "Wanduhrzeit von 16 x 20.000 Puts, je drei Läufe"
           },
           "columns": [
             "variant",
@@ -410,7 +410,7 @@
               "correct": true,
               "text": {
                 "en": "The hash is still 69.0% of the CPU profile after the fix, almost the same as the 70.9% before, while wall time dropped from 877-951 ms to 163-170 ms.",
-                "de": "Der Hash macht nach dem Fix weiterhin 69,0 % des CPU-Profils aus, fast wie vorher mit 70,9 %, während die Wandzeit von 877-951 ms auf 163-170 ms sank."
+                "de": "Der Hash macht nach dem Fix weiterhin 69,0 % des CPU-Profils aus, fast wie vorher mit 70,9 %, während die Wanduhrzeit von 877-951 ms auf 163-170 ms sank."
               },
               "why": {
                 "en": "A frame's share of a profile does not tell you how much faster the program gets. What changed is how many processors do that work at the same time: 1.00 s of samples in 0.17 s is about 5.9 busy cores, against 1.2 before.",
@@ -430,7 +430,7 @@
               },
               "why": {
                 "en": "16 goroutines still queue briefly on one map write. If that remained the top item in a production mutex profile, sharding would then be the second step, after the critical section is already small.",
-                "de": "16 Goroutinen stehen weiterhin kurz für einen Map-Schreibzugriff an. Bliebe das in einem Produktions-Mutex-Profil der größte Posten, wäre Sharding der zweite Schritt, nachdem der kritische Abschnitt bereits klein ist."
+                "de": "16 Goroutinen stehen weiterhin kurz für einen Map-Schreibzugriff an. Bliebe das im Mutex-Profil aus Produktion der größte Posten, wäre Sharding der zweite Schritt, nachdem der kritische Abschnitt bereits klein ist."
               },
               "tag": {
                 "en": "True",
@@ -458,11 +458,11 @@
               "correct": false,
               "text": {
                 "en": "Sharded is the best design because it has the lowest wall time in the table.",
-                "de": "Sharded ist das beste Design, weil es die niedrigste Wandzeit in der Tabelle hat."
+                "de": "Sharded ist das beste Design, weil es die niedrigste Wanduhrzeit in der Tabelle hat."
               },
               "why": {
                 "en": "It wins by about 35 ms with uniform keys and loses by about 740 ms with one hot key. A design with one failure mode this large needs a measured key distribution behind it.",
-                "de": "Es gewinnt mit gleichverteilten Keys um etwa 35 ms und verliert mit einem heißen Key um etwa 740 ms. Ein Design mit einem so großen Fehlermodus braucht eine gemessene Key-Verteilung."
+                "de": "Es gewinnt mit gleichverteilten Keys um etwa 35 ms und verliert mit einem heißen Key um etwa 740 ms. Ein Design, das in einem Fall so stark einbricht, braucht eine gemessene Key-Verteilung."
               },
               "tag": {
                 "en": "False",
@@ -498,12 +498,12 @@
       },
       "modelAnswer": {
         "en": "CPU profile: sha256 block function at 70.9% flat, so the instinct is 'optimise the hash'. Mutex profile: 13,042 ms of delay, 100% at Unlock, about 14 of 16 goroutines queued on average. The tie-breaker is core use: 1.10 s of samples in 0.90 s is 1.2 of 8 processors, so the work is serialised and the hash is the critical section. I fix that first by hashing before the lock: wall time 877-951 ms down to 163-170 ms, mutex delay down to 742 ms, 5.9 busy cores. Sharding the lock is faster with uniform keys (131-146 ms) but collapses to 836-878 ms with one hot key, so it is a second step that needs the production key distribution. A cheaper hash would only shorten the queue. I verify with the same benchmark and a hot-key case, not with the percentage of a frame.",
-        "de": "CPU-Profil: SHA-256-Blockfunktion mit 70,9 % flat, der Reflex ist also 'den Hash optimieren'. Mutex-Profil: 13.042 ms Delay, 100 % am Unlock, im Mittel etwa 14 von 16 Goroutinen in der Schlange. Den Ausschlag gibt die Kernauslastung: 1,10 s Samples in 0,90 s sind 1,2 von 8 Prozessoren, die Arbeit ist also serialisiert, und der Hash ist der kritische Abschnitt. Das behebe ich zuerst, indem ich vor dem Lock hashe: Wandzeit von 877-951 ms auf 163-170 ms, Mutex-Delay auf 742 ms, 5,9 beschäftigte Kerne. Das Lock zu sharden ist mit gleichverteilten Keys schneller (131-146 ms), bricht aber mit einem heißen Key auf 836-878 ms ein, es ist also ein zweiter Schritt, der die Key-Verteilung aus Produktion braucht. Ein billigerer Hash würde die Schlange nur verkürzen. Ich verifiziere mit demselben Benchmark und einem Hot-Key-Fall, nicht mit dem Prozentsatz eines Frames."
+        "de": "CPU-Profil: SHA-256-Blockfunktion mit 70,9 % flat, der Reflex ist also 'den Hash optimieren'. Mutex-Profil: 13.042 ms Delay, 100 % am Unlock, im Mittel etwa 14 von 16 Goroutinen in der Schlange. Den Ausschlag gibt die Kernauslastung: 1,10 s Samples in 0,90 s sind 1,2 von 8 Prozessoren, die Arbeit ist also serialisiert, und der Hash ist der kritische Abschnitt. Das behebe ich zuerst, indem ich vor dem Lock hashe: Wanduhrzeit von 877-951 ms auf 163-170 ms, Mutex-Delay auf 742 ms, 5,9 beschäftigte Kerne. Das Lock zu sharden ist mit gleichverteilten Keys schneller (131-146 ms), bricht aber mit einem heißen Key auf 836-878 ms ein, es ist also ein zweiter Schritt, der die Key-Verteilung aus Produktion braucht. Ein günstigerer Hash würde die Schlange nur verkürzen. Ich prüfe mit demselben Benchmark und einem Hot-Key-Fall, nicht anhand des Prozentwerts eines Frames."
       },
       "chart": {
         "title": {
           "en": "Median wall time, 16 x 20,000 puts (ms)",
-          "de": "Median-Wandzeit, 16 x 20.000 Puts (ms)"
+          "de": "Median-Wanduhrzeit, 16 x 20.000 Puts (ms)"
         },
         "rows": [
           {

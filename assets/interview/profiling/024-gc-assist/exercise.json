@@ -6,7 +6,7 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "The CPU profile shows runtime.gcAssistAlloc in your handlers: allocations, GOGC or a memory limit?",
-    "de": "Das CPU-Profil zeigt runtime.gcAssistAlloc in deinen Handlern: Allokationen, GOGC oder Memory-Limit?"
+    "de": "Das CPU-Profil zeigt runtime.gcAssistAlloc in deinen Handlern: Allokationen, GOGC oder Speicherlimit?"
   },
   "description": {
     "en": "Go interview exercise: recognise GC assist time in request goroutines, then compare cutting allocations with GOGC and GOMEMLIMIT by measuring GC cycles, assist CPU, request p99 and memory.",
@@ -106,7 +106,7 @@
               },
               "why": {
                 "en": "Assists are charged to the goroutine that allocates, so they show up as request latency and as inflated runtime.makeslice (2.67 s) and runtime.mallocgc (2.65 s), not as a separate GC thread.",
-                "de": "Assists werden der allokierenden Goroutine berechnet, sie zeigen sich also als Request-Latenz und als aufgeblähte Werte bei runtime.makeslice (2,67 s) und runtime.mallocgc (2,65 s), nicht als eigener GC-Thread."
+                "de": "Assists werden der allokierenden Goroutine angerechnet, sie zeigen sich also als Request-Latenz und als aufgeblähte Werte bei runtime.makeslice (2,67 s) und runtime.mallocgc (2,65 s), nicht als eigener GC-Thread."
               },
               "tag": {
                 "en": "True",
@@ -122,7 +122,7 @@
               },
               "why": {
                 "en": "The profile shows the symptom in your goroutines. The lever is either fewer allocated bytes per request, fewer cycles per allocated byte (GOGC, memory limit), or a smaller live heap.",
-                "de": "Das Profil zeigt das Symptom in deinen Goroutinen. Der Hebel sind entweder weniger allokierte Bytes pro Request, weniger Zyklen pro allokiertem Byte (GOGC, Memory-Limit) oder ein kleinerer Live-Heap."
+                "de": "Das Profil zeigt das Symptom in deinen Goroutinen. Der Hebel sind entweder weniger allokierte Bytes pro Request, weniger Zyklen pro allokiertem Byte (GOGC, Speicherlimit) oder ein kleinerer Live-Heap."
               },
               "tag": {
                 "en": "True",
@@ -138,7 +138,7 @@
               },
               "why": {
                 "en": "Assists are normal design: the pacer makes allocating goroutines contribute work so the heap does not overshoot its target. It is a signal about your allocation rate.",
-                "de": "Assists sind normales Design: Der Pacer lässt allokierende Goroutinen Arbeit beitragen, damit der Heap sein Ziel nicht überschreitet. Es ist ein Signal über deine Allokationsrate."
+                "de": "Assists sind normales Design: Der Pacer lässt allokierende Goroutinen Arbeit beitragen, damit der Heap sein Ziel nicht überschreitet. Es sagt dir etwas über deine Allokationsrate."
               },
               "tag": {
                 "en": "False",
@@ -150,11 +150,11 @@
               "correct": false,
               "text": {
                 "en": "problem.fill is the largest flat frame, so the request work itself is the thing to speed up.",
-                "de": "problem.fill ist der größte Flat-Frame, die Request-Arbeit selbst ist also das, was beschleunigt werden muss."
+                "de": "problem.fill ist der größte Flat-Frame, also muss die Request-Arbeit selbst schneller werden."
               },
               "why": {
                 "en": "fill is 1.61 s (34.7% of request time) and does the same work in the pooled variant. Allocation and the GC work it triggers are the larger share of the request path, 2.67 s in makeslice alone.",
-                "de": "fill braucht 1,61 s (34,7 % der Request-Zeit) und macht in der gepoolten Variante dieselbe Arbeit. Allokation und die dadurch ausgelöste GC-Arbeit sind der größere Anteil des Request-Pfads, allein 2,67 s in makeslice."
+                "de": "fill braucht 1,61 s (34,7 % der Request-Zeit) und macht in der Variante mit Pool dieselbe Arbeit. Allokation und die dadurch ausgelöste GC-Arbeit sind der größere Anteil des Request-Pfads, allein 2,67 s in makeslice."
               },
               "tag": {
                 "en": "False",
@@ -182,7 +182,7 @@
           "valid": true,
           "title": {
             "en": "Cut the allocations: one pooled buffer per request",
-            "de": "Allokationen senken: ein gepoolter Puffer pro Request"
+            "de": "Allokationen senken: ein Puffer aus dem Pool pro Request"
           },
           "body": {
             "en": "HandlePooled writes the 64 chunks into one buffer from a sync.Pool instead of allocating 64 chunks plus a joined copy.",
@@ -206,7 +206,7 @@
           },
           "explanation": {
             "en": "It does what the guide says: cycles fall from 25-26 to 3-5 and assist CPU from 1.57-1.84 s to 0.07-0.14 s. But memory rises to 1,892-2,827 MiB, and request p99 (4.8-18.7 ms) and wall time (1,877-3,041 ms) overlap the baseline in these runs. A real saving in GC CPU is not yet a measured latency win. Right choice when memory is cheap and the allocations cannot be cut.",
-            "de": "Es tut, was der Guide sagt: Die Zyklen sinken von 25-26 auf 3-5, die Assist-CPU von 1,57-1,84 s auf 0,07-0,14 s. Aber der Speicher steigt auf 1.892-2.827 MiB, und Request-p99 (4,8-18,7 ms) und Wandzeit (1.877-3.041 ms) überlappen in diesen Läufen die Baseline. Eine echte Ersparnis an GC-CPU ist noch kein gemessener Latenzgewinn. Richtig, wenn Speicher billig ist und sich die Allokationen nicht senken lassen."
+            "de": "Es tut, was der Guide sagt: Die Zyklen sinken von 25-26 auf 3-5, die Assist-CPU von 1,57-1,84 s auf 0,07-0,14 s. Aber der Speicher steigt auf 1.892-2.827 MiB, und Request-p99 (4,8-18,7 ms) und Wanduhrzeit (1.877-3.041 ms) überlappen in diesen Läufen die Baseline. Eine echte Ersparnis an GC-CPU ist noch kein gemessener Latenzgewinn. Die richtige Wahl, wenn Speicher günstig ist und sich die Allokationen nicht senken lassen."
           }
         },
         {
@@ -238,7 +238,7 @@
           },
           "explanation": {
             "en": "It would cut the work per cycle, and in a real service it is a legitimate second step. But it changes the data your service holds, which may not be negotiable, while the allocation rate is a property of the handler code you can edit now.",
-            "de": "Das würde die Arbeit pro Zyklus senken und ist in einem echten Dienst ein legitimer zweiter Schritt. Aber es ändert die Daten, die dein Dienst hält und die vielleicht nicht verhandelbar sind, während die Allokationsrate eine Eigenschaft des Handler-Codes ist, den du jetzt ändern kannst."
+            "de": "Das würde die Arbeit pro Zyklus senken und ist in einem echten Dienst ein legitimer zweiter Schritt. Aber es ändert die Daten, die dein Dienst hält, und die sind vielleicht nicht verhandelbar, während die Allokationsrate eine Eigenschaft des Handler-Codes ist, den du jetzt ändern kannst."
           }
         }
       ]
@@ -304,7 +304,7 @@
           ],
           "source": {
             "en": "run-<variant>.json: 16 workers x 3,000 requests of about 130 KiB, a 3,000,000-node live heap, GOMAXPROCS 4. Percentiles are exact. Memory is /memory/classes/total:bytes after the run. The machine was shared with other jobs, so wall time and p99 vary a lot between runs.",
-            "de": "run-<variant>.json: 16 Worker x 3.000 Requests von etwa 130 KiB, ein Live-Heap mit 3.000.000 Knoten, GOMAXPROCS 4. Die Perzentile sind exakt. Speicher ist /memory/classes/total:bytes nach dem Lauf. Die Maschine war mit anderen Jobs geteilt, Wandzeit und p99 schwanken zwischen den Läufen stark."
+            "de": "run-<variant>.json: 16 Worker x 3.000 Requests von etwa 130 KiB, ein Live-Heap mit 3.000.000 Knoten, GOMAXPROCS 4. Die Perzentile sind exakt. Speicher ist /memory/classes/total:bytes nach dem Lauf. Die Maschine war mit anderen Jobs geteilt, Wanduhrzeit und p99 schwanken zwischen den Läufen stark."
           }
         }
       ],
@@ -333,7 +333,7 @@
               "correct": true,
               "text": {
                 "en": "Wall time and request p99 of the three baseline runs (2,017-2,808 ms, 5.9-15.4 ms) overlap those of GOGC 400 and the memory limit. Only the pooled variant (0.46-0.67 ms p99, 777-940 ms wall) is separated from the rest.",
-                "de": "Wandzeit und Request-p99 der drei Baseline-Läufe (2.017-2.808 ms, 5,9-15,4 ms) überlappen die von GOGC 400 und dem Memory-Limit. Nur die gepoolte Variante (0,46-0,67 ms p99, 777-940 ms Wand) ist vom Rest getrennt."
+                "de": "Wanduhrzeit und Request-p99 der drei Baseline-Läufe (2.017-2.808 ms, 5,9-15,4 ms) überlappen die von GOGC 400 und dem Speicherlimit. Nur die Variante mit Pool (0,46-0,67 ms p99, 777-940 ms Wanduhrzeit) ist vom Rest getrennt."
               },
               "why": {
                 "en": "Claim only what the ranges separate. The shared machine adds noise, and the p99 of 48,000 requests rests on the 480 slowest ones.",
@@ -349,7 +349,7 @@
               "correct": true,
               "text": {
                 "en": "Pooling needs care: the pooled buffer is reused, so every byte must be written before it is read, and sync.Pool may drop items at any time, so the code has to work when Get returns a fresh buffer.",
-                "de": "Pooling braucht Sorgfalt: Der gepoolte Puffer wird wiederverwendet, jedes Byte muss also geschrieben sein, bevor es gelesen wird, und sync.Pool darf Einträge jederzeit verwerfen, der Code muss also auch funktionieren, wenn Get einen frischen Puffer liefert."
+                "de": "Pooling braucht Sorgfalt: Der Puffer aus dem Pool wird wiederverwendet, jedes Byte muss also geschrieben sein, bevor es gelesen wird, und sync.Pool darf Einträge jederzeit verwerfen, der Code muss also auch funktionieren, wenn Get einen frischen Puffer liefert."
               },
               "why": {
                 "en": "TestHandlersAgree pins that both handlers compute the same checksum. A pool that returns a stale buffer to code that reads before it writes would give wrong results without any error.",
@@ -405,7 +405,7 @@
       },
       "modelAnswer": {
         "en": "The CPU profile shows runtime.gcAssistAlloc inside the request goroutines: 1.35 s of 4.64 s (29.1%), more than the 0.85 s of the background mark workers, and far above the 5% the Go GC guide gives as a warning sign. So the requests allocate faster than the GC can mark. Three levers: fewer allocations, a larger GOGC, a memory limit. I measure all three. A pooled buffer cut request p99 from 5.9-15.4 ms to 0.46-0.67 ms and memory from about 550 MiB to about 185 MiB. GOGC 400 cut assist CPU from 1.6-1.8 s to 0.07-0.14 s but needs 1.9-2.8 GiB, and its latency ranges still overlap the baseline. GOMEMLIMIT with GOGC off ran 24 cycles, because the live heap leaves little room under 512 MiB: it protects against OOM, it does not make GC cheaper. I would cut allocations first and keep GOGC and a limit with headroom as the knobs for what remains.",
-        "de": "Das CPU-Profil zeigt runtime.gcAssistAlloc in den Request-Goroutinen: 1,35 s von 4,64 s (29,1 %), mehr als die 0,85 s der Hintergrund-Mark-Worker und weit über den 5 %, die der Go-GC-Guide als Warnzeichen nennt. Die Requests allokieren also schneller, als der GC markieren kann. Drei Hebel: weniger Allokationen, ein größeres GOGC, ein Memory-Limit. Ich messe alle drei. Ein gepoolter Puffer senkte die Request-p99 von 5,9-15,4 ms auf 0,46-0,67 ms und den Speicher von etwa 550 MiB auf etwa 185 MiB. GOGC 400 senkte die Assist-CPU von 1,6-1,8 s auf 0,07-0,14 s, braucht aber 1,9-2,8 GiB, und seine Latenzbereiche überlappen weiter die Baseline. GOMEMLIMIT mit GOGC aus lief 24 Zyklen, weil der Live-Heap unter 512 MiB wenig Raum lässt: Es schützt vor OOM, macht den GC aber nicht billiger. Ich würde zuerst Allokationen senken und GOGC sowie ein Limit mit Reserve als Stellschrauben für den Rest behalten."
+        "de": "Das CPU-Profil zeigt runtime.gcAssistAlloc in den Request-Goroutinen: 1,35 s von 4,64 s (29,1 %), mehr als die 0,85 s der Hintergrund-Mark-Worker und weit über den 5 %, die der Go-GC-Guide als Warnzeichen nennt. Die Requests allokieren also schneller, als der GC markieren kann. Drei Hebel: weniger Allokationen, ein größeres GOGC, ein Speicherlimit. Ich messe alle drei. Ein Puffer aus dem Pool senkte die Request-p99 von 5,9-15,4 ms auf 0,46-0,67 ms und den Speicher von etwa 550 MiB auf etwa 185 MiB. GOGC 400 senkte die Assist-CPU von 1,6-1,8 s auf 0,07-0,14 s, braucht aber 1,9-2,8 GiB, und seine Latenzbereiche überlappen weiter die Baseline. GOMEMLIMIT mit GOGC aus lief 24 Zyklen, weil der Live-Heap unter 512 MiB wenig Raum lässt: Es schützt vor OOM, macht den GC aber nicht günstiger. Ich würde zuerst Allokationen senken und GOGC sowie ein Limit mit Reserve als Stellschrauben für den Rest behalten."
       },
       "chart": {
         "title": {
@@ -443,7 +443,7 @@
           {
             "label": {
               "en": "Pooled buffer",
-              "de": "Gepoolter Puffer"
+              "de": "Puffer aus dem Pool"
             },
             "value": 0.597,
             "display": "0.60 ms",
@@ -452,7 +452,7 @@
         ],
         "source": {
           "en": "run-<variant>.json, median of three runs. The first three overlap in range; only the pooled variant is clearly separate.",
-          "de": "run-<variant>.json, Median aus drei Läufen. Die ersten drei überlappen sich im Bereich; nur die gepoolte Variante ist klar getrennt."
+          "de": "run-<variant>.json, Median aus drei Läufen. Die ersten drei überlappen sich im Bereich; nur die Variante mit Pool ist klar getrennt."
         }
       }
     }

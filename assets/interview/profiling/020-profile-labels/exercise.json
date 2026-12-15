@@ -112,7 +112,7 @@
           ],
           "source": {
             "en": "go test -cpuprofile of 250 rounds, 3.31s total samples, then go tool pprof -tags, -tagfocus and -tagignore, Go 1.27.4. Request mix per round: acme 6 units, globex 3, initech 1. The no-label row comes from -tagignore=tenant=.*.",
-            "de": "go test -cpuprofile über 250 Runden, 3,31 s Gesamtmesszeit, dann go tool pprof -tags, -tagfocus und -tagignore, Go 1.27.4. Anfragemischung pro Runde: acme 6 Einheiten, globex 3, initech 1. Die Zeile ohne Label stammt aus -tagignore=tenant=.*."
+            "de": "go test -cpuprofile über 250 Runden, insgesamt 3,31 s an Samples, dann go tool pprof -tags, -tagfocus und -tagignore, Go 1.27.4. Anfragemischung pro Runde: acme 6 Einheiten, globex 3, initech 1. Die Zeile ohne Label stammt aus -tagignore=tenant=.*."
           }
         }
       ],
@@ -197,7 +197,7 @@
           },
           "explanation": {
             "en": "Right. It is the same pattern as Handle, and Do restores the previous labels when the function returns, so the goroutine does not carry them into the next request.",
-            "de": "Richtig. Es ist dasselbe Muster wie in Handle, und Do stellt beim Rückkehren die vorherigen Labels wieder her, die Goroutine trägt sie also nicht in den nächsten Request."
+            "de": "Richtig. Es ist dasselbe Muster wie in Handle, und Do stellt bei der Rückkehr die vorherigen Labels wieder her, die Goroutine trägt sie also nicht in den nächsten Request."
           }
         },
         {
@@ -281,7 +281,7 @@
         ],
         "source": {
           "en": "go tool pprof -tags and -tagignore on cpu.pprof, 3.31s of samples.",
-          "de": "go tool pprof -tags und -tagignore auf cpu.pprof, 3,31 s Messzeit."
+          "de": "go tool pprof -tags und -tagignore auf cpu.pprof, 3,31 s an Samples."
         }
       }
     }

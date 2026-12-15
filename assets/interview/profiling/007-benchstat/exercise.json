@@ -6,11 +6,11 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "How do you read benchstat output and decide whether a speed-up is real?",
-    "de": "Wie liest du benchstat-Ausgaben und entscheidest, ob ein Speed-up echt ist?"
+    "de": "Wie liest du benchstat-Ausgaben und erkennst, ob eine Beschleunigung echt ist?"
   },
   "description": {
     "en": "Go interview exercise: read a real benchstat comparison (median change, ± spread, p-value, sample count, geomean) from 10 samples per benchmark and learn why -count and an A/A test matter.",
-    "de": "Go-Interviewübung: einen echten benchstat-Vergleich (Median-Änderung, ±-Streuung, p-Wert, Messanzahl, geomean) aus je 10 Messungen lesen und verstehen, warum -count und ein A/A-Test wichtig sind."
+    "de": "Go-Interviewübung: einen echten benchstat-Vergleich (Median-Änderung, ±-Streuung, p-Wert, Stichprobenzahl, geomean) aus je 10 Messungen lesen und verstehen, warum -count und ein A/A-Test wichtig sind."
   },
   "intro": {
     "en": "You optimised a function and want to say how much faster it is. A single benchmark run is not enough in a review. You have benchstat output comparing the old and the new version for three benchmarks, one of them with identical code on both sides.",
@@ -38,7 +38,7 @@
           ],
           "note": {
             "en": "Join: -95.67% with p=0.000. It also has a very wide spread, ±66% in the old and ±77% in the new version, but the difference is far larger than the spread.",
-            "de": "Join: -95.67% bei p=0.000. Auch die Streuung ist sehr groß, ±66% in der alten und ±77% in der neuen Version, aber der Unterschied ist weit größer als die Streuung."
+            "de": "Join: -95,67 % bei p=0.000. Auch die Streuung ist sehr groß, ±66 % in der alten und ±77 % in der neuen Version, aber der Unterschied ist weit größer als die Streuung."
           }
         },
         {
@@ -49,7 +49,7 @@
           ],
           "note": {
             "en": "Checksum: +2.26% with p=0.012 for identical code. At a 0.05 threshold, about 1 in 20 comparisons of identical code shows up as significant. It is a false positive, and the effect is tiny.",
-            "de": "Checksum: +2.26% bei p=0.012 für identischen Code. Bei einer Schwelle von 0,05 erscheint etwa jeder 20. Vergleich identischen Codes als signifikant. Es ist ein falsch positiver Befund, und der Effekt ist winzig."
+            "de": "Checksum: +2,26 % bei p=0.012 für identischen Code. Bei einer Schwelle von 0,05 erscheint etwa jeder 20. Vergleich identischen Codes als signifikant. Das ist ein falsch positives Ergebnis, und der Effekt ist winzig."
           }
         }
       ],
@@ -157,7 +157,7 @@
               },
               "why": {
                 "en": "The Checksum rows have ±1% and ±5%, the Join rows ±66% and ±77%. A 2% difference is meaningful in the first and meaningless in the second.",
-                "de": "Die Checksum-Zeilen haben ±1% und ±5%, die Join-Zeilen ±66% und ±77%. Ein Unterschied von 2% ist im ersten Fall aussagekräftig und im zweiten bedeutungslos."
+                "de": "Die Checksum-Zeilen haben ±1 % und ±5 %, die Join-Zeilen ±66 % und ±77 %. Ein Unterschied von 2 % ist im ersten Fall aussagekräftig und im zweiten bedeutungslos."
               }
             },
             {
@@ -185,11 +185,11 @@
               },
               "text": {
                 "en": "With -count=3 benchstat reports ~ for every row, even for the -95.67% on Join. It needs at least 4 samples per side to detect a difference at alpha 0.05, and -count=10 is the usual choice.",
-                "de": "Mit -count=3 meldet benchstat für jede Zeile ~, sogar für die -95.67% bei Join. Es braucht mindestens 4 Messungen pro Seite, um bei alpha 0,05 einen Unterschied zu erkennen, und -count=10 ist die übliche Wahl."
+                "de": "Mit -count=3 meldet benchstat für jede Zeile ~, sogar für die -95,67 % bei Join. Es braucht mindestens 4 Messungen pro Seite, um bei alpha 0,05 einen Unterschied zu erkennen, und -count=10 ist die übliche Wahl."
               },
               "why": {
                 "en": "See the second table: p=0.100 for all three benchmarks. The geomean row still shows -67.87% there, because it is a computed summary without a significance test.",
-                "de": "Siehe die zweite Tabelle: p=0,100 bei allen drei Benchmarks. Die geomean-Zeile zeigt dort trotzdem -67.87%, weil sie eine berechnete Zusammenfassung ohne Signifikanztest ist."
+                "de": "Siehe die zweite Tabelle: p=0,100 bei allen drei Benchmarks. Die geomean-Zeile zeigt dort trotzdem -67,87 %, weil sie eine berechnete Zusammenfassung ohne Signifikanztest ist."
               }
             },
             {
@@ -205,7 +205,7 @@
               },
               "why": {
                 "en": "p=0.012 on Checksum is below 0.05, yet a 2.26% change on identical code is not something to act on.",
-                "de": "p=0.012 bei Checksum liegt unter 0,05, doch eine Änderung von 2.26% bei identischem Code ist nichts, worauf man reagiert."
+                "de": "p=0.012 bei Checksum liegt unter 0,05, doch eine Änderung von 2,26 % bei identischem Code ist nichts, worauf du reagieren würdest."
               }
             },
             {
@@ -217,11 +217,11 @@
               },
               "text": {
                 "en": "The geomean row (-70.46%) proves that every benchmark became about 70% faster.",
-                "de": "Die geomean-Zeile (-70.46%) beweist, dass jeder Benchmark etwa 70% schneller wurde."
+                "de": "Die geomean-Zeile (-70,46 %) beweist, dass jeder Benchmark etwa 70 % schneller wurde."
               },
               "why": {
                 "en": "It is a geometric mean over all benchmarks in the table, here including the unchanged Checksum rows. Grow improved by -41.85%, Join by -95.67%.",
-                "de": "Es ist ein geometrisches Mittel über alle Benchmarks in der Tabelle, hier einschließlich der unveränderten Checksum-Zeilen. Grow verbesserte sich um -41.85%, Join um -95.67%."
+                "de": "Es ist ein geometrisches Mittel über alle Benchmarks in der Tabelle, hier einschließlich der unveränderten Checksum-Zeilen. Grow änderte sich um -41,85 %, Join um -95,67 %."
               }
             },
             {
@@ -237,7 +237,7 @@
               },
               "why": {
                 "en": "A single value hides the spread. Join old varies by ±66% within this file alone.",
-                "de": "Ein einzelner Wert verbirgt die Streuung. Join alt schwankt allein in dieser Datei um ±66%."
+                "de": "Ein einzelner Wert verbirgt die Streuung. Join alt schwankt allein in dieser Datei um ±66 %."
               }
             }
           ]
@@ -272,7 +272,7 @@
               },
               "why": {
                 "en": "benchstat needs repeated samples to compute a spread and a p-value. Keep the files so the claim can be re-checked.",
-                "de": "benchstat braucht wiederholte Messungen, um Streuung und p-Wert zu berechnen. Bewahre die Dateien auf, damit der Befund nachprüfbar bleibt."
+                "de": "benchstat braucht wiederholte Messungen, um Streuung und p-Wert zu berechnen. Bewahre die Dateien auf, damit sich die Aussage nachprüfen lässt."
               }
             },
             {
@@ -288,7 +288,7 @@
               },
               "why": {
                 "en": "Both give benchstat the two groups of samples. The sub-benchmark variant has the advantage that old and new run in one process, back to back.",
-                "de": "Beides gibt benchstat die zwei Gruppen von Messungen. Die Sub-Benchmark-Variante hat den Vorteil, dass alt und neu in einem Prozess direkt nacheinander laufen."
+                "de": "Beide Wege liefern benchstat die zwei Messgruppen. Die Sub-Benchmark-Variante hat den Vorteil, dass alt und neu in einem Prozess direkt nacheinander laufen."
               }
             },
             {
@@ -300,11 +300,11 @@
               },
               "text": {
                 "en": "Add -benchmem and read B/op and allocs/op: they are almost noise-free, so they confirm a speed-up with much less doubt.",
-                "de": "-benchmem ergänzen und B/op sowie allocs/op lesen: Sie sind fast rauschfrei und bestätigen einen Speed-up mit viel weniger Zweifel."
+                "de": "-benchmem ergänzen und B/op sowie allocs/op lesen: Sie sind fast rauschfrei und bestätigen eine Beschleunigung mit viel weniger Zweifel."
               },
               "why": {
                 "en": "In this file allocs/op for Join goes from 200 to 10 with ±0%, and Checksum stays at 1 with all samples equal.",
-                "de": "In dieser Datei sinkt allocs/op bei Join von 200 auf 10 mit ±0%, und Checksum bleibt bei 1 mit lauter gleichen Messungen."
+                "de": "In dieser Datei sinkt allocs/op bei Join von 200 auf 10 mit ±0 %, und Checksum bleibt bei 1 mit lauter gleichen Messungen."
               }
             },
             {
@@ -364,11 +364,11 @@
       "id": "claim",
       "title": {
         "en": "Back up the claim",
-        "de": "Den Befund belegen"
+        "de": "Die Aussage belegen"
       },
       "prompt": {
         "en": "In the review you claim that adding Grow made the join 41.85% faster. What do you attach to the pull request?",
-        "de": "Im Review behauptest du, dass Grow den Join um 41.85% schneller gemacht hat. Was hängst du an den Pull Request?"
+        "de": "Im Review behauptest du, dass Grow den Join um 41,85 % schneller gemacht hat. Was hängst du an den Pull Request?"
       },
       "choices": [
         {
@@ -380,11 +380,11 @@
           },
           "body": {
             "en": "The sec/op, B/op and allocs/op rows for old and new, including ± and p. Grow: -41.85% (p=0.000 n=10).",
-            "de": "Die Zeilen sec/op, B/op und allocs/op für alt und neu, inklusive ± und p. Grow: -41.85% (p=0.000 n=10)."
+            "de": "Die Zeilen sec/op, B/op und allocs/op für alt und neu, inklusive ± und p. Grow: -41,85 % (p=0.000 n=10)."
           },
           "explanation": {
             "en": "The reviewer sees the effect size, the spread, the sample count and the allocation drop, and can rerun it from the committed files.",
-            "de": "Der Reviewer sieht Effektgröße, Streuung, Anzahl der Messungen und den Rückgang der Allokationen und kann es mit den abgelegten Dateien nachrechnen."
+            "de": "Der Reviewer sieht Effektgröße, Streuung, Anzahl der Messungen und den Rückgang der Allokationen und kann es mit den eingecheckten Dateien nachrechnen."
           }
         },
         {
@@ -416,7 +416,7 @@
           },
           "explanation": {
             "en": "It averages over benchmarks that changed and ones that did not, and it has no significance test.",
-            "de": "Sie mittelt über Benchmarks, die sich geändert haben, und solche, die es nicht haben, und hat keinen Signifikanztest."
+            "de": "Sie mittelt über Benchmarks, die sich geändert haben, und solche, die gleich geblieben sind, und hat keinen Signifikanztest."
           }
         },
         {
@@ -446,12 +446,12 @@
       },
       "modelAnswer": {
         "en": "I never trust a single benchmark run. I run both versions with -count=10 on a quiet machine, keep the output in files and compare them with benchstat. Then I read four things: the median change, the ± spread, p together with n, and allocations with -benchmem. Here Join improved by 95.67% and Grow by 41.85%, both with p=0.000 and n=10, and allocs/op confirm it. The identical Checksum code still shows +2.26% at p=0.012, so a p-value just below 0.05 on a tiny change is not a result. With -count=3 every row is ~ because benchstat needs at least 4 samples per side, and the geomean row has no significance test, so I never quote it alone. ~ means I cannot tell, not that the versions are equal.",
-        "de": "Ich traue nie einem einzelnen Benchmark-Lauf. Ich lasse beide Versionen mit -count=10 auf einer ruhigen Maschine laufen, lege die Ausgaben in Dateien ab und vergleiche sie mit benchstat. Dann lese ich vier Dinge: die Änderung des Medians, die Streuung ±, p zusammen mit n und die Allokationen mit -benchmem. Hier verbesserten sich Join um 95.67% und Grow um 41.85%, beide mit p=0.000 und n=10, und allocs/op bestätigen es. Der identische Checksum-Code zeigt trotzdem +2.26% bei p=0.012, ein p-Wert knapp unter 0,05 bei einer winzigen Änderung ist also kein Ergebnis. Mit -count=3 ist jede Zeile ~, weil benchstat mindestens 4 Messungen pro Seite braucht, und die geomean-Zeile hat keinen Signifikanztest, ich zitiere sie also nie allein. ~ heißt, dass ich es nicht sagen kann, nicht dass die Versionen gleich sind."
+        "de": "Ich traue nie einem einzelnen Benchmark-Lauf. Ich lasse beide Versionen mit -count=10 auf einer ruhigen Maschine laufen, lege die Ausgaben in Dateien ab und vergleiche sie mit benchstat. Dann lese ich vier Dinge: die Änderung des Medians, die Streuung ±, p zusammen mit n und die Allokationen mit -benchmem. Hier verbesserten sich Join um 95,67 % und Grow um 41,85 %, beide mit p=0.000 und n=10, und allocs/op bestätigen es. Der identische Checksum-Code zeigt trotzdem +2,26 % bei p=0.012, ein p-Wert knapp unter 0,05 bei einer winzigen Änderung ist also kein Ergebnis. Mit -count=3 ist jede Zeile ~, weil benchstat mindestens 4 Messungen pro Seite braucht, und die geomean-Zeile hat keinen Signifikanztest, ich zitiere sie also nie allein. ~ heißt, dass ich es nicht sagen kann, nicht dass die Versionen gleich sind."
       },
       "chart": {
         "title": {
           "en": "New version, time relative to old (old = 100%, lower is better)",
-          "de": "Neue Version, Zeit relativ zur alten (alt = 100%, kleiner ist besser)"
+          "de": "Neue Version, Zeit relativ zur alten (alt = 100 %, kleiner ist besser)"
         },
         "rows": [
           {

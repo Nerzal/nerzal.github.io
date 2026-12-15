@@ -122,7 +122,7 @@
               },
               "text": {
                 "en": "One frame, resty.readAllWithLimit, owns 61.6 % of all allocated bytes, more than the JSON decoder (36.7 %) does.",
-                "de": "Ein Frame, resty.readAllWithLimit, besitzt 61,6 % aller allokierten Bytes, mehr als der JSON-Decoder (36,7 %)."
+                "de": "Ein Frame, resty.readAllWithLimit, macht 61,6 % aller allokierten Bytes aus, mehr als der JSON-Decoder (36,7 %)."
               },
               "why": {
                 "en": "Reading the body costs more memory than parsing it. A 470 KB body producing 2.5 GB over the profile run means the buffer is rebuilt and regrown every call.",
@@ -258,7 +258,7 @@
           },
           "explanation": {
             "en": "The buffer is allocated once at the right size. Content-Length is trusted only up to the limit, so a server cannot make the client allocate more than the 100 MiB. gocloak keeps the same limit, gzip handling and error decoding as resty and has a unit test comparing both paths.",
-            "de": "Der Puffer wird einmal in der richtigen Größe allokiert. Content-Length wird nur bis zum Limit vertraut, ein Server kann den Client also nicht mehr als die 100 MiB allokieren lassen. gocloak behält dasselbe Limit, Gzip-Handling und Error-Decoding wie resty und prüft beide Wege in einem Unit-Test."
+            "de": "Der Puffer wird einmal in der richtigen Größe allokiert. Dem Wert aus Content-Length wird nur bis zum Limit vertraut, ein Server kann den Client also nicht mehr als die 100 MiB allokieren lassen. gocloak behält dasselbe Limit, Gzip-Handling und Error-Decoding wie resty und prüft beide Wege in einem Unit-Test."
           }
         },
         {
@@ -290,7 +290,7 @@
           },
           "explanation": {
             "en": "Content-Length comes from the server. A wrong or hostile value would let the client allocate that much before reading a byte.",
-            "de": "Content-Length kommt vom Server. Ein falscher oder feindlicher Wert ließe den Client so viel allokieren, bevor er ein Byte liest."
+            "de": "Content-Length kommt vom Server. Ein falscher oder manipulierter Wert ließe den Client so viel allokieren, bevor er ein Byte liest."
           }
         },
         {
@@ -298,7 +298,7 @@
           "valid": false,
           "title": {
             "en": "Wrap resty's reader in a sync.Pool of buffers",
-            "de": "Den Reader von resty in einen sync.Pool aus Puffern wrappen"
+            "de": "Den Reader von resty mit einem sync.Pool aus Puffern umhüllen"
           },
           "body": {
             "en": "gocloak wraps resty's reader in a sync.Pool of buffers.",
@@ -399,7 +399,7 @@
               },
               "why": {
                 "en": "A behaviour change in a debugging aid is the kind of change you want to opt into.",
-                "de": "Eine Verhaltensänderung bei einer Debug-Hilfe will man bewusst einschalten."
+                "de": "Eine Verhaltensänderung bei einer Debug-Hilfe willst du bewusst einschalten."
               }
             },
             {
@@ -415,7 +415,7 @@
               },
               "why": {
                 "en": "Only large lists pay for the 512-byte regrowth. A default would change behaviour for everybody to speed up few calls.",
-                "de": "Nur große Listen zahlen für das 512-Byte-Wachsen. Ein Default änderte das Verhalten für alle, um wenige Aufrufe zu beschleunigen."
+                "de": "Nur große Listen zahlen für das 512-Byte-Wachsen. Ein Standard änderte das Verhalten für alle, um wenige Aufrufe zu beschleunigen."
               }
             },
             {
@@ -427,11 +427,11 @@
               },
               "text": {
                 "en": "The direct path is slower on small responses, so it must not be the default.",
-                "de": "Der direkte Pfad ist bei kleinen Antworten langsamer, deshalb darf er kein Default sein."
+                "de": "Der direkte Pfad ist bei kleinen Antworten langsamer, deshalb darf er nicht der Standard sein."
               },
               "why": {
                 "en": "The table says unchanged for token and user. The reason is the skipped middleware.",
-                "de": "Die Tabelle sagt für Token und User unverändert. Der Grund ist die übersprungene Middleware."
+                "de": "Laut Tabelle bleiben Token und User unverändert. Der Grund ist die übersprungene Middleware."
               }
             }
           ]

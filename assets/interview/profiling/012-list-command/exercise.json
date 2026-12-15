@@ -145,7 +145,7 @@
               },
               "why": {
                 "en": "2.66s divided by 0.32s is about 8.3. Searching is cheap here, creating the lowercase copy is not.",
-                "de": "2,66 s geteilt durch 0,32 s ergibt etwa 8,3. Das Suchen ist hier billig, die Kleinbuchstaben-Kopie nicht."
+                "de": "2,66 s geteilt durch 0,32 s ergibt etwa 8,3. Das Suchen ist hier günstig, die Kleinbuchstaben-Kopie nicht."
               }
             },
             {
@@ -153,7 +153,7 @@
               "correct": true,
               "text": {
                 "en": "pprof reads the source files from disk. If the files moved or changed since the profile, the line numbers can be wrong, so check the path in the ROUTINE line.",
-                "de": "pprof liest die Quelldateien von der Platte. Wurden die Dateien seit dem Profil verschoben oder geändert, können die Zeilennummern falsch sein, prüfe deshalb den Pfad in der ROUTINE-Zeile."
+                "de": "pprof liest die Quelldateien von der Festplatte. Wurden die Dateien seit dem Profil verschoben oder geändert, können die Zeilennummern falsch sein, prüfe deshalb den Pfad in der ROUTINE-Zeile."
               },
               "why": {
                 "en": "The profile stores file names and line numbers, not source code. You can point pprof at another checkout with -source_path.",
@@ -165,11 +165,11 @@
               "correct": false,
               "text": {
                 "en": "The count++ line is free, so the loop could be removed.",
-                "de": "Die Zeile count++ ist kostenlos, also könnte man die Schleife entfernen."
+                "de": "Die Zeile count++ kostet nichts, also kannst du die Schleife entfernen."
               },
               "why": {
                 "en": "Lines without numbers only mean that no sample landed there. The loop is what calls ToLower and Contains for every line, so it stays.",
-                "de": "Zeilen ohne Zahl heißen nur, dass dort keine Messung landete. Die Schleife ruft ToLower und Contains für jede Zeile auf, sie bleibt."
+                "de": "Zeilen ohne Zahl heißen nur, dass dort kein Sample landete. Die Schleife ruft ToLower und Contains für jede Zeile auf, sie bleibt."
               }
             }
           ]
@@ -197,7 +197,7 @@
           },
           "body": {
             "en": "Search case-insensitively without allocating a copy of each line, or lowercase the lines once when they are loaded.",
-            "de": "Case-insensitiv suchen, ohne eine Kopie jeder Zeile anzulegen, oder die Zeilen einmal beim Laden in Kleinbuchstaben umwandeln."
+            "de": "Die Suche unabhängig von der Groß- und Kleinschreibung ausführen, ohne eine Kopie jeder Zeile anzulegen, oder die Zeilen einmal beim Laden in Kleinbuchstaben umwandeln."
           },
           "explanation": {
             "en": "This removes the 2.66s line. Measure again afterwards: with go test -benchmem you also see the allocations disappear.",
@@ -217,7 +217,7 @@
           },
           "explanation": {
             "en": "It is already outside the loop (line 9) and it has no cost in the listing. The hot line is ToLower(line).",
-            "de": "Das ist bereits so (Zeile 9) und hat im Listing keine Kosten. Die heiße Zeile ist ToLower(line)."
+            "de": "Es steht bereits außerhalb der Schleife (Zeile 9) und hat im Listing keine Kosten. Die heiße Zeile ist ToLower(line)."
           }
         },
         {
@@ -247,7 +247,7 @@
       },
       "modelAnswer": {
         "en": "After -top names a hot function, go tool pprof -list <function> shows the source with flat and cum per line. Here the function covers 73.76% of the profile, and one line, strings.ToLower(line), carries 2.66s of its 2.98s. A line with an empty flat column and a high cum value only calls something expensive, so the fix is in that callee or in how often you call it.",
-        "de": "Nachdem -top eine heiße Funktion nennt, zeigt go tool pprof -list <Funktion> den Quelltext mit flat und cum pro Zeile. Hier deckt die Funktion 73,76 % des Profils ab, und eine Zeile, strings.ToLower(line), trägt 2,66 s ihrer 2,98 s. Eine Zeile mit leerer flat-Spalte und hohem cum-Wert ruft nur etwas Teures auf, der Fix liegt also in diesem Aufruf oder in der Häufigkeit des Aufrufs."
+        "de": "Nachdem -top eine heiße Funktion nennt, zeigt go tool pprof -list <Funktion> den Quelltext mit flat und cum pro Zeile. Hier deckt die Funktion 73,76 % des Profils ab, und eine Zeile, strings.ToLower(line), trägt 2,66 s ihrer 2,98 s. Eine Zeile mit leerer flat-Spalte und hohem cum-Wert ruft nur etwas Teures auf, der Fix liegt also in diesem Aufruf oder darin, wie oft du ihn aufrufst."
       },
       "chart": {
         "title": {

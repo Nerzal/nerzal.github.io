@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A hot loop calls an interface method and a helper that is too big to be inlined. You built it with and without a default.pgo taken from a CPU profile and measured both with benchstat. The result is not the big win a blog post promised.",
-    "de": "Eine heiße Schleife ruft eine Interface-Methode und einen Helfer auf, der zu groß zum Inlinen ist. Du hast sie mit und ohne default.pgo aus einem CPU-Profil gebaut und beides mit benchstat gemessen. Das Ergebnis ist nicht der große Gewinn, den ein Blogpost versprochen hat."
+    "de": "Eine heiße Schleife ruft eine Interface-Methode und eine Hilfsfunktion auf, die zu groß zum Inlinen ist. Du hast sie mit und ohne default.pgo aus einem CPU-Profil gebaut und beides mit benchstat gemessen. Das Ergebnis ist nicht der große Gewinn, den ein Blogpost versprochen hat."
   },
   "steps": [
     {
@@ -105,7 +105,7 @@
               },
               "text": {
                 "en": "The Go documentation reports around 2-14% faster programs for a set of representative Go programs, measured with Go 1.22. It is a typical range, not a promise.",
-                "de": "Die Go-Dokumentation nennt für eine Reihe repräsentativer Go-Programme etwa 2-14% schnellere Programme, gemessen mit Go 1.22. Es ist ein typischer Bereich, kein Versprechen."
+                "de": "Die Go-Dokumentation nennt für eine Reihe repräsentativer Go-Programme etwa 2-14 % schnellere Programme, gemessen mit Go 1.22. Es ist ein typischer Bereich, kein Versprechen."
               },
               "why": {
                 "en": "Source: go.dev/doc/pgo. The gain depends on how much of the run time is call overhead that inlining and devirtualisation can remove.",
@@ -173,7 +173,7 @@
       },
       "prompt": {
         "en": "Two loops in problem.go call shape.Area() through the interface. Mark the one whose call the compiler turned into a direct call, and the one it left alone.",
-        "de": "Markiere die beiden Zeilen in problem.go, deren Interface-Aufruf der Compiler in einen direkten Aufruf verwandelt hat."
+        "de": "Zwei Schleifen in problem.go rufen shape.Area() über das Interface auf. Markiere die, deren Aufruf der Compiler in einen direkten Aufruf verwandelt hat, und die, die er unverändert gelassen hat."
       },
       "file": "problem/problem.go",
       "findings": [
@@ -296,7 +296,7 @@
               },
               "text": {
                 "en": "Total gets a small gain of about 4.9% in two repetitions (p=0.000 and p=0.035) and no detectable change in the third (p=0.315).",
-                "de": "Total gewinnt etwa 4.9% in zwei Wiederholungen (p=0.000 und p=0.035) und zeigt in der dritten keine erkennbare Änderung (p=0.315)."
+                "de": "Total gewinnt etwa 4,9 % in zwei Wiederholungen (p=0.000 und p=0.035) und zeigt in der dritten keine erkennbare Änderung (p=0.315)."
               },
               "why": {
                 "en": "A result that flips between repetitions is a small effect near the noise floor. One single comparison could have told you either story.",
@@ -316,7 +316,7 @@
               },
               "why": {
                 "en": "In an earlier generation of default.pgo from the same benchmarks the call at line 67 was devirtualised too, and the timing was still ~. Profiles from sampling differ from run to run, and so do the compiler's choices.",
-                "de": "Ein wahrscheinlicher Grund ist, dass ein gut vorhergesagter Aufruf neben der Schleife darum ohnehin wenig kostet. Die Daten können diesen Grund nicht beweisen, sie zeigen nur keinen Gewinn."
+                "de": "In einer früheren Generation von default.pgo aus denselben Benchmarks wurde der Aufruf in TotalArea ebenfalls devirtualisiert, und die Zeit blieb trotzdem ~. Profile aus Sampling unterscheiden sich von Lauf zu Lauf, und mit ihnen die Entscheidungen des Compilers."
               }
             },
             {
@@ -328,11 +328,11 @@
               },
               "text": {
                 "en": "PGO gives about 5% on this kind of code, so I would promise 5% for the service.",
-                "de": "PGO bringt bei solchem Code etwa 5%, also würde ich für den Dienst 5% versprechen."
+                "de": "PGO bringt bei solchem Code etwa 5 %, also würde ich für den Dienst 5 % versprechen."
               },
               "why": {
                 "en": "The 5% comes from one micro-benchmark whose profile is the benchmark itself. The service has other code, other call sites and a different profile.",
-                "de": "Die 5% stammen aus einem Mikro-Benchmark, dessen Profil der Benchmark selbst ist. Der Dienst hat anderen Code, andere Aufrufstellen und ein anderes Profil."
+                "de": "Die 5 % stammen aus einem Mikro-Benchmark, dessen Profil der Benchmark selbst ist. Der Dienst hat anderen Code, andere Aufrufstellen und ein anderes Profil."
               }
             },
             {
@@ -344,11 +344,11 @@
               },
               "text": {
                 "en": "There is no large win here, a small one at best, at the low end of the documented 2-14% range.",
-                "de": "Es gibt hier keinen großen Gewinn, höchstens einen kleinen, am unteren Ende des dokumentierten Bereichs von 2-14%."
+                "de": "Es gibt hier keinen großen Gewinn, höchstens einen kleinen, am unteren Ende des dokumentierten Bereichs von 2-14 %."
               },
               "why": {
                 "en": "Time is dominated by the arithmetic in score, which no call optimisation can remove, so Amdahl's law caps the gain.",
-                "de": "Die Zeit wird von der Arithmetik in score bestimmt, die keine Aufruf-Optimierung entfernen kann, das Amdahlsche Gesetz begrenzt den Gewinn also."
+                "de": "Die Zeit wird von der Arithmetik in score bestimmt, die keine Optimierung der Aufrufe entfernen kann, das Amdahlsche Gesetz begrenzt den Gewinn also."
               }
             },
             {
@@ -360,11 +360,11 @@
               },
               "text": {
                 "en": "Because PGO needs a profile of the optimised binary, you must profile the PGO build and rebuild in a loop until the numbers stop changing.",
-                "de": "Weil PGO ein Profil des optimierten Binarys braucht, musst du den PGO-Build profilen und in einer Schleife neu bauen, bis sich die Zahlen nicht mehr ändern."
+                "de": "Weil PGO ein Profil des optimierten Binarys braucht, musst du den PGO-Build profilieren und in einer Schleife neu bauen, bis sich die Zahlen nicht mehr ändern."
               },
               "why": {
                 "en": "The profile of a binary built without PGO is a valid input. The Go documentation also states that PGO is designed to be stable when you profile an already PGO-built binary.",
-                "de": "Das Profil eines Binarys ohne PGO ist eine gültige Eingabe. Die Go-Dokumentation sagt außerdem, dass PGO stabil sein soll, wenn man ein bereits mit PGO gebautes Binary profilt."
+                "de": "Das Profil eines Binarys ohne PGO ist eine gültige Eingabe. Die Go-Dokumentation sagt außerdem, dass PGO stabil sein soll, wenn du ein bereits mit PGO gebautes Binary profilierst."
               }
             }
           ]
@@ -408,7 +408,7 @@
           },
           "body": {
             "en": "It is already in the repository and gave 5%.",
-            "de": "Es liegt schon im Repository und brachte 5%."
+            "de": "Es liegt schon im Repository und brachte 5 %."
           },
           "explanation": {
             "en": "A benchmark profile tells the compiler about the benchmark. Hot paths of production traffic may look different, and the inlining budget is then spent in the wrong places.",
@@ -458,12 +458,12 @@
       },
       "modelAnswer": {
         "en": "PGO feeds a CPU profile back into the next build, so the compiler can inline hot call sites and devirtualise hot interface calls. The profile is default.pgo in the main package (or -pgo=file), and -pgo=off turns it off. I verify that it did something with go build -gcflags=-m: here line 33 was devirtualised to Circle.Area and score became inlinable. I verify that it helped with benchstat, over several repetitions: Total changed by -4.90% (p=0.000) and -4.91% (p=0.035), but was ~ in the third, and TotalArea, whose call was not devirtualised, was ~ every time. That is the low end of the 2-14% the Go documentation reports for Go 1.22. For a service I would use a production profile, A/B test a canary, and weigh the gain against longer builds and larger binaries.",
-        "de": "PGO speist ein CPU-Profil in den nächsten Build zurück, damit der Compiler heiße Aufrufstellen inlinen und heiße Interface-Aufrufe devirtualisieren kann. Das Profil ist default.pgo im main-Paket (oder -pgo=Datei), und -pgo=off schaltet es ab. Dass es etwas getan hat, prüfe ich mit go build -gcflags=-m: Hier wurde Zeile 33 zu Circle.Area devirtualisiert und score inlinebar. Dass es geholfen hat, prüfe ich mit benchstat über mehrere Wiederholungen: Total änderte sich um -4.90% (p=0.000) und -4.91% (p=0.035), war in der dritten aber ~, und TotalArea, dessen Aufruf nicht devirtualisiert wurde, war jedes Mal ~. Das ist das untere Ende der 2-14%, die die Go-Dokumentation für Go 1.22 nennt. Für einen Dienst würde ich ein Produktionsprofil nehmen, einen Canary per A/B testen und den Gewinn gegen längere Builds und größere Binaries abwägen."
+        "de": "PGO speist ein CPU-Profil in den nächsten Build zurück, damit der Compiler heiße Aufrufstellen inlinen und heiße Interface-Aufrufe devirtualisieren kann. Das Profil ist default.pgo im main-Paket (oder -pgo=Datei), und -pgo=off schaltet es ab. Dass es etwas getan hat, prüfe ich mit go build -gcflags=-m: Hier wurde Zeile 33 zu Circle.Area devirtualisiert und score inlinebar. Dass es geholfen hat, prüfe ich mit benchstat über mehrere Wiederholungen: Total änderte sich um -4,90 % (p=0.000) und -4,91 % (p=0.035), war in der dritten aber ~, und TotalArea, dessen Aufruf nicht devirtualisiert wurde, war jedes Mal ~. Das ist das untere Ende der 2-14 %, die die Go-Dokumentation für Go 1.22 nennt. Für einen Dienst würde ich ein Produktionsprofil nehmen, einen Canary per A/B testen und den Gewinn gegen längere Builds und größere Binaries abwägen."
       },
       "chart": {
         "title": {
           "en": "Time with PGO relative to without (100% = same, lower is better)",
-          "de": "Zeit mit PGO relativ zu ohne (100% = gleich, kleiner ist besser)"
+          "de": "Zeit mit PGO relativ zu ohne (100 % = gleich, kleiner ist besser)"
         },
         "rows": [
           {

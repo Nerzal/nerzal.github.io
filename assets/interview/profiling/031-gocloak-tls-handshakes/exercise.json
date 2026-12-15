@@ -94,7 +94,7 @@
               },
               "why": {
                 "en": "HandshakeContext has 11.18 s of 40.79 s cumulative. A warm keep-alive connection would pay no handshake at all, so this share says that connections are being opened over and over.",
-                "de": "HandshakeContext hat 11.18 s von 40.79 s kumulativ. Eine warme Keep-Alive-Verbindung zahlt gar keinen Handshake, dieser Anteil zeigt also, dass ständig neue Verbindungen entstehen."
+                "de": "HandshakeContext hat 11,18 s von 40,79 s kumulativ. Eine warme Keep-Alive-Verbindung zahlt gar keinen Handshake, dieser Anteil zeigt also, dass ständig neue Verbindungen entstehen."
               }
             },
             {
@@ -110,7 +110,7 @@
               },
               "why": {
                 "en": "The benchmark server runs in the same process, so its CPU lands in the same profile. crypto/rsa.SignPSS alone is 16.7 %. The client handshake is 6.5 %.",
-                "de": "Der Benchmark-Server läuft im selben Prozess, seine CPU landet also im selben Profil. Allein crypto/rsa.SignPSS sind 16,7 %. Der Client-Handshake sind 6,5 %."
+                "de": "Der Benchmark-Server läuft im selben Prozess, seine CPU landet also im selben Profil. Allein crypto/rsa.SignPSS macht 16,7 % aus, der Client-Handshake 6,5 %."
               }
             },
             {
@@ -142,7 +142,7 @@
               },
               "why": {
                 "en": "That treats the symptom. The handshake count is the problem: a cheaper handshake is still a handshake per request. Fewer handshakes help every key size.",
-                "de": "Das behandelt das Symptom. Das Problem ist die Zahl der Handshakes: Ein billigerer Handshake bleibt ein Handshake pro Request. Weniger Handshakes helfen bei jeder Schlüsselgröße."
+                "de": "Das behandelt das Symptom. Das Problem ist die Zahl der Handshakes: Ein günstigerer Handshake bleibt ein Handshake pro Request. Weniger Handshakes helfen bei jeder Schlüsselgröße."
               }
             },
             {
@@ -158,7 +158,7 @@
               },
               "why": {
                 "en": "A high flat value on a runtime frame is a reason to look at who calls it, not a lever. The profile was recorded on Windows, where the profiler also samples threads that wait inside a system call (profileLoop in runtime/os_windows.go skips only threads blocked on a note), so the cgocall share includes waiting time and a Linux profile would look different. The cum of the TLS handshake (27.4 %) is the number that explains the extra CPU.",
-                "de": "Ein hoher Flat-Wert auf einem Runtime-Frame ist ein Grund, die Aufrufer anzusehen, kein Hebel. Das Profil entstand unter Windows, wo der Profiler auch Threads sampelt, die in einem Systemaufruf warten (profileLoop in runtime/os_windows.go überspringt nur Threads, die auf einer Note blockieren), der cgocall-Anteil enthält also Wartezeit, und ein Linux-Profil sähe anders aus. Das Cum des TLS-Handshakes (27,4 %) erklärt die zusätzliche CPU."
+                "de": "Ein hoher Flat-Wert auf einem Runtime-Frame ist ein Grund, die Aufrufer anzusehen, kein Hebel. Das Profil entstand unter Windows, wo der Profiler auch von Threads Samples nimmt, die in einem Systemaufruf warten (profileLoop in runtime/os_windows.go überspringt nur Threads, die auf einer Note blockieren), der cgocall-Anteil enthält also Wartezeit, und ein Linux-Profil sähe anders aus. Der kumulative Wert (cum) des TLS-Handshakes (27,4 %) erklärt die zusätzliche CPU."
               }
             }
           ]
@@ -186,7 +186,7 @@
           ],
           "note": {
             "en": "net/http.(*Transport).dialConn opens the connection and runs the TLS client handshake. How often it runs depends on the idle pool: with 16 callers and 2 idle slots, most requests have to dial.",
-            "de": "net/http.(*Transport).dialConn öffnet die Verbindung und führt den TLS-Client-Handshake aus. Wie oft das läuft, hängt vom Idle-Pool ab: Bei 16 Aufrufern und 2 Idle-Plätzen müssen die meisten Requests neu verbinden."
+            "de": "net/http.(*Transport).dialConn öffnet die Verbindung und führt den TLS-Client-Handshake aus. Wie oft das läuft, hängt vom Idle-Pool ab: Bei 16 Aufrufern und 2 Plätzen für Idle-Verbindungen müssen die meisten Requests neu verbinden."
           }
         },
         {
@@ -284,7 +284,7 @@
           },
           "body": {
             "en": "The process sets GOMAXPROCS above the container CPU limit, which also raises resty's idle-connection default.",
-            "de": "Der Prozess setzt GOMAXPROCS über das CPU-Limit des Containers, womit auch resty's Idle-Connection-Standard steigt."
+            "de": "Der Prozess setzt GOMAXPROCS über das CPU-Limit des Containers, womit auch der Standardwert für Idle-Verbindungen in resty steigt."
           },
           "explanation": {
             "en": "This also raises the idle count, but it changes scheduling for the whole process to tune one HTTP setting. A 1-CPU pod would run more Ps than it has CPU quota, which produces throttling.",
@@ -304,7 +304,7 @@
           },
           "explanation": {
             "en": "That makes every request dial and handshake, which is the behaviour the profile shows at its worst.",
-            "de": "Dann würfelt jeder Request neu und macht einen Handshake. Das ist genau das Verhalten, das das Profil in Reinform zeigt."
+            "de": "Dann baut jeder Request eine neue Verbindung auf und macht einen Handshake. Das ist genau das Verhalten, das das Profil in Reinform zeigt."
           }
         },
         {
@@ -320,7 +320,7 @@
           },
           "explanation": {
             "en": "Keycloak's certificate is not gocloak's decision. A cheaper signature makes a handshake cheaper, but the pool still opens a new connection for most concurrent requests.",
-            "de": "Das Zertifikat von Keycloak entscheidet nicht gocloak. Eine billigere Signatur macht einen Handshake billiger, der Pool öffnet aber weiter für die meisten gleichzeitigen Requests eine neue Verbindung."
+            "de": "Über das Zertifikat von Keycloak entscheidet nicht gocloak. Eine günstigere Signatur macht einen Handshake günstiger, der Pool öffnet aber weiter für die meisten gleichzeitigen Requests eine neue Verbindung."
           }
         }
       ]

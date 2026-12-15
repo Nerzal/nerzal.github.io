@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "An event service encodes 1,000 events per batch as newline-delimited JSON, and the flame graph is mostly encoding/json. You cannot change the library internals, so you look for the levers in your own code and measure each one.",
-    "de": "Ein Event-Dienst kodiert 1.000 Events pro Batch als zeilenweises JSON, und der Flame Graph besteht größtenteils aus encoding/json. Du kannst die Library-Interna nicht ändern, also suchst du die Hebel im eigenen Code und misst jeden einzeln."
+    "de": "Ein Event-Dienst kodiert 1.000 Events pro Batch als zeilenweise getrenntes JSON, und der Flame Graph besteht größtenteils aus encoding/json. Du kannst die Interna der Bibliothek nicht ändern, also suchst du die Hebel im eigenen Code und misst jeden einzeln."
   },
   "steps": [
     {
@@ -180,7 +180,7 @@
           ],
           "source": {
             "en": "bench.json, go test benchmarks run three times each with testing.Benchmark, GOMAXPROCS 24. All three produce identical bytes (TestEncodersAgree).",
-            "de": "bench.json, Go-Benchmarks, je dreimal mit testing.Benchmark gelaufen, GOMAXPROCS 24. Alle drei erzeugen identische Bytes (TestEncodersAgree)."
+            "de": "bench.json, go-test-Benchmarks, je dreimal mit testing.Benchmark ausgeführt, GOMAXPROCS 24. Alle drei erzeugen identische Bytes (TestEncodersAgree)."
           }
         }
       ],
@@ -197,7 +197,7 @@
               },
               "why": {
                 "en": "Flat time of 0.00 s for Marshal is normal for a function that only delegates. For a library hotspot, start from the cumulative column and walk down to the frame where your own call enters the library.",
-                "de": "Flat-Zeit 0,00 s bei Marshal ist normal für eine Funktion, die nur weiterreicht. Bei einem Library-Hotspot beginnst du mit der kumulativen Spalte und gehst bis zu dem Frame, an dem dein eigener Aufruf in die Bibliothek eintritt."
+                "de": "Flat-Zeit 0,00 s bei Marshal ist normal für eine Funktion, die nur weiterreicht. Bei einem Hotspot in einer Bibliothek beginnst du mit der kumulativen Spalte und gehst bis zu dem Frame, an dem dein eigener Aufruf in die Bibliothek eintritt."
               },
               "tag": {
                 "en": "True",
@@ -213,7 +213,7 @@
               },
               "why": {
                 "en": "The typed struct skips both: 0.80 to 1.14 ms against 2.49 to 3.28 ms for the same 1,000 events, with 3,021 instead of 26,756 allocations.",
-                "de": "Die typisierte Struct überspringt beide: 0,80 bis 1,14 ms gegenüber 2,49 bis 3,28 ms für dieselben 1.000 Events, bei 3.021 statt 26.756 Allokationen."
+                "de": "Das typisierte Struct überspringt beide: 0,80 bis 1,14 ms gegenüber 2,49 bis 3,28 ms für dieselben 1.000 Events, bei 3.021 statt 26.756 Allokationen."
               },
               "tag": {
                 "en": "True",
@@ -241,11 +241,11 @@
               "correct": true,
               "text": {
                 "en": "Reusing one Encoder and a pre-sized buffer cuts the typed-struct variant again, from 0.80 to 1.14 ms down to 0.57 to 0.66 ms, and the allocations from 3,021 to 2,000 per op.",
-                "de": "Einen Encoder und einen vorab dimensionierten Puffer wiederzuverwenden senkt die typisierte Variante nochmals, von 0,80 bis 1,14 ms auf 0,57 bis 0,66 ms, und die Allokationen von 3.021 auf 2.000 pro Op."
+                "de": "Einen Encoder und einen vorab dimensionierten Puffer wiederzuverwenden senkt die Kosten der typisierten Variante nochmals, von 0,80 bis 1,14 ms auf 0,57 bis 0,66 ms, und die Allokationen von 3.021 auf 2.000 pro Op."
               },
               "why": {
                 "en": "Two allocations per event remain, so the buffer is not free of cost. The measured step is smaller than the first one.",
-                "de": "Zwei Allokationen pro Event bleiben, der Puffer macht es also nicht kostenlos. Der gemessene Schritt ist kleiner als der erste."
+                "de": "Zwei Allokationen pro Event bleiben, der Puffer ist also nicht gratis. Der gemessene Schritt ist kleiner als der erste."
               },
               "tag": {
                 "en": "True",
@@ -261,7 +261,7 @@
               },
               "why": {
                 "en": "Two changes in your own code already give a factor of about 4 to 5 between the first and the last variant, with no new dependency. A library swap is a decision for after those are measured.",
-                "de": "Zwei Änderungen im eigenen Code bringen bereits etwa Faktor 4 bis 5 zwischen erster und letzter Variante, ohne neue Abhängigkeit. Ein Bibliothekswechsel ist eine Entscheidung für nach diesen Messungen."
+                "de": "Zwei Änderungen im eigenen Code bringen bereits etwa den Faktor 4 bis 5 zwischen erster und letzter Variante, ohne neue Abhängigkeit. Ein Bibliothekswechsel kommt erst nach diesen Messungen in Frage."
               },
               "tag": {
                 "en": "False",
@@ -330,7 +330,7 @@
           ],
           "note": {
             "en": "These frames cost 26.0% and 14.2% and exist because the values are any, and the map walker above them (makeMapArshaler, 49% cumulative) exists because the event is a map. You do not edit them, you remove their cause by encoding a struct.",
-            "de": "Diese Frames kosten 26,0 % und 14,2 % und existieren, weil die Werte any sind, und der Map-Walker darüber (makeMapArshaler, 49 % kumulativ) existiert, weil das Event eine Map ist. Du bearbeitest sie nicht, du beseitigst ihre Ursache, indem du eine Struct kodierst."
+            "de": "Diese Frames kosten 26,0 % und 14,2 % und existieren, weil die Werte any sind, und der Map-Walker darüber (makeMapArshaler, 49 % kumulativ) existiert, weil das Event eine Map ist. Du änderst sie nicht, du beseitigst ihre Ursache, indem du ein Struct kodierst."
           }
         }
       ],
@@ -347,7 +347,7 @@
           ],
           "text": {
             "en": "Library internals: reflection, token writing and map walking happen inside encoding/json. You influence them only through the value you pass in.",
-            "de": "Library-Internes: Reflection, Token-Schreiben und Map-Durchlauf passieren in encoding/json. Du beeinflusst sie nur über den Wert, den du übergibst."
+            "de": "Interna der Bibliothek: Reflection, Token-Schreiben und Map-Durchlauf passieren in encoding/json. Du beeinflusst sie nur über den Wert, den du übergibst."
           }
         },
         {
@@ -399,7 +399,7 @@
           "valid": true,
           "title": {
             "en": "Typed struct first, then Encoder and buffer reuse",
-            "de": "Zuerst typisierte Struct, dann Encoder- und Puffer-Wiederverwendung"
+            "de": "Zuerst typisiertes Struct, dann Encoder- und Puffer-Wiederverwendung"
           },
           "body": {
             "en": "Replace map[string]any with the Event struct, benchmark, then stream through one Encoder into a pre-sized buffer and benchmark again.",
@@ -407,7 +407,7 @@
           },
           "explanation": {
             "en": "The struct step is the larger one: median 2.59 ms down to 0.97 ms (about 2.7x). The buffer step takes it to 0.58 ms. Allocations: 26,756, 3,021, 2,000. The price: the buffer holds the output until the next Reset, so you must not hand buffer.Bytes() to another goroutine and reuse the buffer, and Encoder adds a newline per value. TestEncodersAgree pins that all three produce the same bytes.",
-            "de": "Der Struct-Schritt ist der größere: Median 2,59 ms auf 0,97 ms (etwa 2,7-fach). Der Puffer-Schritt bringt es auf 0,58 ms. Allokationen: 26.756, 3.021, 2.000. Der Preis: Der Puffer hält die Ausgabe bis zum nächsten Reset, du darfst buffer.Bytes() also nicht an eine andere Goroutine geben und den Puffer weiterverwenden, und der Encoder hängt pro Wert einen Zeilenumbruch an. TestEncodersAgree sichert, dass alle drei dieselben Bytes erzeugen."
+            "de": "Der Schritt zum Struct ist der größere: Median 2,59 ms auf 0,97 ms (etwa 2,7-fach). Der Puffer-Schritt bringt es auf 0,58 ms. Allokationen: 26.756, 3.021, 2.000. Der Preis: Der Puffer hält die Ausgabe bis zum nächsten Reset, du darfst buffer.Bytes() also nicht an eine andere Goroutine geben und den Puffer weiterverwenden, und der Encoder hängt pro Wert einen Zeilenumbruch an. TestEncodersAgree sichert, dass alle drei dieselben Bytes erzeugen."
           }
         },
         {
@@ -419,7 +419,7 @@
           },
           "body": {
             "en": "Keep EncodeMaps and add a pooled buffer around it.",
-            "de": "EncodeMaps behalten und einen gepoolten Puffer darum legen."
+            "de": "EncodeMaps behalten und einen Puffer aus einem Pool darum legen."
           },
           "explanation": {
             "en": "The 26.0% interface and 49.0% map frames sit inside Marshal's input, not in the buffer handling. A buffer cannot remove them, so you would tune the smaller part first.",
@@ -469,7 +469,7 @@
       },
       "modelAnswer": {
         "en": "The flat view is topped by runtime lock frames, so I switch to the cumulative column: encoding/json.Marshal is 55.2% of 7.72 s of samples, and below it sit map and interface arshalers at 49.0% and 26.0%. I cannot edit encoding/json, which in Go 1.27.4 runs on v2 internals, but I control the value I pass in and how often I create buffers. First lever: a typed struct instead of map[string]any, from a median 2.59 ms to 0.97 ms per 1,000 events and from 26,756 to 3,021 allocations. Second lever: one Encoder and a pre-sized buffer, down to 0.58 ms and 2,000 allocations. The trade-offs: the struct needs a stable schema, and the reused buffer must not escape to another goroutine. Only after both steps are measured would I weigh a different JSON library.",
-        "de": "In der flachen Sicht stehen Runtime-Lock-Frames oben, also wechsle ich auf die kumulative Spalte: encoding/json.Marshal macht 55,2 % von 7,72 s Samples aus, darunter liegen Map- und Interface-Arshaler mit 49,0 % und 26,0 %. encoding/json kann ich nicht ändern, es läuft in Go 1.27.4 auf v2-Interna, aber ich kontrolliere den Wert, den ich übergebe, und wie oft ich Puffer erzeuge. Erster Hebel: eine typisierte Struct statt map[string]any, von median 2,59 ms auf 0,97 ms pro 1.000 Events und von 26.756 auf 3.021 Allokationen. Zweiter Hebel: ein Encoder und ein vorab dimensionierter Puffer, runter auf 0,58 ms und 2.000 Allokationen. Die Kompromisse: Die Struct braucht ein stabiles Schema, und der wiederverwendete Puffer darf nicht in eine andere Goroutine entweichen. Erst nach beiden gemessenen Schritten würde ich eine andere JSON-Bibliothek abwägen."
+        "de": "In der flachen Sicht stehen Runtime-Lock-Frames oben, also wechsle ich auf die kumulative Spalte: encoding/json.Marshal macht 55,2 % von 7,72 s Samples aus, darunter liegen Map- und Interface-Arshaler mit 49,0 % und 26,0 %. encoding/json kann ich nicht ändern, es läuft in Go 1.27.4 auf v2-Interna, aber ich kontrolliere den Wert, den ich übergebe, und wie oft ich Puffer erzeuge. Erster Hebel: ein typisiertes Struct statt map[string]any, von einem Median von 2,59 ms auf 0,97 ms pro 1.000 Events und von 26.756 auf 3.021 Allokationen. Zweiter Hebel: ein Encoder und ein vorab dimensionierter Puffer, runter auf 0,58 ms und 2.000 Allokationen. Die Kompromisse: Das Struct braucht ein stabiles Schema, und der wiederverwendete Puffer darf nicht in eine andere Goroutine entweichen. Erst nach beiden gemessenen Schritten würde ich eine andere JSON-Bibliothek abwägen."
       },
       "chart": {
         "title": {

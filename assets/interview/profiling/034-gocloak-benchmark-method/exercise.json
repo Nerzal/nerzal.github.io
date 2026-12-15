@@ -75,7 +75,7 @@
               },
               "why": {
                 "en": "The two readings point in opposite directions for the same code, which is what an outside influence looks like. A real effect would not flip its sign.",
-                "de": "Die zwei Messungen zeigen für denselben Code in entgegengesetzte Richtungen, so sieht ein äußerer Einfluss aus. Ein echter Effekt würde sein Vorzeichen nicht wechseln."
+                "de": "Die zwei Messungen weisen für denselben Code in entgegengesetzte Richtungen, so sieht ein äußerer Einfluss aus. Ein echter Effekt würde sein Vorzeichen nicht wechseln."
               }
             },
             {
@@ -87,7 +87,7 @@
               },
               "text": {
                 "en": "go test -count=8 runs the same benchmark eight times in a row, so one load spike hits all eight samples of one variant.",
-                "de": "go test -count=8 läuft denselben Benchmark achtmal hintereinander, ein Lastspitzen trifft also alle acht Samples einer Variante."
+                "de": "go test -count=8 führt denselben Benchmark achtmal hintereinander aus, eine Lastspitze trifft also alle acht Samples einer Variante."
               },
               "why": {
                 "en": "The samples of one variant are not independent. benchstat sees eight values that agree with each other, and reports a confident but wrong difference.",
@@ -103,11 +103,11 @@
               },
               "text": {
                 "en": "The variant that runs second inherits a different thermal and cache state than the one that runs first.",
-                "de": "Die Variante, die als zweite läuft, erbt einen anderen thermischen und Cache-Zustand als die erste."
+                "de": "Die Variante, die als zweite läuft, erbt einen anderen thermischen Zustand und Cache-Zustand als die erste."
               },
               "why": {
                 "en": "Thermal throttling, a warming JVM on the live side and background processes all drift over time. Order and time are mixed up with the change.",
-                "de": "Thermisches Drosseln, eine warmlaufende JVM auf der Live-Seite und Hintergrundprozesse driften mit der Zeit. Reihenfolge und Zeit vermischen sich mit der Änderung."
+                "de": "Thermisches Drosseln, eine warmlaufende JVM auf der Live-Seite und Hintergrundprozesse verändern sich mit der Zeit. Reihenfolge und Zeit vermischen sich mit der Änderung."
               }
             },
             {
@@ -123,7 +123,7 @@
               },
               "why": {
                 "en": "The interleaved run shows no difference (31.7 µs against 32.2 µs). The decode path is the same code for both token sources.",
-                "de": "Der abwechselnde Lauf zeigt keinen Unterschied (31,7 µs gegen 32,2 µs). Der Dekodier-Pfad ist für beide Token-Quellen derselbe Code."
+                "de": "Der abwechselnde Lauf zeigt keinen Unterschied (31,7 µs gegenüber 32,2 µs). Der Dekodier-Pfad ist für beide Token-Quellen derselbe Code."
               }
             },
             {
@@ -167,7 +167,7 @@
           },
           "body": {
             "en": "Build both variants once with go test -c -o. In a loop, run one sample of old and one of new per round, swap which goes first every second round, and run ten rounds. Compare the two result files with benchstat.",
-            "de": "Baue beide Varianten einmal mit go test -c -o. Lass in einer Schleife pro Runde eine Probe von alt und eine von neu laufen, tausche jede zweite Runde die Reihenfolge und fahre zehn Runden. Vergleiche die beiden Ergebnisdateien mit benchstat."
+            "de": "Baue beide Varianten einmal mit go test -c -o. Lass in einer Schleife pro Runde ein Sample von alt und eines von neu laufen, tausche jede zweite Runde die Reihenfolge und führe zehn Runden aus. Vergleiche die beiden Ergebnisdateien mit benchstat."
           },
           "explanation": {
             "en": "go test -c -o old.test builds each variant once. A loop runs one sample of old and one of new per round, with the first one swapped every second round, ten rounds in total. benchstat old=old.txt new=new.txt then compares medians with a significance test. Load that changes over time hits both variants alike. This is what gocloak's benchmarks/ab.sh does (n=10).",
@@ -354,7 +354,7 @@
               },
               "why": {
                 "en": "Both were produced by the same flawed setup. Picking the one you like is the mistake; neither survives the interleaved run.",
-                "de": "Beide stammen aus demselben fehlerhaften Aufbau. Das auszuwählen, was einem passt, ist der Fehler; keines übersteht den abwechselnden Lauf."
+                "de": "Beide stammen aus demselben fehlerhaften Aufbau. Sich das passende Ergebnis herauszupicken ist der Fehler; keines übersteht den abwechselnden Lauf."
               }
             }
           ]
@@ -370,7 +370,7 @@
       },
       "modelAnswer": {
         "en": "Sequential benchmark runs minutes apart produced fake effects of up to ±40 % on a machine with other workloads: DecodeAccessToken looked 35 % slower offline and 39 % faster live, while the interleaved A/B run shows no difference (31.7 µs against 32.2 µs). go test -count makes it worse because it runs one variant's samples back to back. gocloak's benchmarks/ab.sh builds both variants once with go test -c, alternates them for 10 rounds with the first variant swapped every round, and compares medians with benchstat. Allocation counts are deterministic and need no repetition, time claims do. A result marked n.s., for example 41 ms to 39 ms at p=0.13, means no difference was shown, not that none exists. More in /blog/gocloak-performance-final-benchmarks/.",
-        "de": "Hintereinander laufende Benchmarks im Abstand von Minuten erzeugten auf einer Maschine mit anderen Lasten Scheineffekte von bis zu ±40 %: DecodeAccessToken sah offline 35 % langsamer und live 39 % schneller aus, der abwechselnde A/B-Lauf zeigt keinen Unterschied (31,7 µs gegen 32,2 µs). go test -count verschlimmert es, weil es die Samples einer Variante direkt nacheinander laufen lässt. gocloaks benchmarks/ab.sh baut beide Varianten einmal mit go test -c, lässt sie 10 Runden abwechselnd laufen, wechselt in jeder Runde die erste Variante und vergleicht Mediane mit benchstat. Allokationszahlen sind deterministisch und brauchen keine Wiederholung, Zeitaussagen schon. Ein Ergebnis mit n.s., etwa 41 ms auf 39 ms bei p=0,13, heißt: Es wurde kein Unterschied gezeigt, nicht dass keiner existiert. Mehr in /de/blog/gocloak-performance-final-benchmarks/."
+        "de": "Hintereinander laufende Benchmarks im Abstand von Minuten erzeugten auf einer Maschine mit anderen Lasten Scheineffekte von bis zu ±40 %: DecodeAccessToken sah offline 35 % langsamer und live 39 % schneller aus, der abwechselnde A/B-Lauf zeigt keinen Unterschied (31,7 µs gegenüber 32,2 µs). go test -count macht es schlimmer, weil es die Samples einer Variante direkt nacheinander laufen lässt. gocloaks benchmarks/ab.sh baut beide Varianten einmal mit go test -c, lässt sie 10 Runden abwechselnd laufen, wechselt in jeder Runde die erste Variante und vergleicht Mediane mit benchstat. Allokationszahlen sind deterministisch und brauchen keine Wiederholung, Zeitaussagen schon. Ein Ergebnis mit n.s., etwa 41 ms auf 39 ms bei p=0,13, heißt: Es wurde kein Unterschied gezeigt, nicht dass keiner existiert. Mehr in /de/blog/gocloak-performance-final-benchmarks/."
       },
       "chart": {
         "title": {

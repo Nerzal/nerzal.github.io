@@ -6,15 +6,15 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "How do you profile a live service safely, and what does it cost?",
-    "de": "Wie profilst du einen laufenden Dienst sicher, und was kostet es?"
+    "de": "Wie profilierst du einen laufenden Dienst sicher, und was kostet es?"
   },
   "description": {
     "en": "Go interview exercise: expose net/http/pprof on a separate authenticated admin listener, read measured results for CPU profiling overhead and sampling rate, and set up continuous profiling and container-aware GOMAXPROCS.",
-    "de": "Go-Interviewübung: net/http/pprof auf einem getrennten, authentifizierten Admin-Listener exponieren, gemessene Ergebnisse zu CPU-Profiling-Overhead und Sampling-Rate lesen und kontinuierliches Profiling sowie containerbewusstes GOMAXPROCS einrichten."
+    "de": "Go-Interviewübung: net/http/pprof auf einem getrennten, authentifizierten Admin-Listener bereitstellen, gemessene Ergebnisse zu CPU-Profiling-Overhead und Sampling-Rate lesen und kontinuierliches Profiling sowie containerbewusstes GOMAXPROCS einrichten."
   },
   "intro": {
     "en": "An incident needs a live profile from production. Your teammate suggests importing net/http/pprof and being done. You check what that exposes, what a CPU profile costs, and how to run profiling continuously and safely.",
-    "de": "Ein Vorfall braucht ein Live-Profil aus Produktion. Dein Kollege schlägt vor, net/http/pprof zu importieren und fertig. Du prüfst, was das exponiert, was ein CPU-Profil kostet und wie sich Profiling kontinuierlich und sicher betreiben lässt."
+    "de": "Ein Vorfall braucht ein Live-Profil aus Produktion. Dein Kollege schlägt vor, net/http/pprof zu importieren und fertig. Du prüfst, was das nach außen freigibt, was ein CPU-Profil kostet und wie sich Profiling kontinuierlich und sicher betreiben lässt."
   },
   "steps": [
     {
@@ -32,7 +32,7 @@
         {
           "title": {
             "en": "Status code of GET /debug/pprof/ without credentials, by way of serving it",
-            "de": "Statuscode von GET /debug/pprof/ ohne Zugangsdaten, je nach Art des Servierens"
+            "de": "Statuscode von GET /debug/pprof/ ohne Zugangsdaten, je nachdem, wie pprof bereitgestellt wird"
           },
           "columns": [
             "how pprof is served",
@@ -95,11 +95,11 @@
               },
               "text": {
                 "en": "Registering the handlers by hand on a dedicated mux and serving that mux on a separate listener keeps them off the public server.",
-                "de": "Die Handler von Hand auf einem eigenen Mux zu registrieren und diesen Mux auf einem getrennten Listener zu servieren hält sie vom öffentlichen Server fern."
+                "de": "Die Handler von Hand auf einem eigenen Mux zu registrieren und diesen Mux auf einem getrennten Listener bereitzustellen hält sie vom öffentlichen Server fern."
               },
               "why": {
                 "en": "The public mux answers 404, because nothing registers pprof there.",
-                "de": "Der öffentliche Mux antwortet 404, weil dort nichts pprof registriert."
+                "de": "Der öffentliche Mux antwortet 404, weil dort niemand pprof registriert."
               }
             },
             {
@@ -111,7 +111,7 @@
               },
               "text": {
                 "en": "Requiring a token turns the anonymous request into 401 and the authorised one into 200, with a constant-time comparison for the secret.",
-                "de": "Ein Token macht die anonyme Anfrage zu 401 und die autorisierte zu 200, mit einem zeitkonstanten Vergleich für das Geheimnis."
+                "de": "Mit Token-Pflicht bekommt die anonyme Anfrage 401 und die autorisierte 200, wobei das Geheimnis zeitkonstant verglichen wird."
               },
               "why": {
                 "en": "A token on the admin port is a second layer. The first layer is that the port is not reachable from outside.",
@@ -143,7 +143,7 @@
       "id": "exposure",
       "title": {
         "en": "Where do you serve pprof?",
-        "de": "Wo servierst du pprof?"
+        "de": "Wo stellst du pprof bereit?"
       },
       "prompt": {
         "en": "A service needs live profiling in production. Which setup do you choose?",
@@ -163,7 +163,7 @@
           },
           "explanation": {
             "en": "The test in this folder shows the effect: the admin mux answers 401 without a token and 200 with it, and the public mux answers 404 for /debug/pprof/. pprof leaks source file names, function names and what the service allocates, and /debug/pprof/profile?seconds=N lets the caller make the process do work.",
-            "de": "Der Test in diesem Ordner zeigt die Wirkung: Der Admin-Mux antwortet ohne Token mit 401 und mit Token mit 200, und der öffentliche Mux antwortet auf /debug/pprof/ mit 404. pprof verrät Quelldateinamen, Funktionsnamen und was der Dienst allokiert, und /debug/pprof/profile?seconds=N lässt den Aufrufer den Prozess arbeiten lassen."
+            "de": "Der Test in diesem Ordner zeigt die Wirkung: Der Admin-Mux antwortet ohne Token mit 401 und mit Token mit 200, und der öffentliche Mux antwortet auf /debug/pprof/ mit 404. pprof verrät Quelldateinamen, Funktionsnamen und was der Dienst allokiert, und /debug/pprof/profile?seconds=N zwingt den Prozess, für den Aufrufer zu arbeiten."
           }
         },
         {
@@ -171,7 +171,7 @@
           "valid": false,
           "title": {
             "en": "import _ \"net/http/pprof\" and serve the DefaultServeMux",
-            "de": "import _ \"net/http/pprof\" und den DefaultServeMux servieren"
+            "de": "import _ \"net/http/pprof\" und den DefaultServeMux ausliefern"
           },
           "body": {
             "en": "The documented quick start: blank import, then http.ListenAndServe(addr, nil).",
@@ -195,7 +195,7 @@
           },
           "explanation": {
             "en": "Security by obscurity: the path ends up in logs, proxies and browser history, and the endpoint can be abused to burn CPU.",
-            "de": "Security by Obscurity: Der Pfad landet in Logs, Proxys und Browser-Verlauf, und der Endpunkt lässt sich missbrauchen, um CPU zu verbrennen."
+            "de": "Security by Obscurity: Der Pfad landet in Logs, Proxys und Browser-Verlauf, und der Endpunkt lässt sich missbrauchen, um CPU-Zeit zu verbrauchen."
           }
         },
         {
@@ -203,7 +203,7 @@
           "valid": false,
           "title": {
             "en": "Never profile production, reproduce everything locally",
-            "de": "Produktion nie profilen, alles lokal reproduzieren"
+            "de": "Produktion nie profilieren, alles lokal reproduzieren"
           },
           "body": {
             "en": "Production is too risky.",
@@ -211,7 +211,7 @@
           },
           "explanation": {
             "en": "Real traffic often cannot be reproduced locally. Profiling is cheap enough to do on one instance, as the measurement below shows.",
-            "de": "Echten Traffic kann man lokal oft nicht reproduzieren. Profiling ist billig genug für eine Instanz, wie die Messung unten zeigt."
+            "de": "Echten Traffic kann man lokal oft nicht reproduzieren. Profiling ist günstig genug für eine einzelne Instanz, wie die Messung unten zeigt."
           }
         }
       ]
@@ -272,7 +272,7 @@
               },
               "text": {
                 "en": "The CPU profiler samples at 100 Hz: one sample every 10 ms of CPU time (the profile's period field is 10000000 ns). It records stacks, not every call.",
-                "de": "Der CPU-Profiler sampelt mit 100 Hz: ein Sample alle 10 ms CPU-Zeit (das Feld period des Profils ist 10000000 ns). Er erfasst Stacks, nicht jeden Aufruf."
+                "de": "Der CPU-Profiler erfasst mit 100 Hz Samples: eines alle 10 ms CPU-Zeit (das Feld period des Profils ist 10000000 ns). Er erfasst Stacks, nicht jeden Aufruf."
               },
               "why": {
                 "en": "That is why the overhead is small and bounded: it does not grow with the call rate.",
@@ -288,7 +288,7 @@
               },
               "text": {
                 "en": "In 10 alternating runs the same work took a median of 169.0 ms without and 176.5 ms with a running CPU profile, and the ranges overlap (164-180 against 165-187).",
-                "de": "In 10 abwechselnden Läufen brauchte dieselbe Arbeit im Median 169.0 ms ohne und 176.5 ms mit laufendem CPU-Profil, und die Bereiche überlappen sich (164-180 gegenüber 165-187)."
+                "de": "In 10 abwechselnden Läufen brauchte dieselbe Arbeit im Median 169,0 ms ohne und 176,5 ms mit laufendem CPU-Profil, und die Bereiche überlappen sich (164-180 gegenüber 165-187)."
               },
               "why": {
                 "en": "So any overhead here is below what I can measure on this machine. This was one CPU-bound goroutine. A service with many goroutines and deep stacks can cost more, so watch latency while you profile the first time.",
@@ -304,7 +304,7 @@
               },
               "text": {
                 "en": "/debug/pprof/profile?seconds=N controls the length. The test requests seconds=2 and gets a profile of 2.0 s. Without the parameter the default is 30 seconds.",
-                "de": "/debug/pprof/profile?seconds=N steuert die Länge. Der Test fordert seconds=2 an und bekommt ein Profil von 2.0 s. Ohne den Parameter sind es standardmäßig 30 Sekunden."
+                "de": "/debug/pprof/profile?seconds=N steuert die Länge. Der Test fordert seconds=2 an und bekommt ein Profil von 2,0 s. Ohne den Parameter sind es standardmäßig 30 Sekunden."
               },
               "why": {
                 "en": "In Go 1.27.4 the handler extends the write deadline by the requested seconds when the server has a WriteTimeout. A proxy or client in front with a shorter timeout still cuts the profile off.",
@@ -320,7 +320,7 @@
               },
               "text": {
                 "en": "The heap profile is sampled too: runtime.MemProfileRate is 524288 bytes by default, so about one allocation per 512 KiB is recorded. That is why the heap profile is cheap to leave on.",
-                "de": "Auch das Heap-Profil ist gesampelt: runtime.MemProfileRate ist standardmäßig 524288 Byte, es wird also etwa eine Allokation pro 512 KiB erfasst. Deshalb ist das Heap-Profil billig genug, um es angeschaltet zu lassen."
+                "de": "Auch das Heap-Profil beruht auf Sampling: runtime.MemProfileRate ist standardmäßig 524288 Byte, es wird also etwa eine Allokation pro 512 KiB erfasst. Deshalb ist das Heap-Profil günstig genug, um es angeschaltet zu lassen."
               },
               "why": {
                 "en": "The heap profile is on by default. Block and mutex profiles are off until you set a rate or fraction, as the earlier exercises show.",
@@ -340,7 +340,7 @@
               },
               "why": {
                 "en": "Zero is not what the data shows, only that it is below the noise here. Continuous profiling systems sample at a lower rate or for short windows on a subset of instances, and they watch the overhead.",
-                "de": "Null zeigen die Daten nicht, nur dass es hier unter dem Rauschen liegt. Systeme für kontinuierliches Profiling sampeln mit niedrigerer Rate oder in kurzen Fenstern auf einem Teil der Instanzen und beobachten den Overhead."
+                "de": "Null zeigen die Daten nicht, nur dass es hier unter dem Rauschen liegt. Systeme für kontinuierliches Profiling erfassen Samples mit niedrigerer Rate oder in kurzen Fenstern auf einem Teil der Instanzen und beobachten den Overhead."
               }
             }
           ]
@@ -371,11 +371,11 @@
               },
               "text": {
                 "en": "Profile one instance, or a few, not the whole fleet at once, and compare it with its peers.",
-                "de": "Eine Instanz oder wenige profilen, nicht die ganze Flotte auf einmal, und mit den Nachbarn vergleichen."
+                "de": "Eine oder wenige Instanzen profilieren, nicht die ganze Flotte auf einmal, und mit den übrigen Instanzen vergleichen."
               },
               "why": {
                 "en": "A single profiled instance limits the blast radius if the overhead turns out to be larger than expected.",
-                "de": "Eine einzelne profilte Instanz begrenzt die Auswirkung, falls der Overhead größer ausfällt als erwartet."
+                "de": "Eine einzelne profilierte Instanz begrenzt die Auswirkung, falls der Overhead größer ausfällt als erwartet."
               }
             },
             {
@@ -407,7 +407,7 @@
               },
               "why": {
                 "en": "The same stored CPU profiles can feed PGO (the previous exercise), since the Go documentation suggests merging representative production profiles.",
-                "de": "Dieselben abgelegten CPU-Profile können PGO füttern (die vorige Übung), denn die Go-Dokumentation empfiehlt, repräsentative Produktionsprofile zusammenzuführen."
+                "de": "Dieselben abgelegten CPU-Profile können als Eingabe für PGO dienen (siehe vorige Übung), denn die Go-Dokumentation empfiehlt, repräsentative Produktionsprofile zusammenzuführen."
               }
             },
             {
@@ -455,7 +455,7 @@
               },
               "why": {
                 "en": "The heap profile is sampled and already on. The goroutine profile is a snapshot of all stacks and costs more the more goroutines you have, so take it deliberately, as for the leak exercise, not on a loop.",
-                "de": "Das Heap-Profil ist gesampelt und schon an. Das Goroutine-Profil ist ein Schnappschuss aller Stacks und kostet mehr, je mehr Goroutinen es gibt, nimm es also bewusst wie in der Leak-Übung und nicht in einer Schleife."
+                "de": "Das Heap-Profil beruht auf Sampling und ist schon an. Das Goroutine-Profil ist ein Schnappschuss aller Stacks und kostet mehr, je mehr Goroutinen es gibt, nimm es also bewusst wie in der Leak-Übung und nicht in einer Schleife."
               }
             }
           ]
@@ -471,7 +471,7 @@
       },
       "modelAnswer": {
         "en": "I expose pprof on a separate admin listener bound to an internal address, on its own mux (not the DefaultServeMux, which a blank import of net/http/pprof fills), behind a token or mTLS. In the test an anonymous request gets 200 on the default mux and 401 on the admin mux. A CPU profile samples at 100 Hz, and with ?seconds=N I choose the length. In my measurement the same work took a median of 169.0 ms without and 176.5 ms with a running profile, overlapping ranges, so the cost is below the noise for one CPU-bound goroutine. I still start with one instance and watch latency. For leaks I diff two heap profiles. For continuous profiling I collect short profiles from a few instances on a schedule, and I can reuse them for PGO. In containers I check GOMAXPROCS: since Go 1.25 it follows the cgroup CPU limit on Linux unless I set it myself.",
-        "de": "Ich exponiere pprof auf einem eigenen Admin-Listener an einer internen Adresse, auf einem eigenen Mux (nicht dem DefaultServeMux, den ein Blank-Import von net/http/pprof füllt), hinter Token oder mTLS. Im Test bekommt eine anonyme Anfrage 200 auf dem Default-Mux und 401 auf dem Admin-Mux. Ein CPU-Profil sampelt mit 100 Hz, und mit ?seconds=N wähle ich die Länge. In meiner Messung brauchte dieselbe Arbeit im Median 169.0 ms ohne und 176.5 ms mit laufendem Profil, überlappende Bereiche, die Kosten liegen für eine CPU-gebundene Goroutine also unter dem Rauschen. Ich beginne trotzdem mit einer Instanz und beobachte die Latenz. Bei Leaks vergleiche ich zwei Heap-Profile. Für kontinuierliches Profiling hole ich kurze Profile von wenigen Instanzen nach Zeitplan und kann sie für PGO wiederverwenden. In Containern prüfe ich GOMAXPROCS: Seit Go 1.25 folgt es unter Linux dem cgroup-CPU-Limit, sofern ich es nicht selbst setze."
+        "de": "Ich stelle pprof auf einem eigenen Admin-Listener bereit, der an eine interne Adresse gebunden ist, mit einem eigenen Mux (nicht dem DefaultServeMux, den ein Blank-Import von net/http/pprof füllt) und hinter Token oder mTLS. Im Test bekommt eine anonyme Anfrage 200 auf dem Default-Mux und 401 auf dem Admin-Mux. Ein CPU-Profil erfasst mit 100 Hz Samples, und mit ?seconds=N wähle ich die Länge. In meiner Messung brauchte dieselbe Arbeit im Median 169,0 ms ohne und 176,5 ms mit laufendem Profil, überlappende Bereiche, die Kosten liegen für eine CPU-gebundene Goroutine also unter dem Rauschen. Ich beginne trotzdem mit einer Instanz und beobachte die Latenz. Bei Leaks vergleiche ich zwei Heap-Profile. Für kontinuierliches Profiling hole ich kurze Profile von wenigen Instanzen nach Zeitplan und kann sie für PGO wiederverwenden. In Containern prüfe ich GOMAXPROCS: Seit Go 1.25 folgt es unter Linux dem cgroup-CPU-Limit, sofern ich es nicht selbst setze."
       },
       "chart": {
         "title": {
