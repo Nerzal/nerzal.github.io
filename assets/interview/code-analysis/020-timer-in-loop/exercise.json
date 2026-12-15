@@ -235,12 +235,12 @@
                   "de": "Nachteil"
                 },
                 "text": {
-                  "en": "That guarantee depends on the go line in go.mod being 1.23 or newer.",
-                  "de": "Diese Garantie hängt davon ab, dass die go-Zeile in go.mod mindestens 1.23 ist."
+                  "en": "Built with Go 1.23 to 1.26, that guarantee depends on the go line in go.mod being 1.23 or newer.",
+                  "de": "Mit Go 1.23 bis 1.26 gebaut, hängt diese Garantie davon ab, dass die go-Zeile in go.mod mindestens 1.23 ist."
                 },
                 "why": {
-                  "en": "With an older language version the old asynchronous channel behavior stays active. Library code that supports old versions should keep the drain pattern.",
-                  "de": "Mit einer älteren Sprachversion bleibt das alte asynchrone Channel-Verhalten aktiv. Bibliothekscode, der alte Versionen unterstützt, sollte das Drain-Muster behalten."
+                  "en": "Go 1.23 to 1.26 keep the old asynchronous channel behavior for modules with an older go line (GODEBUG asynctimerchan). Go 1.27 removed that setting, so a 1.27 toolchain always uses the new behavior. Library code that still supports toolchains before 1.27 should keep the drain pattern. Source: https://go.dev/doc/godebug",
+                  "de": "Go 1.23 bis 1.26 behalten das alte asynchrone Channel-Verhalten für Module mit älterer go-Zeile (GODEBUG asynctimerchan). Go 1.27 hat diese Einstellung entfernt, eine 1.27-Toolchain nutzt also immer das neue Verhalten. Bibliothekscode, der noch Toolchains vor 1.27 unterstützt, sollte das Drain-Muster behalten. Quelle: https://go.dev/doc/godebug"
                 }
               },
               {
@@ -375,8 +375,8 @@
         "de": "Auswertung"
       },
       "modelAnswer": {
-        "en": "Do not call time.After in a hot loop: it creates a timer and a channel per iteration. Create one time.NewTimer before the loop and call Reset after each event; from Go 1.23 on (go.mod at 1.23 or newer) Reset needs no prior Stop and drain. The old claim that time.After leaks until it fires no longer holds, the cost is the per-iteration allocation. Never skip the Reset, or the idle timeout turns into a deadline.",
-        "de": "Rufe time.After nicht in einer heißen Schleife auf: Es erzeugt pro Iteration einen Timer und einen Channel. Lege vor der Schleife einen time.NewTimer an und rufe nach jedem Event Reset auf; ab Go 1.23 (go.mod mit 1.23 oder neuer) braucht Reset kein Stop und Leeren davor. Die alte Behauptung, time.After verursache bis zum Feuern ein Speicherleck, gilt nicht mehr, die Kosten sind die Allokation pro Iteration. Lass das Reset nie weg, sonst wird aus dem Idle-Timeout eine Deadline."
+        "en": "Do not call time.After in a hot loop: it creates a timer and a channel per iteration. Create one time.NewTimer before the loop and call Reset after each event; from Go 1.23 on (go.mod at 1.23 or newer; with Go 1.27 always) Reset needs no prior Stop and drain. The old claim that time.After leaks until it fires no longer holds, the cost is the per-iteration allocation. Never skip the Reset, or the idle timeout turns into a deadline.",
+        "de": "Rufe time.After nicht in einer heißen Schleife auf: Es erzeugt pro Iteration einen Timer und einen Channel. Lege vor der Schleife einen time.NewTimer an und rufe nach jedem Event Reset auf; ab Go 1.23 (go.mod mit 1.23 oder neuer, mit Go 1.27 immer) braucht Reset kein Stop und Leeren davor. Die alte Behauptung, time.After verursache bis zum Feuern ein Speicherleck, gilt nicht mehr, die Kosten sind die Allokation pro Iteration. Lass das Reset nie weg, sonst wird aus dem Idle-Timeout eine Deadline."
       },
       "chart": {
         "title": {
