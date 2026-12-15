@@ -22,8 +22,19 @@ export function formatDuration(seconds: number): string {
   return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+export interface AnswerQuestion {
+  readonly kind: AnswerKind;
+  /** Open question shown above the text field. */
+  readonly question?: string | undefined;
+  /** The content already shows the questions (group titles, code lines); only its options are hidden. */
+  readonly questionsInContent?: boolean;
+}
+
 /** Interviews have no options to pick from: the learner writes an answer first, then the options appear. */
-export function answerFirst(stepId: string, kind: AnswerKind, content: HTMLElement, context: StepContext): AnswerFirst {
+export function answerFirst(stepId: string, ask: AnswerQuestion, content: HTMLElement, context: StepContext): AnswerFirst {
+  const { kind, question, questionsInContent = false } = ask;
+  // Prompts like "Which statements hold?" refer to the options; without them there is nothing to answer.
+  if (kind !== 'choose' && question === undefined && !questionsInContent) return { element: content, answer: () => undefined, rating: () => null };
   const stored = context.results.get(stepId);
   const fieldId = `iv-answer-${stepId}`;
   const field = element('textarea', { id: fieldId, class: 'iv-answer-field', rows: '5' });
@@ -47,7 +58,7 @@ export function answerFirst(stepId: string, kind: AnswerKind, content: HTMLEleme
     timer.textContent = format(context.labels.answerTime, { time: formatDuration(Math.floor((Date.now() - started) / 1000)) });
   }, 1000);
 
-  content.hidden = true;
+  if (questionsInContent) content.classList.add('iv-answer-pending'); else content.hidden = true;
   const reveal = (keep: boolean): void => {
     window.clearInterval(tick);
     const text = field.value.trim();
@@ -57,6 +68,8 @@ export function answerFirst(stepId: string, kind: AnswerKind, content: HTMLEleme
     actionsRow.remove();
     timer.remove();
     content.hidden = false;
+    content.classList.remove('iv-answer-pending');
+    content.before(panel);
   };
   const showButton = element('button', { type: 'button', class: 'iv-button iv-button--primary' }, [context.labels.showOptions]);
   showButton.addEventListener('click', () => {
@@ -69,6 +82,7 @@ export function answerFirst(stepId: string, kind: AnswerKind, content: HTMLEleme
   const actionsRow = element('div', { class: 'iv-actions' }, [showButton, skipButton]);
   const panel = element('div', { class: 'iv-answer' }, [
     element('label', { class: 'iv-answer-title', for: fieldId }, [context.labels.answerFirstTitle]),
+    question === undefined ? null : element('p', { class: 'iv-answer-question' }, [question]),
     element('p', { class: 'iv-answer-hint' }, [promptFor(kind, context)]),
     field,
     timer,
@@ -76,7 +90,7 @@ export function answerFirst(stepId: string, kind: AnswerKind, content: HTMLEleme
   ]);
 
   return {
-    element: element('div', {}, [panel, content]),
+    element: element('div', {}, questionsInContent ? [content, panel] : [panel, content]),
     answer: () => typed,
     rating(result: StepResult): HTMLElement | null {
       if (typed === undefined) return null;

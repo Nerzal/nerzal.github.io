@@ -79,6 +79,8 @@ export interface MultiSelectStep {
   readonly id: string;
   readonly title: Localized;
   readonly prompt: Localized;
+  /** Open interview question asked before the options appear. */
+  readonly openPrompt?: Localized;
   readonly tables?: readonly DataTable[];
   readonly diagram?: Diagram;
   readonly groups: readonly OptionGroup[];
@@ -110,6 +112,7 @@ export interface ChoiceFollowUpStep {
   readonly id: string;
   readonly title: Localized;
   readonly prompt: Localized;
+  readonly openPrompt?: Localized;
   readonly choiceStep: string;
   readonly groupsByChoice: Readonly<Record<string, readonly OptionGroup[]>>;
 }

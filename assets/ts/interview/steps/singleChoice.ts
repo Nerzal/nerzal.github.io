@@ -39,6 +39,6 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
     return card;
   });
   const options = element('div', {}, [element('div', { class: 'iv-choices' }, cards), feedback.element]);
-  const gate = answerFirst(step.id, 'choose', options, context);
+  const gate = answerFirst(step.id, { kind: 'choose' }, options, context);
   return element('div', { class: 'iv-step iv-step--choice' }, [context.diagram(step.diagram), gate.element]);
 };

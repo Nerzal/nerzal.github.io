@@ -124,6 +124,8 @@ type step struct {
 	ID     string    `json:"id"`
 	Title  localized `json:"title"`
 	Prompt localized `json:"prompt"`
+	// OpenPrompt is the open interview question asked before the options appear.
+	OpenPrompt *localized `json:"openPrompt,omitempty"`
 	// mark-lines
 	File                string    `json:"file,omitempty"`
 	Findings            []finding `json:"findings,omitempty"`
@@ -281,6 +283,9 @@ func checkStep(report func(string, ...any), folder string, current step, previou
 	prefix := current.ID
 	if current.Type != "summary" {
 		checkText(report, prefix+".prompt", current.Prompt)
+		if current.OpenPrompt != nil {
+			checkText(report, prefix+".openPrompt", *current.OpenPrompt)
+		}
 	}
 	if current.Diagram != nil {
 		checkDiagram(report, prefix+".diagram", *current.Diagram)

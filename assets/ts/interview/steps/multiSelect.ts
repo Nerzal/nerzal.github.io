@@ -17,7 +17,11 @@ export const renderMultiSelect: StepRenderer<MultiSelectStep> = (step, context) 
     options.append(gate.rating(stepResult) ?? '');
   });
   const options = element('div', {}, [groups.element, feedback.element, actions(checkButton)]);
-  const gate = answerFirst(step.id, 'judge', options, context);
+  const gate = answerFirst(step.id, {
+    kind: 'judge',
+    question: step.openPrompt === undefined ? undefined : context.text(step.openPrompt),
+    questionsInContent: step.groups.some((group) => group.title !== undefined || group.codeLine !== undefined),
+  }, options, context);
   return element('div', { class: 'iv-step iv-step--select' }, [
     context.diagram(step.diagram),
     dataTables(step.tables ?? [], context),

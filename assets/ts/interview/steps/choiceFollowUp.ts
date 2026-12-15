@@ -24,7 +24,11 @@ export const renderChoiceFollowUp: StepRenderer<ChoiceFollowUpStep> = (step, con
     options.append(gate.rating(stepResult) ?? '');
   });
   const options = element('div', {}, [view.element, feedback.element, actions(checkButton)]);
-  const gate = answerFirst(step.id, 'weigh', options, context);
+  const gate = answerFirst(step.id, {
+    kind: 'weigh',
+    question: step.openPrompt === undefined ? undefined : context.text(step.openPrompt),
+    questionsInContent: groups.some((group) => group.title !== undefined || group.codeLine !== undefined),
+  }, options, context);
   return element('div', { class: 'iv-step iv-split' }, [
     element('aside', { class: 'iv-split-code', 'aria-label': context.labels.yourChoice }, [
       element('h3', { class: 'iv-choice-title' }, [`${context.labels.yourChoice}: ${context.text(choice.title)}`]),
