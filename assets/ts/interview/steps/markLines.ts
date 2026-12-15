@@ -12,6 +12,11 @@ function isPprofMetadataLine(trimmed: string): boolean {
   return /^(File:|Type:|Time:|Duration:|Active filters:|Showing nodes|Dropped nodes|focus=|flat\s+flat%)/.test(trimmed);
 }
 
+/** Detects structural Go boilerplate lines (`package ...`, `import (`, `)`) so they don't add noise in mark-lines. */
+function isGoBoilerplateLine(trimmed: string): boolean {
+  return /^package\s+\w+$/.test(trimmed) || trimmed === 'import (' || trimmed === ')';
+}
+
 export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
   const { labels } = context;
   const lines = context.files.lines(step.file);
@@ -23,8 +28,21 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
   const statusLine = element('p', { class: 'iv-selection-status' });
   let attempts = 0;
 
+  const clearButton = element('button', { type: 'button', class: 'iv-button iv-button--ghost', hidden: true }, [labels.clearSelection]);
+  clearButton.addEventListener('click', () => {
+    selected.clear();
+    for (const entry of rows.values()) {
+      if (entry.input === null) continue;
+      entry.input.checked = false;
+      entry.row.classList.remove('iv-row--picked', 'iv-row--matched', 'iv-row--extra');
+    }
+    updateSelectionStatus();
+    feedback.markStale();
+  });
+
   const updateSelectionStatus = (): void => {
     statusLine.textContent = format(labels.selectedCount, { selected: selected.size, total: step.findings.length });
+    clearButton.hidden = selected.size < 2;
   };
 
   const lineRows = lines.map((html, index) => {
@@ -33,9 +51,9 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
     code.innerHTML = html;
     const trimmed = code.textContent.trim();
     const isBlank = trimmed === '';
-    const isStaticMeta = isTextTable && !acceptedAll.has(number) && isPprofMetadataLine(trimmed);
+    const isStaticMeta = !acceptedAll.has(number) && (isTextTable ? isPprofMetadataLine(trimmed) : isGoBoilerplateLine(trimmed));
     if (isBlank || isStaticMeta) {
-      const row = element('div', { class: isStaticMeta ? 'iv-row iv-row--blank iv-row--meta' : 'iv-row iv-row--blank' }, [
+      const row = element('div', { class: isStaticMeta && isTextTable ? 'iv-row iv-row--blank iv-row--meta' : 'iv-row iv-row--blank' }, [
         element('span', { class: 'iv-pick-spacer', 'aria-hidden': 'true' }),
         element('span', { class: 'iv-ln' }, [String(number)]),
         code,
@@ -115,6 +133,7 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
       entry.row.after(element('div', { class: 'iv-note', role: 'note' }, [context.text(finding.note)]));
     }
     statusLine.hidden = true;
+    clearButton.hidden = true;
     checkButton.hidden = true;
     revealButton.hidden = true;
     if (record) {
@@ -144,6 +163,6 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
     codeBlock,
     docBar,
     feedback.element,
-    actions(checkButton, revealButton),
+    actions(checkButton, revealButton, clearButton),
   ]);
 };

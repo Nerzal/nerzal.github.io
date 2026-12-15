@@ -2112,7 +2112,7 @@ label.iv-button {
     opacity: 0.85;
 }
 
-@media (hover: none) {
+@media (hover: none) and (pointer: coarse) {
     .iv-kbd {
         display: none;
     }
@@ -2521,6 +2521,23 @@ label.iv-button {
 .iv-track-browse {
     padding: 0.375rem 0.875rem;
     font-size: 0.875rem;
+}
+
+.iv-track-start {
+    background: rgba(var(--highlight-rgb), 0.12);
+    border-color: rgba(var(--highlight-rgb), 0.45);
+    color: var(--highlight-color);
+}
+
+[data-theme="light"] .iv-track-start {
+    color: #006430;
+}
+
+.iv-track-start:hover,
+.iv-track-start:focus-visible {
+    background: var(--highlight-color);
+    border-color: var(--highlight-color);
+    color: var(--background-color);
 }
 
 .iv-track-start[aria-disabled="true"] {

@@ -4,6 +4,7 @@ export interface Labels {
   readonly stepOf: string;
   readonly stepsNav: string;
   readonly check: string;
+  readonly clearSelection: string;
   readonly checkGroup: string;
   readonly nextGroup: string;
   readonly groupProgress: string;
@@ -88,6 +89,7 @@ const english: Labels = {
   stepOf: 'Step {current} of {total}',
   stepsNav: 'Exercise steps',
   check: 'Check',
+  clearSelection: 'Clear selection',
   checkGroup: 'Check group',
   nextGroup: 'Next group',
   groupProgress: 'Group {current} of {total}',
@@ -172,6 +174,7 @@ const german: Labels = {
   stepOf: 'Schritt {current} von {total}',
   stepsNav: 'Übungsschritte',
   check: 'Prüfen',
+  clearSelection: 'Auswahl leeren',
   checkGroup: 'Gruppe prüfen',
   nextGroup: 'Nächste Gruppe',
   groupProgress: 'Gruppe {current} von {total}',

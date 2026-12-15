@@ -142,6 +142,7 @@ function wireOverviewLevelFilter(root: HTMLElement, catalog: readonly CatalogIte
 
       if (startLink !== null) {
         if (matching.length === 0) {
+          startLink.removeAttribute('href');
           startLink.setAttribute('aria-disabled', 'true');
           startLink.tabIndex = -1;
           startLink.textContent = startLabel;
@@ -195,6 +196,17 @@ function wireTrackFilters(root: HTMLElement): void {
   const resetFilterBtn = document.getElementById('iv-filter-reset');
   const sections = [...root.querySelectorAll<HTMLElement>('.iv-level-section')];
   const jumpLinks = [...root.querySelectorAll<HTMLAnchorElement>('.iv-jump-links a[href^="#"]')];
+  const allLinks = [...root.querySelectorAll<HTMLElement>('.iv-exercises > li [data-iv-key]')];
+  const counts: Readonly<Record<FilterMode, number>> = {
+    all: allLinks.length,
+    open: allLinks.filter((el) => (el.dataset['ivState'] ?? 'new') !== 'done').length,
+    done: allLinks.filter((el) => el.dataset['ivState'] === 'done').length,
+    review: allLinks.filter((el) => el.dataset['ivReview'] === 'true').length,
+  };
+  for (const btn of buttons) {
+    const mode = btn.dataset['ivFilter'] as FilterMode | undefined;
+    if (mode !== undefined) btn.textContent = `${btn.textContent} (${String(counts[mode])})`;
+  }
 
   const apply = (mode: FilterMode): void => {
     for (const btn of buttons) btn.setAttribute('aria-pressed', String(btn.dataset['ivFilter'] === mode));
@@ -273,6 +285,7 @@ function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]):
     const link = element('a', { href: url, download: 'interview-progress.json' });
     link.click();
     URL.revokeObjectURL(url);
+    if (statusEl !== null) statusEl.textContent = labels['ivExported'] ?? 'Exported.';
   });
 
   importInput.addEventListener('change', () => {
@@ -289,6 +302,10 @@ function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]):
           if (!validKeys.has(key)) continue;
           window.localStorage.setItem(key, JSON.stringify(value));
           count += 1;
+        }
+        if (count === 0) {
+          if (statusEl !== null) statusEl.textContent = labels['ivImportEmpty'] ?? 'No matching entries found.';
+          return;
         }
         const msg = fillTemplate(labels['ivImported'] ?? '{count}', { count });
         try {

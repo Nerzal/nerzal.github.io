@@ -199,6 +199,9 @@ other = "Done"
 [interviewFilterReview]
 other = "Needs review"
 
+[interviewFilterReviewHint]
+other = "Exercises rated 'Partly'/'Missed it', scored below 100 %, or older than 14 days."
+
 [interviewFilterEmpty]
 other = "No exercises match this filter."
 
@@ -238,8 +241,14 @@ other = "Really reset everything?"
 [interviewProgressImported]
 other = "Imported {count} exercise states."
 
+[interviewProgressExported]
+other = "Progress exported as JSON."
+
+[interviewProgressImportEmpty]
+other = "No matching exercise states found in that file."
+
 [interviewProgressImportFailed]
-other = "Could not read that file."
+other = "Could not read that file (not a valid progress JSON export)."
 
 [interviewAllLevels]
 other = "All levels"

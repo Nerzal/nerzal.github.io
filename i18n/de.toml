@@ -199,6 +199,9 @@ other = "Erledigt"
 [interviewFilterReview]
 other = "Zur Wiederholung"
 
+[interviewFilterReviewHint]
+other = "Übungen mit 'Teilweise'/'Nicht gewusst', unter 100 % oder älter als 14 Tage."
+
 [interviewFilterEmpty]
 other = "Keine Übungen in diesem Filter."
 
@@ -238,8 +241,14 @@ other = "Wirklich alles löschen?"
 [interviewProgressImported]
 other = "{count} Übungsstände importiert."
 
+[interviewProgressExported]
+other = "Fortschritt als JSON heruntergeladen."
+
+[interviewProgressImportEmpty]
+other = "Keine passenden Übungsstände in dieser Datei gefunden."
+
 [interviewProgressImportFailed]
-other = "Datei konnte nicht gelesen werden."
+other = "Datei konnte nicht gelesen werden (kein gültiges Fortschritts-JSON)."
 
 [interviewAllLevels]
 other = "Alle Stufen"

@@ -17,12 +17,16 @@
   data-iv-track-start="{{ i18n "interviewTrackStart" }}"
   data-iv-track-continue="{{ i18n "interviewTrackContinue" }}"
   data-iv-reset-confirm="{{ i18n "interviewProgressResetConfirm" }}"
+  data-iv-exported="{{ i18n "interviewProgressExported" }}"
   data-iv-imported="{{ i18n "interviewProgressImported" }}"
+  data-iv-import-empty="{{ i18n "interviewProgressImportEmpty" }}"
   data-iv-import-failed="{{ i18n "interviewProgressImportFailed" }}">
   <div class="iv-wrap">
     {{ if not $isOverview }}
-    <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
-      <a href="{{ .Parent.RelPermalink }}" class="post-breadcrumb-link">← {{ .Parent.Title }}</a>
+    <nav class="iv-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
+      <a href="{{ .Parent.RelPermalink }}" class="iv-breadcrumb-link">{{ .Parent.Title }}</a>
+      <span class="iv-breadcrumb-sep" aria-hidden="true">/</span>
+      <span class="iv-breadcrumb-current">{{ .Title }}</span>
     </nav>
     {{ end }}
 
@@ -149,7 +153,7 @@
         <button type="button" class="iv-filter-btn" data-iv-filter="all" aria-pressed="true">{{ i18n "interviewFilterAll" }}</button>
         <button type="button" class="iv-filter-btn" data-iv-filter="open" aria-pressed="false">{{ i18n "interviewFilterOpen" }}</button>
         <button type="button" class="iv-filter-btn" data-iv-filter="done" aria-pressed="false">{{ i18n "interviewFilterDone" }}</button>
-        <button type="button" class="iv-filter-btn" data-iv-filter="review" aria-pressed="false">{{ i18n "interviewFilterReview" }}</button>
+        <button type="button" class="iv-filter-btn" data-iv-filter="review" aria-pressed="false" title="{{ i18n "interviewFilterReviewHint" }}">{{ i18n "interviewFilterReview" }}</button>
       </div>
       <div class="iv-jump-links">
         {{ range $levels }}
@@ -172,13 +176,22 @@
       {{ partial "interview-progress.html" $inLevel }}
       <ul class="iv-exercises">
         {{ range $inLevel }}
+        {{- $teaser := .Description -}}
+        {{- with .Params.exercise -}}
+          {{- with resources.Get (printf "interview/%s/exercise.json" .) -}}
+            {{- $exData := . | transform.Unmarshal -}}
+            {{- with index $exData.intro $.Language.Lang -}}
+              {{- $firstPara := index (split . "\n") 0 -}}
+              {{- $teaser = $firstPara | truncate 145 -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
         <li>
           <a href="{{ .RelPermalink }}" class="iv-exercise-link" data-iv-key="{{ partial "func/interview-progress-key.html" . }}">
             <span class="iv-exercise-main">
               <span class="iv-exercise-title">{{ .Title }}</span>
-              {{ with .Description }}
-              {{- $cleanDesc := replaceRE `^(Go-Interviewübung|Go interview exercise|Coding-Interview-Übung (zum|zu) [^:]+|Coding interview exercise (on|for) [^:]+):\s*` "" . -}}
-              <span class="iv-exercise-meta">{{ strings.FirstUpper $cleanDesc }}</span>
+              {{ with $teaser }}
+              <span class="iv-exercise-meta">{{ . }}</span>
               {{ end }}
             </span>
             <span class="iv-exercise-arrow" aria-hidden="true">→</span>
