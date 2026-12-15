@@ -17,7 +17,22 @@
   {{ range .choices }}{{ with .file }}{{ $files = $files | append . }}{{ end }}{{ end }}
 {{ end }}
 {{ $files = $files | uniq }}
-<article class="iv" data-lang="{{ $lang }}" data-exercise="{{ .Params.exercise }}">
+{{- $ordered := slice -}}
+{{- with .Parent -}}
+  {{- $pages := .RegularPages.ByWeight -}}
+  {{- range slice "beginner" "intermediate" "expert" -}}
+    {{- range (where $pages "Params.level" .) -}}
+      {{- $ordered = $ordered | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $nextPage := false -}}
+{{- range $idx, $p := $ordered -}}
+  {{- if and (eq $p.RelPermalink $.RelPermalink) (lt (add $idx 1) (len $ordered)) -}}
+    {{- $nextPage = index $ordered (add $idx 1) -}}
+  {{- end -}}
+{{- end -}}
+<article class="iv" data-lang="{{ $lang }}" data-exercise="{{ .Params.exercise }}"{{ with .Parent }} data-track-url="{{ .RelPermalink }}" data-track-title="{{ .Title }}"{{ end }}{{ with $nextPage }} data-next-url="{{ .RelPermalink }}" data-next-title="{{ .Title }}"{{ end }}>
   <div class="iv-wrap">
     <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
       {{ with .Parent }}<a href="{{ .RelPermalink }}" class="post-breadcrumb-link">← {{ .Title }}</a>{{ end }}

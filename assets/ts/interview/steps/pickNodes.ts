@@ -1,6 +1,6 @@
 import { element } from '../dom';
 import { attemptScore, evaluateLevers } from '../domain/evaluate';
-import { format } from '../labels';
+import { format, plural } from '../labels';
 import type { PickNodesStep } from '../types';
 import { renderDiagram, type NodeHandle } from '../ui/diagram';
 import type { StepRenderer } from './context';
@@ -12,10 +12,15 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
   const selected = new Set<string>();
   const handles: NodeHandle[] = [];
   const feedback = createFeedback(context);
+  const statusLine = element('p', { class: 'iv-selection-status' });
   const hintList = element('ul', { class: 'iv-hints', hidden: true });
   const asLevers = step.targets.map((target) => ({ id: target.id, frames: target.nodes, note: target.note }));
   let attempts = 0;
   let finished = false;
+
+  const updateSelectionStatus = (): void => {
+    statusLine.textContent = format(labels.selectedCount, { selected: selected.size, total: step.targets.length });
+  };
 
   const toggle = (id: string): void => {
     if (finished) return;
@@ -23,6 +28,7 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     for (const handle of handles) {
       if (handle.id === id) handle.target.setAttribute('aria-pressed', String(selected.has(id)));
     }
+    updateSelectionStatus();
     feedback.markStale();
   };
 
@@ -41,8 +47,9 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
   });
 
   const checkButton = button(labels.check, 'primary', () => { check(); });
-  const revealButton = button(labels.reveal, 'secondary', () => { finish(true); });
+  const revealButton = button(labels.reveal, 'secondary', () => { finish(true, true); });
   revealButton.hidden = true;
+  updateSelectionStatus();
 
   function check(): void {
     if (selected.size === 0) {
@@ -52,11 +59,11 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     attempts += 1;
     const evaluation = evaluateLevers(asLevers, selected);
     if (evaluation.solved) {
-      finish(false);
+      finish(false, true);
       return;
     }
     const parts = [format(labels.foundNodes, { found: evaluation.foundLeverIds.length, total: step.targets.length })];
-    if (evaluation.extraFrames.length > 0) parts.push(format(labels.extraNodes, { count: evaluation.extraFrames.length }));
+    if (evaluation.extraFrames.length > 0) parts.push(plural(evaluation.extraFrames.length, labels.extraNodeOne, labels.extraNodes));
     feedback.show(parts.join(' '), 'bad');
     const hints = step.nodeHints.filter((hint) => hint.nodes.some((node) => selected.has(node)));
     hintList.replaceChildren(...hints.map((hint) => element('li', {}, [context.text(hint.text)])));
@@ -64,25 +71,37 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     revealButton.hidden = attempts < step.revealAfterAttempts;
   }
 
-  function finish(revealed: boolean): void {
+  function finish(revealed: boolean, record: boolean): void {
     finished = true;
     const targetNodes = new Set(step.targets.flatMap((target) => target.nodes));
     for (const handle of handles) {
+      const isTarget = targetNodes.has(handle.id);
+      const wasPicked = selected.has(handle.id);
       handle.target.removeAttribute('tabindex');
       handle.target.setAttribute('aria-disabled', 'true');
-      handle.target.setAttribute('aria-pressed', String(targetNodes.has(handle.id)));
-      if (targetNodes.has(handle.id)) handle.target.classList.add('iv-node--target');
+      handle.target.setAttribute('aria-pressed', String(isTarget));
+      if (isTarget) handle.target.classList.add('iv-node--target');
+      else if (wasPicked) handle.target.classList.add('iv-node--miss');
     }
     hintList.replaceChildren(...step.targets.map((target) => element('li', {}, [context.text(target.note)])));
     hintList.hidden = false;
+    statusLine.hidden = true;
     checkButton.hidden = true;
     revealButton.hidden = true;
-    feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
-    context.complete({ stepId: step.id, earned: attemptScore(step.targets.length, attempts, revealed), possible: step.targets.length });
+    if (record) {
+      feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
+      context.complete({ stepId: step.id, earned: attemptScore(step.targets.length, attempts, revealed), possible: step.targets.length });
+    }
+  }
+
+  if (context.results.has(step.id)) {
+    finish(true, false);
   }
 
   return element('div', { class: 'iv-step iv-step--nodes' }, [
+    element('p', { class: 'iv-answer-hint' }, [labels.tapDiagramHint]),
     diagram,
+    statusLine,
     feedback.element,
     hintList,
     actions(checkButton, revealButton),

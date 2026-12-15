@@ -3,7 +3,7 @@ import { element } from './dom';
 import { localProgressStore, restarted, withBestScore, withResult, type Progress, type StepResult } from './domain/progress';
 import { format, type Labels } from './labels';
 import { renderChoiceFollowUp } from './steps/choiceFollowUp';
-import type { StepContext } from './steps/context';
+import type { RelatedLink, StepContext } from './steps/context';
 import { renderMarkLines } from './steps/markLines';
 import { renderMultiSelect } from './steps/multiSelect';
 import { renderPickFrames } from './steps/pickFrames';
@@ -25,6 +25,8 @@ export interface AppDependencies {
   readonly docs: DocPanel;
   readonly profile: FlameProfile | undefined;
   readonly assets: ReadonlyMap<string, string>;
+  readonly nextExercise?: RelatedLink | undefined;
+  readonly track?: RelatedLink | undefined;
 }
 
 function renderStep(step: Step, context: StepContext): HTMLElement {
@@ -37,6 +39,28 @@ function renderStep(step: Step, context: StepContext): HTMLElement {
     case 'pick-nodes': return renderPickNodes(step, context);
     case 'summary': return renderSummary(step, context);
   }
+}
+
+export function confirmButton(label: string, confirmLabel: string, variant: 'primary' | 'secondary', onConfirm: () => void): HTMLButtonElement {
+  let armed = false;
+  const btn = button(label, variant, () => {
+    if (!armed) {
+      armed = true;
+      btn.textContent = confirmLabel;
+      btn.classList.add('iv-button--armed');
+      return;
+    }
+    armed = false;
+    btn.textContent = label;
+    btn.classList.remove('iv-button--armed');
+    onConfirm();
+  });
+  btn.addEventListener('blur', () => {
+    armed = false;
+    btn.textContent = label;
+    btn.classList.remove('iv-button--armed');
+  });
+  return btn;
 }
 
 /** Owns progress and step navigation; step renderers only report results through StepContext.complete. */
@@ -53,8 +77,9 @@ export function startApp(dependencies: AppDependencies): void {
   const body = element('div', { class: 'iv-body' });
   // Feedback and explanations appear after a check, so links are added whenever prose enters the step.
   new MutationObserver(() => { linkifyText(body); }).observe(body, { childList: true, subtree: true, characterData: true });
+  const backButton = button(`← ${labels.back}`, 'secondary', () => { goTo(progress.stepIndex - 1, true); });
   const nextButton = button(labels.next, 'primary', () => { goTo(progress.stepIndex + 1, true); });
-  const navigation = element('div', { class: 'iv-actions iv-actions--nav' }, [nextButton]);
+  const navigation = element('div', { class: 'iv-actions iv-actions--nav' }, [backButton, nextButton]);
   const notice = element('p', { class: 'iv-notice', hidden: true });
 
   let progress: Progress = store.load();
@@ -63,6 +88,11 @@ export function startApp(dependencies: AppDependencies): void {
   function canResume(candidate: Progress): boolean {
     const done = new Set(candidate.results.map((result) => result.stepId));
     return steps.slice(0, candidate.stepIndex).every((step) => done.has(step.id));
+  }
+
+  function isReachable(index: number): boolean {
+    const done = new Set(progress.results.map((result) => result.stepId));
+    return steps.slice(0, index).every((step) => done.has(step.id));
   }
 
   function save(next: Progress): void {
@@ -77,10 +107,24 @@ export function startApp(dependencies: AppDependencies): void {
 
   function renderStepper(): void {
     const done = new Set(progress.results.map((result) => result.stepId));
-    stepper.replaceChildren(...steps.map((step, index) => element('li', {
-      class: index === progress.stepIndex ? 'iv-stepper-item iv-stepper-item--current' : done.has(step.id) ? 'iv-stepper-item iv-stepper-item--done' : 'iv-stepper-item',
-      'aria-current': index === progress.stepIndex ? 'step' : undefined,
-    }, [element('span', { class: 'iv-stepper-number' }, [String(index + 1)]), text(step.title)])));
+    stepper.replaceChildren(...steps.map((step, index) => {
+      const isCurrent = index === progress.stepIndex;
+      const isDone = done.has(step.id);
+      const reachable = !isCurrent && isReachable(index);
+      const numberSpan = element('span', { class: 'iv-stepper-number' }, [String(index + 1)]);
+      let content: (HTMLElement | string)[];
+      if (reachable) {
+        const stepBtn = element('button', { type: 'button', class: 'iv-stepper-btn' }, [numberSpan, text(step.title)]);
+        stepBtn.addEventListener('click', () => { goTo(index, true); });
+        content = [stepBtn];
+      } else {
+        content = [numberSpan, text(step.title)];
+      }
+      return element('li', {
+        class: isCurrent ? 'iv-stepper-item iv-stepper-item--current' : isDone ? 'iv-stepper-item iv-stepper-item--done' : 'iv-stepper-item',
+        'aria-current': isCurrent ? 'step' : undefined,
+      }, content);
+    }));
     const current = steps[progress.stepIndex];
     compactStepper.textContent = `${format(labels.stepOf, { current: progress.stepIndex + 1, total: steps.length })}${current === undefined ? '' : `: ${text(current.title)}`}`;
   }
@@ -94,6 +138,7 @@ export function startApp(dependencies: AppDependencies): void {
     heading.textContent = text(step.title);
     prompt.hidden = step.type === 'summary';
     prompt.textContent = step.type === 'summary' ? '' : text(step.prompt);
+    backButton.hidden = index === 0;
     // A step answered before a reload renders fresh; its stored result still counts, so the learner can move on.
     nextButton.hidden = !progress.results.some((result) => result.stepId === step.id) || index + 1 >= steps.length;
     nextButton.textContent = steps[index + 1]?.type === 'summary' ? labels.finish : labels.next;
@@ -105,6 +150,8 @@ export function startApp(dependencies: AppDependencies): void {
       files: dependencies.files,
       docs: dependencies.docs,
       profile: dependencies.profile,
+      nextExercise: dependencies.nextExercise,
+      track: dependencies.track,
       assetUrl: (path) => dependencies.assets.get(path),
       results: new Map(progress.results.map((result) => [result.stepId, result])),
       text,
@@ -127,10 +174,21 @@ export function startApp(dependencies: AppDependencies): void {
     if (moveFocus) heading.focus();
   }
 
+  const panel = element('section', { class: 'iv-panel', 'aria-labelledby': 'iv-step-heading' }, [heading, prompt, body, navigation]);
+  // Power-user accelerator: Ctrl/Cmd+Enter triggers the current visible primary action inside the active step panel.
+  panel.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
+    const primary = [...panel.querySelectorAll<HTMLButtonElement>('button.iv-button--primary')]
+      .find((btn) => !btn.hidden && !btn.disabled && btn.offsetParent !== null);
+    if (primary === undefined) return;
+    event.preventDefault();
+    primary.click();
+  });
+
   root.replaceChildren(
-    element('nav', { class: 'iv-progress', 'aria-label': format(labels.stepOf, { current: '', total: steps.length }).trim() }, [stepper, compactStepper]),
+    element('nav', { class: 'iv-progress', 'aria-label': labels.stepsNav }, [stepper, compactStepper]),
     notice,
-    element('section', { class: 'iv-panel', 'aria-labelledby': 'iv-step-heading' }, [heading, prompt, body, navigation]),
+    panel,
     liveRegion,
   );
   heading.id = 'iv-step-heading';
@@ -140,7 +198,7 @@ export function startApp(dependencies: AppDependencies): void {
   if (resumed) {
     notice.textContent = labels.resumeNotice;
     notice.hidden = false;
-    notice.append(' ', button(labels.restart, 'secondary', () => {
+    notice.append(' ', confirmButton(labels.restart, labels.restartConfirm, 'secondary', () => {
       save(restarted(progress));
       goTo(0, true);
     }));

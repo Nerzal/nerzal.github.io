@@ -4,6 +4,11 @@ import type { Diagram, Exercise, FlameProfile, Language, Localized, Step } from 
 import type { SourceFiles } from '../ui/code';
 import type { DocPanel } from '../ui/docs';
 
+export interface RelatedLink {
+  readonly url: string;
+  readonly title: string;
+}
+
 export interface StepContext {
   readonly labels: Labels;
   readonly language: Language;
@@ -11,6 +16,8 @@ export interface StepContext {
   readonly files: SourceFiles;
   readonly docs: DocPanel;
   readonly profile: FlameProfile | undefined;
+  readonly nextExercise?: RelatedLink | undefined;
+  readonly track?: RelatedLink | undefined;
   /** Published URL of an exercise file, if the layout published it. */
   assetUrl(path: string): string | undefined;
   readonly results: ReadonlyMap<string, StepResult>;

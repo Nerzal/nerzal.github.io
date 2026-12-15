@@ -30,12 +30,27 @@ export function createDocPanel(docs: GoDocs, labels: Labels): DocPanel {
 
   let trigger: HTMLElement | null = null;
   let pinned = false;
+  let closeTimer: number | undefined;
 
+  const cancelClose = (): void => {
+    window.clearTimeout(closeTimer);
+    closeTimer = undefined;
+  };
   const close = (): void => {
+    cancelClose();
     panel.hidden = true;
     pinned = false;
     trigger?.setAttribute('aria-expanded', 'false');
   };
+  const scheduleCloseUnpinned = (): void => {
+    if (pinned) return;
+    cancelClose();
+    closeTimer = window.setTimeout(() => {
+      if (!pinned) close();
+    }, 200);
+  };
+  panel.addEventListener('pointerenter', cancelClose);
+  panel.addEventListener('pointerleave', scheduleCloseUnpinned);
   const closeAndReturnFocus = (): void => {
     const previous = trigger;
     close();
@@ -55,6 +70,7 @@ export function createDocPanel(docs: GoDocs, labels: Labels): DocPanel {
     open(name: string, nextTrigger: HTMLElement, pin: boolean): void {
       const entry = docs[name];
       if (entry === undefined) return;
+      cancelClose();
       trigger?.setAttribute('aria-expanded', 'false');
       trigger = nextTrigger;
       pinned = pin;
@@ -69,7 +85,7 @@ export function createDocPanel(docs: GoDocs, labels: Labels): DocPanel {
       if (pin) closeButton.focus({ preventScroll: true });
     },
     closeUnpinned(): void {
-      if (!pinned) close();
+      scheduleCloseUnpinned();
     },
     close,
   };
@@ -114,6 +130,40 @@ export function linkCallSites(container: HTMLElement, docs: DocPanel, labels: La
     wireDocTrigger(trigger, name, docs);
     span.replaceWith(trigger);
   }
+}
+
+/** Collects unique documented call-site names in a highlighted code block (used for mark-lines doc chips outside labels). */
+export function collectCallSiteDocs(container: HTMLElement, docs: DocPanel): readonly string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const candidates = container.querySelectorAll<HTMLSpanElement>('span.nx, span.nf, span.nb, span.fm');
+  for (const span of candidates) {
+    const name = span.textContent;
+    if (!docs.names.has(name) || seen.has(name) || !(span.nextSibling?.textContent ?? '').startsWith('(')) continue;
+    seen.add(name);
+    found.push(name);
+  }
+  return found;
+}
+
+/** Renders a row of real <button> doc triggers outside interactive code labels. */
+export function renderDocChips(names: readonly string[], docs: DocPanel, labels: Labels): HTMLElement | null {
+  if (names.length === 0) return null;
+  const chips = names.map((name) => {
+    const btn = element('button', {
+      type: 'button',
+      class: 'iv-doc-chip',
+      'aria-label': format(labels.docOpen, { name }),
+      'aria-expanded': 'false',
+      'aria-haspopup': 'dialog',
+    }, [name]);
+    wireDocTrigger(btn, name, docs);
+    return btn;
+  });
+  return element('div', { class: 'iv-doc-bar', role: 'group', 'aria-label': labels.docsUsed }, [
+    element('span', { class: 'iv-doc-bar-label' }, [`${labels.docsUsed}:`]),
+    ...chips,
+  ]);
 }
 
 function wireDocTrigger(trigger: HTMLElement, name: string, docs: DocPanel): void {

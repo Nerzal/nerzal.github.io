@@ -13,6 +13,10 @@ function main(): void {
   if (article === null || root === null || exercise === undefined) return;
   const language: Language = article.dataset['lang'] === 'de' ? 'de' : 'en';
   const labels = labelsByLanguage[language];
+  const nextUrl = article.dataset['nextUrl'];
+  const nextTitle = article.dataset['nextTitle'];
+  const trackUrl = article.dataset['trackUrl'];
+  const trackTitle = article.dataset['trackTitle'];
   startApp({
     root,
     exercise,
@@ -22,6 +26,8 @@ function main(): void {
     docs: createDocPanel((readJson('iv-docs') ?? {}) as GoDocs, labels),
     profile: readJson('iv-profile') as FlameProfile | undefined,
     assets: new Map([...article.querySelectorAll<HTMLElement>('[data-iv-asset]')].map((asset) => [asset.dataset['ivAsset'] ?? '', asset.dataset['url'] ?? ''])),
+    nextExercise: nextUrl !== undefined && nextTitle !== undefined ? { url: nextUrl, title: nextTitle } : undefined,
+    track: trackUrl !== undefined && trackTitle !== undefined ? { url: trackUrl, title: trackTitle } : undefined,
   });
 }
 

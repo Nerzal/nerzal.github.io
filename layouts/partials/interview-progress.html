@@ -1,7 +1,7 @@
-{{- /* Progress line for a list of exercise pages; hidden until assets/ts/interview/overview.ts finds stored progress. */ -}}
+{{- /* Progress line for a list of exercise pages; populated by assets/ts/interview/overview.ts. */ -}}
 {{- $keys := slice -}}
 {{- range . }}{{ $keys = $keys | append (partial "func/interview-progress-key.html" .) }}{{ end -}}
-<div class="iv-learn" data-iv-keys="{{ delimit $keys " " }}" data-iv-template="{{ i18n "interviewProgressSummary" }}" hidden>
+<div class="iv-learn" data-iv-keys="{{ delimit $keys " " }}" data-iv-template="{{ i18n "interviewProgressSummary" }}">
   <span class="iv-learn-bar" aria-hidden="true"></span>
   <span class="iv-learn-text"></span>
 </div>

@@ -16,6 +16,7 @@ export interface Progress {
   readonly stepIndex: number;
   readonly results: readonly StepResult[];
   readonly bestScore?: { readonly earned: number; readonly possible: number };
+  readonly updatedAt?: number;
 }
 
 export const emptyProgress: Progress = { version: 1, stepIndex: 0, results: [] };
@@ -44,7 +45,7 @@ export function localProgressStore(key: string): ProgressStore {
     },
     save(progress: Progress): void {
       try {
-        window.localStorage.setItem(key, JSON.stringify(progress));
+        window.localStorage.setItem(key, JSON.stringify({ ...progress, updatedAt: Date.now() }));
       } catch {
         // see function comment
       }
@@ -73,4 +74,11 @@ export function withBestScore(progress: Progress): Progress {
   const best = progress.bestScore;
   const isBetter = best === undefined || current.earned / Math.max(1, current.possible) > best.earned / Math.max(1, best.possible);
   return isBetter ? { ...progress, bestScore: current } : progress;
+}
+
+/** True when the learner rated any step as partial/none or scored below 100% on a completed run. */
+export function needsReview(progress: Progress): boolean {
+  if (progress.results.some((result) => result.selfRating === 'partial' || result.selfRating === 'none')) return true;
+  if (progress.bestScore !== undefined && progress.bestScore.possible > 0 && progress.bestScore.earned < progress.bestScore.possible) return true;
+  return false;
 }

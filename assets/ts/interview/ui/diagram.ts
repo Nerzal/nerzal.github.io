@@ -13,9 +13,9 @@ interface Metrics {
   readonly rowGap: number;
 }
 
-/** Wide fits the content column; narrow keeps 13px text legible at 390px instead of shrinking a wide drawing. */
+/** Wide fits the content column; narrow wraps 3-node rows into 2+1 with wider boxes so German words never squish. */
 const WIDE: Metrics = { width: 600, nodeWidth: 170, gap: 40, labelSize: 14, noteSize: 12, rowGap: 64 };
-const NARROW: Metrics = { width: 340, nodeWidth: 104, gap: 10, labelSize: 13, noteSize: 11, rowGap: 60 };
+const NARROW: Metrics = { width: 340, nodeWidth: 152, gap: 12, labelSize: 13, noteSize: 11, rowGap: 48 };
 const PADDING = 10;
 const LINE_HEIGHT = 1.25;
 const AVERAGE_GLYPH_WIDTH = 0.56;
@@ -65,22 +65,29 @@ export function layoutDiagram(diagram: Diagram, language: Language, metrics: Met
   const charactersFor = (size: number): number => Math.floor((metrics.nodeWidth - 2 * PADDING) / (size * AVERAGE_GLYPH_WIDTH));
   const placed = new Map<string, PlacedNode>();
   let top = PADDING;
+  const maxPerRow = Math.max(1, Math.floor((metrics.width + metrics.gap) / (metrics.nodeWidth + metrics.gap)));
   for (const layer of diagram.layers) {
-    const rowNodes = layer.map((id) => nodesById.get(id)).filter((node): node is DiagramNode => node !== undefined);
-    const measured = rowNodes.map((node) => {
-      const labelLines = wrapText(node.label[language], charactersFor(metrics.labelSize));
-      const noteLines = node.note === undefined ? [] : wrapText(node.note[language], charactersFor(metrics.noteSize));
-      const height = 2 * PADDING + (labelLines.length * metrics.labelSize + noteLines.length * metrics.noteSize) * LINE_HEIGHT;
-      return { node, labelLines, noteLines, height };
-    });
-    const rowHeight = Math.max(...measured.map((item) => item.height));
-    const rowWidth = measured.length * metrics.nodeWidth + (measured.length - 1) * metrics.gap;
-    let left = (metrics.width - rowWidth) / 2;
-    for (const item of measured) {
-      placed.set(item.node.id, { ...item, x: left, y: top + (rowHeight - item.height) / 2 });
-      left += metrics.nodeWidth + metrics.gap;
+    const layerNodes = layer.map((id) => nodesById.get(id)).filter((node): node is DiagramNode => node !== undefined);
+    const subRows: DiagramNode[][] = [];
+    for (let idx = 0; idx < layerNodes.length; idx += maxPerRow) {
+      subRows.push(layerNodes.slice(idx, idx + maxPerRow));
     }
-    top += rowHeight + metrics.rowGap;
+    for (const [subIdx, rowNodes] of subRows.entries()) {
+      const measured = rowNodes.map((node) => {
+        const labelLines = wrapText(node.label[language], charactersFor(metrics.labelSize));
+        const noteLines = node.note === undefined ? [] : wrapText(node.note[language], charactersFor(metrics.noteSize));
+        const height = 2 * PADDING + (labelLines.length * metrics.labelSize + noteLines.length * metrics.noteSize) * LINE_HEIGHT;
+        return { node, labelLines, noteLines, height };
+      });
+      const rowHeight = Math.max(...measured.map((item) => item.height));
+      const rowWidth = measured.length * metrics.nodeWidth + (measured.length - 1) * metrics.gap;
+      let left = (metrics.width - rowWidth) / 2;
+      for (const item of measured) {
+        placed.set(item.node.id, { ...item, x: left, y: top + (rowHeight - item.height) / 2 });
+        left += metrics.nodeWidth + metrics.gap;
+      }
+      top += rowHeight + (subIdx < subRows.length - 1 ? Math.round(metrics.rowGap * 0.55) : metrics.rowGap);
+    }
   }
   return { width: metrics.width, height: top - metrics.rowGap + PADDING, nodes: placed };
 }
@@ -112,9 +119,12 @@ function nodeShape(placed: PlacedNode, width: number): SVGElement {
   return svg('rect', { x, y, width, height, rx: radius, class: 'iv-node-shape' });
 }
 
-/** textLength for a line wider than the box, so a long word is compressed instead of crossing the border. */
+/** Steps font-size down gently instead of squishing glyphs when a single long word still exceeds the box width. */
 function fittedLength(line: string, size: number, available: number): Readonly<Record<string, string | number>> {
-  return line.length * size * AVERAGE_GLYPH_WIDTH > available ? { textLength: available, lengthAdjust: 'spacingAndGlyphs' } : {};
+  const estimated = line.length * size * AVERAGE_GLYPH_WIDTH;
+  if (estimated <= available) return {};
+  const scaled = Math.max(10, Math.floor(size * (available / estimated)));
+  return { 'font-size': scaled };
 }
 
 function nodeText(placed: PlacedNode, metrics: Metrics): SVGElement {

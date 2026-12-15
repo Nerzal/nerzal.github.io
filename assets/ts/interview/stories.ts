@@ -1,4 +1,4 @@
-/** Story bank page: STAR stories, question coverage, practice, project deep-dive, backup. Everything stays in localStorage. */
+/** Story bank page: 4 focused tabs (Stories, Coverage, Practice, Deep-Dive), debounced save status, full backup. */
 import { element } from './dom';
 import {
   competencyIds, emptyStore, hasNumber, mergedStore, newStory, parsePractice, parseStore, practiceKey, storiesFor, storiesKey,
@@ -51,7 +51,15 @@ function start(root: HTMLElement): void {
   const storiesHost = element('div', { class: 'iv-story-list' });
   const coverageHost = element('div');
   const practiceHost = element('div');
-  const status = element('p', { class: 'iv-answer-hint', role: 'status' });
+  const status = element('p', { class: 'iv-save-status', role: 'status', 'aria-live': 'polite' });
+
+  let statusTimer: number | undefined;
+  const announceSaved = (): void => {
+    window.clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(() => {
+      status.textContent = say('saved');
+    }, 1000);
+  };
 
   const storyTitle = (story: Story): string => (story.title.trim() === '' ? say('untitled') : story.title.trim());
 
@@ -68,7 +76,7 @@ function start(root: HTMLElement): void {
         hint.classList.toggle('iv-hint--warn', missing);
       }
       if (field === 'title') summaryLabel(story.id).textContent = storyTitle({ ...story, title: input.value });
-      status.textContent = say('saved');
+      announceSaved();
     });
     return element('div', { class: 'iv-story-field' }, [element('label', { class: 'iv-answer-title', for: id }, [say(field)]), hint, input]);
   };
@@ -87,30 +95,31 @@ function start(root: HTMLElement): void {
         const tags = box.checked ? [...current.tags, competency] : current.tags.filter((tag) => tag !== competency);
         updateStory(story.id, { tags });
         renderCoverage();
-        status.textContent = say('saved');
+        announceSaved();
       });
       return element('label', { class: 'iv-story-tag' }, [box, ' ', competencyNames[competency][language]]);
     }),
   ]);
 
   const deleteButton = (story: Story): HTMLElement => {
-    const button = element('button', { type: 'button', class: 'iv-button iv-button--ghost' }, [say('remove')]);
+    const btn = element('button', { type: 'button', class: 'iv-button iv-button--ghost' }, [say('remove')]);
     let armed = false;
-    button.addEventListener('click', () => {
+    btn.addEventListener('click', () => {
       if (!armed) {
         armed = true;
-        button.textContent = say('removeConfirm');
+        btn.textContent = say('removeConfirm');
         return;
       }
       saveStore({ ...store, stories: store.stories.filter((candidate) => candidate.id !== story.id) });
       renderStories();
       renderCoverage();
+      updateTabCounts();
     });
-    button.addEventListener('blur', () => {
+    btn.addEventListener('blur', () => {
       armed = false;
-      button.textContent = say('remove');
+      btn.textContent = say('remove');
     });
-    return button;
+    return btn;
   };
 
   const storyCard = (story: Story, open: boolean): HTMLElement => element('details', { class: 'iv-story', open }, [
@@ -154,7 +163,7 @@ function start(root: HTMLElement): void {
     source[field].trim() === '' ? [] : [element('dt', {}, [say(field)]), element('dd', {}, [source[field]])]
   )));
 
-  // Practice: IOSP split into pick (random), run (timer + answer) and compare (story + rating).
+  // Practice: IOSP split into pick (random), run (timer + answer) and compare (all matching stories + rating).
   let lastQuestionId = '';
   const pickQuestion = (): Question => {
     const candidates = questions.filter((question) => question.id !== lastQuestionId);
@@ -170,18 +179,24 @@ function start(root: HTMLElement): void {
       ? null
       : first === undefined
         ? element('p', { class: 'iv-answer-hint' }, [say('noMatchingStory')])
-        : element('div', { class: 'iv-answer iv-answer--done' }, [element('h3', { class: 'iv-answer-title' }, [storyTitle(first)]), starFields(first)]);
+        : element('div', { class: 'iv-compare-stories' }, [
+          element('div', { class: 'iv-answer iv-answer--done' }, [element('h3', { class: 'iv-answer-title' }, [storyTitle(first)]), starFields(first)]),
+          ...matching.slice(1).map((extra) => element('details', { class: 'iv-story' }, [
+            element('summary', { class: 'iv-story-summary' }, [storyTitle(extra)]),
+            starFields(extra),
+          ])),
+        ]);
     const ratingStatus = element('p', { class: 'iv-rate-status', role: 'status' });
     const choices = [['full', labels.rateFull], ['partial', labels.ratePartial], ['none', labels.rateNone]] as const;
     const buttons = choices.map(([value, label]) => {
-      const button = element('button', { type: 'button', class: 'iv-button iv-button--secondary', 'aria-pressed': String(ratings[question.id] === value) }, [label]);
-      button.addEventListener('click', () => {
+      const btn = element('button', { type: 'button', class: 'iv-button iv-button--secondary', 'aria-pressed': String(ratings[question.id] === value) }, [label]);
+      btn.addEventListener('click', () => {
         ratings = { ...ratings, [question.id]: value };
         writeJsonToStorage(practiceKey, ratings);
-        for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+        for (const other of buttons) other.setAttribute('aria-pressed', String(other === btn));
         ratingStatus.textContent = format(labels.rated, { rating: label });
       });
-      return button;
+      return btn;
     });
     return element('div', {}, [
       shown,
@@ -242,19 +257,30 @@ function start(root: HTMLElement): void {
 
   const deepDive = (): HTMLElement => element('div', { class: 'iv-deep' }, deepDiveQuestions.map((question) => {
     const id = `iv-deep-${question.id}`;
+    const currentVal = store.deepDive[question.id] ?? '';
     const field = element('textarea', { id, class: 'iv-answer-field', rows: '3' });
-    field.value = store.deepDive[question.id] ?? '';
+    field.value = currentVal;
+    const dot = element('span', { class: currentVal.trim() !== '' ? 'iv-deep-dot iv-deep-dot--filled' : 'iv-deep-dot', 'aria-hidden': 'true' });
     field.addEventListener('input', () => {
       saveStore({ ...store, deepDive: { ...store.deepDive, [question.id]: field.value } });
-      status.textContent = say('saved');
+      dot.classList.toggle('iv-deep-dot--filled', field.value.trim() !== '');
+      updateTabCounts();
+      announceSaved();
     });
-    return element('div', { class: 'iv-story-field' }, [element('label', { class: 'iv-answer-title', for: id }, [question.text[language]]), field]);
+    return element('details', { class: 'iv-story iv-deep-item' }, [
+      element('summary', { class: 'iv-story-summary' }, [dot, ' ', question.text[language]]),
+      element('div', { class: 'iv-story-field' }, [
+        element('label', { class: 'iv-sr', for: id }, [question.text[language]]),
+        field,
+      ]),
+    ]);
   }));
 
   const backup = (): HTMLElement => {
     const exportButton = element('button', { type: 'button', class: 'iv-button iv-button--secondary' }, [say('export')]);
     exportButton.addEventListener('click', () => {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' }));
+      const payload = { ...store, ratings };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
       const link = element('a', { href: url, download: 'interview-stories.json' });
       link.click();
       URL.revokeObjectURL(url);
@@ -264,9 +290,11 @@ function start(root: HTMLElement): void {
       const file = fileInput.files?.[0];
       if (file === undefined) return;
       void file.text().then((content) => {
+        let raw: unknown;
         let imported: StoryStore | undefined;
         try {
-          imported = parseStore(JSON.parse(content));
+          raw = JSON.parse(content) as unknown;
+          imported = parseStore(raw);
         } catch {
           imported = undefined;
         }
@@ -275,47 +303,59 @@ function start(root: HTMLElement): void {
           return;
         }
         saveStore(mergedStore(store, imported));
+        if (typeof raw === 'object' && raw !== null && 'ratings' in raw) {
+          const importedRatings = parsePractice((raw as { ratings?: unknown }).ratings);
+          ratings = { ...ratings, ...importedRatings };
+          writeJsonToStorage(practiceKey, ratings);
+        }
         renderStories();
         renderCoverage();
         deepHost.replaceChildren(deepDive());
+        updateTabCounts();
         status.textContent = format(say('imported'), { count: imported.stories.length });
       });
       fileInput.value = '';
     });
-    return element('div', { class: 'iv-actions' }, [
-      exportButton,
-      element('label', { class: 'iv-button iv-button--secondary', for: 'iv-import' }, [say('import')]),
-      fileInput,
+    return element('details', { class: 'iv-stories-backup-menu' }, [
+      element('summary', { class: 'iv-button iv-button--ghost' }, [say('backupTitle')]),
+      element('div', { class: 'iv-stories-backup-body' }, [
+        element('p', { class: 'iv-answer-hint' }, [say('backupHint')]),
+        element('div', { class: 'iv-actions' }, [
+          exportButton,
+          element('label', { class: 'iv-button iv-button--secondary', for: 'iv-import' }, [say('import')]),
+          fileInput,
+        ]),
+      ]),
     ]);
   };
 
-  const exampleBlock = (): HTMLElement => element('section', { class: 'iv-example' }, [
-    element('h2', { class: 'iv-stories-heading' }, [element('span', { class: 'iv-level-chip iv-level--beginner' }, [say('exampleBadge')]), ' ', say('exampleTitle')]),
+  const exampleStoryCard = (): HTMLElement => element('details', { class: 'iv-story iv-example-inline' }, [
+    element('summary', { class: 'iv-story-summary' }, [
+      element('span', { class: 'iv-level-chip iv-level--beginner' }, [say('exampleBadge')]),
+      ' ',
+      `${say('exampleStory')}: ${exampleStory.title[language]}`,
+    ]),
     element('p', { class: 'iv-answer-hint' }, [say('exampleHint')]),
-    element('details', { class: 'iv-story' }, [
-      element('summary', { class: 'iv-story-summary' }, [`${say('exampleStory')}: ${exampleStory.title[language]}`]),
-      starFields({
-        title: '', situation: exampleStory.situation[language], task: exampleStory.task[language], action: exampleStory.action[language],
-        result: exampleStory.result[language], evidence: exampleStory.evidence[language], different: exampleStory.different[language],
-      }),
-    ]),
-    element('details', { class: 'iv-story' }, [
-      element('summary', { class: 'iv-story-summary' }, [say('exampleDeep')]),
-      element('dl', { class: 'iv-star' }, exampleDeepDive.flatMap((entry) => [
-        element('dt', {}, [deepDiveQuestions.find((question) => question.id === entry.id)?.text[language] ?? entry.id]),
-        element('dd', {}, [entry.answer[language]]),
-      ])),
-    ]),
+    starFields({
+      title: '', situation: exampleStory.situation[language], task: exampleStory.task[language], action: exampleStory.action[language],
+      result: exampleStory.result[language], evidence: exampleStory.evidence[language], different: exampleStory.different[language],
+    }),
     element('p', { class: 'iv-answer-hint' }, [
       `${say('sources')}: `,
       ...exampleSources.flatMap((source, index) => [index === 0 ? '' : ' · ', element('a', { href: `${linkPrefix}${source.path}` }, [source.title[language]])]),
     ]),
   ]);
 
-  const section = (titleKey: UiKey, hintKey: UiKey, ...content: readonly (HTMLElement | null)[]): HTMLElement => element('section', { class: 'iv-stories-section' }, [
-    element('h2', { class: 'iv-stories-heading' }, [say(titleKey)]),
-    element('p', { class: 'iv-answer-hint' }, [say(hintKey)]),
-    ...content,
+  const exampleDeepCard = (): HTMLElement => element('details', { class: 'iv-story iv-example-inline' }, [
+    element('summary', { class: 'iv-story-summary' }, [
+      element('span', { class: 'iv-level-chip iv-level--beginner' }, [say('exampleBadge')]),
+      ' ',
+      say('exampleDeep'),
+    ]),
+    element('dl', { class: 'iv-star' }, exampleDeepDive.flatMap((entry) => [
+      element('dt', {}, [deepDiveQuestions.find((question) => question.id === entry.id)?.text[language] ?? entry.id]),
+      element('dd', {}, [entry.answer[language]]),
+    ])),
   ]);
 
   const addButton = element('button', { type: 'button', class: 'iv-button iv-button--primary' }, [say('newStory')]);
@@ -324,19 +364,106 @@ function start(root: HTMLElement): void {
     saveStore({ ...store, stories: [...store.stories, story] });
     renderStories(story.id);
     renderCoverage();
+    updateTabCounts();
   });
   const deepHost = element('div', {}, [deepDive()]);
 
+  const tabDefs = [
+    {
+      id: 'stories',
+      titleKey: 'storiesTitle' as UiKey,
+      hintKey: 'storiesHint' as UiKey,
+      content: [exampleStoryCard(), storiesHost, element('div', { class: 'iv-actions' }, [addButton])],
+    },
+    {
+      id: 'coverage',
+      titleKey: 'coverageTitle' as UiKey,
+      hintKey: 'coverageHint' as UiKey,
+      content: [coverageHost],
+    },
+    {
+      id: 'practice',
+      titleKey: 'practiceTitle' as UiKey,
+      hintKey: 'practiceHint' as UiKey,
+      content: [element('div', { class: 'iv-actions' }, [startButton]), practiceHost],
+    },
+    {
+      id: 'deep',
+      titleKey: 'deepTitle' as UiKey,
+      hintKey: 'deepHint' as UiKey,
+      content: [exampleDeepCard(), deepHost],
+    },
+  ];
+
+  const tabButtons: HTMLButtonElement[] = [];
+  const tabPanels: HTMLElement[] = [];
+  const countSpans = new Map<string, HTMLElement>();
+
+  const selectTab = (index: number, focus = false): void => {
+    tabButtons.forEach((btn, idx) => {
+      const active = idx === index;
+      btn.setAttribute('aria-selected', String(active));
+      btn.tabIndex = active ? 0 : -1;
+      const panel = tabPanels[idx];
+      if (panel !== undefined) panel.hidden = !active;
+    });
+    if (focus) tabButtons[index]?.focus();
+  };
+
+  const tabList = element('div', { class: 'iv-tabs', role: 'tablist', 'aria-label': say('storiesTitle') }, tabDefs.map((def, idx) => {
+    const countSpan = element('span', { class: 'iv-tab-count' });
+    countSpans.set(def.id, countSpan);
+    const btn = element('button', {
+      type: 'button',
+      role: 'tab',
+      id: `iv-tab-${def.id}`,
+      'aria-controls': `iv-tabpanel-${def.id}`,
+      'aria-selected': String(idx === 0),
+      tabindex: idx === 0 ? '0' : '-1',
+      class: 'iv-tab',
+    }, [say(def.titleKey), countSpan]);
+    btn.addEventListener('click', () => { selectTab(idx); });
+    btn.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        selectTab((idx + 1) % tabDefs.length, true);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        selectTab((idx - 1 + tabDefs.length) % tabDefs.length, true);
+      }
+    });
+    tabButtons.push(btn);
+    return btn;
+  }));
+
+  for (const [idx, def] of tabDefs.entries()) {
+    const panel = element('section', {
+      role: 'tabpanel',
+      id: `iv-tabpanel-${def.id}`,
+      'aria-labelledby': `iv-tab-${def.id}`,
+      class: 'iv-stories-section',
+      hidden: idx !== 0,
+    }, [
+      element('p', { class: 'iv-answer-hint' }, [say(def.hintKey)]),
+      ...def.content,
+    ]);
+    tabPanels.push(panel);
+  }
+
+  function updateTabCounts(): void {
+    const storiesCount = countSpans.get('stories');
+    if (storiesCount !== undefined) storiesCount.textContent = store.stories.length > 0 ? ` (${String(store.stories.length)})` : '';
+    const deepFilled = deepDiveQuestions.filter((q) => (store.deepDive[q.id] ?? '').trim() !== '').length;
+    const deepCount = countSpans.get('deep');
+    if (deepCount !== undefined) deepCount.textContent = deepFilled > 0 ? ` (${String(deepFilled)}/${String(deepDiveQuestions.length)})` : '';
+  }
+
   renderStories();
   renderCoverage();
-  root.replaceChildren(
-    section('storiesTitle', 'storiesHint', storiesHost, element('div', { class: 'iv-actions' }, [addButton])),
-    section('coverageTitle', 'coverageHint', coverageHost),
-    section('practiceTitle', 'practiceHint', element('div', { class: 'iv-actions' }, [startButton]), practiceHost),
-    section('deepTitle', 'deepHint', deepHost),
-    section('backupTitle', 'backupHint', backup(), status),
-    exampleBlock(),
-  );
+  updateTabCounts();
+
+  const topBar = element('div', { class: 'iv-stories-topbar' }, [tabList, element('div', { class: 'iv-stories-utils' }, [status, backup()])]);
+  root.replaceChildren(topBar, ...tabPanels);
 }
 
 const root = document.getElementById('iv-stories');

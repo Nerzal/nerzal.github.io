@@ -2,40 +2,60 @@ import type { Language } from './types';
 
 export interface Labels {
   readonly stepOf: string;
+  readonly stepsNav: string;
   readonly check: string;
+  readonly checkGroup: string;
+  readonly nextGroup: string;
+  readonly groupProgress: string;
   readonly next: string;
+  readonly back: string;
   readonly finish: string;
   readonly reveal: string;
   readonly restart: string;
+  readonly restartConfirm: string;
   readonly choose: string;
+  readonly chosen: string;
   readonly allFound: string;
   readonly foundCount: string;
+  readonly extraLineOne: string;
   readonly extraLines: string;
+  readonly extraFrameOne: string;
   readonly extraFrames: string;
   readonly nothingSelected: string;
   readonly revealed: string;
   readonly correctChoice: string;
   readonly wrongChoice: string;
   readonly correctlyJudged: string;
-  readonly optionCorrect: string;
-  readonly optionWrong: string;
-  readonly shouldSelect: string;
-  readonly shouldNotSelect: string;
+  readonly verdictRightSelected: string;
+  readonly verdictRightSkipped: string;
+  readonly verdictMissed: string;
+  readonly verdictFalsePick: string;
   readonly yourChoice: string;
   readonly lineLabel: string;
   readonly docClose: string;
   readonly docOpen: string;
+  readonly docsUsed: string;
   readonly score: string;
   readonly modelAnswer: string;
+  readonly yourAnswers: string;
+  readonly nextExercise: string;
+  readonly backToTrack: string;
   readonly topTable: string;
   readonly flameLabel: string;
+  readonly flameLabelGeneric: string;
+  readonly flameViewList: string;
+  readonly flameViewGraph: string;
+  readonly flameInspectorEmpty: string;
   readonly diagramAsText: string;
+  readonly tapDiagramHint: string;
   readonly pprofOriginal: string;
   readonly pprofGraphAlt: string;
   readonly pprofDownload: string;
   readonly nodesLabel: string;
   readonly foundNodes: string;
+  readonly extraNodeOne: string;
   readonly extraNodes: string;
+  readonly selectedCount: string;
   readonly seconds: string;
   readonly ownCode: string;
   readonly runtimeCode: string;
@@ -46,6 +66,8 @@ export interface Labels {
   readonly answerFirstJudge: string;
   readonly answerFirstWeigh: string;
   readonly answerTime: string;
+  readonly timerStart: string;
+  readonly timerHint: string;
   readonly showOptions: string;
   readonly skipAnswer: string;
   readonly yourAnswer: string;
@@ -54,44 +76,65 @@ export interface Labels {
   readonly ratePartial: string;
   readonly rateNone: string;
   readonly rated: string;
+  readonly shortcutHint: string;
 }
 
 const english: Labels = {
   stepOf: 'Step {current} of {total}',
+  stepsNav: 'Exercise steps',
   check: 'Check',
+  checkGroup: 'Check group',
+  nextGroup: 'Next group',
+  groupProgress: 'Group {current} of {total}',
   next: 'Continue',
+  back: 'Back',
   finish: 'Show results',
   reveal: 'Show solution',
   restart: 'Start over',
-  choose: 'Choose this',
+  restartConfirm: 'Really start over?',
+  choose: 'Select',
+  chosen: 'Selected',
   allFound: 'All problems found.',
   foundCount: '{found} of {total} problems found.',
+  extraLineOne: '1 marked line is not part of a problem.',
   extraLines: '{count} marked lines are not part of a problem.',
+  extraFrameOne: '1 selected frame is not a lever.',
   extraFrames: '{count} selected frames are not a lever.',
   nothingSelected: 'Select at least one entry first.',
   revealed: 'Solution shown. This step counts as not solved.',
   correctChoice: 'This one holds up.',
   wrongChoice: 'This one does not hold up.',
   correctlyJudged: '{correct} of {total} statements judged correctly.',
-  optionCorrect: 'Correct',
-  optionWrong: 'Wrong',
-  shouldSelect: 'true, should be selected',
-  shouldNotSelect: 'false, should not be selected',
+  verdictRightSelected: 'Correctly selected',
+  verdictRightSkipped: 'Correctly skipped',
+  verdictMissed: 'Missed (this applies)',
+  verdictFalsePick: 'Does not apply',
   yourChoice: 'Your choice',
   lineLabel: 'Line {line}',
   docClose: 'Close documentation',
   docOpen: 'Show documentation for {name}',
+  docsUsed: 'Go docs in this file',
   score: 'Score',
   modelAnswer: 'How you could say it in the interview',
+  yourAnswers: 'Your answers from this exercise',
+  nextExercise: 'Next exercise',
+  backToTrack: 'Back to track',
   topTable: 'pprof -top',
   flameLabel: 'CPU flame graph, select frames',
+  flameLabelGeneric: 'Flame graph, select frames',
+  flameViewList: 'List view',
+  flameViewGraph: 'Flame graph',
+  flameInspectorEmpty: 'Hover or focus a frame to inspect its full name and share.',
   diagramAsText: 'Diagram as text',
+  tapDiagramHint: 'Select the matching components directly in the diagram.',
   pprofOriginal: 'Original pprof view',
   pprofGraphAlt: 'Call graph from go tool pprof -svg, opens full size',
   pprofDownload: 'Download {file} and open it in the pprof web UI:',
   nodesLabel: 'Components, select the ones that answer the question',
   foundNodes: 'Found {found} of {total}.',
-  extraNodes: '{count} selected component(s) are not part of the answer.',
+  extraNodeOne: '1 selected component is not part of the answer.',
+  extraNodes: '{count} selected components are not part of the answer.',
+  selectedCount: 'Selected: {selected} · Targets: {total}',
   seconds: 's',
   ownCode: 'your code and the libraries it calls',
   runtimeCode: 'Go runtime',
@@ -102,6 +145,8 @@ const english: Labels = {
   answerFirstJudge: 'Answer in your own words before you see the statements.',
   answerFirstWeigh: 'Which pros and cons does your choice have? Note them before you see the list.',
   answerTime: '{time} on this question',
+  timerStart: 'Start 2:00 timer',
+  timerHint: 'Aim for ~1–2 min',
   showOptions: 'Show the options',
   skipAnswer: 'Skip',
   yourAnswer: 'Your answer',
@@ -110,44 +155,65 @@ const english: Labels = {
   ratePartial: 'Partly',
   rateNone: 'Missed it',
   rated: 'Saved: {rating}.',
+  shortcutHint: 'Ctrl+Enter',
 };
 
 const german: Labels = {
   stepOf: 'Schritt {current} von {total}',
+  stepsNav: 'Übungsschritte',
   check: 'Prüfen',
+  checkGroup: 'Gruppe prüfen',
+  nextGroup: 'Nächste Gruppe',
+  groupProgress: 'Gruppe {current} von {total}',
   next: 'Weiter',
+  back: 'Zurück',
   finish: 'Auswertung zeigen',
   reveal: 'Lösung zeigen',
   restart: 'Von vorn beginnen',
-  choose: 'Diese wählen',
+  restartConfirm: 'Wirklich von vorn?',
+  choose: 'Auswählen',
+  chosen: 'Ausgewählt',
   allFound: 'Alle Probleme gefunden.',
   foundCount: '{found} von {total} Problemen gefunden.',
+  extraLineOne: '1 markierte Zeile gehört zu keinem Problem.',
   extraLines: '{count} markierte Zeilen gehören zu keinem Problem.',
+  extraFrameOne: '1 gewählter Frame ist kein Hebel.',
   extraFrames: '{count} gewählte Frames sind kein Hebel.',
   nothingSelected: 'Wähle zuerst mindestens einen Eintrag aus.',
   revealed: 'Lösung angezeigt. Dieser Schritt zählt als nicht gelöst.',
   correctChoice: 'Diese Lösung trägt.',
   wrongChoice: 'Diese Lösung trägt nicht.',
   correctlyJudged: '{correct} von {total} Aussagen richtig bewertet.',
-  optionCorrect: 'Richtig',
-  optionWrong: 'Falsch',
-  shouldSelect: 'stimmt, gehört ausgewählt',
-  shouldNotSelect: 'stimmt nicht, gehört nicht ausgewählt',
+  verdictRightSelected: 'Richtig gewählt',
+  verdictRightSkipped: 'Richtig ausgelassen',
+  verdictMissed: 'Übersehen (trifft zu)',
+  verdictFalsePick: 'Trifft nicht zu',
   yourChoice: 'Deine Wahl',
   lineLabel: 'Zeile {line}',
   docClose: 'Dokumentation schließen',
   docOpen: 'Dokumentation zu {name} zeigen',
+  docsUsed: 'Go-Doku in dieser Datei',
   score: 'Punkte',
   modelAnswer: 'So könntest du es im Interview sagen',
+  yourAnswers: 'Deine Antworten aus dieser Übung',
+  nextExercise: 'Nächste Übung',
+  backToTrack: 'Zurück zum Track',
   topTable: 'pprof -top',
   flameLabel: 'CPU-Flame-Graph, Frames auswählen',
+  flameLabelGeneric: 'Flame-Graph, Frames auswählen',
+  flameViewList: 'Listenansicht',
+  flameViewGraph: 'Flame-Graph',
+  flameInspectorEmpty: 'Frame mit Maus oder Tastatur anwählen, um Namen und Anteil zu sehen.',
   diagramAsText: 'Diagramm als Text',
+  tapDiagramHint: 'Wähle die passenden Komponenten direkt im Diagramm aus.',
   pprofOriginal: 'Originale pprof-Ansicht',
   pprofGraphAlt: 'Aufrufgraph aus go tool pprof -svg, öffnet in voller Größe',
   pprofDownload: '{file} herunterladen und in der pprof-Weboberfläche öffnen:',
   nodesLabel: 'Komponenten, wähle die passenden aus',
   foundNodes: '{found} von {total} gefunden.',
-  extraNodes: '{count} gewählte Komponente(n) gehören nicht zur Antwort.',
+  extraNodeOne: '1 gewählte Komponente gehört nicht zur Antwort.',
+  extraNodes: '{count} gewählte Komponenten gehören nicht zur Antwort.',
+  selectedCount: 'Gewählt: {selected} · Gesucht: {total}',
   seconds: 's',
   ownCode: 'dein Code und die Bibliotheken, die er aufruft',
   runtimeCode: 'Go-Runtime',
@@ -158,6 +224,8 @@ const german: Labels = {
   answerFirstJudge: 'Antworte in eigenen Worten, bevor du die Aussagen siehst.',
   answerFirstWeigh: 'Welche Vor- und Nachteile hat deine Wahl? Notiere sie, bevor du die Liste siehst.',
   answerTime: '{time} für diese Frage',
+  timerStart: '2:00-Timer starten',
+  timerHint: 'Richtwert: ~1–2 Min.',
   showOptions: 'Optionen zeigen',
   skipAnswer: 'Überspringen',
   yourAnswer: 'Deine Antwort',
@@ -166,6 +234,7 @@ const german: Labels = {
   ratePartial: 'Teilweise',
   rateNone: 'Nicht gewusst',
   rated: 'Gespeichert: {rating}.',
+  shortcutHint: 'Strg+Enter',
 };
 
 export const labelsByLanguage: Readonly<Record<Language, Labels>> = { en: english, de: german };
@@ -175,4 +244,8 @@ export function format(template: string, values: Readonly<Record<string, string 
     const value = values[key];
     return value === undefined ? placeholder : String(value);
   });
+}
+
+export function plural(count: number, singular: string, many: string): string {
+  return count === 1 ? singular : format(many, { count });
 }

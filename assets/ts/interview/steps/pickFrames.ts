@@ -1,6 +1,6 @@
 import { element } from '../dom';
 import { attemptScore, evaluateLevers } from '../domain/evaluate';
-import { format } from '../labels';
+import { format, plural } from '../labels';
 import type { FlameFrame, FlameProfile, PickFramesStep } from '../types';
 import type { StepContext, StepRenderer } from './context';
 import { actions, button, createFeedback } from './shared';
@@ -47,21 +47,31 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
   if (profile === undefined) throw new Error(`step ${step.id}: profile ${step.profile} is not embedded`);
   const { labels } = context;
   const unit = profile.unit ?? labels.seconds;
+  const flameAriaLabel = profile.unit === undefined ? labels.flameLabel : labels.flameLabelGeneric;
   const selected = new Set<string>();
   const triggers: HTMLButtonElement[] = [];
   const feedback = createFeedback(context);
+  const statusLine = element('p', { class: 'iv-selection-status' });
+  const inspector = element('p', { class: 'iv-flame-inspector', 'aria-live': 'polite' }, [labels.flameInspectorEmpty]);
   const hintList = element('ul', { class: 'iv-hints', hidden: true });
   let attempts = 0;
+
+  const updateSelectionStatus = (): void => {
+    statusLine.textContent = format(labels.selectedCount, { selected: selected.size, total: step.levers.length });
+  };
 
   const toggle = (id: string): void => {
     if (selected.has(id)) selected.delete(id); else selected.add(id);
     for (const trigger of triggers) {
       if (trigger.dataset['frame'] === id) trigger.setAttribute('aria-pressed', String(selected.has(id)));
     }
+    updateSelectionStatus();
     feedback.markStale();
   };
+
   const frameButton = (frame: FlameFrame, className: string, children: readonly (Node | string)[]): HTMLButtonElement => {
     const share = `${percent(frame.seconds, profile.totalSeconds)} %`;
+    const detail = `${frame.name} — ${frame.seconds.toFixed(2)} ${unit} (${share})`;
     const created = element('button', {
       type: 'button',
       class: `${className} ${frame.own ? 'iv-frame--own' : 'iv-frame--runtime'}`,
@@ -71,13 +81,16 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
       'data-frame': frame.id,
     }, children);
     created.addEventListener('click', () => { toggle(frame.id); });
+    const showDetail = (): void => { inspector.textContent = detail; };
+    created.addEventListener('pointerenter', showDetail);
+    created.addEventListener('focus', showDetail);
     triggers.push(created);
     return created;
   };
 
   const placed = layoutFrames(profile);
   const depth = Math.max(0, ...placed.map((item) => item.depth)) + 1;
-  const icicle = element('div', { class: 'iv-flame', role: 'group', 'aria-label': labels.flameLabel }, placed.map((item) => {
+  const icicle = element('div', { class: 'iv-flame', role: 'group', 'aria-label': flameAriaLabel }, placed.map((item) => {
     const width = Number(percent(item.frame.seconds, profile.totalSeconds));
     const frameElement = frameButton(item.frame, 'iv-frame', [width >= 2.5 ? shortName(item.frame.name) : '']);
     frameElement.style.setProperty('--x', percent(item.offset, profile.totalSeconds));
@@ -87,7 +100,7 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
   }));
   icicle.style.setProperty('--rows', String(depth));
 
-  const list = element('ul', { class: 'iv-flame-list', role: 'group', 'aria-label': labels.flameLabel }, placed.map((item) => {
+  const list = element('ul', { class: 'iv-flame-list', role: 'group', 'aria-label': flameAriaLabel }, placed.map((item) => {
     const bar = element('span', { class: 'iv-flame-bar' });
     bar.style.setProperty('--w', percent(item.frame.seconds, profile.totalSeconds));
     const row = element('li', { class: 'iv-flame-item' }, [frameButton(item.frame, 'iv-frame-row', [
@@ -99,10 +112,20 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     return row;
   }));
 
+  let forceList = false;
+  const viewToggle = element('button', { type: 'button', class: 'iv-button iv-button--ghost iv-flame-toggle', 'aria-pressed': 'false' }, [labels.flameViewList]);
+  viewToggle.addEventListener('click', () => {
+    forceList = !forceList;
+    stepContainer.classList.toggle('iv-step--frames-list', forceList);
+    viewToggle.setAttribute('aria-pressed', String(forceList));
+    viewToggle.textContent = forceList ? labels.flameViewGraph : labels.flameViewList;
+  });
+
   const originalView = pprofOriginal(step, profile.command, context);
   const checkButton = button(labels.check, 'primary', () => { check(); });
-  const revealButton = button(labels.reveal, 'secondary', () => { finish(true); });
+  const revealButton = button(labels.reveal, 'secondary', () => { finish(true, true); });
   revealButton.hidden = true;
+  updateSelectionStatus();
 
   function check(): void {
     if (selected.size === 0) {
@@ -112,11 +135,11 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     attempts += 1;
     const evaluation = evaluateLevers(step.levers, selected);
     if (evaluation.solved) {
-      finish(false);
+      finish(false, true);
       return;
     }
     const parts = [format(labels.foundCount, { found: evaluation.foundLeverIds.length, total: step.levers.length })];
-    if (evaluation.extraFrames.length > 0) parts.push(format(labels.extraFrames, { count: evaluation.extraFrames.length }));
+    if (evaluation.extraFrames.length > 0) parts.push(plural(evaluation.extraFrames.length, labels.extraFrameOne, labels.extraFrames));
     feedback.show(parts.join(' '), 'bad');
     const hints = step.hints.filter((hint) => hint.frames.some((frame) => selected.has(frame)));
     hintList.replaceChildren(...hints.map((hint) => element('li', {}, [context.text(hint.text)])));
@@ -124,37 +147,54 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     revealButton.hidden = attempts < step.revealAfterAttempts;
   }
 
-  function finish(revealed: boolean): void {
+  function finish(revealed: boolean, record: boolean): void {
     const leverFrames = new Set(step.levers.flatMap((lever) => lever.frames));
     for (const trigger of triggers) {
       const id = trigger.dataset['frame'] ?? '';
+      const isLever = leverFrames.has(id);
+      const wasPicked = selected.has(id);
       trigger.disabled = true;
-      trigger.setAttribute('aria-pressed', String(leverFrames.has(id)));
-      if (leverFrames.has(id)) trigger.classList.add('iv-frame--lever');
+      trigger.setAttribute('aria-pressed', String(isLever));
+      if (isLever) trigger.classList.add('iv-frame--lever');
+      else if (wasPicked) trigger.classList.add('iv-frame--miss');
     }
     hintList.replaceChildren(...step.levers.map((lever) => element('li', {}, [context.text(lever.note)])));
     hintList.hidden = false;
     originalView.hidden = originalView.childElementCount === 0;
+    statusLine.hidden = true;
     checkButton.hidden = true;
     revealButton.hidden = true;
-    feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
-    context.complete({ stepId: step.id, earned: attemptScore(step.levers.length, attempts, revealed), possible: step.levers.length });
+    if (record) {
+      feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
+      context.complete({ stepId: step.id, earned: attemptScore(step.levers.length, attempts, revealed), possible: step.levers.length });
+    }
   }
 
-  return element('div', { class: 'iv-step iv-step--frames' }, [
+  const stepContainer = element('div', { class: 'iv-step iv-step--frames' }, [
     element('p', { class: 'iv-source' }, [`$ ${profile.command}`]),
     topTable(profile, context),
-    element('div', { class: 'iv-flame-legend' }, [
-      element('span', { class: 'iv-swatch iv-frame--own' }), labels.ownCode,
-      element('span', { class: 'iv-swatch iv-frame--runtime' }), labels.runtimeCode,
+    element('div', { class: 'iv-flame-bar-head' }, [
+      element('div', { class: 'iv-flame-legend' }, [
+        element('span', { class: 'iv-swatch iv-frame--own' }), labels.ownCode,
+        element('span', { class: 'iv-swatch iv-frame--runtime' }), labels.runtimeCode,
+      ]),
+      viewToggle,
     ]),
     icicle,
     list,
+    inspector,
+    statusLine,
     feedback.element,
     hintList,
     originalView,
     actions(checkButton, revealButton),
   ]);
+
+  if (context.results.has(step.id)) {
+    finish(true, false);
+  }
+
+  return stepContainer;
 };
 
 /** The real pprof call graph and the raw profile, revealed after the step so they do not give the answer away. */
