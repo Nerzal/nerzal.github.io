@@ -28,6 +28,10 @@
         "en": "Select the questions you ask first.",
         "de": "Markiere die Fragen, die du zuerst stellst."
       },
+      "openPrompt": {
+        "en": "Before you draw anything: what do you clarify first?",
+        "de": "Bevor du etwas zeichnest: was klärst du zuerst?"
+      },
       "groups": [
         {
           "id": "options",
@@ -486,6 +490,10 @@
         "en": "Select every statement that applies to the plan you picked.",
         "de": "Markiere alle Aussagen, die auf deinen gewählten Plan zutreffen."
       },
+      "openPrompt": {
+        "en": "What are the downsides of the solution you picked, and when does it break?",
+        "de": "Welche Nachteile hat die gewählte Lösung, und wann stößt sie an ihre Grenzen?"
+      },
       "choiceStep": "design",
       "groupsByChoice": {
         "expand": [
@@ -681,6 +689,10 @@
       "prompt": {
         "en": "Which failure modes must the plan handle? Select all that apply.",
         "de": "Welche Fehlerfälle muss der Plan behandeln? Markiere alle zutreffenden."
+      },
+      "openPrompt": {
+        "en": "Which failure cases must the migration plan survive?",
+        "de": "Welche Fehlerfälle muss der Migrationsplan überstehen?"
       },
       "groups": [
         {

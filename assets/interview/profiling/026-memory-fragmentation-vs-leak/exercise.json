@@ -28,6 +28,10 @@
         "en": "After a traffic spike a service stays at about 710 MiB of resident memory, although the working set is 100 MiB. Two runs of the same spike differ in one line: one drops the burst buffers, one keeps them reachable. Which statements are true?",
         "de": "Nach einer Lastspitze bleibt ein Dienst bei etwa 710 MiB Resident Memory, obwohl das Working Set 100 MiB groß ist. Zwei Läufe derselben Spitze unterscheiden sich in einer Zeile: Einer verwirft die Burst-Puffer, einer hält sie erreichbar. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "Memory stays high after the spike: what do these runs tell you about leak, fragmentation and returned memory?",
+        "de": "Der Speicher bleibt nach der Lastspitze hoch: Was sagen dir diese Läufe zu Leak, Fragmentierung und zurückgegebenem Speicher?"
+      },
       "tables": [
         {
           "title": {
@@ -384,6 +388,10 @@
       "prompt": {
         "en": "You lowered the limit and ran the same spike three times. Which conclusions hold?",
         "de": "Du hast das Limit gesenkt und dieselbe Spitze dreimal laufen lassen. Welche Schlüsse gelten?"
+      },
+      "openPrompt": {
+        "en": "What do the three runs after lowering the limit tell you, and what does the change cost?",
+        "de": "Was sagen dir die drei Läufe nach dem Senken des Limits, und was kostet die Änderung?"
       },
       "tables": [
         {

@@ -28,6 +28,10 @@
         "en": "16 goroutines call GetUserByID over TLS/HTTP 1.1 against an in-process server. The CPU profile of the old pool is below. Which statements are correct?",
         "de": "16 Goroutinen rufen GetUserByID über TLS/HTTP 1.1 gegen einen In-Process-Server auf. Unten steht das CPU-Profil des alten Pools. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "What does this CPU profile tell you about the TLS cost, and which frame would you change?",
+        "de": "Was sagt dir dieses CPU-Profil über die TLS-Kosten, und welchen Frame würdest du ändern?"
+      },
       "tables": [
         {
           "title": {

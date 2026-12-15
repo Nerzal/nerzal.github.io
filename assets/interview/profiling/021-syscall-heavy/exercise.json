@@ -28,6 +28,10 @@
         "en": "A log writer is slow. The CPU profile of 2,000,000 records is almost one tower, and the biggest flat frame is runtime.cgocall, not your code. Which statements are true?",
         "de": "Ein Log-Writer ist langsam. Das CPU-Profil von 2.000.000 Records ist fast ein einziger Turm, und der größte Flat-Frame ist runtime.cgocall, nicht dein Code. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "Why does the CPU profile of this log writer end in the kernel, and how do you read it?",
+        "de": "Warum endet das CPU-Profil dieses Log-Writers im Kernel, und wie liest du es?"
+      },
       "tables": [
         {
           "title": {
@@ -316,6 +320,10 @@
       "prompt": {
         "en": "You re-profile with the buffered writer. Which conclusions hold?",
         "de": "Du nimmst mit dem gepufferten Writer ein neues Profil auf. Welche Schlüsse gelten?"
+      },
+      "openPrompt": {
+        "en": "What do you conclude from the new profile after your fix, and what would you still check?",
+        "de": "Was schließt du aus dem neuen Profil nach deinem Fix, und was würdest du noch prüfen?"
       },
       "tables": [
         {

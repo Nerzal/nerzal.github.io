@@ -28,6 +28,10 @@
         "en": "A ranking endpoint takes 14 ms per call. Before you open a profiler, you read the first measurements. Which conclusions are justified?",
         "de": "Ein Ranking-Endpunkt braucht 14 ms pro Aufruf. Bevor du einen Profiler öffnest, liest du die ersten Messwerte. Welche Schlüsse sind gerechtfertigt?"
       },
+      "openPrompt": {
+        "en": "What do these first measurements tell you about the endpoint, and what do they not yet tell you?",
+        "de": "Was sagen dir diese ersten Messungen über den Endpunkt, und was sagen sie noch nicht?"
+      },
       "tables": [
         {
           "title": {
@@ -357,6 +361,10 @@
         "en": "The CPU profile has two big levers. The allocation profile is the second signal. Which conclusions hold?",
         "de": "Das CPU-Profil hat zwei große Hebel. Das Allokationsprofil ist das zweite Signal. Welche Schlüsse gelten?"
       },
+      "openPrompt": {
+        "en": "What do the CPU and allocation profiles tell you about the two biggest levers?",
+        "de": "Was sagen dir CPU- und Allokationsprofil über die beiden größten Hebel?"
+      },
       "tables": [
         {
           "title": {
@@ -530,6 +538,10 @@
       "prompt": {
         "en": "You implemented each lever alone and both together and ran ten benchmark runs per variant. Which conclusions hold?",
         "de": "Du hast jeden Hebel einzeln und beide zusammen umgesetzt und zehn Benchmark-Läufe pro Variante gemacht. Welche Schlüsse gelten?"
+      },
+      "openPrompt": {
+        "en": "What do the benchmark runs of each lever and of both together tell you about the fix?",
+        "de": "Was sagen dir die Benchmark-Läufe jedes Hebels und beider zusammen über den Fix?"
       },
       "tables": [
         {

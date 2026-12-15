@@ -28,6 +28,10 @@
         "en": "A request path shares 4 processors with a batch job that starts one goroutine per item. Request p99 is about 175 ms, yet the CPU profile has no frame that looks wrong. Which statements are true?",
         "de": "Ein Request-Pfad teilt sich 4 Prozessoren mit einem Batch-Job, der pro Element eine Goroutine startet. Die Request-p99 liegt bei etwa 175 ms, doch das CPU-Profil hat keinen Frame, der falsch aussieht. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "The CPU profile looks fine but p99 is high: where could the time be going, and how do you find it?",
+        "de": "Das CPU-Profil sieht gut aus, aber p99 ist hoch: Wo könnte die Zeit bleiben, und wie findest du sie?"
+      },
       "tables": [
         {
           "title": {
@@ -354,6 +358,10 @@
       "prompt": {
         "en": "You ran all four variants three times. Which conclusions hold?",
         "de": "Du hast alle vier Varianten dreimal laufen lassen. Welche Schlüsse gelten?"
+      },
+      "openPrompt": {
+        "en": "What do the four variants show about the scheduling delay, and which fix would you pick?",
+        "de": "Was zeigen die vier Varianten zur Scheduling-Verzögerung, und welchen Fix würdest du wählen?"
       },
       "tables": [
         {

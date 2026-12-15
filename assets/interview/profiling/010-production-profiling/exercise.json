@@ -28,6 +28,10 @@
         "en": "The test starts each variant and sends GET /debug/pprof/ without credentials. Which conclusions are right?",
         "de": "Der Test startet jede Variante und sendet GET /debug/pprof/ ohne Zugangsdaten. Welche Schlüsse stimmen?"
       },
+      "openPrompt": {
+        "en": "How do you profile a live service safely, and what do these tests tell you about the setup?",
+        "de": "Wie profilierst du einen laufenden Service sicher, und was sagen dir diese Tests über das Setup?"
+      },
       "tables": [
         {
           "title": {
@@ -227,6 +231,10 @@
         "en": "Your manager asks whether a 30-second CPU profile on a live instance is safe. Which statements are supported by the data?",
         "de": "Dein Chef fragt, ob ein 30-Sekunden-CPU-Profil auf einer laufenden Instanz sicher ist. Welche Aussagen stützen die Daten?"
       },
+      "openPrompt": {
+        "en": "Your manager asks whether a 30-second CPU profile on a live instance is safe: what do you answer?",
+        "de": "Dein Chef fragt, ob ein 30-Sekunden-CPU-Profil auf einer Live-Instanz sicher ist: Was antwortest du?"
+      },
       "tables": [
         {
           "title": {
@@ -357,6 +365,10 @@
       "prompt": {
         "en": "Which practices make production profiling useful and safe?",
         "de": "Welche Vorgehensweisen machen Produktionsprofiling nützlich und sicher?"
+      },
+      "openPrompt": {
+        "en": "What practices make production profiling both useful and safe?",
+        "de": "Welche Praktiken machen Profiling in Produktion nützlich und sicher?"
       },
       "groups": [
         {

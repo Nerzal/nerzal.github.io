@@ -28,6 +28,10 @@
         "en": "A pipeline moves 400 jobs from 8 producers through one channel to a consumer. It takes about a second and feels slow, but the machine is idle. Below are a CPU profile and a block profile of the same run. Which statements are true?",
         "de": "Eine Pipeline schiebt 400 Jobs von 8 Producern über einen Channel zu einem Consumer. Sie braucht etwa eine Sekunde und fühlt sich langsam an, aber die Maschine ist im Leerlauf. Unten stehen ein CPU-Profil und ein Block-Profil desselben Laufs. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "The CPU is idle but requests are slow: what do the CPU and block profiles tell you here?",
+        "de": "Die CPU ist im Leerlauf, aber Requests sind langsam: Was sagen dir CPU- und Block-Profil hier?"
+      },
       "tables": [
         {
           "title": {
@@ -245,6 +249,10 @@
       "prompt": {
         "en": "In an interview you are asked which profile answers which question. Which statements are true?",
         "de": "Im Interview wirst du gefragt, welches Profil welche Frage beantwortet. Welche Aussagen stimmen?"
+      },
+      "openPrompt": {
+        "en": "Which profile do you reach for with which symptom, and why?",
+        "de": "Zu welchem Profil greifst du bei welchem Symptom, und warum?"
       },
       "groups": [
         {

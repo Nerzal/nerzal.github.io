@@ -28,6 +28,10 @@
         "en": "A service's goroutine count (go_goroutines, runtime.NumGoroutine) rises after every burst of timeouts and never falls again. Memory is fine and CPU is low. Which statements about finding the cause are true?",
         "de": "Die Goroutinen-Zahl eines Dienstes (go_goroutines, runtime.NumGoroutine) steigt nach jeder Welle von Timeouts und fällt nie wieder. Speicher ist unauffällig und die CPU niedrig. Welche Aussagen zur Ursachensuche stimmen?"
       },
+      "openPrompt": {
+        "en": "The goroutine count never falls: how do you find the leaking code, and which tools help?",
+        "de": "Die Goroutine-Zahl sinkt nie: Wie findest du den leckenden Code, und welche Werkzeuge helfen dabei?"
+      },
       "tables": [
         {
           "title": {
@@ -190,6 +194,10 @@
       "prompt": {
         "en": "In debug=2 the same goroutines show the state [chan send]. Which statements explain the leak?",
         "de": "In debug=2 zeigen dieselben Goroutinen den Zustand [chan send]. Welche Aussagen erklären das Leak?"
+      },
+      "openPrompt": {
+        "en": "What does this goroutine dump tell you about why these goroutines never finish?",
+        "de": "Was verrät dir dieser Goroutine-Dump darüber, warum diese Goroutinen nie enden?"
       },
       "groups": [
         {

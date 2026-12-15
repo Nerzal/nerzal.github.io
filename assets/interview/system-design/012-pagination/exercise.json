@@ -28,6 +28,10 @@
         "en": "Select the questions you ask first.",
         "de": "Markiere die Fragen, die du zuerst stellst."
       },
+      "openPrompt": {
+        "en": "Before you draw anything: what do you clarify first?",
+        "de": "Bevor du etwas zeichnest: was klärst du zuerst?"
+      },
       "groups": [
         {
           "id": "options",
@@ -454,6 +458,10 @@
         "en": "Select every statement that applies to the design you picked.",
         "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
       },
+      "openPrompt": {
+        "en": "What are the downsides of the solution you picked, and when does it break?",
+        "de": "Welche Nachteile hat die gewählte Lösung, und wann stößt sie an ihre Grenzen?"
+      },
       "choiceStep": "design",
       "groupsByChoice": {
         "keyset": [
@@ -633,6 +641,10 @@
       "prompt": {
         "en": "Which API design decisions are right? Select all that apply.",
         "de": "Welche API-Entscheidungen sind richtig? Markiere alle zutreffenden."
+      },
+      "openPrompt": {
+        "en": "Which API design decisions does pagination of a large table need?",
+        "de": "Welche API-Entscheidungen braucht die Paginierung einer großen Tabelle?"
       },
       "groups": [
         {

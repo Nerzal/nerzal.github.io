@@ -28,6 +28,10 @@
         "en": "A checksum store has 16 writer goroutines on 8 processors and is slow. The CPU profile says SHA-256 dominates. The mutex profile says everything is waiting on one lock. Which statements are true?",
         "de": "Ein Checksummen-Store hat 16 schreibende Goroutinen auf 8 Prozessoren und ist langsam. Das CPU-Profil sagt, SHA-256 dominiert. Das Mutex-Profil sagt, alles wartet auf ein Lock. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "The two profiles blame different things: how do you read them together, and which do you fix first?",
+        "de": "Die beiden Profile beschuldigen Unterschiedliches: Wie liest du sie zusammen, und was behebst du zuerst?"
+      },
       "tables": [
         {
           "title": {
@@ -286,6 +290,10 @@
       "prompt": {
         "en": "You profile the outside variant and run the timings for all three variants. Which conclusions hold?",
         "de": "Du nimmst ein Profil der Variante outside auf und misst die Zeiten aller drei Varianten. Welche Schlüsse gelten?"
+      },
+      "openPrompt": {
+        "en": "What do the new profiles and timings tell you about each variant, and which would you ship?",
+        "de": "Was sagen dir die neuen Profile und Zeiten über jede Variante, und welche würdest du ausliefern?"
       },
       "tables": [
         {

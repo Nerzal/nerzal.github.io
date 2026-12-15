@@ -28,6 +28,10 @@
         "en": "A benchmark shows allocations in a function that looks innocent. Which statements about escape analysis and go build -gcflags=-m are true?",
         "de": "Ein Benchmark zeigt Allokationen in einer Funktion, die harmlos aussieht. Welche Aussagen zu Escape-Analyse und go build -gcflags=-m stimmen?"
       },
+      "openPrompt": {
+        "en": "Why does this function allocate, and how do you find out with the compiler?",
+        "de": "Warum allokiert diese Funktion, und wie findest du es mit dem Compiler heraus?"
+      },
       "tables": [
         {
           "title": {
@@ -333,6 +337,10 @@
       "prompt": {
         "en": "Which statements about the remaining fixes hold, judging by the table and the compiler output?",
         "de": "Welche Aussagen zu den übrigen Fixes gelten laut Tabelle und Compiler-Ausgabe?"
+      },
+      "openPrompt": {
+        "en": "What do the compiler output and the table tell you about the fixes that remain?",
+        "de": "Was sagen dir die Compiler-Ausgabe und die Tabelle über die verbleibenden Fixes?"
       },
       "groups": [
         {

@@ -28,6 +28,10 @@
         "en": "A service that fans out one goroutine per request has a p99 request latency far above its p50. CPU profile, heap profile and mutex profile show nothing striking. Which statements about the execution trace are true?",
         "de": "Ein Dienst, der pro Request eine Goroutine startet, hat eine p99-Request-Latenz weit über dem p50. CPU-, Heap- und Mutex-Profil zeigen nichts Auffälliges. Welche Aussagen zum Execution Trace stimmen?"
       },
+      "openPrompt": {
+        "en": "Tail latency but no hot spot in the profiles: what does the execution trace show that they do not?",
+        "de": "Hohe Tail-Latenz, aber kein Hotspot in den Profilen: Was zeigt der Execution Trace, was sie nicht zeigen?"
+      },
       "groups": [
         {
           "id": "why",
@@ -126,6 +130,10 @@
       "prompt": {
         "en": "You recorded the 2,000-request workload three times with GOMAXPROCS=4 and took a trace of one run. Which conclusions are supported by the data?",
         "de": "Du hast den Workload mit 2.000 Requests dreimal mit GOMAXPROCS=4 aufgenommen und von einem Lauf einen Trace gezogen. Welche Schlüsse stützen die Daten?"
+      },
+      "openPrompt": {
+        "en": "What do these runs and the trace tell you about the cause of the tail, and what do they rule out?",
+        "de": "Was sagen dir diese Läufe und der Trace über die Ursache des Tails, und was schließen sie aus?"
       },
       "tables": [
         {

@@ -69,6 +69,10 @@
         "en": "The same 2000 requests ran three times: new buffer per request, the same with GOGC=200, and one reused buffer. Which statements are true?",
         "de": "Dieselben 2000 Requests liefen dreimal: neuer Puffer pro Request, dasselbe mit GOGC=200 und ein wiederverwendeter Puffer. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "How do you read this gctrace output, and how does it relate to GOGC and the allocation rate?",
+        "de": "Wie liest du diese gctrace-Ausgabe, und wie hängt sie mit GOGC und der Allokationsrate zusammen?"
+      },
       "tables": [
         {
           "title": {

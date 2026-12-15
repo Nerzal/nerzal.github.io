@@ -28,6 +28,10 @@
         "en": "You get ten minutes with the product owner. Select the questions you ask first.",
         "de": "Du hast zehn Minuten mit dem Product Owner. Markiere die Fragen, die du zuerst stellst."
       },
+      "openPrompt": {
+        "en": "You get ten minutes with the product owner: what do you clarify first?",
+        "de": "Du hast zehn Minuten mit dem Product Owner: was klärst du zuerst?"
+      },
       "groups": [
         {
           "id": "questions",
@@ -593,6 +597,10 @@
         "en": "Select every statement that applies to the design you picked.",
         "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
       },
+      "openPrompt": {
+        "en": "What are the downsides of the solution you picked, and when does it break?",
+        "de": "Welche Nachteile hat die gewählte Lösung, und wann stößt sie an ihre Grenzen?"
+      },
       "choiceStep": "architecture",
       "groupsByChoice": {
         "batcher": [
@@ -1109,6 +1117,10 @@
       "prompt": {
         "en": "Select every measure that belongs in the production version of the in-memory design.",
         "de": "Markiere jede Maßnahme, die in die Produktionsversion des In-Memory-Designs gehört."
+      },
+      "openPrompt": {
+        "en": "What does the in-memory version still lack before it can run in production?",
+        "de": "Was fehlt der In-Memory-Variante noch, bevor sie in Produktion laufen darf?"
       },
       "groups": [
         {

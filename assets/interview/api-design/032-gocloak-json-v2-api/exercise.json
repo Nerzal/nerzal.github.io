@@ -28,6 +28,10 @@
         "en": "gocloak builds request bodies with encoding/json. Go 1.27 also ships encoding/json/v2, which encodes faster. A model of the update call sits in problem/client.go. Which differences between the two APIs change what the model sends?",
         "de": "gocloak baut Request-Bodies mit encoding/json. Go 1.27 liefert auch encoding/json/v2, das schneller kodiert. Ein Modell des Update-Aufrufs liegt in problem/client.go. Welche Unterschiede zwischen den APIs ändern, was das Modell sendet?"
       },
+      "openPrompt": {
+        "en": "How do encoding/json and v2 differ in what they put on the wire for this model update?",
+        "de": "Wie unterscheiden sich encoding/json und v2 bei den Bytes, die dieses Model-Update auf die Leitung schickt?"
+      },
       "tables": [
         {
           "title": {
@@ -217,6 +221,10 @@
       "prompt": {
         "en": "Which statements about your choice hold?",
         "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "openPrompt": {
+        "en": "What does the design you picked give callers, and what does it cost them?",
+        "de": "Was bringt die gewählte Lösung den Aufrufern, und was kostet sie sie?"
       },
       "choiceStep": "fix",
       "groupsByChoice": {

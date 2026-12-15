@@ -28,6 +28,10 @@
         "en": "Select the questions you ask first.",
         "de": "Markiere die Fragen, die du zuerst stellst."
       },
+      "openPrompt": {
+        "en": "Before you draw anything: what do you clarify first?",
+        "de": "Bevor du etwas zeichnest: was klärst du zuerst?"
+      },
       "groups": [
         {
           "id": "options",
@@ -478,6 +482,10 @@
         "en": "Select every statement that applies to the design you picked.",
         "de": "Markiere alle Aussagen, die auf dein gewähltes Design zutreffen."
       },
+      "openPrompt": {
+        "en": "What are the downsides of the solution you picked, and when does it break?",
+        "de": "Welche Nachteile hat die gewählte Lösung, und wann stößt sie an ihre Grenzen?"
+      },
       "choiceStep": "design",
       "groupsByChoice": {
         "hooks": [
@@ -689,6 +697,10 @@
       "prompt": {
         "en": "The interviewer asks what the library must and must not do. Select the correct rules.",
         "de": "Der Interviewer fragt, was die Bibliothek tun und lassen muss. Markiere die richtigen Regeln."
+      },
+      "openPrompt": {
+        "en": "What must the instrumented library do, and what must it never do?",
+        "de": "Was muss die instrumentierte Bibliothek tun, und was darf sie nie tun?"
       },
       "groups": [
         {

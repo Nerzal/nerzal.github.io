@@ -28,6 +28,10 @@
         "en": "Request handlers are slow and the CPU profile contains runtime.gcAssistAlloc under mallocgc, inside the request goroutines. Which statements are true?",
         "de": "Request-Handler sind langsam, und das CPU-Profil enthält runtime.gcAssistAlloc unter mallocgc, innerhalb der Request-Goroutinen. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "What does this profile tell you about the cause of the GC work in the handlers?",
+        "de": "Was sagt dir dieses Profil über die Ursache der GC-Arbeit in den Handlern?"
+      },
       "tables": [
         {
           "title": {
@@ -253,6 +257,10 @@
       "prompt": {
         "en": "You ran all four variants three times. Which conclusions hold?",
         "de": "Du hast alle vier Varianten dreimal laufen lassen. Welche Schlüsse gelten?"
+      },
+      "openPrompt": {
+        "en": "What do the four variants tell you, and which fix would you choose, with what trade-offs?",
+        "de": "Was sagen dir die vier Varianten, und welchen Fix würdest du mit welchen Kompromissen wählen?"
       },
       "tables": [
         {

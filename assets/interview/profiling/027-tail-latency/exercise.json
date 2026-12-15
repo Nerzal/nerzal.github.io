@@ -28,6 +28,10 @@
         "en": "A handler reports a mean of 32 µs and looks healthy. The percentiles and the histogram of the same 120,000 requests are below. Which statements are true?",
         "de": "Ein Handler meldet einen Mittelwert von 32 µs und sieht gesund aus. Perzentile und Histogramm derselben 120.000 Requests stehen darunter. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "The mean looks healthy: what do the percentiles and the histogram tell you about this handler?",
+        "de": "Der Mittelwert sieht gesund aus: Was sagen dir Perzentile und Histogramm über diesen Handler?"
+      },
       "tables": [
         {
           "title": {
@@ -242,6 +246,10 @@
       "prompt": {
         "en": "You have a CPU profile, a mutex profile and a per-request decomposition of the tail. Which statements are true?",
         "de": "Du hast ein CPU-Profil, ein Mutex-Profil und eine Zerlegung des Tails pro Request. Welche Aussagen stimmen?"
+      },
+      "openPrompt": {
+        "en": "What do the profiles tell you about what separates the slow requests from the fast ones?",
+        "de": "Was sagen dir die Profile darüber, was die langsamen von den schnellen Requests unterscheidet?"
       },
       "tables": [
         {

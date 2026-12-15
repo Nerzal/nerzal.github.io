@@ -28,6 +28,10 @@
         "en": "A service is slow because each call waits for a downstream reply. The CPU profile of the run is almost empty. Which statements are true?",
         "de": "Ein Dienst ist langsam, weil jeder Aufruf auf eine Antwort wartet. Das CPU-Profil des Laufs ist fast leer. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "What does this CPU profile of a waiting service tell you, and what does it not show?",
+        "de": "Was sagt dir dieses CPU-Profil eines wartenden Services, und was zeigt es nicht?"
+      },
       "tables": [
         {
           "title": {
@@ -169,6 +173,10 @@
         "en": "A parent process starts a child and waits for it. The child burns the CPU. You profile the parent. Which statements are true?",
         "de": "Ein Parent-Prozess startet ein Kind und wartet darauf. Das Kind lastet die CPU aus. Du nimmst ein Profil des Parents auf. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "What does the profile of the parent tell you about the work, and what are you missing?",
+        "de": "Was sagt dir das Profil des Elternprozesses über die Arbeit, und was fehlt dir?"
+      },
       "tables": [
         {
           "title": {
@@ -301,6 +309,10 @@
       "prompt": {
         "en": "Which pairs of symptom and first tool are right?",
         "de": "Welche Paare aus Symptom und erstem Werkzeug stimmen?"
+      },
+      "openPrompt": {
+        "en": "Which first tool do you reach for with each symptom, and why?",
+        "de": "Zu welchem Werkzeug greifst du bei welchem Symptom zuerst, und warum?"
       },
       "groups": [
         {

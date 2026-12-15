@@ -28,6 +28,10 @@
         "en": "A teammate wants to turn on profile-guided optimisation for a service. Which statements about how it works are true?",
         "de": "Ein Kollege will Profile-Guided Optimization für einen Dienst einschalten. Welche Aussagen dazu, wie es funktioniert, stimmen?"
       },
+      "openPrompt": {
+        "en": "A teammate wants to switch on PGO: how does it work, and what do you say?",
+        "de": "Ein Kollege will PGO einschalten: Wie funktioniert es, und was sagst du dazu?"
+      },
       "tables": [
         {
           "title": {
@@ -212,6 +216,10 @@
       "prompt": {
         "en": "You compared PGO off and on with benchstat, three independent repetitions of 10 samples each, with the profile taken from the benchmarks themselves. What do the numbers support?",
         "de": "Du hast PGO aus und an mit benchstat verglichen, in drei unabhängigen Wiederholungen mit je 10 Messungen, mit einem Profil aus den Benchmarks selbst. Was belegen die Zahlen?"
+      },
+      "openPrompt": {
+        "en": "What do these PGO measurements support, and would you enable it based on them?",
+        "de": "Was belegen diese PGO-Messungen, und würdest du PGO auf dieser Basis einschalten?"
       },
       "tables": [
         {

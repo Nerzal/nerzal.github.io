@@ -28,6 +28,10 @@
         "en": "A GetUsers(1000) call returns about 470 KB of JSON, yet the benchmark allocates 4 MB per call and the GC shows up in the CPU profile. Which statements about reading this heap profile are correct?",
         "de": "Ein GetUsers(1000)-Aufruf liefert rund 470 KB JSON, der Benchmark allokiert aber 4 MB pro Aufruf und der GC taucht im CPU-Profil auf. Welche Aussagen zum Lesen dieses Heap-Profils stimmen?"
       },
+      "openPrompt": {
+        "en": "How do you read this heap profile, and which frame explains the allocated bytes?",
+        "de": "Wie liest du dieses Heap-Profil, und welcher Frame erklärt die allokierten Bytes?"
+      },
       "tables": [
         {
           "title": {
@@ -321,6 +325,10 @@
       "prompt": {
         "en": "The change saves bytes and time on lists. gocloak v15.1.0 ships it as the opt-in option SetDirectBodyRead(). Which reasons for opt-in are correct?",
         "de": "Die Änderung spart Bytes und Zeit bei Listen. gocloak v15.1.0 liefert sie als Opt-in-Option SetDirectBodyRead() aus. Welche Gründe für Opt-in stimmen?"
+      },
+      "openPrompt": {
+        "en": "Why would a library make this optimisation opt-in rather than the default?",
+        "de": "Warum würde eine Bibliothek diese Optimierung per Opt-in statt als Standard anbieten?"
       },
       "tables": [
         {

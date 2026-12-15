@@ -28,6 +28,10 @@
         "en": "The service's memory climbs for hours and ends in an OOM kill. A heap profile has several views. Which statements are true?",
         "de": "Der Speicher des Dienstes steigt über Stunden und endet im OOM-Kill. Ein Heap-Profil hat mehrere Ansichten. Welche Aussagen stimmen?"
       },
+      "openPrompt": {
+        "en": "Memory grows until the OOM kill: which heap views do you look at, and what does each one tell you?",
+        "de": "Der Speicher wächst bis zum OOM-Kill: Welche Heap-Ansichten nutzt du, und was sagt dir jede?"
+      },
       "tables": [
         {
           "title": {
@@ -250,6 +254,10 @@
       "prompt": {
         "en": "You took a second snapshot after 1,000 requests, at an earlier time. Compare it with the 5,000-request table above. Which statements are true?",
         "de": "Du hast einen zweiten Schnappschuss nach 1.000 Requests gezogen, also zu einem früheren Zeitpunkt. Vergleiche ihn mit der Tabelle von oben (5.000 Requests). Welche Aussagen stimmen?"
+      },
+      "openPrompt": {
+        "en": "You have two heap snapshots from different times: how do you compare them, and what do you conclude?",
+        "de": "Du hast zwei Heap-Snapshots aus verschiedenen Zeitpunkten: Wie vergleichst du sie, und was schließt du daraus?"
       },
       "tables": [
         {

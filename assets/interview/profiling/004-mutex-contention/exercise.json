@@ -28,6 +28,10 @@
         "en": "Latency of a counter service is bad but the CPU profile is flat. You enable the mutex profile with runtime.SetMutexProfileFraction(1) while 16 goroutines call Increment. Which statements about the profile are true?",
         "de": "Die Latenz eines Counter-Dienstes ist schlecht, aber das CPU-Profil ist flach. Du aktivierst das Mutex-Profil mit runtime.SetMutexProfileFraction(1), während 16 Goroutinen Increment aufrufen. Welche Aussagen zum Profil stimmen?"
       },
+      "openPrompt": {
+        "en": "CPU is flat but latency is bad: how do you find the hot lock, and what does the mutex profile show?",
+        "de": "Die CPU ist flach, aber die Latenz schlecht: Wie findest du den heißen Lock, und was zeigt das Mutex-Profil?"
+      },
       "tables": [
         {
           "title": {
@@ -303,6 +307,10 @@
       "prompt": {
         "en": "You benchmarked three variants with b.RunParallel. Which statements follow from the numbers and from how the variants work?",
         "de": "Du hast drei Varianten mit b.RunParallel gemessen. Welche Aussagen folgen aus den Zahlen und aus der Funktionsweise der Varianten?"
+      },
+      "openPrompt": {
+        "en": "What do the benchmark numbers tell you about the three lock variants, and which would you ship?",
+        "de": "Was sagen dir die Benchmark-Zahlen über die drei Lock-Varianten, und welche würdest du ausliefern?"
       },
       "tables": [
         {

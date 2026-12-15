@@ -91,6 +91,10 @@
         "en": "The pointer fields cost about 10 allocations per user. Which statements about changing them are correct?",
         "de": "Die Pointer-Felder kosten rund 10 Allokationen pro User. Welche Aussagen zu einer Änderung sind richtig?"
       },
+      "openPrompt": {
+        "en": "Which changes to the user struct would you consider, and what could break when you apply them?",
+        "de": "Welche Änderungen an der User-Struktur würdest du erwägen, und was könnte dabei kaputtgehen?"
+      },
       "tables": [
         {
           "title": {
@@ -286,6 +290,10 @@
       "prompt": {
         "en": "Which statements about your choice hold?",
         "de": "Welche Aussagen zu deiner Wahl stimmen?"
+      },
+      "openPrompt": {
+        "en": "What are the downsides and risks of the option you picked for the gocloak user type?",
+        "de": "Welche Nachteile und Risiken hat die gewählte Option für den gocloak-User-Typ?"
       },
       "choiceStep": "fix",
       "groupsByChoice": {

@@ -28,6 +28,10 @@
         "en": "The same benchmark, DecodeAccessToken, looked 35 % slower offline and 39 % faster live after the same code change. Which explanations hold?",
         "de": "Derselbe Benchmark, DecodeAccessToken, sah nach derselben Codeänderung offline 35 % langsamer und live 39 % schneller aus. Welche Erklärungen tragen?"
       },
+      "openPrompt": {
+        "en": "What can explain that the same code looked slower offline and faster live?",
+        "de": "Was kann erklären, dass derselbe Code offline langsamer und live schneller aussah?"
+      },
       "tables": [
         {
           "title": {
@@ -234,6 +238,10 @@
       "prompt": {
         "en": "Here are the readings from interleaved gocloak runs. Which conclusions are correct?",
         "de": "Hier stehen Messwerte aus abwechselnden gocloak-Läufen. Welche Schlüsse sind richtig?"
+      },
+      "openPrompt": {
+        "en": "What do these interleaved gocloak measurements support, and what do they not?",
+        "de": "Was belegen diese verschränkten gocloak-Messungen, und was nicht?"
       },
       "tables": [
         {
