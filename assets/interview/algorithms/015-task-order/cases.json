@@ -1,0 +1,13 @@
+[
+  {"name": "single chain", "needs": {"deploy": ["test"], "test": ["build"]}, "want": ["build", "test", "deploy"], "blocked": []},
+  {"name": "dependency only listed as a value", "needs": {"deploy": ["build"]}, "want": ["build", "deploy"], "blocked": []},
+  {"name": "alphabetical among ready tasks", "needs": {"c": [], "a": [], "b": []}, "want": ["a", "b", "c"], "blocked": []},
+  {"name": "unlocked tasks join the ready set", "needs": {"d": ["a"], "b": ["a"], "a": [], "c": []}, "want": ["a", "b", "c", "d"], "blocked": []},
+  {"name": "diamond", "needs": {"app": ["lib", "ui"], "lib": ["core"], "ui": ["core"]}, "want": ["core", "lib", "ui", "app"], "blocked": []},
+  {"name": "empty input", "needs": {}, "want": [], "blocked": []},
+  {"name": "two task cycle", "needs": {"a": ["b"], "b": ["a"]}, "want": [], "blocked": ["a", "b"]},
+  {"name": "task depends on itself", "needs": {"a": ["a"]}, "want": [], "blocked": ["a"]},
+  {"name": "cycle blocks its dependents but not free tasks", "needs": {"x": [], "a": ["b"], "b": ["c"], "c": ["a"], "d": ["a"]}, "want": [], "blocked": ["a", "b", "c", "d"]},
+  {"name": "repeated dependency entry", "needs": {"b": ["a", "a"]}, "want": ["a", "b"], "blocked": []},
+  {"name": "smaller name wins even if unlocked later", "needs": {"z": [], "m": ["z"], "a": ["z"]}, "want": ["z", "a", "m"], "blocked": []}
+]

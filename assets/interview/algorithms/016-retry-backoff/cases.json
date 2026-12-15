@@ -1,0 +1,14 @@
+[
+  {"name": "first retry waits the base delay", "maxAttempts": 5, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout", "unavailable"], "attempt": 1, "kind": "timeout", "wantWait": 100, "wantRetry": true},
+  {"name": "delay doubles each attempt", "maxAttempts": 5, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout", "unavailable"], "attempt": 3, "kind": "unavailable", "wantWait": 400, "wantRetry": true},
+  {"name": "delay is capped", "maxAttempts": 10, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout"], "attempt": 8, "kind": "timeout", "wantWait": 10000, "wantRetry": true},
+  {"name": "last attempt gives up", "maxAttempts": 3, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout"], "attempt": 3, "kind": "timeout", "wantWait": 0, "wantRetry": false},
+  {"name": "attempt before the last still retries", "maxAttempts": 3, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout"], "attempt": 2, "kind": "timeout", "wantWait": 200, "wantRetry": true},
+  {"name": "error that is not retryable", "maxAttempts": 5, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout"], "attempt": 1, "kind": "invalid_input", "wantWait": 0, "wantRetry": false},
+  {"name": "single attempt policy", "maxAttempts": 1, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout"], "attempt": 1, "kind": "timeout", "wantWait": 0, "wantRetry": false},
+  {"name": "zero attempts allowed", "maxAttempts": 0, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout"], "attempt": 1, "kind": "timeout", "wantWait": 0, "wantRetry": false},
+  {"name": "huge attempt number does not overflow", "maxAttempts": 100, "baseMillis": 100, "maxMillis": 10000, "retryable": ["timeout"], "attempt": 99, "kind": "timeout", "wantWait": 10000, "wantRetry": true},
+  {"name": "base above the cap", "maxAttempts": 5, "baseMillis": 500, "maxMillis": 300, "retryable": ["timeout"], "attempt": 1, "kind": "timeout", "wantWait": 300, "wantRetry": true},
+  {"name": "delay reaches the cap exactly", "maxAttempts": 10, "baseMillis": 100, "maxMillis": 800, "retryable": ["timeout"], "attempt": 4, "kind": "timeout", "wantWait": 800, "wantRetry": true},
+  {"name": "no retryable kinds configured", "maxAttempts": 5, "baseMillis": 100, "maxMillis": 800, "retryable": [], "attempt": 1, "kind": "timeout", "wantWait": 0, "wantRetry": false}
+]

@@ -1,0 +1,12 @@
+[
+  {"name": "burst up to capacity", "capacity": 3, "refillEveryMillis": 1000, "start": 0, "calls": [[0, true], [0, true], [0, true], [0, false]]},
+  {"name": "one token comes back", "capacity": 2, "refillEveryMillis": 1000, "start": 0, "calls": [[0, true], [0, true], [0, false], [1000, true], [1000, false]]},
+  {"name": "partial interval carries over", "capacity": 2, "refillEveryMillis": 1000, "start": 0, "calls": [[0, true], [0, true], [0, false], [1500, true], [1500, false], [2000, true], [2000, false]]},
+  {"name": "idle time is capped at capacity", "capacity": 2, "refillEveryMillis": 1000, "start": 0, "calls": [[0, true], [0, true], [10000, true], [10000, true], [10000, false]]},
+  {"name": "capacity one", "capacity": 1, "refillEveryMillis": 500, "start": 0, "calls": [[0, true], [0, false], [499, false], [500, true], [500, false]]},
+  {"name": "one millisecond too early", "capacity": 1, "refillEveryMillis": 1000, "start": 0, "calls": [[0, true], [999, false], [1000, true]]},
+  {"name": "full bucket banks no partial credit", "capacity": 2, "refillEveryMillis": 1000, "start": 0, "calls": [[900, true], [900, true], [900, false], [1000, false], [1899, false], [1900, true]]},
+  {"name": "clock going backwards is ignored", "capacity": 2, "refillEveryMillis": 1000, "start": 1000, "calls": [[1000, true], [500, true], [500, false], [2000, true]]},
+  {"name": "start time is not zero", "capacity": 1, "refillEveryMillis": 1000, "start": 5000, "calls": [[5000, true], [5000, false], [5999, false], [6000, true]]},
+  {"name": "several tokens at once", "capacity": 5, "refillEveryMillis": 100, "start": 0, "calls": [[0, true], [0, true], [0, true], [0, true], [0, true], [0, false], [350, true], [350, true], [350, true], [350, false], [400, true]]}
+]

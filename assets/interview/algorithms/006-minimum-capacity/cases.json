@@ -1,0 +1,14 @@
+[
+  {"name": "two nights", "sizes": [1, 2, 3, 4, 5], "batches": 2, "want": 9},
+  {"name": "one night takes everything", "sizes": [1, 2, 3, 4, 5], "batches": 1, "want": 15},
+  {"name": "one invoice per night", "sizes": [1, 2, 3, 4, 5], "batches": 5, "want": 5},
+  {"name": "more nights than invoices", "sizes": [7], "batches": 3, "want": 7},
+  {"name": "single invoice one night", "sizes": [7], "batches": 1, "want": 7},
+  {"name": "empty", "sizes": [], "batches": 3, "want": 0},
+  {"name": "largest invoice sets the floor", "sizes": [1, 10], "batches": 2, "want": 10},
+  {"name": "equal sizes", "sizes": [3, 3, 3], "batches": 2, "want": 6},
+  {"name": "big ones at the edges", "sizes": [5, 1, 1, 1, 5], "batches": 3, "want": 5},
+  {"name": "greedy split by average fails", "sizes": [1, 1, 1, 9, 1, 1, 1], "batches": 3, "want": 9},
+  {"name": "large sizes", "sizes": [1000000, 1000000, 1000000, 1000000, 1000000, 1000000], "batches": 4, "want": 2000000},
+  {"name": "order matters", "sizes": [9, 1, 1, 9], "batches": 2, "want": 10}
+]

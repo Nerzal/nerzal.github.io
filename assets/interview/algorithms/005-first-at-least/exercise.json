@@ -1,0 +1,290 @@
+{
+  "id": "first-at-least",
+  "track": "algorithms",
+  "order": 5,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "First log line at or after a time",
+    "de": "Erste Logzeile ab einem Zeitpunkt"
+  },
+  "description": {
+    "en": "Coding interview exercise on binary search: find the first index whose value is at least a target in a sorted log, in O(log n), with Go and Python tests.",
+    "de": "Coding-Interview-Übung zu Binary Search: in einem sortierten Log den ersten Index finden, dessen Wert mindestens ein Ziel erreicht, in O(log n), mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "Log lines are sorted by timestamp, oldest first, and equal timestamps are allowed. Given the timestamps and a start time, return the index of the first line whose timestamp is at least the start time. Return the number of lines when every line is older.\nExample: timestamps [10, 20, 20, 30], start 20 gives 1.\nExample: timestamps [10, 20], start 25 gives 2.\nAn empty list gives 0. Up to 10^6 timestamps, each between 0 and 10^12.",
+    "de": "Logzeilen sind nach Zeitstempel sortiert, älteste zuerst, gleiche Zeitstempel sind erlaubt. Gegeben sind die Zeitstempel und ein Startzeitpunkt. Gib den Index der ersten Zeile zurück, deren Zeitstempel mindestens der Startzeitpunkt ist. Ist jede Zeile älter, gib die Anzahl der Zeilen zurück.\nBeispiel: Zeitstempel [10, 20, 20, 30], Start 20 ergibt 1.\nBeispiel: Zeitstempel [10, 20], Start 25 ergibt 2.\nEine leere Liste ergibt 0. Bis zu 10^6 Zeitstempel, jeder zwischen 0 und 10^12."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {
+        "en": "Approach",
+        "de": "Ansatz"
+      },
+      "prompt": {
+        "en": "Which approach do you code in the interview?",
+        "de": "Welchen Ansatz programmierst du im Interview?"
+      },
+      "choices": [
+        {
+          "id": "scan",
+          "valid": false,
+          "title": {
+            "en": "Linear scan",
+            "de": "Linearer Durchlauf"
+          },
+          "body": {
+            "en": "Walk from the start and return the first index that is at least start. O(n) time, O(1) memory.",
+            "de": "Von vorn laufen und den ersten Index zurückgeben, der mindestens start ist. O(n) Zeit, O(1) Speicher."
+          },
+          "explanation": {
+            "en": "It is correct and the right opening sentence. With 10^6 lines and many queries it ignores the sorted order, which a binary search uses to finish in about 20 steps.",
+            "de": "Er ist korrekt und der richtige erste Satz. Bei 10^6 Zeilen und vielen Anfragen ignoriert er die Sortierung, die eine Binary Search nutzt, um in etwa 20 Schritten fertig zu sein."
+          }
+        },
+        {
+          "id": "lower-bound",
+          "valid": true,
+          "title": {
+            "en": "Binary search for the lower bound",
+            "de": "Binary Search nach der unteren Grenze"
+          },
+          "body": {
+            "en": "Keep a range [low, high) that contains the answer. If the middle line is older than start, drop the left half including the middle. Otherwise keep the middle and drop the right half. O(log n) time, O(1) memory.",
+            "de": "Einen Bereich [low, high) führen, der die Antwort enthält. Ist die mittlere Zeile älter als start, die linke Hälfte samt Mitte verwerfen. Sonst die Mitte behalten und die rechte Hälfte verwerfen. O(log n) Zeit, O(1) Speicher."
+          },
+          "explanation": {
+            "en": "Each step halves the range, and high = len(timestamps) is a valid answer, which covers the case that every line is older. The loop ends when low meets high.",
+            "de": "Jeder Schritt halbiert den Bereich, und high = len(timestamps) ist eine gültige Antwort, was den Fall abdeckt, dass jede Zeile älter ist. Die Schleife endet, wenn low auf high trifft."
+          }
+        },
+        {
+          "id": "exact-then-walk",
+          "valid": false,
+          "title": {
+            "en": "Binary search for the exact value, then walk left",
+            "de": "Binary Search nach dem exakten Wert, dann nach links laufen"
+          },
+          "body": {
+            "en": "Search for start itself. When found, step left while the previous line has the same timestamp. O(log n) to find, then up to O(n) to walk.",
+            "de": "Nach start selbst suchen. Wurde es gefunden, nach links gehen, solange die vorherige Zeile denselben Zeitstempel hat. O(log n) zum Finden, dann bis zu O(n) zum Laufen."
+          },
+          "explanation": {
+            "en": "With many equal timestamps the walk is linear again. It also has no answer when start does not occur, although the task still wants the next larger line.",
+            "de": "Bei vielen gleichen Zeitstempeln wird das Laufen wieder linear. Außerdem liefert er keine Antwort, wenn start nicht vorkommt, obwohl die Aufgabe trotzdem die nächstgrößere Zeile will."
+          }
+        },
+        {
+          "id": "map",
+          "valid": false,
+          "title": {
+            "en": "Hash map from timestamp to index",
+            "de": "Hashmap von Zeitstempel auf Index"
+          },
+          "body": {
+            "en": "Build a map from each timestamp to its first index and look up start. O(n) to build, O(1) per lookup.",
+            "de": "Eine Map von jedem Zeitstempel auf seinen ersten Index bauen und start nachschlagen. O(n) zum Aufbau, O(1) pro Abfrage."
+          },
+          "explanation": {
+            "en": "A map only knows the timestamps that exist. A start time between two lines, or beyond the last, has no entry.",
+            "de": "Eine Map kennt nur die vorhandenen Zeitstempel. Für einen Startzeitpunkt zwischen zwei Zeilen oder hinter der letzten gibt es keinen Eintrag."
+          }
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {
+        "en": "Find the bug",
+        "de": "Bug finden"
+      },
+      "prompt": {
+        "en": "This solution fails one test. Mark the line that causes the wrong answer.",
+        "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."
+      },
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "upper-bound",
+          "line": 6,
+          "acceptedLines": [
+            6,
+            7
+          ],
+          "note": {
+            "en": "high starts at len(timestamps)-1, so the range can never return len(timestamps). When every line is older, the function returns the last index instead. For [1, 2, 3] and start 10 it returns 2 instead of 3. Start with high = len(timestamps).",
+            "de": "high startet bei len(timestamps)-1, der Bereich kann also nie len(timestamps) zurückgeben. Ist jede Zeile älter, gibt die Funktion den letzten Index zurück. Bei [1, 2, 3] und Start 10 liefert sie 2 statt 3. Starte mit high = len(timestamps)."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {
+        "en": "Test before you say done",
+        "de": "Testen, bevor du fertig sagst"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "openPrompt": {
+        "en": "Your code passes the two examples. Which inputs do you try next, and what should each return?",
+        "de": "Dein Code besteht die zwei Beispiele. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"
+      },
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {
+              "id": "all-older",
+              "correct": true,
+              "text": {
+                "en": "When every line is older, the result is len(timestamps), one past the last index. The caller must check it before indexing.",
+                "de": "Ist jede Zeile älter, ist das Ergebnis len(timestamps), einen Index hinter dem letzten. Der Aufrufer muss es prüfen, bevor er indiziert."
+              },
+              "why": {
+                "en": "Test [1, 2, 3] with start 10. This is the input where a range that ends at len - 1 gives the wrong answer.",
+                "de": "Teste [1, 2, 3] mit Start 10. Bei dieser Eingabe liefert ein Bereich, der bei len - 1 endet, die falsche Antwort."
+              }
+            },
+            {
+              "id": "empty",
+              "correct": true,
+              "text": {
+                "en": "An empty list returns 0 without a special case, because low and high both start at 0 and the loop never runs.",
+                "de": "Eine leere Liste liefert 0 ohne Sonderfall, weil low und high beide bei 0 starten und die Schleife nie läuft."
+              },
+              "why": {
+                "en": "Say what 0 means here: the position where start would be inserted. It is also the correct insertion point for an empty log.",
+                "de": "Sage, was 0 hier bedeutet: die Position, an der start eingefügt würde. Es ist auch für ein leeres Log die richtige Einfügestelle."
+              }
+            },
+            {
+              "id": "duplicates",
+              "correct": true,
+              "text": {
+                "en": "Duplicates: [1, 2, 2, 2, 3] with start 2 must return 1, the first of the equal lines.",
+                "de": "Duplikate: [1, 2, 2, 2, 3] mit Start 2 muss 1 liefern, die erste der gleichen Zeilen."
+              },
+              "why": {
+                "en": "When the middle equals start, the code keeps it (high = middle) and goes on to the left. Moving past it would skip the first match.",
+                "de": "Ist die Mitte gleich start, behält der Code sie (high = middle) und sucht links weiter. Sie zu überspringen würde den ersten Treffer auslassen."
+              }
+            },
+            {
+              "id": "overflow",
+              "correct": false,
+              "text": {
+                "en": "Computing (low + high) / 2 overflows in Go for realistic slice lengths, so low + (high - low) / 2 is required.",
+                "de": "(low + high) / 2 läuft in Go bei realistischen Slice-Längen über, deshalb ist low + (high - low) / 2 nötig."
+              },
+              "why": {
+                "en": "In Go int is 64 bit, so the sum of two indices cannot overflow. The safe form is a good habit from languages with 32-bit ints, but it does not change the result here.",
+                "de": "In Go ist int 64 Bit groß, die Summe zweier Indizes kann also nicht überlaufen. Die sichere Form ist eine gute Gewohnheit aus Sprachen mit 32-Bit-Integern, ändert hier aber das Ergebnis nicht."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {
+        "en": "The interviewer follows up",
+        "de": "Der Interviewer hakt nach"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "groups": [
+        {
+          "id": "count",
+          "title": {
+            "en": "Count the lines inside a time window [from, to).",
+            "de": "Zähle die Zeilen in einem Zeitfenster [from, to)."
+          },
+          "options": [
+            {
+              "id": "two-bounds",
+              "correct": true,
+              "text": {
+                "en": "Run the lower bound twice and subtract: FirstAtLeast(to) - FirstAtLeast(from). That is O(log n).",
+                "de": "Die untere Grenze zweimal bestimmen und subtrahieren: FirstAtLeast(to) - FirstAtLeast(from). Das ist O(log n)."
+              },
+              "why": {
+                "en": "The first call finds where the window starts and the second where it ends, with to excluded. The lines in between are the difference of the two indices.",
+                "de": "Der erste Aufruf findet den Beginn des Fensters und der zweite sein Ende, wobei to ausgeschlossen ist. Die Zeilen dazwischen ergeben sich aus der Differenz der Indizes."
+              }
+            },
+            {
+              "id": "scan-between",
+              "correct": false,
+              "text": {
+                "en": "Find the first index, then scan forward until a timestamp reaches to. That is O(log n) in total.",
+                "de": "Den ersten Index finden und dann vorwärts laufen, bis ein Zeitstempel to erreicht. Das ist insgesamt O(log n)."
+              },
+              "why": {
+                "en": "The forward scan visits every line in the window, so the cost is O(log n + k) for k lines. A second binary search avoids the walk.",
+                "de": "Der Lauf nach vorn besucht jede Zeile im Fenster, die Kosten sind also O(log n + k) für k Zeilen. Eine zweite Binary Search vermeidet den Lauf."
+              }
+            }
+          ]
+        },
+        {
+          "id": "library",
+          "title": {
+            "en": "Which standard library function would you use outside an interview?",
+            "de": "Welche Funktion der Standardbibliothek nutzt du außerhalb eines Interviews?"
+          },
+          "options": [
+            {
+              "id": "stdlib",
+              "correct": true,
+              "text": {
+                "en": "In Go slices.BinarySearch returns the position of the first element that is at least the target, and in Python bisect.bisect_left does the same.",
+                "de": "In Go liefert slices.BinarySearch die Position des ersten Elements, das mindestens das Ziel ist, und in Python tut bisect.bisect_left dasselbe."
+              },
+              "why": {
+                "en": "Both return an insertion position, which is the lower bound. In an interview you write the loop yourself, in production you call the library.",
+                "de": "Beide liefern eine Einfügeposition, also die untere Grenze. Im Interview schreibst du die Schleife selbst, in Produktion rufst du die Bibliothek."
+              }
+            },
+            {
+              "id": "bisect-right",
+              "correct": false,
+              "text": {
+                "en": "Python bisect.bisect_right returns the same index as the lower bound for duplicates.",
+                "de": "Python bisect.bisect_right liefert bei Duplikaten denselben Index wie die untere Grenze."
+              },
+              "why": {
+                "en": "bisect_right returns the position after the last equal element. For [1, 2, 2, 2, 3] and 2 that is 4, not 1.",
+                "de": "bisect_right liefert die Position hinter dem letzten gleichen Element. Für [1, 2, 2, 2, 3] und 2 ist das 4, nicht 1."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Brute force first: scan from the left, O(n). The list is sorted, so I use binary search for the lower bound. I keep a range from low to high, where high starts at len(timestamps) because no match is a valid answer. If the middle line is older than start, the answer is right of it, so low becomes middle plus one. Otherwise the middle could be the answer, so high becomes middle. The loop ends when low equals high. That is O(log n) time and O(1) memory. Test an empty list, every line older, every line newer, duplicates and a start between two lines. Outside an interview I would call slices.BinarySearch or bisect_left.",
+        "de": "Zuerst Brute Force: von links durchlaufen, O(n). Die Liste ist sortiert, also nehme ich Binary Search für die untere Grenze. Ich führe einen Bereich von low bis high, wobei high bei len(timestamps) startet, weil kein Treffer eine gültige Antwort ist. Ist die mittlere Zeile älter als start, liegt die Antwort rechts davon, also wird low zu middle plus eins. Sonst könnte die Mitte die Antwort sein, also wird high zu middle. Die Schleife endet, wenn low gleich high ist. Das ist O(log n) Zeit und O(1) Speicher. Teste eine leere Liste, lauter ältere Zeilen, lauter neuere Zeilen, Duplikate und einen Start zwischen zwei Zeilen. Außerhalb eines Interviews würde ich slices.BinarySearch oder bisect_left aufrufen."
+      }
+    }
+  ]
+}

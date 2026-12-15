@@ -1,0 +1,124 @@
+{
+  "id": "lru-cache",
+  "track": "algorithms",
+  "order": 13,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {"en": "A cache that forgets the stalest entry", "de": "Ein Cache, der den ältesten Eintrag vergisst"},
+  "description": {
+    "en": "Coding interview exercise on building an LRU cache: a hash map plus a doubly linked list gives O(1) get and put, with Go and Python tests.",
+    "de": "Coding-Interview-Übung zum Bau eines LRU-Caches: eine Hashmap plus eine doppelt verkettete Liste liefert O(1) für Get und Put, mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "Build a small in-memory cache for user profiles. It holds at most capacity entries (capacity >= 1). Get(key) returns the value and marks the key as most recently used, or reports a miss. Put(key, value) stores the value and marks the key as most recently used. When a new key would exceed the capacity, remove the key that was used least recently.\nExample: capacity 2, Put(1, 10), Put(2, 20), Get(1), Put(3, 30) removes key 2, because key 1 was read after it.\nExample: capacity 2, Put(1, 10), Put(1, 11) keeps one entry with value 11.\nBoth operations must run in O(1) on average. Keys and values are integers, and 0 is a valid value.",
+    "de": "Baue einen kleinen In-Memory-Cache für Nutzerprofile. Er hält höchstens capacity Einträge (capacity >= 1). Get(key) liefert den Wert und markiert den Schlüssel als zuletzt benutzt, oder meldet einen Fehlschlag. Put(key, value) speichert den Wert und markiert den Schlüssel als zuletzt benutzt. Würde ein neuer Schlüssel die Kapazität überschreiten, entferne den Schlüssel, der am längsten nicht benutzt wurde.\nBeispiel: capacity 2, Put(1, 10), Put(2, 20), Get(1), Put(3, 30) entfernt Schlüssel 2, weil Schlüssel 1 danach gelesen wurde.\nBeispiel: capacity 2, Put(1, 10), Put(1, 11) behält einen Eintrag mit dem Wert 11.\nBeide Operationen müssen im Mittel in O(1) laufen. Schlüssel und Werte sind Ganzzahlen, und 0 ist ein gültiger Wert."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {"en": "Approach", "de": "Ansatz"},
+      "prompt": {"en": "Which design do you code in the interview?", "de": "Welches Design programmierst du im Interview?"},
+      "choices": [
+        {
+          "id": "list",
+          "valid": false,
+          "title": {"en": "A slice ordered by recent use", "de": "Ein Slice nach letzter Nutzung sortiert"},
+          "body": {"en": "Keep keys in a slice, newest at the end, plus a map for the values. On every Get, find the key in the slice and move it to the end. O(n) per operation.", "de": "Schlüssel in einem Slice halten, der neueste am Ende, dazu eine Map für die Werte. Bei jedem Get den Schlüssel im Slice suchen und ans Ende schieben. O(n) pro Operation."},
+          "explanation": {"en": "It is correct and quick to write, so name it as the baseline. Finding and moving an element in a slice costs O(n), which misses the O(1) requirement.", "de": "Er ist korrekt und schnell geschrieben, nenne ihn also als Ausgangspunkt. Ein Element im Slice zu finden und zu verschieben kostet O(n) und verfehlt die O(1)-Vorgabe."}
+        },
+        {
+          "id": "map-list",
+          "valid": true,
+          "title": {"en": "A hash map plus a doubly linked list", "de": "Eine Hashmap plus eine doppelt verkettete Liste"},
+          "body": {"en": "The list holds the entries from most to least recently used. The map points from each key to its list node. Get and Put move the node to the front, eviction removes the back node. O(1) time per operation, O(capacity) memory.", "de": "Die Liste hält die Einträge von zuletzt bis am längsten nicht benutzt. Die Map zeigt von jedem Schlüssel auf seinen Listenknoten. Get und Put schieben den Knoten nach vorn, die Verdrängung entfernt den hinteren Knoten. O(1) Zeit pro Operation, O(capacity) Speicher."},
+          "explanation": {"en": "The map finds a node in O(1), and a doubly linked list unlinks and relinks a known node in O(1) because every node knows both neighbours. The back of the list is always the eviction candidate.", "de": "Die Map findet einen Knoten in O(1), und eine doppelt verkettete Liste löst einen bekannten Knoten in O(1) heraus und hängt ihn um, weil jeder Knoten beide Nachbarn kennt. Das Listenende ist immer der Kandidat für die Verdrängung."}
+        },
+        {
+          "id": "timestamps",
+          "valid": false,
+          "title": {"en": "A map with a use counter per key", "de": "Eine Map mit Nutzungszähler pro Schlüssel"},
+          "body": {"en": "Store the value and a global counter value at each use. On eviction, scan the map for the smallest counter. O(1) Get, O(n) Put when full.", "de": "Wert und einen globalen Zählerstand bei jeder Nutzung speichern. Bei der Verdrängung die Map nach dem kleinsten Zähler durchsuchen. O(1) für Get, O(n) für Put bei vollem Cache."},
+          "explanation": {"en": "Get is fast, but every Put into a full cache scans all entries. A cache that is full most of the time pays O(n) on most writes.", "de": "Get ist schnell, aber jedes Put in einen vollen Cache durchsucht alle Einträge. Ein meistens voller Cache zahlt bei den meisten Schreibzugriffen O(n)."}
+        },
+        {
+          "id": "heap",
+          "valid": false,
+          "title": {"en": "A map plus a min-heap on the use counter", "de": "Eine Map plus ein Min-Heap auf dem Nutzungszähler"},
+          "body": {"en": "Keep a heap ordered by last use. Eviction pops the minimum, every Get updates the key in the heap. O(log n) per operation.", "de": "Einen nach letzter Nutzung geordneten Heap führen. Die Verdrängung entnimmt das Minimum, jedes Get aktualisiert den Schlüssel im Heap. O(log n) pro Operation."},
+          "explanation": {"en": "A heap does keep the oldest entry on top, but each Get has to reposition a key, which costs O(log n). The task asks for O(1), and the linked list reaches it because only the two ends matter.", "de": "Ein Heap hält den ältesten Eintrag zwar oben, doch jedes Get muss einen Schlüssel neu einsortieren, das kostet O(log n). Die Aufgabe verlangt O(1), und die verkettete Liste schafft das, weil nur die beiden Enden zählen."}
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {"en": "Find the bug", "de": "Bug finden"},
+      "prompt": {"en": "This solution fails one test. Mark the line that causes the wrong answer.", "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."},
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "read-not-refreshed",
+          "line": 28,
+          "acceptedLines": [24, 28],
+          "note": {"en": "Get returns the value but never moves the node to the front. With capacity 2 and the calls Put(1), Put(2), Get(1), Put(3), the cache evicts key 1 although it was just read. Call MoveToFront before the return.", "de": "Get liefert den Wert, schiebt den Knoten aber nie nach vorn. Bei capacity 2 und den Aufrufen Put(1), Put(2), Get(1), Put(3) verdrängt der Cache Schlüssel 1, obwohl er gerade gelesen wurde. Rufe vor dem return MoveToFront auf."}
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {"en": "Test before you say done", "de": "Testen, bevor du fertig sagst"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "openPrompt": {"en": "Your cache passes the first example. Which call sequences do you try next, and what should each return?", "de": "Dein Cache besteht das erste Beispiel. Welche Aufrufreihenfolgen probierst du als Nächstes, und was muss jeweils herauskommen?"},
+      "groups": [
+        {
+          "id": "sequences",
+          "options": [
+            {"id": "capacity-one", "correct": true, "text": {"en": "With capacity 1, Put(1, 10) then Put(2, 20) must make Get(1) a miss and Get(2) return 20.", "de": "Bei capacity 1 muss nach Put(1, 10) und Put(2, 20) ein Get(1) fehlschlagen und Get(2) den Wert 20 liefern."}, "why": {"en": "The smallest cache evicts on every second key. It catches code that evicts before inserting or that compares with the wrong size.", "de": "Der kleinste Cache verdrängt bei jedem zweiten Schlüssel. Der Test fängt Code ab, der vor dem Einfügen verdrängt oder mit der falschen Größe vergleicht."}},
+            {"id": "update", "correct": true, "text": {"en": "Putting the same key three times, then a second key, must keep both keys at capacity 2, with the latest value for the first.", "de": "Wird derselbe Schlüssel dreimal gespeichert und danach ein zweiter, müssen bei capacity 2 beide Schlüssel bleiben, der erste mit dem neuesten Wert."}, "why": {"en": "An update must replace the value and refresh the position. If it inserts a second node instead, the cache fills up with copies and evicts too early.", "de": "Eine Aktualisierung muss den Wert ersetzen und die Position auffrischen. Fügt sie stattdessen einen zweiten Knoten ein, füllt sich der Cache mit Kopien und verdrängt zu früh."}},
+            {"id": "miss", "correct": true, "text": {"en": "A Get on a missing key returns a miss and leaves the order of the other keys unchanged.", "de": "Ein Get auf einen fehlenden Schlüssel meldet einen Fehlschlag und lässt die Reihenfolge der anderen Schlüssel unverändert."}, "why": {"en": "Code that creates an entry or touches the list on a miss shifts the eviction order without anyone noticing.", "de": "Code, der bei einem Fehlschlag einen Eintrag anlegt oder die Liste anfasst, verschiebt die Verdrängungsreihenfolge unbemerkt."}},
+            {"id": "zero-miss", "correct": false, "text": {"en": "Returning 0 for a missing key is enough to signal a miss, so Get needs no second result.", "de": "Für einen fehlenden Schlüssel reicht es, 0 zurückzugeben, Get braucht also kein zweites Ergebnis."}, "why": {"en": "0 is a valid stored value, so the caller could not tell a hit from a miss. Return a found flag (Go) or None (Python).", "de": "0 ist ein gültiger gespeicherter Wert, der Aufrufer könnte Treffer und Fehlschlag also nicht unterscheiden. Gib ein found-Flag (Go) oder None (Python) zurück."}},
+            {"id": "read-only", "correct": false, "text": {"en": "Get only reads, so the order tests can stay on Put.", "de": "Get liest nur, die Tests zur Reihenfolge können also bei Put bleiben."}, "why": {"en": "In an LRU cache a read is a use. The most common bug is a Get that forgets to refresh the key, and only an order test after a Get finds it.", "de": "In einem LRU-Cache ist ein Lesezugriff eine Nutzung. Der häufigste Fehler ist ein Get, das den Schlüssel nicht auffrischt, und nur ein Reihenfolgetest nach einem Get findet ihn."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {"en": "The interviewer follows up", "de": "Der Interviewer hakt nach"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "groups": [
+        {
+          "id": "concurrent",
+          "title": {"en": "Make it safe for concurrent use.", "de": "Mach ihn sicher für nebenläufige Nutzung."},
+          "options": [
+            {"id": "mutex", "correct": true, "text": {"en": "One sync.Mutex around Get and Put is enough, and Get takes the same exclusive lock.", "de": "Ein sync.Mutex um Get und Put reicht, und Get nimmt dieselbe exklusive Sperre."}, "why": {"en": "Get changes the list, so it is a write in disguise. The critical sections are tiny, which keeps the lock cheap.", "de": "Get verändert die Liste und ist damit ein verkappter Schreibzugriff. Die kritischen Abschnitte sind winzig, die Sperre bleibt also günstig."}},
+            {"id": "rwmutex", "correct": false, "text": {"en": "Get only reads values, so a sync.RWMutex with RLock in Get lets readers run in parallel.", "de": "Get liest nur Werte, mit einem sync.RWMutex und RLock in Get laufen Leser also parallel."}, "why": {"en": "Two readers would call MoveToFront on the same list at once, which is a data race. Under RLock the list must not change.", "de": "Zwei Leser würden gleichzeitig MoveToFront auf derselben Liste aufrufen, das ist ein Data Race. Unter RLock darf sich die Liste nicht ändern."}},
+            {"id": "shards", "correct": true, "text": {"en": "Splitting the cache into several segments by key hash, each with its own lock, reduces contention, but eviction is then least recently used per segment only.", "de": "Den Cache per Schlüssel-Hash in mehrere Segmente mit eigener Sperre aufzuteilen verringert den Wettbewerb um die Sperre, doch die Verdrängung gilt dann nur je Segment als am längsten nicht benutzt."}, "why": {"en": "The trade-off is exactness for throughput. With a good hash the segments stay balanced, so the result is close to global LRU.", "de": "Der Tausch ist Genauigkeit gegen Durchsatz. Bei einem guten Hash bleiben die Segmente ausgeglichen, das Ergebnis liegt nah am globalen LRU."}}
+          ]
+        },
+        {
+          "id": "instances",
+          "title": {"en": "The service now runs on several instances with one cache each. What changes?", "de": "Der Dienst läuft jetzt auf mehreren Instanzen mit je einem Cache. Was ändert sich?"},
+          "options": [
+            {"id": "local-views", "correct": true, "text": {"en": "Every instance sees only its own requests, so the contents and the recency order differ, and the overall hit rate drops compared with one big cache.", "de": "Jede Instanz sieht nur ihre eigenen Anfragen, Inhalt und Nutzungsreihenfolge unterscheiden sich also, und die Trefferquote sinkt gegenüber einem großen Cache."}, "why": {"en": "The same key can be cached on every instance, which wastes memory, and a fresh instance starts cold.", "de": "Derselbe Schlüssel kann auf jeder Instanz liegen, das verschwendet Speicher, und eine neue Instanz startet kalt."}},
+            {"id": "same-rule", "correct": false, "text": {"en": "The order stays globally correct, because every instance applies the same eviction rule.", "de": "Die Reihenfolge bleibt global korrekt, weil jede Instanz dieselbe Verdrängungsregel anwendet."}, "why": {"en": "A rule applied to different request streams gives different states. No instance knows what the others evicted.", "de": "Eine Regel auf verschiedenen Anfrageströmen ergibt verschiedene Zustände. Keine Instanz weiß, was die anderen verdrängt haben."}},
+            {"id": "routing", "correct": true, "text": {"en": "Routing each key to the same instance (for example by key hash) or using a shared external cache restores one view per key, at the cost of a network hop or a hot-spot risk.", "de": "Jeden Schlüssel immer zur selben Instanz zu leiten (etwa per Schlüssel-Hash) oder einen gemeinsamen externen Cache zu nutzen stellt eine Sicht pro Schlüssel wieder her, kostet aber einen Netzwerksprung oder riskiert Hotspots."}, "why": {"en": "Both options trade simplicity for a better hit rate. Say which cost you accept before you pick one.", "de": "Beide Optionen tauschen Einfachheit gegen eine bessere Trefferquote. Sag, welche Kosten du in Kauf nimmst, bevor du dich entscheidest."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {"en": "Summary", "de": "Auswertung"},
+      "modelAnswer": {
+        "en": "Start with the simple version: a slice ordered by use, O(n) per operation. To reach O(1), combine two structures. A hash map finds the entry for a key, and a doubly linked list keeps the entries from most to least recently used. Get and Put move the node to the front, and when the size exceeds the capacity, drop the back node and delete its key from the map. Each node stores its key, so the map entry can be deleted at eviction. That gives O(1) time and O(capacity) memory. Test capacity 1, an update of an existing key, a miss that must not change the order, and above all a Get followed by a Put that evicts. For concurrent use, wrap both methods in one mutex, because Get also changes the list.",
+        "de": "Starte mit der einfachen Version: ein nach Nutzung sortierter Slice, O(n) pro Operation. Für O(1) kombinierst du zwei Strukturen. Eine Hashmap findet den Eintrag zu einem Schlüssel, und eine doppelt verkettete Liste hält die Einträge von zuletzt bis am längsten nicht benutzt. Get und Put schieben den Knoten nach vorn, und übersteigt die Größe die Kapazität, wirfst du den hinteren Knoten raus und löschst seinen Schlüssel aus der Map. Jeder Knoten speichert seinen Schlüssel, damit der Map-Eintrag bei der Verdrängung gelöscht werden kann. Das ergibt O(1) Zeit und O(capacity) Speicher. Teste capacity 1, die Aktualisierung eines vorhandenen Schlüssels, einen Fehlschlag, der die Reihenfolge nicht ändern darf, und vor allem ein Get gefolgt von einem Put, das verdrängt. Für nebenläufige Nutzung packst du beide Methoden unter einen Mutex, weil auch Get die Liste ändert."
+      }
+    }
+  ]
+}

@@ -1,0 +1,290 @@
+{
+  "id": "minimum-capacity",
+  "track": "algorithms",
+  "order": 6,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Smallest nightly import capacity",
+    "de": "Kleinste nächtliche Importkapazität"
+  },
+  "description": {
+    "en": "Coding interview exercise on binary search on the answer: find the smallest capacity that processes ordered jobs within a number of batches, in O(n log S), with Go and Python tests.",
+    "de": "Coding-Interview-Übung zu Binary Search auf der Antwort: die kleinste Kapazität finden, die geordnete Aufträge in einer Anzahl von Batches schafft, in O(n log S), mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "Invoices must be imported in the given order. Invoice i needs sizes[i] units of work. You split the list into at most batches groups of consecutive invoices, one group per night. A night can process up to capacity units. Return the smallest capacity that gets all invoices done within the given number of nights. No invoices need capacity 0.\nExample: sizes [1, 2, 3, 4, 5], batches 2 gives 9, with the nights [1, 2, 3] and [4, 5].\nExample: sizes [7], batches 3 gives 7.\nUp to 50,000 invoices, each size between 1 and 10^6, and batches between 1 and 50,000.",
+    "de": "Rechnungen müssen in der gegebenen Reihenfolge importiert werden. Rechnung i braucht sizes[i] Arbeitseinheiten. Du teilst die Liste in höchstens batches Gruppen aufeinanderfolgender Rechnungen, eine Gruppe pro Nacht. Eine Nacht schafft bis zu capacity Einheiten. Gib die kleinste Kapazität zurück, mit der alle Rechnungen in der gegebenen Zahl von Nächten fertig werden. Ohne Rechnungen ist die Kapazität 0.\nBeispiel: sizes [1, 2, 3, 4, 5], batches 2 ergibt 9, mit den Nächten [1, 2, 3] und [4, 5].\nBeispiel: sizes [7], batches 3 ergibt 7.\nBis zu 50.000 Rechnungen, jede Größe zwischen 1 und 10^6, und batches zwischen 1 und 50.000."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {
+        "en": "Approach",
+        "de": "Ansatz"
+      },
+      "prompt": {
+        "en": "Which approach do you code in the interview?",
+        "de": "Welchen Ansatz programmierst du im Interview?"
+      },
+      "choices": [
+        {
+          "id": "try-all",
+          "valid": false,
+          "title": {
+            "en": "Try every capacity",
+            "de": "Jede Kapazität ausprobieren"
+          },
+          "body": {
+            "en": "Test each capacity from the largest invoice up to the total with a greedy fill, and return the first that works. O(n · S) time, where S is the sum of all sizes.",
+            "de": "Jede Kapazität vom größten Auftrag bis zur Gesamtsumme mit einer Greedy-Befüllung testen und die erste zurückgeben, die klappt. O(n · S) Zeit, wobei S die Summe aller Größen ist."
+          },
+          "explanation": {
+            "en": "Say it as the baseline. S can reach 5·10^10, so this is far too slow. It shows the shape of the better idea: a yes-or-no check per capacity.",
+            "de": "Sprich ihn als Ausgangspunkt aus. S kann 5·10^10 erreichen, das ist viel zu langsam. Er zeigt die Form der besseren Idee: eine Ja-Nein-Prüfung pro Kapazität."
+          }
+        },
+        {
+          "id": "binary",
+          "valid": true,
+          "title": {
+            "en": "Binary search on the capacity",
+            "de": "Binary Search auf der Kapazität"
+          },
+          "body": {
+            "en": "Search the capacity between the largest invoice and the total. For a middle value, fill nights greedily and count them. Few enough nights mean go lower, too many mean go higher. O(n log S) time, O(1) memory.",
+            "de": "Die Kapazität zwischen dem größten Auftrag und der Gesamtsumme suchen. Für einen mittleren Wert die Nächte greedy füllen und zählen. Reichen die Nächte, geh tiefer, sind es zu viele, geh höher. O(n log S) Zeit, O(1) Speicher."
+          },
+          "explanation": {
+            "en": "A larger capacity never needs more nights, so feasible capacities form one block at the top of the range. The check is O(n), and the range halves each time.",
+            "de": "Eine größere Kapazität braucht keine zusätzlichen Nächte, machbare Kapazitäten bilden also einen Block am oberen Ende des Bereichs. Die Prüfung kostet O(n), und der Bereich halbiert sich jedes Mal."
+          }
+        },
+        {
+          "id": "dp",
+          "valid": false,
+          "title": {
+            "en": "Dynamic programming over invoices and nights",
+            "de": "Dynamic Programming über Rechnungen und Nächte"
+          },
+          "body": {
+            "en": "Let best[i][k] be the smallest capacity for the first i invoices in k nights, and try every last cut. O(n² · batches) time.",
+            "de": "best[i][k] sei die kleinste Kapazität für die ersten i Rechnungen in k Nächten, mit allen Möglichkeiten für den letzten Schnitt. O(n² · batches) Zeit."
+          },
+          "explanation": {
+            "en": "It is correct but the table has up to 2.5·10^9 cells for 50,000 invoices and nights. Binary search on the answer needs no table.",
+            "de": "Er ist korrekt, aber die Tabelle hat bei 50.000 Rechnungen und Nächten bis zu 2,5·10^9 Zellen. Binary Search auf der Antwort braucht keine Tabelle."
+          }
+        },
+        {
+          "id": "average",
+          "valid": false,
+          "title": {
+            "en": "Cut at the average load",
+            "de": "Am Durchschnitt schneiden"
+          },
+          "body": {
+            "en": "Compute total divided by batches and cut a night whenever its load reaches that value. O(n) time.",
+            "de": "Gesamtsumme geteilt durch batches berechnen und eine Nacht schließen, sobald ihre Last diesen Wert erreicht. O(n) Zeit."
+          },
+          "explanation": {
+            "en": "The order is fixed, so a single big invoice can force a worse split than the average suggests. For [1, 1, 1, 9, 1, 1, 1] and 3 nights the average is 5, but the best capacity is 9.",
+            "de": "Die Reihenfolge steht fest, ein einzelner großer Auftrag kann also einen schlechteren Schnitt erzwingen, als der Durchschnitt nahelegt. Bei [1, 1, 1, 9, 1, 1, 1] und 3 Nächten ist der Durchschnitt 5, die beste Kapazität aber 9."
+          }
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {
+        "en": "Find the bug",
+        "de": "Bug finden"
+      },
+      "prompt": {
+        "en": "This solution fails one test. Mark the line that causes the wrong answer.",
+        "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."
+      },
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "lower-bound",
+          "line": 6,
+          "acceptedLines": [
+            6,
+            8
+          ],
+          "note": {
+            "en": "The search starts at low = 0 instead of the largest invoice. The greedy count then accepts capacities smaller than one invoice, because an oversized invoice just gets its own night. For [1, 10] and 2 nights the function returns 1 instead of 10. Set low to the maximum of the sizes.",
+            "de": "Die Suche startet bei low = 0 statt beim größten Auftrag. Die Greedy-Zählung akzeptiert dann Kapazitäten unter der Größe einer Rechnung, weil eine zu große Rechnung einfach eine eigene Nacht bekommt. Bei [1, 10] und 2 Nächten liefert die Funktion 1 statt 10. Setze low auf das Maximum der Größen."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {
+        "en": "Test before you say done",
+        "de": "Testen, bevor du fertig sagst"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "openPrompt": {
+        "en": "Your code passes the two examples. Which inputs do you try next, and what should each return?",
+        "de": "Dein Code besteht die zwei Beispiele. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"
+      },
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {
+              "id": "floor",
+              "correct": true,
+              "text": {
+                "en": "The answer is never below the largest single invoice: [1, 10] with 2 nights returns 10.",
+                "de": "Die Antwort liegt nie unter der größten einzelnen Rechnung: [1, 10] mit 2 Nächten liefert 10."
+              },
+              "why": {
+                "en": "An invoice cannot be split, so a smaller capacity can never process it. This is the lower end of the search range and the bound that is easy to forget.",
+                "de": "Eine Rechnung lässt sich nicht teilen, eine kleinere Kapazität kann sie also nie verarbeiten. Das ist das untere Ende des Suchbereichs und die Grenze, die man leicht vergisst."
+              }
+            },
+            {
+              "id": "extremes",
+              "correct": true,
+              "text": {
+                "en": "One night returns the sum of all sizes, and as many nights as invoices (or more) returns the largest size.",
+                "de": "Eine Nacht liefert die Summe aller Größen, und so viele Nächte wie Rechnungen (oder mehr) liefern die größte Größe."
+              },
+              "why": {
+                "en": "These two inputs are the ends of the search range. They show that low and high are chosen right.",
+                "de": "Diese zwei Eingaben sind die Enden des Suchbereichs. Sie zeigen, dass low und high richtig gewählt sind."
+              }
+            },
+            {
+              "id": "not-monotonic",
+              "correct": false,
+              "text": {
+                "en": "Binary search is unsafe here, because a larger capacity can need more nights.",
+                "de": "Binary Search ist hier unsicher, weil eine größere Kapazität mehr Nächte brauchen kann."
+              },
+              "why": {
+                "en": "With more room per night, every night can hold at least what it held before, so the number of nights cannot rise. This monotonic check is what makes the search valid.",
+                "de": "Mit mehr Platz pro Nacht fasst jede Nacht mindestens so viel wie zuvor, die Zahl der Nächte kann also nicht steigen. Diese Monotonie macht die Suche erst gültig."
+              }
+            },
+            {
+              "id": "empty",
+              "correct": true,
+              "text": {
+                "en": "An empty list returns 0, because low and high both start at 0 and the loop never runs.",
+                "de": "Eine leere Liste liefert 0, weil low und high beide bei 0 starten und die Schleife nie läuft."
+              },
+              "why": {
+                "en": "Without invoices nothing has to be processed. The nightsNeeded helper is never called, so its starting count of 1 does not matter.",
+                "de": "Ohne Rechnungen ist nichts zu verarbeiten. Der Helfer nightsNeeded wird nie aufgerufen, sein Startwert 1 spielt also keine Rolle."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {
+        "en": "The interviewer follows up",
+        "de": "Der Interviewer hakt nach"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "groups": [
+        {
+          "id": "cost",
+          "title": {
+            "en": "What is the time complexity, and why?",
+            "de": "Wie hoch ist die Zeitkomplexität, und warum?"
+          },
+          "options": [
+            {
+              "id": "n-log-s",
+              "correct": true,
+              "text": {
+                "en": "O(n log S) with S the sum of all sizes: about log2(S) probes, and each probe is one O(n) greedy pass.",
+                "de": "O(n log S) mit S als Summe aller Größen: etwa log2(S) Prüfungen, und jede ist ein O(n)-Durchlauf."
+              },
+              "why": {
+                "en": "With 50,000 invoices of size 10^6, S is 5·10^10 and log2(S) is about 36. That is roughly 1.8 million steps.",
+                "de": "Bei 50.000 Rechnungen der Größe 10^6 ist S gleich 5·10^10 und log2(S) etwa 36. Das sind rund 1,8 Millionen Schritte."
+              }
+            },
+            {
+              "id": "log-only",
+              "correct": false,
+              "text": {
+                "en": "O(log n), because the algorithm is a binary search.",
+                "de": "O(log n), weil der Algorithmus eine Binary Search ist."
+              },
+              "why": {
+                "en": "The search runs over capacities, not over the list, and every probe reads all invoices. Name what the search range is.",
+                "de": "Die Suche läuft über Kapazitäten, nicht über die Liste, und jede Prüfung liest alle Rechnungen. Benenne, was der Suchbereich ist."
+              }
+            }
+          ]
+        },
+        {
+          "id": "any-order",
+          "title": {
+            "en": "The invoices may be processed in any order, not only in the given one. What changes?",
+            "de": "Die Rechnungen dürfen in beliebiger Reihenfolge verarbeitet werden, nicht nur in der gegebenen. Was ändert sich?"
+          },
+          "options": [
+            {
+              "id": "hard",
+              "correct": true,
+              "text": {
+                "en": "The greedy check no longer works. Splitting the jobs evenly over the nights is bin packing, which is NP-hard in general, so practical solutions use heuristics or search.",
+                "de": "Die Greedy-Prüfung funktioniert nicht mehr. Die gleichmäßige Aufteilung der Aufträge auf die Nächte ist Bin Packing, im Allgemeinen NP-schwer, praktische Lösungen nutzen also Heuristiken oder Suche."
+              },
+              "why": {
+                "en": "The fixed order is what makes greedy filling exact. Sorting descending and filling is a common heuristic, but it can miss the optimum.",
+                "de": "Die feste Reihenfolge macht die Greedy-Befüllung exakt. Absteigend sortieren und füllen ist eine verbreitete Heuristik, kann das Optimum aber verfehlen."
+              }
+            },
+            {
+              "id": "sort-greedy",
+              "correct": false,
+              "text": {
+                "en": "Sort the sizes in descending order and run the same code. It stays exact.",
+                "de": "Die Größen absteigend sortieren und denselben Code laufen lassen. Er bleibt exakt."
+              },
+              "why": {
+                "en": "For [4, 3, 3, 2, 2, 2] and 2 nights the best split is {4, 2, 2} and {3, 3, 2} with capacity 8. The sorted greedy fill opens the first night with 4 + 3 and needs capacity 9.",
+                "de": "Für [4, 3, 3, 2, 2, 2] und 2 Nächte ist die beste Aufteilung {4, 2, 2} und {3, 3, 2} mit Kapazität 8. Die sortierte Greedy-Befüllung beginnt die erste Nacht mit 4 + 3 und braucht Kapazität 9."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Brute force first: try every capacity from the largest invoice up to the total, count nights with a greedy fill, O(n · S). The insight: whether a capacity works is a yes-or-no question, and a larger capacity never needs more nights, so the answer sits behind a single threshold. I binary search between the largest invoice and the sum. For a middle capacity I fill each night until the next invoice does not fit and count the nights. If the count is within the limit I keep the middle, otherwise I go higher. That is O(n log S) time and O(1) memory. Test [1, 10] with 2 nights for the lower bound, one night, nights above the invoice count, and an empty list. If the order were free, this would become bin packing.",
+        "de": "Zuerst Brute Force: jede Kapazität vom größten Auftrag bis zur Summe ausprobieren, Nächte mit einer Greedy-Befüllung zählen, O(n · S). Die Einsicht: Ob eine Kapazität reicht, ist eine Ja-Nein-Frage, und eine größere Kapazität braucht keine zusätzlichen Nächte, die Antwort liegt also hinter einer einzigen Schwelle. Ich suche per Binary Search zwischen dem größten Auftrag und der Summe. Bei einer mittleren Kapazität fülle ich jede Nacht, bis die nächste Rechnung nicht mehr passt, und zähle die Nächte. Liegt die Zahl im Limit, behalte ich die Mitte, sonst gehe ich höher. Das ist O(n log S) Zeit und O(1) Speicher. Teste [1, 10] mit 2 Nächten für die untere Grenze, eine Nacht, mehr Nächte als Rechnungen und eine leere Liste. Wäre die Reihenfolge frei, würde daraus Bin Packing."
+      }
+    }
+  ]
+}

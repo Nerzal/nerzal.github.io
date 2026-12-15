@@ -1,0 +1,13 @@
+[
+  {"name": "mixed log", "ids": ["r1", "r2", "r3", "r1", "r4", "r5"], "want": 5},
+  {"name": "all distinct", "ids": ["a", "b", "c", "d"], "want": 4},
+  {"name": "all equal", "ids": ["a", "a", "a"], "want": 1},
+  {"name": "single line", "ids": ["a"], "want": 1},
+  {"name": "empty", "ids": [], "want": 0},
+  {"name": "repeat right behind", "ids": ["r1", "r1"], "want": 1},
+  {"name": "old repeat must not pull the start back", "ids": ["a", "b", "b", "a"], "want": 2},
+  {"name": "alternating", "ids": ["x", "y", "x", "y", "x"], "want": 2},
+  {"name": "longest run at the end", "ids": ["a", "a", "b", "c", "d", "a"], "want": 4},
+  {"name": "repeat just outside the run", "ids": ["a", "b", "c", "b", "d", "e", "a"], "want": 5},
+  {"name": "pairs", "ids": ["r1", "r1", "r2", "r2", "r3", "r3"], "want": 2}
+]

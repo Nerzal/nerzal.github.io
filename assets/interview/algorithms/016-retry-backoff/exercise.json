@@ -1,0 +1,125 @@
+{
+  "id": "retry-backoff",
+  "track": "algorithms",
+  "order": 16,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {"en": "How long to wait before the next try", "de": "Wie lange vor dem nächsten Versuch warten"},
+  "description": {
+    "en": "Coding interview exercise on retry with exponential backoff: capped delays, a maximum number of attempts and retryable errors, with Go and Python tests.",
+    "de": "Coding-Interview-Übung zu Retry mit exponentiellem Backoff: gedeckelte Wartezeiten, eine Höchstzahl an Versuchen und wiederholbare Fehler, mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "A client calls a remote service and retries when the call fails. Write the decision function. It gets a policy, the number of the attempt that just failed (counting from 1) and the kind of the error. It returns how many milliseconds to wait and whether to try again.\nThe policy has maxAttempts (the total number of tries, the first one included), baseMillis (at least 1), maxMillis and a list of retryable error kinds. The wait after the first failure is baseMillis and doubles with every further failure, but never exceeds maxMillis. Do not retry after the last allowed attempt or for an error kind that is not retryable. In that case the wait is 0.\nExample: base 100, cap 10000, attempt 3 gives a wait of 400 and a retry.\nExample: maxAttempts 3, attempt 3 gives no retry, because three tries are used up.\nLeave jitter out of this function. Attempt numbers can be large.",
+    "de": "Ein Client ruft einen entfernten Dienst auf und wiederholt den Aufruf, wenn er fehlschlägt. Schreibe die Entscheidungsfunktion. Sie bekommt eine Policy, die Nummer des gerade fehlgeschlagenen Versuchs (ab 1 gezählt) und die Art des Fehlers. Sie liefert, wie viele Millisekunden zu warten sind und ob es einen neuen Versuch gibt.\nDie Policy hat maxAttempts (die Gesamtzahl der Versuche, der erste eingeschlossen), baseMillis (mindestens 1), maxMillis und eine Liste wiederholbarer Fehlerarten. Die Wartezeit nach dem ersten Fehlschlag ist baseMillis und verdoppelt sich mit jedem weiteren, überschreitet aber nie maxMillis. Nach dem letzten erlaubten Versuch oder bei einer nicht wiederholbaren Fehlerart gibt es keinen neuen Versuch. Dann ist die Wartezeit 0.\nBeispiel: Basis 100, Obergrenze 10000, Versuch 3 ergibt 400 Wartezeit und einen neuen Versuch.\nBeispiel: maxAttempts 3, Versuch 3 ergibt keinen neuen Versuch, weil drei Versuche verbraucht sind.\nLass Jitter in dieser Funktion weg. Versuchsnummern können groß sein."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {"en": "Approach", "de": "Ansatz"},
+      "prompt": {"en": "Which way of computing the wait do you code?", "de": "Welche Art, die Wartezeit zu berechnen, programmierst du?"},
+      "choices": [
+        {
+          "id": "fixed",
+          "valid": false,
+          "title": {"en": "A fixed wait", "de": "Eine feste Wartezeit"},
+          "body": {"en": "Always wait baseMillis, and stop after maxAttempts. O(1) time.", "de": "Immer baseMillis warten und nach maxAttempts aufhören. O(1) Zeit."},
+          "explanation": {"en": "It is the easy baseline. A service that is struggling gets the same load again after every wait, so it has no time to recover, and the task asks for a growing wait.", "de": "Das ist der einfache Ausgangspunkt. Ein Dienst, der kämpft, bekommt nach jeder Wartezeit dieselbe Last erneut, hat also keine Zeit zur Erholung, und die Aufgabe verlangt eine wachsende Wartezeit."}
+        },
+        {
+          "id": "shift",
+          "valid": false,
+          "title": {"en": "Shift the base by the attempt number", "de": "Die Basis um die Versuchsnummer verschieben"},
+          "body": {"en": "Compute min(maxMillis, baseMillis << attempt) in one expression. O(1) time.", "de": "min(maxMillis, baseMillis << attempt) in einem Ausdruck berechnen. O(1) Zeit."},
+          "explanation": {"en": "It is short, but the shift by attempt is one doubling too many for the first retry, and a large attempt number overflows the integer. In Go, shifting a 64-bit int by 64 or more gives 0, and a shift into the sign bit gives a negative number, so the min picks it.", "de": "Er ist kurz, aber die Verschiebung um attempt ist für den ersten Retry eine Verdopplung zu viel, und eine große Versuchsnummer lässt die Ganzzahl überlaufen. In Go ergibt das Verschieben eines 64-Bit-int um 64 oder mehr den Wert 0, und eine Verschiebung in das Vorzeichenbit ergibt eine negative Zahl, die min dann wählt."}
+        },
+        {
+          "id": "double-until-cap",
+          "valid": true,
+          "title": {"en": "Double step by step until the cap", "de": "Schrittweise verdoppeln bis zur Obergrenze"},
+          "body": {"en": "Start at baseMillis and double attempt - 1 times, but stop as soon as the value reaches maxMillis, then return the smaller of the two. About log2(maxMillis / baseMillis) steps at most.", "de": "Bei baseMillis starten und attempt - 1 Mal verdoppeln, aber aufhören, sobald der Wert maxMillis erreicht, dann den kleineren der beiden Werte zurückgeben. Höchstens etwa log2(maxMillis / baseMillis) Schritte."},
+          "explanation": {"en": "Stopping at the cap means the value never grows past 2 times maxMillis, so no overflow can happen, however large the attempt number is. The first retry gets the plain base.", "de": "Das Anhalten an der Obergrenze hält den Wert unter dem Doppelten von maxMillis, ein Überlauf ist also bei jeder Versuchsnummer ausgeschlossen. Der erste Retry bekommt die reine Basis."}
+        },
+        {
+          "id": "linear",
+          "valid": false,
+          "title": {"en": "A linear wait", "de": "Eine lineare Wartezeit"},
+          "body": {"en": "Wait min(maxMillis, baseMillis * attempt). O(1) time.", "de": "min(maxMillis, baseMillis * attempt) warten. O(1) Zeit."},
+          "explanation": {"en": "Linear backoff is a valid strategy, and it never overflows in practice, but it is not what the task asks for. It gives 100, 200, 300 instead of 100, 200, 400 and backs off more slowly.", "de": "Lineares Backoff ist eine gültige Strategie und läuft praktisch nie über, ist aber nicht, was die Aufgabe verlangt. Es ergibt 100, 200, 300 statt 100, 200, 400 und weicht langsamer zurück."}
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {"en": "Find the bug", "de": "Bug finden"},
+      "prompt": {"en": "This solution fails one test. Mark the line that causes the wrong answer.", "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."},
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "one-try-too-many",
+          "line": 16,
+          "acceptedLines": [16],
+          "note": {"en": "The comparison uses > instead of >=. With maxAttempts 3, the failure of attempt 3 still passes the check, so the client makes a fourth try and waits 400 ms for it. Three tries in total means that attempt 3 is the last one: stop when attempt >= maxAttempts.", "de": "Der Vergleich nutzt > statt >=. Bei maxAttempts 3 besteht der Fehlschlag von Versuch 3 die Prüfung noch, der Client macht also einen vierten Versuch und wartet dafür 400 ms. Drei Versuche insgesamt heißt, dass Versuch 3 der letzte ist: höre auf, wenn attempt >= maxAttempts."}
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {"en": "Test before you say done", "de": "Testen, bevor du fertig sagst"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "openPrompt": {"en": "Your function returns 100, 200, 400 for the first three attempts. Which inputs do you try next, and what should each return?", "de": "Deine Funktion liefert für die ersten drei Versuche 100, 200, 400. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"},
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {"id": "last", "correct": true, "text": {"en": "With maxAttempts 3, attempt 2 must still retry with a wait of 200, and attempt 3 must return no retry and a wait of 0.", "de": "Bei maxAttempts 3 muss Versuch 2 noch mit 200 Wartezeit wiederholen, und Versuch 3 muss keinen neuen Versuch und die Wartezeit 0 liefern."}, "why": {"en": "Both sides of the limit in one test catch the off-by-one error between attempts and retries.", "de": "Beide Seiten der Grenze in einem Test fangen den Off-by-one-Fehler zwischen Versuchen und Wiederholungen ab."}},
+            {"id": "not-retryable", "correct": true, "text": {"en": "An error kind outside the retryable list, such as invalid input, must not retry, not even at attempt 1.", "de": "Eine Fehlerart außerhalb der Liste wiederholbarer Fehler, etwa ungültige Eingabe, darf nicht wiederholt werden, auch nicht bei Versuch 1."}, "why": {"en": "Repeating a request that failed because of its own content never succeeds and only burns time and load.", "de": "Eine Anfrage zu wiederholen, die wegen ihres eigenen Inhalts fehlschlug, gelingt nie und verbrennt nur Zeit und Last."}},
+            {"id": "large", "correct": true, "text": {"en": "Attempt 99 with maxAttempts 100 must return the cap, not zero and not a negative number.", "de": "Versuch 99 bei maxAttempts 100 muss die Obergrenze liefern, nicht null und nicht eine negative Zahl."}, "why": {"en": "A naive 2^attempt overflows long before attempt 99. This case proves that the doubling stops at the cap.", "de": "Ein naives 2^attempt läuft lange vor Versuch 99 über. Dieser Fall beweist, dass das Verdoppeln an der Obergrenze anhält."}},
+            {"id": "ignore-cap-order", "correct": false, "text": {"en": "A maxMillis smaller than baseMillis never happens, so it needs no test.", "de": "Ein maxMillis kleiner als baseMillis kommt nie vor, braucht also keinen Test."}, "why": {"en": "Policies come from config files and people mistype them. The cap must still win, so the first wait is maxMillis.", "de": "Policies stammen aus Konfigurationsdateien, und Menschen vertippen sich. Die Obergrenze muss trotzdem gewinnen, die erste Wartezeit ist also maxMillis."}},
+            {"id": "sleep", "correct": false, "text": {"en": "The test should call time.Sleep with the returned wait to prove that the delay works.", "de": "Der Test sollte time.Sleep mit der zurückgegebenen Wartezeit aufrufen, um zu beweisen, dass die Verzögerung funktioniert."}, "why": {"en": "The function only returns a number, so the test compares the number. Sleeping makes the suite slow and proves nothing more.", "de": "Die Funktion gibt nur eine Zahl zurück, der Test vergleicht also die Zahl. Schlafen macht die Suite langsam und beweist nichts zusätzlich."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {"en": "The interviewer follows up", "de": "Der Interviewer hakt nach"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "groups": [
+        {
+          "id": "jitter-and-safety",
+          "title": {"en": "Add jitter and make it safe for concurrent use.", "de": "Füge Jitter hinzu und mach es sicher für nebenläufige Nutzung."},
+          "options": [
+            {"id": "injected-random", "correct": true, "text": {"en": "Pass the random source in, for example a function that returns a number below a limit, and return a random wait between 0 and the capped delay, so a test can pass a fixed value.", "de": "Übergib die Zufallsquelle, etwa eine Funktion, die eine Zahl unterhalb einer Grenze liefert, und gib eine zufällige Wartezeit zwischen 0 und der gedeckelten Wartezeit zurück, damit ein Test einen festen Wert einsetzen kann."}, "why": {"en": "This is often called full jitter. The deterministic core stays the cap logic, and only the last line is random.", "de": "Das nennt man oft Full Jitter. Der deterministische Kern bleibt die Logik der Obergrenze, nur die letzte Zeile ist zufällig."}},
+            {"id": "time-seed", "correct": false, "text": {"en": "Seeding the random generator with the current time inside the test makes the jitter test deterministic.", "de": "Den Zufallsgenerator im Test mit der aktuellen Zeit zu initialisieren macht den Jitter-Test deterministisch."}, "why": {"en": "A time-based seed is different on every run, so the test becomes flaky. Use a fixed seed or an injected function.", "de": "Ein zeitbasierter Seed ist in jedem Lauf anders, der Test wird also instabil. Nutze einen festen Seed oder eine injizierte Funktion."}},
+            {"id": "pure", "correct": true, "text": {"en": "NextWait only reads the policy, so many goroutines can call it at once, as long as nobody changes the policy value or its slice while they do.", "de": "NextWait liest nur die Policy, viele Goroutinen können es also gleichzeitig aufrufen, solange niemand den Policy-Wert oder seinen Slice währenddessen ändert."}, "why": {"en": "Treat the policy as immutable. To change it at runtime, swap in a whole new value instead of editing the old one.", "de": "Behandle die Policy als unveränderlich. Soll sie zur Laufzeit wechseln, tausche einen ganz neuen Wert ein, statt den alten zu bearbeiten."}},
+            {"id": "shared-counter", "correct": false, "text": {"en": "All goroutines should share one attempt counter, so the total number of retries stays limited.", "de": "Alle Goroutinen sollten einen gemeinsamen Versuchszähler nutzen, damit die Gesamtzahl der Wiederholungen begrenzt bleibt."}, "why": {"en": "The attempt number belongs to one operation. A shared counter would stop the retries of unrelated calls. A global limit needs a separate retry budget.", "de": "Die Versuchsnummer gehört zu einer Operation. Ein gemeinsamer Zähler würde die Wiederholungen unabhängiger Aufrufe stoppen. Ein globales Limit braucht ein eigenes Retry-Budget."}}
+          ]
+        },
+        {
+          "id": "instances",
+          "title": {"en": "Hundreds of client instances call a backend that just recovered from an outage. What changes?", "de": "Hunderte Client-Instanzen rufen ein Backend auf, das sich gerade von einem Ausfall erholt hat. Was ändert sich?"},
+          "options": [
+            {"id": "herd", "correct": true, "text": {"en": "Without jitter all instances that failed together retry at the same moments, after 100, 200 and 400 ms, so the backend receives synchronized waves. Jitter spreads the retries over time.", "de": "Ohne Jitter wiederholen alle Instanzen, die gemeinsam gescheitert sind, zu denselben Zeitpunkten, nach 100, 200 und 400 ms, das Backend bekommt also gleichzeitige Wellen. Jitter verteilt die Wiederholungen über die Zeit."}, "why": {"en": "Backoff alone lowers the rate per client, but it does not desynchronize the clients.", "de": "Backoff allein senkt die Rate pro Client, bringt die Clients aber nicht aus dem Gleichtakt."}},
+            {"id": "layers", "correct": true, "text": {"en": "If three layers of a call chain each try three times, one failing call at the bottom is attempted 27 times. Retry at one layer only, or use a retry budget.", "de": "Versucht jede von drei Schichten einer Aufrufkette dreimal, wird ein fehlschlagender Aufruf ganz unten 27 Mal versucht. Wiederhole nur in einer Schicht oder nutze ein Retry-Budget."}, "why": {"en": "Retries multiply across layers (3 times 3 times 3), which can turn a small outage into a large one.", "de": "Wiederholungen multiplizieren sich über Schichten (3 mal 3 mal 3) und können aus einem kleinen Ausfall einen großen machen."}},
+            {"id": "long-cap", "correct": false, "text": {"en": "A cap of several hours always protects the backend, so a larger maxMillis is always better.", "de": "Eine Obergrenze von mehreren Stunden schützt das Backend immer, ein größeres maxMillis ist also immer besser."}, "why": {"en": "Callers have deadlines. A wait longer than the request deadline only delays the failure and keeps resources busy on the client.", "de": "Aufrufer haben Fristen. Eine Wartezeit über der Frist der Anfrage verzögert den Fehler nur und hält Ressourcen beim Client belegt."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {"en": "Summary", "de": "Auswertung"},
+      "modelAnswer": {
+        "en": "The function makes two decisions. First, whether to retry: only when the error kind is on the retryable list and the failed attempt is below maxAttempts, because maxAttempts counts all tries, the first one included. Otherwise it returns a wait of 0 and no retry. Second, how long to wait: start at the base, double attempt - 1 times, and stop doubling once the value reaches the cap, so a large attempt number cannot overflow. Return the smaller of the value and the cap. I would not use a shift, because it is off by one and overflows. Test the last allowed attempt on both sides, a non-retryable error, attempt 99, a cap below the base and an empty retryable list. Jitter comes in as an injected random source: a random wait between 0 and the capped delay stops many clients from retrying in lockstep. Across layers, retries multiply, so retry in one layer only.",
+        "de": "Die Funktion trifft zwei Entscheidungen. Erstens, ob wiederholt wird: nur wenn die Fehlerart in der Liste wiederholbarer Fehler steht und der fehlgeschlagene Versuch unter maxAttempts liegt, denn maxAttempts zählt alle Versuche, den ersten eingeschlossen. Sonst liefert sie Wartezeit 0 und keinen neuen Versuch. Zweitens, wie lange gewartet wird: bei der Basis starten, attempt - 1 Mal verdoppeln und aufhören, sobald der Wert die Obergrenze erreicht, damit eine große Versuchsnummer nicht überläuft. Gib den kleineren Wert aus Ergebnis und Obergrenze zurück. Ein Shift wäre für mich keine Option, weil er um eins danebenliegt und überläuft. Teste den letzten erlaubten Versuch auf beiden Seiten, einen nicht wiederholbaren Fehler, Versuch 99, eine Obergrenze unter der Basis und eine leere Liste wiederholbarer Fehler. Jitter kommt als injizierte Zufallsquelle dazu: eine zufällige Wartezeit zwischen 0 und der gedeckelten Wartezeit verhindert, dass viele Clients im Gleichtakt wiederholen. Über mehrere Schichten multiplizieren sich Wiederholungen, wiederhole also nur in einer Schicht."
+      }
+    }
+  ]
+}

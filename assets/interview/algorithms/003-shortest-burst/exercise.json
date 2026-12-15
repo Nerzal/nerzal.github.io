@@ -1,0 +1,290 @@
+{
+  "id": "shortest-burst",
+  "track": "algorithms",
+  "order": 3,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Shortest traffic burst",
+    "de": "Kürzester Traffic-Burst"
+  },
+  "description": {
+    "en": "Coding interview exercise on the sliding window pattern: find the shortest run of seconds whose traffic reaches a threshold, in O(n) with positive counts, with Go and Python tests.",
+    "de": "Coding-Interview-Übung zum Sliding-Window-Muster: die kürzeste Folge von Sekunden finden, deren Traffic eine Schwelle erreicht, in O(n) bei positiven Werten, mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "A load balancer records the bytes sent in each second. All counts are positive. Return the length of the shortest run of consecutive seconds whose bytes add up to at least the threshold. Return 0 when no run reaches it.\nExample: bytes [5, 1, 1, 6], threshold 7 gives 2, the seconds with 1 and 6.\nExample: bytes [1, 1], threshold 3 gives 0.\nUp to 200,000 seconds, each count between 1 and 10^9, threshold between 1 and 10^15.",
+    "de": "Ein Load Balancer protokolliert die pro Sekunde gesendeten Bytes. Alle Werte sind positiv. Gib die Länge der kürzesten Folge aufeinanderfolgender Sekunden zurück, deren Bytes zusammen mindestens die Schwelle erreichen. Erreicht keine Folge sie, gib 0 zurück.\nBeispiel: Bytes [5, 1, 1, 6], Schwelle 7 ergibt 2, die Sekunden mit 1 und 6.\nBeispiel: Bytes [1, 1], Schwelle 3 ergibt 0.\nBis zu 200.000 Sekunden, jeder Wert zwischen 1 und 10^9, Schwelle zwischen 1 und 10^15."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {
+        "en": "Approach",
+        "de": "Ansatz"
+      },
+      "prompt": {
+        "en": "Which approach do you code in the interview?",
+        "de": "Welchen Ansatz programmierst du im Interview?"
+      },
+      "choices": [
+        {
+          "id": "nested",
+          "valid": false,
+          "title": {
+            "en": "Try every start",
+            "de": "Jeden Start ausprobieren"
+          },
+          "body": {
+            "en": "For every start second, add seconds until the sum reaches the threshold. O(n²) time, O(1) extra memory.",
+            "de": "Für jede Startsekunde Sekunden addieren, bis die Summe die Schwelle erreicht. O(n²) Zeit, O(1) zusätzlicher Speicher."
+          },
+          "explanation": {
+            "en": "Say it out loud as the baseline. With 200,000 seconds and a threshold near the total, that is about 20 billion additions.",
+            "de": "Sprich ihn als Ausgangspunkt laut aus. Bei 200.000 Sekunden und einer Schwelle nahe der Gesamtsumme sind das rund 20 Milliarden Additionen."
+          }
+        },
+        {
+          "id": "window",
+          "valid": true,
+          "title": {
+            "en": "Sliding window that shrinks while the sum is enough",
+            "de": "Sliding Window, das schrumpft, solange die Summe reicht"
+          },
+          "body": {
+            "en": "Grow the window to the right. While its sum reaches the threshold, record the length and drop the oldest second. O(n) time, O(1) memory.",
+            "de": "Das Fenster nach rechts vergrößern. Solange seine Summe die Schwelle erreicht, die Länge notieren und die älteste Sekunde entfernen. O(n) Zeit, O(1) Speicher."
+          },
+          "explanation": {
+            "en": "Counts are positive, so a longer window never has a smaller sum. Each second enters and leaves the window once, which makes the nested loop O(n) in total.",
+            "de": "Die Werte sind positiv, ein längeres Fenster hat also keine kleinere Summe. Jede Sekunde betritt und verlässt das Fenster einmal, die verschachtelte Schleife ist insgesamt also O(n)."
+          }
+        },
+        {
+          "id": "prefix",
+          "valid": false,
+          "title": {
+            "en": "Prefix sums with a binary search per start",
+            "de": "Präfixsummen mit Binary Search pro Start"
+          },
+          "body": {
+            "en": "Build running totals, which grow strictly. For each start, binary search the first end that reaches the threshold. O(n log n) time, O(n) memory.",
+            "de": "Laufende Summen aufbauen, die streng wachsen. Für jeden Start per Binary Search das erste Ende suchen, das die Schwelle erreicht. O(n log n) Zeit, O(n) Speicher."
+          },
+          "explanation": {
+            "en": "This is correct and a good second idea, but it costs an extra array and a log factor. The window reaches O(n) with O(1) memory.",
+            "de": "Das ist korrekt und eine gute zweite Idee, kostet aber ein zusätzliches Array und einen Logarithmus-Faktor. Das Fenster erreicht O(n) mit O(1) Speicher."
+          }
+        },
+        {
+          "id": "greedy",
+          "valid": false,
+          "title": {
+            "en": "Sort descending and take the largest seconds",
+            "de": "Absteigend sortieren und die größten Sekunden nehmen"
+          },
+          "body": {
+            "en": "Sort the counts from large to small and add them until the threshold is reached. O(n log n) time.",
+            "de": "Die Werte von groß nach klein sortieren und addieren, bis die Schwelle erreicht ist. O(n log n) Zeit."
+          },
+          "explanation": {
+            "en": "The chosen seconds need not be neighbours, so the count it returns can be smaller than any real run. The task wants consecutive seconds.",
+            "de": "Die gewählten Sekunden müssen keine Nachbarn sein, die gefundene Anzahl kann also kleiner sein als jede echte Folge. Die Aufgabe verlangt aufeinanderfolgende Sekunden."
+          }
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {
+        "en": "Find the bug",
+        "de": "Bug finden"
+      },
+      "prompt": {
+        "en": "This solution fails one test. Mark the line that causes the wrong answer.",
+        "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."
+      },
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "strict-compare",
+          "line": 9,
+          "acceptedLines": [
+            9,
+            10
+          ],
+          "note": {
+            "en": "The loop compares with > instead of >=, so a run that adds up to exactly the threshold is not counted. For [5, 1, 1, 6] and threshold 7 the pair 1 + 6 is skipped, and the function returns 3 instead of 2. Use sum >= threshold.",
+            "de": "Die Schleife vergleicht mit > statt mit >=, eine Folge, die genau die Schwelle ergibt, zählt also nicht. Bei [5, 1, 1, 6] und Schwelle 7 wird das Paar 1 + 6 übersprungen, und die Funktion gibt 3 statt 2 zurück. Nimm sum >= threshold."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {
+        "en": "Test before you say done",
+        "de": "Testen, bevor du fertig sagst"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "openPrompt": {
+        "en": "Your code passes the two examples. Which inputs do you try next, and what should each return?",
+        "de": "Dein Code besteht die zwei Beispiele. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"
+      },
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {
+              "id": "exact",
+              "correct": true,
+              "text": {
+                "en": "A run that adds up to exactly the threshold counts: [5, 1, 1, 6] with 7 returns 2.",
+                "de": "Eine Folge, die genau die Schwelle ergibt, zählt: [5, 1, 1, 6] mit 7 liefert 2."
+              },
+              "why": {
+                "en": "At least means >=. An off-by-one in this comparison is the classic bug of this pattern, and only an exact-sum test catches it.",
+                "de": "Mindestens heißt >=. Ein Off-by-one in diesem Vergleich ist der klassische Fehler dieses Musters, und nur ein Test mit exakter Summe fängt ihn."
+              }
+            },
+            {
+              "id": "unreachable",
+              "correct": true,
+              "text": {
+                "en": "If even the whole range is too small, the result is 0, and so it is for an empty list.",
+                "de": "Ist schon der ganze Bereich zu klein, ist das Ergebnis 0, ebenso bei einer leeren Liste."
+              },
+              "why": {
+                "en": "The window never fires, so best stays at its start value. Name 0 as the sentinel for no run, since a real run has length 1 or more.",
+                "de": "Das Fenster löst nie aus, best behält also seinen Startwert. Nenne 0 als Marker für keine Folge, denn eine echte Folge hat Länge 1 oder mehr."
+              }
+            },
+            {
+              "id": "quadratic",
+              "correct": false,
+              "text": {
+                "en": "The inner loop runs inside the outer loop, so the total is O(n²).",
+                "de": "Die innere Schleife läuft in der äußeren, die Summe ist also O(n²)."
+              },
+              "why": {
+                "en": "The start only moves right and never resets, so the inner loop runs at most n times over the whole input. Count the total moves, not the nesting.",
+                "de": "Der Start wandert nur nach rechts und wird nie zurückgesetzt, die innere Schleife läuft über die ganze Eingabe also höchstens n-mal. Zähle die Schritte insgesamt, nicht die Verschachtelung."
+              }
+            },
+            {
+              "id": "positive",
+              "correct": true,
+              "text": {
+                "en": "Say that the shrinking step relies on positive counts, and name the test where one second alone reaches the threshold.",
+                "de": "Sage, dass der Schrumpfschritt auf positiven Werten beruht, und nenne den Test, bei dem eine einzelne Sekunde schon die Schwelle erreicht."
+              },
+              "why": {
+                "en": "Stating the assumption shows you know when the pattern breaks. A single large second must return 1, which checks that the loop shrinks right after the first add.",
+                "de": "Die Annahme zu nennen zeigt, dass du weißt, wann das Muster bricht. Eine einzelne große Sekunde muss 1 liefern, das prüft, dass die Schleife gleich nach dem ersten Addieren schrumpft."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {
+        "en": "The interviewer follows up",
+        "de": "Der Interviewer hakt nach"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "groups": [
+        {
+          "id": "negative",
+          "title": {
+            "en": "The counts can be zero or negative, for example net flow with refunds. What changes?",
+            "de": "Die Werte können null oder negativ sein, etwa ein Nettofluss mit Erstattungen. Was ändert sich?"
+          },
+          "options": [
+            {
+              "id": "breaks",
+              "correct": true,
+              "text": {
+                "en": "The window logic breaks, because a longer window can have a smaller sum. Use prefix sums with a monotonic deque, which stays O(n).",
+                "de": "Die Fensterlogik bricht, weil ein längeres Fenster eine kleinere Summe haben kann. Nutze Präfixsummen mit einer monotonen Deque, das bleibt O(n)."
+              },
+              "why": {
+                "en": "With positive counts the sum only drops when you shrink. With negatives that guarantee is gone, so the deque keeps candidate starts in increasing prefix order.",
+                "de": "Bei positiven Werten sinkt die Summe nur beim Schrumpfen. Mit negativen Werten fällt diese Garantie weg, die Deque hält deshalb Kandidaten für den Start in steigender Präfixreihenfolge."
+              }
+            },
+            {
+              "id": "skip",
+              "correct": false,
+              "text": {
+                "en": "Skip the zero and negative seconds and run the same code on the rest.",
+                "de": "Die Sekunden mit null und negativen Werten überspringen und denselben Code auf den Rest anwenden."
+              },
+              "why": {
+                "en": "Removing seconds joins runs that were not neighbours, so the length it returns is wrong.",
+                "de": "Entfernte Sekunden verbinden Folgen, die keine Nachbarn waren, die zurückgegebene Länge stimmt also nicht."
+              }
+            }
+          ]
+        },
+        {
+          "id": "stream",
+          "title": {
+            "en": "The counts arrive as a stream and you cannot store the whole input. What does the window need?",
+            "de": "Die Werte kommen als Stream, und du kannst nicht die ganze Eingabe speichern. Was braucht das Fenster?"
+          },
+          "options": [
+            {
+              "id": "queue",
+              "correct": true,
+              "text": {
+                "en": "A queue with the values inside the window, because you must subtract the oldest value. Memory is O(window length), up to O(n) in the worst case.",
+                "de": "Eine Queue mit den Werten im Fenster, weil du den ältesten Wert abziehen musst. Der Speicher ist O(Fensterlänge), im schlimmsten Fall bis zu O(n)."
+              },
+              "why": {
+                "en": "The sum alone cannot tell you what leaves the window. A ring buffer or a deque holds exactly the values in the window.",
+                "de": "Die Summe allein verrät nicht, was das Fenster verlässt. Ein Ringpuffer oder eine Deque hält genau die Werte im Fenster."
+              }
+            },
+            {
+              "id": "sum-only",
+              "correct": false,
+              "text": {
+                "en": "The running sum and the best length are enough, so memory is O(1).",
+                "de": "Die laufende Summe und die beste Länge reichen, der Speicher ist also O(1)."
+              },
+              "why": {
+                "en": "Without the oldest value you cannot subtract it, and the start cannot move forward.",
+                "de": "Ohne den ältesten Wert kannst du ihn nicht abziehen, und der Start kann nicht vorrücken."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Brute force first: for every start add seconds until the sum reaches the threshold, O(n²). The insight: counts are positive, so growing a window raises the sum and shrinking lowers it. Move the end to the right and add. While the sum is at least the threshold, record the length, subtract the oldest second and move the start. Every second enters and leaves once, so the whole run is O(n) time and O(1) memory. Test the exact sum, a single big second, an empty list and a threshold above the total. With negative counts this breaks, and you would use prefix sums with a monotonic deque.",
+        "de": "Zuerst Brute Force: für jeden Start Sekunden addieren, bis die Summe die Schwelle erreicht, O(n²). Die Einsicht: Die Werte sind positiv, ein größeres Fenster erhöht also die Summe, ein kleineres senkt sie. Bewege das Ende nach rechts und addiere. Solange die Summe mindestens die Schwelle erreicht, notiere die Länge, ziehe die älteste Sekunde ab und rücke den Start vor. Jede Sekunde kommt einmal hinein und einmal hinaus, der ganze Lauf ist also O(n) Zeit und O(1) Speicher. Teste die exakte Summe, eine einzelne große Sekunde, eine leere Liste und eine Schwelle über der Gesamtsumme. Bei negativen Werten bricht das, dann nimmst du Präfixsummen mit einer monotonen Deque."
+      }
+    }
+  ]
+}

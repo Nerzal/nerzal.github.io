@@ -1,0 +1,290 @@
+{
+  "id": "longest-unique-run",
+  "track": "algorithms",
+  "order": 2,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Longest run of unique request ids",
+    "de": "Längste Folge eindeutiger Request-IDs"
+  },
+  "description": {
+    "en": "Coding interview exercise on the sliding window pattern: find the longest run of log lines without a repeated request id in O(n), with Go and Python tests.",
+    "de": "Coding-Interview-Übung zum Sliding-Window-Muster: die längste Folge von Logzeilen ohne wiederholte Request-ID in O(n) finden, mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "A service writes one request id per log line. Return the length of the longest run of consecutive lines in which no request id appears twice.\nExample: ids [r1, r2, r3, r1, r4, r5] gives 5, the run r2, r3, r1, r4, r5.\nExample: ids [r7, r7, r7] gives 1.\nAn empty log gives 0. Up to 200,000 lines, every id is a non-empty string.",
+    "de": "Ein Service schreibt pro Logzeile eine Request-ID. Gib die Länge der längsten Folge aufeinanderfolgender Zeilen zurück, in der keine Request-ID doppelt vorkommt.\nBeispiel: IDs [r1, r2, r3, r1, r4, r5] ergibt 5, die Folge r2, r3, r1, r4, r5.\nBeispiel: IDs [r7, r7, r7] ergibt 1.\nEin leeres Log ergibt 0. Bis zu 200.000 Zeilen, jede ID ist ein nicht leerer String."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {
+        "en": "Approach",
+        "de": "Ansatz"
+      },
+      "prompt": {
+        "en": "Which approach do you code in the interview?",
+        "de": "Welchen Ansatz programmierst du im Interview?"
+      },
+      "choices": [
+        {
+          "id": "nested",
+          "valid": false,
+          "title": {
+            "en": "Check every start",
+            "de": "Jeden Start prüfen"
+          },
+          "body": {
+            "en": "For every start index, extend the run with a set until an id repeats. O(n²) time, O(n) memory.",
+            "de": "Für jeden Startindex die Folge mit einem Set verlängern, bis eine ID doppelt vorkommt. O(n²) Zeit, O(n) Speicher."
+          },
+          "explanation": {
+            "en": "Say it out loud as the baseline, then move on. With 200,000 distinct ids that is about 20 billion steps, far too slow.",
+            "de": "Sprich ihn als Ausgangspunkt laut aus und geh weiter. Bei 200.000 verschiedenen IDs sind das rund 20 Milliarden Schritte, viel zu langsam."
+          }
+        },
+        {
+          "id": "window",
+          "valid": true,
+          "title": {
+            "en": "Sliding window with a last-seen map",
+            "de": "Sliding Window mit Last-seen-Map"
+          },
+          "body": {
+            "en": "Keep the window start and a map from id to the last index where it was seen. On a repeat inside the window, move the start behind that index. O(n) time, O(n) memory.",
+            "de": "Den Fensterstart und eine Map von ID auf den letzten Index merken, an dem sie vorkam. Bei einer Wiederholung im Fenster den Start hinter diesen Index setzen. O(n) Zeit, O(n) Speicher."
+          },
+          "explanation": {
+            "en": "Both ends only move right, so every line is visited once. The map gives the previous position in O(1), so the start can jump instead of shrinking step by step.",
+            "de": "Beide Enden wandern nur nach rechts, jede Zeile wird also einmal besucht. Die Map liefert die frühere Position in O(1), der Start kann springen, statt Schritt für Schritt zu schrumpfen."
+          }
+        },
+        {
+          "id": "distinct",
+          "valid": false,
+          "title": {
+            "en": "Count distinct ids with a set",
+            "de": "Verschiedene IDs mit einem Set zählen"
+          },
+          "body": {
+            "en": "Put all ids into a set and return its size. O(n) time.",
+            "de": "Alle IDs in ein Set legen und dessen Größe zurückgeben. O(n) Zeit."
+          },
+          "explanation": {
+            "en": "That counts different ids in the whole log, not in one run of consecutive lines. [r1, r1, r2, r2, r3, r3] has 3 distinct ids, but its longest run is 2.",
+            "de": "Das zählt verschiedene IDs im ganzen Log, nicht in einer Folge aufeinanderfolgender Zeilen. [r1, r1, r2, r2, r3, r3] hat 3 verschiedene IDs, die längste Folge ist aber 2."
+          }
+        },
+        {
+          "id": "sort",
+          "valid": false,
+          "title": {
+            "en": "Sort the ids and compare neighbours",
+            "de": "IDs sortieren und Nachbarn vergleichen"
+          },
+          "body": {
+            "en": "Sorting puts equal ids next to each other, so duplicates are easy to spot. O(n log n) time.",
+            "de": "Sortieren bringt gleiche IDs nebeneinander, Duplikate sind leicht zu finden. O(n log n) Zeit."
+          },
+          "explanation": {
+            "en": "Sorting destroys the log order, and the task is about consecutive lines. It suits the question whether any id repeats at all.",
+            "de": "Sortieren zerstört die Reihenfolge im Log, und die Aufgabe handelt von aufeinanderfolgenden Zeilen. Es passt zu der Frage, ob sich überhaupt eine ID wiederholt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {
+        "en": "Find the bug",
+        "de": "Bug finden"
+      },
+      "prompt": {
+        "en": "This solution fails one test. Mark the line that causes the wrong answer.",
+        "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."
+      },
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "stale-repeat",
+          "line": 9,
+          "acceptedLines": [
+            9,
+            10
+          ],
+          "note": {
+            "en": "The start moves to previous + 1 even when the earlier copy lies left of the window. For ids [a, b, b, a] the last a pulls the start back from 2 to 1, and the function returns 3 instead of 2. Only move the start when previous >= start.",
+            "de": "Der Start springt auch dann auf previous + 1, wenn die frühere Kopie links vom Fenster liegt. Bei den IDs [a, b, b, a] zieht das letzte a den Start von 2 auf 1 zurück, und die Funktion gibt 3 statt 2 zurück. Setze den Start nur, wenn previous >= start gilt."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {
+        "en": "Test before you say done",
+        "de": "Testen, bevor du fertig sagst"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "openPrompt": {
+        "en": "Your code passes the two examples. Which inputs do you try next, and what should each return?",
+        "de": "Dein Code besteht die zwei Beispiele. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"
+      },
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {
+              "id": "old-copy",
+              "correct": true,
+              "text": {
+                "en": "IDs [a, b, b, a] must return 2: the first a lies left of the current run and must not pull the start back.",
+                "de": "IDs [a, b, b, a] müssen 2 liefern: Das erste a liegt links von der aktuellen Folge und darf den Start nicht zurückziehen."
+              },
+              "why": {
+                "en": "Without the previous >= start check the start moves left and the run grows to 3. This is the case that separates a correct window from a sloppy one.",
+                "de": "Ohne die Prüfung previous >= start wandert der Start nach links, und die Folge wächst auf 3. Dieser Fall trennt ein korrektes Fenster von einem schlampigen."
+              }
+            },
+            {
+              "id": "tiny",
+              "correct": true,
+              "text": {
+                "en": "An empty log returns 0, one line returns 1, and [a, a, a] returns 1.",
+                "de": "Ein leeres Log liefert 0, eine Zeile liefert 1, und [a, a, a] liefert 1."
+              },
+              "why": {
+                "en": "These are the boundaries of the answer. A start variable that begins at 0 and a best that begins at 0 make all three work without a special case.",
+                "de": "Das sind die Grenzen der Antwort. Ein Start, der bei 0 beginnt, und ein best, das bei 0 beginnt, erledigen alle drei ohne Sonderfall."
+              }
+            },
+            {
+              "id": "skip-distinct",
+              "correct": false,
+              "text": {
+                "en": "A log where every id differs needs no test, because the window never shrinks there.",
+                "de": "Ein Log, in dem jede ID anders ist, braucht keinen Test, weil das Fenster dort nie schrumpft."
+              },
+              "why": {
+                "en": "It is the one input where the repeat branch never runs. It checks that the answer is the full length and that nothing shrinks by mistake.",
+                "de": "Es ist die einzige Eingabe, bei der der Wiederholungszweig nie läuft. Sie prüft, dass die Antwort die volle Länge ist und nichts versehentlich schrumpft."
+              }
+            },
+            {
+              "id": "start-at-old",
+              "correct": false,
+              "text": {
+                "en": "After a repeat the start moves to the old index of that id.",
+                "de": "Nach einer Wiederholung rückt der Start auf den alten Index dieser ID."
+              },
+              "why": {
+                "en": "The start must move one past the old index. Otherwise the old copy stays inside the window and the repeat is still there.",
+                "de": "Der Start muss einen Index hinter die alte Position rücken. Sonst bleibt die alte Kopie im Fenster und die Wiederholung bestehen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {
+        "en": "The interviewer follows up",
+        "de": "Der Interviewer hakt nach"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "groups": [
+        {
+          "id": "alphabet",
+          "title": {
+            "en": "The ids are single bytes, so there are only 256 possible values. What changes?",
+            "de": "Die IDs sind einzelne Bytes, es gibt also nur 256 mögliche Werte. Was ändert sich?"
+          },
+          "options": [
+            {
+              "id": "array",
+              "correct": true,
+              "text": {
+                "en": "Replace the map with an array of 256 last indices. Time stays O(n), memory drops to O(1).",
+                "de": "Ersetze die Map durch ein Array mit 256 letzten Indizes. Die Zeit bleibt O(n), der Speicher sinkt auf O(1)."
+              },
+              "why": {
+                "en": "An array lookup is cheaper than hashing, and its size no longer depends on the input. The window logic stays the same.",
+                "de": "Ein Array-Zugriff ist billiger als Hashing, und die Größe hängt nicht mehr von der Eingabe ab. Die Fensterlogik bleibt gleich."
+              }
+            },
+            {
+              "id": "constant-time",
+              "correct": false,
+              "text": {
+                "en": "The window can hold at most 256 lines, so the whole algorithm runs in O(1) time.",
+                "de": "Das Fenster fasst höchstens 256 Zeilen, der ganze Algorithmus läuft also in O(1) Zeit."
+              },
+              "why": {
+                "en": "The window is small, but you still read all n bytes once. Time stays O(n).",
+                "de": "Das Fenster ist klein, aber du liest trotzdem alle n Bytes einmal. Die Zeit bleibt O(n)."
+              }
+            }
+          ]
+        },
+        {
+          "id": "run",
+          "title": {
+            "en": "Return the run itself instead of its length.",
+            "de": "Gib die Folge selbst zurück statt ihrer Länge."
+          },
+          "options": [
+            {
+              "id": "remember-start",
+              "correct": true,
+              "text": {
+                "en": "Remember the start index of the best run and return the slice ids[bestStart : bestStart+best]. Time and memory stay as they are.",
+                "de": "Merke dir den Startindex der besten Folge und gib den Ausschnitt ids[bestStart : bestStart+best] zurück. Zeit und Speicher bleiben gleich."
+              },
+              "why": {
+                "en": "Update bestStart in the same place where best grows. The slice is built once at the end.",
+                "de": "Aktualisiere bestStart an der Stelle, an der best wächst. Der Ausschnitt entsteht einmal am Ende."
+              }
+            },
+            {
+              "id": "copy-each",
+              "correct": false,
+              "text": {
+                "en": "Copy every candidate run while scanning, which makes the solution O(n²).",
+                "de": "Jede Kandidatenfolge beim Durchlauf kopieren, wodurch die Lösung O(n²) wird."
+              },
+              "why": {
+                "en": "Nothing needs copying while scanning. Two integers describe a run, and the copy happens once at the end.",
+                "de": "Beim Durchlauf muss nichts kopiert werden. Zwei Zahlen beschreiben eine Folge, und kopiert wird einmal am Ende."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Start with the brute force: for every start extend the run until an id repeats, O(n²), too slow for 200,000 lines. The insight: a run is a window, and both ends only move right. Keep a map from id to its last index. When the current id was seen at an index inside the window, move the start to that index plus one. Update the map, then update the best length. That is one pass, O(n) time and O(n) memory. Test [a, b, b, a] for the old copy that lies outside the window, an empty log, a single line and all-equal ids. If the ids were single bytes, a 256-entry array would replace the map.",
+        "de": "Starte mit Brute Force: für jeden Start die Folge verlängern, bis eine ID doppelt vorkommt, O(n²), zu langsam für 200.000 Zeilen. Die Einsicht: Eine Folge ist ein Fenster, und beide Enden wandern nur nach rechts. Führe eine Map von ID auf ihren letzten Index. Wurde die aktuelle ID an einem Index im Fenster gesehen, setze den Start auf diesen Index plus eins. Aktualisiere die Map und dann die beste Länge. Das ist ein Durchlauf, O(n) Zeit und O(n) Speicher. Teste [a, b, b, a] für die alte Kopie außerhalb des Fensters, ein leeres Log, eine einzelne Zeile und lauter gleiche IDs. Wären die IDs einzelne Bytes, ersetzte ein Array mit 256 Einträgen die Map."
+      }
+    }
+  ]
+}

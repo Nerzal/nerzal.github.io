@@ -1,0 +1,14 @@
+[
+  {"name": "exact sum", "perSecond": [5, 1, 1, 6], "threshold": 7, "want": 2},
+  {"name": "single second is enough", "perSecond": [2, 9, 3], "threshold": 9, "want": 1},
+  {"name": "single second too small", "perSecond": [3], "threshold": 5, "want": 0},
+  {"name": "single second enough alone", "perSecond": [9], "threshold": 5, "want": 1},
+  {"name": "empty", "perSecond": [], "threshold": 4, "want": 0},
+  {"name": "whole range needed", "perSecond": [1, 1, 1], "threshold": 3, "want": 3},
+  {"name": "whole range too small", "perSecond": [1, 1], "threshold": 3, "want": 0},
+  {"name": "shortest in the middle", "perSecond": [3, 1, 4, 1, 5, 9, 2, 6], "threshold": 15, "want": 3},
+  {"name": "first match is not the shortest", "perSecond": [4, 4, 4, 1, 10], "threshold": 11, "want": 2},
+  {"name": "threshold of one", "perSecond": [2, 2], "threshold": 1, "want": 1},
+  {"name": "large values", "perSecond": [1000000000, 1000000000, 1000000000], "threshold": 2000000000, "want": 2},
+  {"name": "late window", "perSecond": [1, 1, 1, 1, 8, 2], "threshold": 10, "want": 2}
+]

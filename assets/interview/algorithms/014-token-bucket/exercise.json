@@ -1,0 +1,124 @@
+{
+  "id": "token-bucket",
+  "track": "algorithms",
+  "order": 14,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {"en": "A rate limiter that allows short bursts", "de": "Ein Rate Limiter, der kurze Lastspitzen erlaubt"},
+  "description": {
+    "en": "Coding interview exercise on a token bucket rate limiter with an injected clock: lazy refill in O(1) time and memory, with Go and Python tests.",
+    "de": "Coding-Interview-Übung zu einem Token-Bucket-Rate-Limiter mit injizierter Uhr: verzögertes Auffüllen in O(1) Zeit und Speicher, mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "Build a rate limiter for an API. A bucket holds at most capacity tokens and starts full. Every refillEveryMillis milliseconds one token is added, but never more than capacity. Allow(now) takes one token and returns true, or returns false when the bucket is empty. now is the current time in milliseconds and comes from the caller, so your code never reads the clock.\nExample: capacity 2, refill every 1000 ms, start 0. Allow(0) and Allow(0) return true, the third Allow(0) returns false, and Allow(1000) returns true again.\nExample: with the bucket emptied at 0, Allow(1500) is true, a second Allow(1500) is false, and Allow(2000) is true again, because the next token started counting at 1000.\nUse integer arithmetic only. If now is not larger than the last time the bucket looked at the clock, no tokens are added.",
+    "de": "Baue einen Rate Limiter für eine API. Ein Bucket fasst höchstens capacity Tokens und startet voll. Alle refillEveryMillis Millisekunden kommt ein Token dazu, aber nie mehr als capacity. Allow(now) nimmt ein Token und liefert true, oder liefert false, wenn der Bucket leer ist. now ist die aktuelle Zeit in Millisekunden und kommt vom Aufrufer, dein Code liest die Uhr also nie.\nBeispiel: capacity 2, Auffüllen alle 1000 ms, Start 0. Allow(0) und Allow(0) liefern true, das dritte Allow(0) liefert false, und Allow(1000) liefert wieder true.\nBeispiel: bei einem um 0 geleerten Bucket ist Allow(1500) true, ein zweites Allow(1500) false und Allow(2000) wieder true, weil das nächste Token ab 1000 gezählt hat.\nNutze nur Ganzzahl-Arithmetik. Ist now nicht größer als der Zeitpunkt, zu dem der Bucket zuletzt auf die Uhr geschaut hat, kommen keine Tokens dazu."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {"en": "Approach", "de": "Ansatz"},
+      "prompt": {"en": "Which design do you code in the interview?", "de": "Welches Design programmierst du im Interview?"},
+      "choices": [
+        {
+          "id": "fixed-window",
+          "valid": false,
+          "title": {"en": "A counter per fixed time window", "de": "Ein Zähler pro festem Zeitfenster"},
+          "body": {"en": "Count the calls in the current window of refillEveryMillis times capacity and reset the counter when the window ends. O(1) time and memory.", "de": "Die Aufrufe im aktuellen Fenster von refillEveryMillis mal capacity zählen und den Zähler zurücksetzen, wenn das Fenster endet. O(1) Zeit und Speicher."},
+          "explanation": {"en": "It is simple, but a client can send a full window of calls just before the reset and another one just after it, so twice the limit passes in a short time. It also has no steady refill.", "de": "Er ist einfach, doch ein Client kann kurz vor dem Zurücksetzen ein volles Fenster an Aufrufen senden und kurz danach noch eins, sodass in kurzer Zeit das Doppelte des Limits durchkommt. Ein gleichmäßiges Auffüllen fehlt ebenfalls."}
+        },
+        {
+          "id": "lazy-refill",
+          "valid": true,
+          "title": {"en": "Lazy refill from the elapsed time", "de": "Verzögertes Auffüllen aus der vergangenen Zeit"},
+          "body": {"en": "Store the token count and the time of the last refill. On each Allow, add (now - last) / interval whole tokens, cap at capacity, then take one. O(1) time and O(1) memory per bucket.", "de": "Die Token-Anzahl und den Zeitpunkt des letzten Auffüllens speichern. Bei jedem Allow (now - last) / interval ganze Tokens addieren, bei capacity kappen, dann eines nehmen. O(1) Zeit und O(1) Speicher pro Bucket."},
+          "explanation": {"en": "Nothing has to run in the background. The state is two numbers, and integer division gives exact whole tokens, so tests with a fake clock are deterministic.", "de": "Im Hintergrund muss nichts laufen. Der Zustand sind zwei Zahlen, und die Ganzzahldivision liefert exakte ganze Tokens, Tests mit einer falschen Uhr sind also deterministisch."}
+        },
+        {
+          "id": "ticker",
+          "valid": false,
+          "title": {"en": "A background ticker that adds tokens", "de": "Ein Ticker im Hintergrund, der Tokens ergänzt"},
+          "body": {"en": "Start a goroutine per bucket with a ticker that adds one token every interval. Allow only checks the count. O(1) per call, plus one goroutine per bucket.", "de": "Pro Bucket eine Goroutine mit einem Ticker starten, der alle Intervalle ein Token ergänzt. Allow prüft nur den Zähler. O(1) pro Aufruf, dazu eine Goroutine pro Bucket."},
+          "explanation": {"en": "It works, but it needs a goroutine and a stop path for every bucket, which hurts with one bucket per user. It also cannot take now from the caller, so tests would need real waiting.", "de": "Er funktioniert, braucht aber pro Bucket eine Goroutine und einen Stopp-Weg, was bei einem Bucket pro Nutzer wehtut. Außerdem kann er now nicht vom Aufrufer nehmen, Tests müssten also echt warten."}
+        },
+        {
+          "id": "timestamp-log",
+          "valid": false,
+          "title": {"en": "A log of recent call timestamps", "de": "Ein Protokoll der letzten Aufrufzeitpunkte"},
+          "body": {"en": "Keep the timestamps of all calls in the last window and allow a call when fewer than capacity are in it. O(capacity) memory per bucket.", "de": "Die Zeitpunkte aller Aufrufe im letzten Fenster halten und einen Aufruf erlauben, wenn weniger als capacity darin liegen. O(capacity) Speicher pro Bucket."},
+          "explanation": {"en": "This is a sliding window log. It is exact for that rule, but it stores every call and has no refill rate, so it does not model the bucket from the task.", "de": "Das ist ein Sliding-Window-Log. Für diese Regel ist er exakt, speichert aber jeden Aufruf und kennt keine Auffüllrate, bildet den Bucket aus der Aufgabe also nicht ab."}
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {"en": "Find the bug", "de": "Bug finden"},
+      "prompt": {"en": "This solution fails one test. Mark the line that causes the wrong answer.", "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."},
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "remainder-lost",
+          "line": 34,
+          "acceptedLines": [33, 34],
+          "note": {"en": "The mark jumps to now, so the part of the interval that already passed is thrown away. With capacity 2 and a 1000 ms interval, a call at 1500 earns one token but moves the mark to 1500 instead of 1000, so the next token arrives at 2500 instead of 2000. Add gained * interval to the mark instead.", "de": "Die Marke springt auf now, der bereits vergangene Teil des Intervalls geht also verloren. Bei capacity 2 und 1000 ms Intervall bringt ein Aufruf bei 1500 ein Token, setzt die Marke aber auf 1500 statt auf 1000, das nächste Token kommt also erst bei 2500 statt bei 2000. Addiere stattdessen gained * interval auf die Marke."}
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {"en": "Test before you say done", "de": "Testen, bevor du fertig sagst"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "openPrompt": {"en": "Your bucket passes the burst and the single refill from the examples. Which situations do you test next, and what must each return?", "de": "Dein Bucket besteht den Burst und das einfache Auffüllen aus den Beispielen. Welche Situationen testest du als Nächstes, und was muss jeweils herauskommen?"},
+      "groups": [
+        {
+          "id": "situations",
+          "options": [
+            {"id": "remainder", "correct": true, "text": {"en": "With capacity 2 and a 1000 ms interval, empty the bucket at 0 and call at 1500, then at 2000. Both calls must return true.", "de": "Leere bei capacity 2 und 1000 ms Intervall den Bucket bei 0 und rufe bei 1500 und dann bei 2000 auf. Beide Aufrufe müssen true liefern."}, "why": {"en": "The 500 ms left over at 1500 must keep counting. Code that restarts the interval at every call fails here.", "de": "Die bei 1500 übrigen 500 ms müssen weiterzählen. Code, der das Intervall bei jedem Aufruf neu startet, fällt hier durch."}},
+            {"id": "idle", "correct": true, "text": {"en": "After a long idle time, only capacity calls pass in a row, not one per elapsed interval.", "de": "Nach langer Ruhe kommen nur capacity Aufrufe hintereinander durch, nicht einer pro vergangenem Intervall."}, "why": {"en": "Without the cap, an idle client could save up any number of tokens and then flood the API.", "de": "Ohne die Obergrenze könnte ein ruhender Client beliebig viele Tokens ansparen und die API danach fluten."}},
+            {"id": "backwards", "correct": true, "text": {"en": "A now that is equal to or smaller than the last seen time must add no tokens and must not make the elapsed time negative.", "de": "Ein now, das gleich oder kleiner als die zuletzt gesehene Zeit ist, darf keine Tokens ergänzen und die vergangene Zeit nicht negativ machen."}, "why": {"en": "Callers on several threads can pass slightly out of order timestamps. A guard at the top of the refill keeps the state valid.", "de": "Aufrufer in mehreren Threads können leicht vertauschte Zeitpunkte übergeben. Eine Prüfung am Anfang des Auffüllens hält den Zustand gültig."}},
+            {"id": "floats", "correct": false, "text": {"en": "Keeping the tokens as a float and adding elapsed times rate is fine, because the sums are always exact.", "de": "Die Tokens als Float zu führen und elapsed mal rate zu addieren ist in Ordnung, weil die Summen immer exakt sind."}, "why": {"en": "Floats round. A token that is due at exactly 1000 ms can come out as 0.9999999 and show up one call late. Integer milliseconds and integer division avoid that.", "de": "Floats runden. Ein Token, das genau bei 1000 ms fällig ist, kann als 0,9999999 herauskommen und einen Aufruf zu spät erscheinen. Ganzzahl-Millisekunden und Ganzzahldivision vermeiden das."}},
+            {"id": "sleep", "correct": false, "text": {"en": "Allow can call time.Now itself, and the test waits with time.Sleep until a token is due.", "de": "Allow kann time.Now selbst aufrufen, und der Test wartet mit time.Sleep, bis ein Token fällig ist."}, "why": {"en": "Real waiting makes tests slow and flaky. Passing now in lets a test jump to any time instantly.", "de": "Echtes Warten macht Tests langsam und instabil. Wird now übergeben, springt ein Test sofort zu jedem beliebigen Zeitpunkt."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {"en": "The interviewer follows up", "de": "Der Interviewer hakt nach"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "groups": [
+        {
+          "id": "concurrent",
+          "title": {"en": "Make it safe for concurrent use.", "de": "Mach ihn sicher für nebenläufige Nutzung."},
+          "options": [
+            {"id": "mutex", "correct": true, "text": {"en": "A sync.Mutex around Allow is the simple fix, because Allow reads and writes the token count and the last refill time together.", "de": "Ein sync.Mutex um Allow ist die einfache Lösung, weil Allow Token-Anzahl und Zeitpunkt des letzten Auffüllens gemeinsam liest und schreibt."}, "why": {"en": "The critical section is a few integer operations, so the lock is held for nanoseconds.", "de": "Der kritische Abschnitt besteht aus ein paar Ganzzahl-Operationen, die Sperre wird also nur Nanosekunden gehalten."}},
+            {"id": "atomic-tokens", "correct": false, "text": {"en": "An atomic add on the token count is enough, and the last refill time needs no protection.", "de": "Ein atomares Addieren auf der Token-Anzahl genügt, und der Zeitpunkt des letzten Auffüllens braucht keinen Schutz."}, "why": {"en": "Two goroutines could both read the old mark, both add the same elapsed tokens and both write the mark. The two fields must change as one unit.", "de": "Zwei Goroutinen könnten beide die alte Marke lesen, beide dieselben vergangenen Tokens addieren und beide die Marke schreiben. Die beiden Felder müssen als Einheit geändert werden."}},
+            {"id": "now-outside", "correct": true, "text": {"en": "Reading the clock before taking the lock is safe, because a timestamp that arrives late is ignored by the check against the last seen time.", "de": "Die Uhr vor dem Sperren zu lesen ist sicher, weil ein verspätet eintreffender Zeitpunkt durch die Prüfung gegen die zuletzt gesehene Zeit ignoriert wird."}, "why": {"en": "That keeps the time call out of the critical section. The cost is that a late call may see slightly fewer tokens than it could.", "de": "So bleibt der Zeitaufruf aus dem kritischen Abschnitt. Der Preis ist, dass ein verspäteter Aufruf etwas weniger Tokens sieht, als möglich wäre."}}
+          ]
+        },
+        {
+          "id": "instances",
+          "title": {"en": "The API runs on four instances behind a load balancer, each with its own bucket per user. What changes?", "de": "Die API läuft auf vier Instanzen hinter einem Load Balancer, jede mit eigenem Bucket pro Nutzer. Was ändert sich?"},
+          "options": [
+            {"id": "multiplied", "correct": true, "text": {"en": "A user can spend up to four times the limit, because each instance counts only its own share of the requests.", "de": "Ein Nutzer kann bis zum Vierfachen des Limits verbrauchen, weil jede Instanz nur ihren eigenen Anteil der Anfragen zählt."}, "why": {"en": "Split the capacity and the rate by the instance count if requests spread evenly, or keep the state in one shared place.", "de": "Teile Kapazität und Rate durch die Instanzanzahl, wenn sich die Anfragen gleichmäßig verteilen, oder halte den Zustand an einem gemeinsamen Ort."}},
+            {"id": "automatic", "correct": false, "text": {"en": "The limit still holds, because every bucket refills at the same rate.", "de": "Das Limit gilt weiterhin, weil jeder Bucket mit derselben Rate aufgefüllt wird."}, "why": {"en": "Equal rates per bucket multiply the allowed rate per user. Nothing connects the buckets.", "de": "Gleiche Raten pro Bucket vervielfachen die erlaubte Rate pro Nutzer. Nichts verbindet die Buckets."}},
+            {"id": "shared-store", "correct": true, "text": {"en": "With a shared store, the read, refill and write must run as one atomic step, and all instances need the same time source, or clock skew changes the refill.", "de": "Bei einem gemeinsamen Speicher müssen Lesen, Auffüllen und Schreiben als ein atomarer Schritt laufen, und alle Instanzen brauchen dieselbe Zeitquelle, sonst verändert Zeitversatz das Auffüllen."}, "why": {"en": "Otherwise two instances read the same token count and both let a request through. The price is one network call per request.", "de": "Sonst lesen zwei Instanzen denselben Token-Stand und lassen beide eine Anfrage durch. Der Preis ist ein Netzwerkaufruf pro Anfrage."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {"en": "Summary", "de": "Auswertung"},
+      "modelAnswer": {
+        "en": "A token bucket needs no background work. Store two numbers: the token count and the time of the last refill. On every Allow, compute the whole tokens earned since then with integer division, add them up to the capacity, and take one if any is left. Advance the mark by whole intervals only, so a partial interval keeps counting. When the bucket is full, set the mark to now, because a full bucket saves no partial credit. Ignore a now that is not larger than the mark. That is O(1) time and memory per bucket, and the injected now makes tests deterministic. Test the burst, the refill, the idle cap, the carried remainder and a backwards clock. For concurrent use, guard both fields with one mutex. With several instances, the limit multiplies unless the state is shared and updated atomically.",
+        "de": "Ein Token Bucket braucht keine Arbeit im Hintergrund. Speichere zwei Zahlen: die Token-Anzahl und den Zeitpunkt des letzten Auffüllens. Bei jedem Allow berechnest du mit Ganzzahldivision die seither verdienten ganzen Tokens, addierst sie bis zur Kapazität und nimmst eines, falls noch eines da ist. Rücke die Marke nur um ganze Intervalle vor, damit ein angebrochenes Intervall weiterzählt. Ist der Bucket voll, setze die Marke auf now, denn ein voller Bucket spart kein angebrochenes Intervall. Ignoriere ein now, das nicht größer als die Marke ist. Das ist O(1) Zeit und Speicher pro Bucket, und das injizierte now macht Tests deterministisch. Teste den Burst, das Auffüllen, die Obergrenze bei Ruhe, den übertragenen Rest und eine rückwärts laufende Uhr. Für nebenläufige Nutzung schützt du beide Felder mit einem Mutex. Bei mehreren Instanzen vervielfacht sich das Limit, solange der Zustand nicht geteilt und atomar aktualisiert wird."
+      }
+    }
+  ]
+}

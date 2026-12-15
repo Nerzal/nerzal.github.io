@@ -1,0 +1,124 @@
+{
+  "id": "task-order",
+  "track": "algorithms",
+  "order": 15,
+  "level": "intermediate",
+  "goVersion": "1.27.4",
+  "title": {"en": "Running build steps in a safe order", "de": "Build-Schritte in sicherer Reihenfolge ausführen"},
+  "description": {
+    "en": "Coding interview exercise on topological ordering of tasks with dependencies: Kahn's algorithm with a min-heap, cycle detection and a deterministic tie-break, with Go and Python tests.",
+    "de": "Coding-Interview-Übung zur topologischen Sortierung von Aufgaben mit Abhängigkeiten: Kahns Algorithmus mit Min-Heap, Zykluserkennung und deterministischer Reihenfolge bei Gleichstand, mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "A build tool gets a map from each task name to the names of the tasks it needs. Return an order in which every task runs after all tasks it needs. When several tasks are ready at the same time, run the alphabetically smallest first. A name that appears only as a dependency is a task without dependencies.\nIf the tasks contain a cycle, return no order and instead the sorted names of all tasks that can never run, that is the tasks on a cycle and the tasks waiting for one.\nExample: deploy needs test, test needs build gives build, test, deploy.\nExample: a needs b, b needs a gives no order and the blocked tasks a and b.\nUp to 100,000 tasks and 200,000 dependencies.",
+    "de": "Ein Build-Tool bekommt eine Map von jedem Aufgabennamen auf die Namen der Aufgaben, die sie braucht. Gib eine Reihenfolge zurück, in der jede Aufgabe nach allen Aufgaben läuft, die sie braucht. Sind mehrere Aufgaben gleichzeitig bereit, läuft die alphabetisch kleinste zuerst. Ein Name, der nur als Abhängigkeit vorkommt, ist eine Aufgabe ohne Abhängigkeiten.\nEnthalten die Aufgaben einen Zyklus, gib keine Reihenfolge zurück, sondern die sortierten Namen aller Aufgaben, die nie laufen können, also die Aufgaben auf einem Zyklus und die Aufgaben, die auf einen warten.\nBeispiel: deploy braucht test, test braucht build ergibt build, test, deploy.\nBeispiel: a braucht b, b braucht a ergibt keine Reihenfolge und die blockierten Aufgaben a und b.\nBis zu 100.000 Aufgaben und 200.000 Abhängigkeiten."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {"en": "Approach", "de": "Ansatz"},
+      "prompt": {"en": "Which approach do you code in the interview?", "de": "Welchen Ansatz programmierst du im Interview?"},
+      "choices": [
+        {
+          "id": "rescan",
+          "valid": false,
+          "title": {"en": "Repeated scans for a ready task", "de": "Wiederholtes Durchsuchen nach einer bereiten Aufgabe"},
+          "body": {"en": "Repeat: scan all open tasks, pick the smallest name whose dependencies are done, run it. O(V² + E) time.", "de": "Wiederholen: alle offenen Aufgaben durchsuchen, den kleinsten Namen wählen, dessen Abhängigkeiten erledigt sind, ihn ausführen. O(V² + E) Zeit."},
+          "explanation": {"en": "It is easy to get right, so name it as the baseline. With 100,000 tasks, V² is 10 billion checks, far too slow.", "de": "Er ist leicht korrekt zu schreiben, nenne ihn also als Ausgangspunkt. Bei 100.000 Aufgaben sind V² zehn Milliarden Prüfungen, viel zu langsam."}
+        },
+        {
+          "id": "dfs",
+          "valid": false,
+          "title": {"en": "Depth-first search with post-order output", "de": "Tiefensuche mit Ausgabe in Post-Order"},
+          "body": {"en": "Visit the tasks in alphabetical order, visit each task's dependencies first, then output the task. A visit marker detects cycles. O(V + E) time after sorting the names.", "de": "Die Aufgaben in alphabetischer Reihenfolge besuchen, zuerst die Abhängigkeiten jeder Aufgabe besuchen, dann die Aufgabe ausgeben. Eine Besuchsmarkierung erkennt Zyklen. O(V + E) Zeit nach dem Sortieren der Namen."},
+          "explanation": {"en": "The output is a valid order, but not the one with the smallest ready task first. For b without needs, a needs c, and c without needs, it prints c, a, b, while the rule asks for b, c, a. Listing every blocked task takes extra work.", "de": "Die Ausgabe ist eine gültige Reihenfolge, aber nicht die mit der kleinsten bereiten Aufgabe zuerst. Bei b ohne Abhängigkeit, a braucht c und c ohne Abhängigkeit druckt er c, a, b, die Regel verlangt aber b, c, a. Alle blockierten Aufgaben aufzulisten kostet zusätzlichen Aufwand."}
+        },
+        {
+          "id": "kahn-heap",
+          "valid": true,
+          "title": {"en": "Kahn's algorithm with a min-heap of ready tasks", "de": "Kahns Algorithmus mit Min-Heap der bereiten Aufgaben"},
+          "body": {"en": "Count the unmet dependencies per task and list the dependents per task. Put all tasks with count 0 into a min-heap, pop the smallest, and decrement its dependents, pushing those that reach 0. O((V + E) log V) time, O(V + E) memory.", "de": "Pro Aufgabe die offenen Abhängigkeiten zählen und die abhängigen Aufgaben auflisten. Alle Aufgaben mit Zähler 0 in einen Min-Heap legen, die kleinste entnehmen und ihre abhängigen Aufgaben herunterzählen, wobei die mit Zähler 0 in den Heap kommen. O((V + E) log V) Zeit, O(V + E) Speicher."},
+          "explanation": {"en": "The heap hands out the smallest ready name, which gives the tie-break. Tasks left over when the heap is empty are exactly the blocked ones, so cycle detection comes for free.", "de": "Der Heap liefert den kleinsten bereiten Namen und damit die Regel bei Gleichstand. Aufgaben, die übrig bleiben, wenn der Heap leer ist, sind genau die blockierten, die Zykluserkennung kostet also nichts extra."}
+        },
+        {
+          "id": "sort-by-count",
+          "valid": false,
+          "title": {"en": "Sort by number of dependencies", "de": "Nach Anzahl der Abhängigkeiten sortieren"},
+          "body": {"en": "Sort tasks by how many dependencies they have, ties by name. O(V log V) time.", "de": "Aufgaben nach der Anzahl ihrer Abhängigkeiten sortieren, bei Gleichstand nach Name. O(V log V) Zeit."},
+          "explanation": {"en": "A task with one dependency can depend on a task with two. If a needs z, and z needs x and y, the sort puts a before z. The number of dependencies says nothing about the order.", "de": "Eine Aufgabe mit einer Abhängigkeit kann von einer Aufgabe mit zwei abhängen. Braucht a die Aufgabe z, und z braucht x und y, setzt die Sortierung a vor z. Die Anzahl der Abhängigkeiten sagt nichts über die Reihenfolge."}
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {"en": "Find the bug", "de": "Bug finden"},
+      "prompt": {"en": "This solution fails one test. Mark the line that causes the wrong answer.", "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."},
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "dependency-not-registered",
+          "line": 12,
+          "acceptedLines": [11, 12, 13],
+          "note": {"en": "Only the keys of the map become tasks. For deploy needs build, the name build is never counted, so it never enters the ready list, deploy keeps waiting for it, and the function reports a cycle that does not exist. Register every dependency in the loop over the dependencies, with a count of 0 if it is new.", "de": "Nur die Schlüssel der Map werden zu Aufgaben. Bei deploy braucht build wird der Name build nie gezählt, landet also nie in der Bereit-Liste, deploy wartet ewig darauf, und die Funktion meldet einen Zyklus, den es nicht gibt. Registriere in der Schleife über die Abhängigkeiten jede Abhängigkeit, mit Zähler 0, falls sie neu ist."}
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {"en": "Test before you say done", "de": "Testen, bevor du fertig sagst"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "openPrompt": {"en": "Your code orders the chain from the example. Which inputs do you try next, and what should each return?", "de": "Dein Code ordnet die Kette aus dem Beispiel. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"},
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {"id": "value-only", "correct": true, "text": {"en": "The map {deploy: [build]} must return build, deploy, although build is not a key.", "de": "Die Map {deploy: [build]} muss build, deploy liefern, obwohl build kein Schlüssel ist."}, "why": {"en": "Real inputs list leaf tasks only as dependencies. Code that treats only keys as tasks loses them or reports a false cycle.", "de": "Echte Eingaben nennen Blattaufgaben nur als Abhängigkeiten. Code, der nur Schlüssel als Aufgaben behandelt, verliert sie oder meldet einen falschen Zyklus."}},
+            {"id": "downstream", "correct": true, "text": {"en": "With the cycle a, b, c and a task d that needs a, all four tasks a, b, c and d must be reported as blocked.", "de": "Bei dem Zyklus a, b, c und einer Aufgabe d, die a braucht, müssen alle vier Aufgaben a, b, c und d als blockiert gemeldet werden."}, "why": {"en": "d never reaches count 0, so it appears in the blocked list although it is not on the cycle itself. Say that out loud, because the task statement defines blocked this way.", "de": "d erreicht nie den Zähler 0 und steht deshalb in der Blockiert-Liste, obwohl es nicht selbst auf dem Zyklus liegt. Sag das laut, denn die Aufgabe definiert blockiert genau so."}},
+            {"id": "self", "correct": true, "text": {"en": "A task that needs itself is a cycle of length one, and the input {a: [a]} must report a as blocked.", "de": "Eine Aufgabe, die sich selbst braucht, ist ein Zyklus der Länge eins, und die Eingabe {a: [a]} muss a als blockiert melden."}, "why": {"en": "Its count never drops, because only finishing a would decrement it. Kahn's algorithm handles this without a special case.", "de": "Sein Zähler sinkt nie, denn nur das Beenden von a würde ihn verringern. Kahns Algorithmus behandelt das ohne Sonderfall."}},
+            {"id": "count-keys", "correct": false, "text": {"en": "Comparing the length of the order with the number of keys in the input is the right cycle check.", "de": "Die Länge der Reihenfolge mit der Anzahl der Schlüssel der Eingabe zu vergleichen ist die richtige Zyklusprüfung."}, "why": {"en": "Names that appear only as dependencies are tasks too. Compare with the number of all distinct names, or a valid input looks like a cycle.", "de": "Namen, die nur als Abhängigkeit vorkommen, sind ebenfalls Aufgaben. Vergleiche mit der Anzahl aller verschiedenen Namen, sonst sieht eine gültige Eingabe wie ein Zyklus aus."}},
+            {"id": "map-order", "correct": false, "text": {"en": "Collecting the ready tasks by ranging over the map gives a stable order, so no tie-break is needed.", "de": "Die bereiten Aufgaben per Schleife über die Map zu sammeln ergibt eine stabile Reihenfolge, eine Regel bei Gleichstand ist also nicht nötig."}, "why": {"en": "Go randomises map iteration order on purpose. Without the sorted pick, the output changes from run to run.", "de": "Go randomisiert die Iterationsreihenfolge einer Map absichtlich. Ohne die sortierte Auswahl ändert sich die Ausgabe von Lauf zu Lauf."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {"en": "The interviewer follows up", "de": "Der Interviewer hakt nach"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "groups": [
+        {
+          "id": "concurrent",
+          "title": {"en": "Run the ready tasks in parallel with several workers.", "de": "Führe die bereiten Aufgaben parallel mit mehreren Workern aus."},
+          "options": [
+            {"id": "one-owner", "correct": true, "text": {"en": "Let one scheduler goroutine own the counters and the heap, and workers report finished tasks over a channel.", "de": "Lass eine Scheduler-Goroutine die Zähler und den Heap besitzen, und Worker melden fertige Aufgaben über einen Channel."}, "why": {"en": "Only one goroutine touches the shared state, so no lock is needed. Workers only run tasks.", "de": "Nur eine Goroutine fasst den gemeinsamen Zustand an, eine Sperre ist also nicht nötig. Die Worker führen nur Aufgaben aus."}},
+            {"id": "no-sync", "correct": false, "text": {"en": "Workers can decrement the counters of their dependents directly, because each task has its own counter.", "de": "Worker können die Zähler ihrer abhängigen Aufgaben direkt herunterzählen, weil jede Aufgabe ihren eigenen Zähler hat."}, "why": {"en": "Two dependencies of the same task can finish at the same moment and decrement the same counter. That is a data race and can lose a decrement or start the task twice.", "de": "Zwei Abhängigkeiten derselben Aufgabe können im selben Moment enden und denselben Zähler herunterzählen. Das ist ein Data Race und kann einen Schritt verlieren oder die Aufgabe doppelt starten."}},
+            {"id": "pure", "correct": true, "text": {"en": "The Order function itself only reads its input and builds its own maps, so concurrent calls on an input that nobody writes to are safe.", "de": "Die Funktion Order liest nur ihre Eingabe und baut eigene Maps, parallele Aufrufe auf einer Eingabe, in die niemand schreibt, sind also sicher."}, "why": {"en": "Concurrent reads of a map are fine in Go. A concurrent write while Order runs is not.", "de": "Gleichzeitiges Lesen einer Map ist in Go in Ordnung. Ein gleichzeitiges Schreiben, während Order läuft, nicht."}}
+          ]
+        },
+        {
+          "id": "instances",
+          "title": {"en": "Two scheduler instances read the same graph and hand tasks to workers. What changes?", "de": "Zwei Scheduler-Instanzen lesen denselben Graphen und geben Aufgaben an Worker. Was ändert sich?"},
+          "options": [
+            {"id": "claim", "correct": true, "text": {"en": "Claiming a ready task must be an atomic step in a shared store, for example a compare-and-swap on its state, or both instances start the same task.", "de": "Das Beanspruchen einer bereiten Aufgabe muss ein atomarer Schritt in einem gemeinsamen Speicher sein, etwa ein Compare-and-Swap auf ihren Zustand, sonst starten beide Instanzen dieselbe Aufgabe."}, "why": {"en": "Each instance sees the task as ready at the same time. Only an atomic claim lets exactly one of them win.", "de": "Jede Instanz sieht die Aufgabe gleichzeitig als bereit. Nur ein atomares Beanspruchen lässt genau eine gewinnen."}},
+            {"id": "deterministic", "correct": false, "text": {"en": "Each instance can compute the order alone and run every second task, because the order is deterministic.", "de": "Jede Instanz kann die Reihenfolge allein berechnen und jede zweite Aufgabe ausführen, weil die Reihenfolge deterministisch ist."}, "why": {"en": "The order says what may start, not what has finished. A task from the other instance may still be running when the next one needs its result.", "de": "Die Reihenfolge sagt, was starten darf, nicht, was fertig ist. Eine Aufgabe der anderen Instanz kann noch laufen, wenn die nächste ihr Ergebnis braucht."}},
+            {"id": "state", "correct": true, "text": {"en": "The counters and the finished set must live in that shared store, so a restarted instance can continue instead of recomputing from a half-finished run.", "de": "Die Zähler und die Menge der fertigen Aufgaben müssen in diesem gemeinsamen Speicher liegen, damit eine neu gestartete Instanz weitermachen kann, statt einen halb fertigen Lauf neu zu berechnen."}, "why": {"en": "In-memory counters die with the process. Persisted state turns a crash into a short pause.", "de": "Zähler im Arbeitsspeicher sterben mit dem Prozess. Gespeicherter Zustand macht aus einem Absturz eine kurze Pause."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {"en": "Summary", "de": "Auswertung"},
+      "modelAnswer": {
+        "en": "Start with the naive version: rescan all tasks for a ready one, O(V²), too slow for 100,000 tasks. Use Kahn's algorithm instead. First collect every name, including names that only appear as dependencies, and count the unmet dependencies per task, plus a list of dependents per task. Put all tasks with count 0 into a min-heap. Pop the smallest name, append it to the order, decrement each dependent, and push the ones that reach 0. The heap gives the alphabetical tie-break. That is O((V + E) log V) time and O(V + E) memory. If the order is shorter than the number of all names, the remaining tasks are blocked by a cycle, and I return them sorted. Test a dependency that is only listed as a value, a self-dependency, a cycle with a waiting task, a duplicate dependency entry and the empty input. For parallel workers, one scheduler owns the counters and workers report back over a channel.",
+        "de": "Starte mit der naiven Version: alle Aufgaben immer wieder nach einer bereiten durchsuchen, O(V²), zu langsam für 100.000 Aufgaben. Nimm stattdessen Kahns Algorithmus. Sammle zuerst jeden Namen, auch Namen, die nur als Abhängigkeit vorkommen, und zähle pro Aufgabe die offenen Abhängigkeiten, dazu pro Aufgabe eine Liste der abhängigen Aufgaben. Lege alle Aufgaben mit Zähler 0 in einen Min-Heap. Entnimm den kleinsten Namen, hänge ihn an die Reihenfolge an, zähle jede abhängige Aufgabe herunter und lege die mit Zähler 0 in den Heap. Der Heap liefert die alphabetische Regel bei Gleichstand. Das ist O((V + E) log V) Zeit und O(V + E) Speicher. Ist die Reihenfolge kürzer als die Anzahl aller Namen, blockiert ein Zyklus die übrigen Aufgaben, und ich gebe sie sortiert zurück. Teste eine Abhängigkeit, die nur als Wert vorkommt, eine Selbstabhängigkeit, einen Zyklus mit wartender Aufgabe, einen doppelten Abhängigkeitseintrag und die leere Eingabe. Bei parallelen Workern besitzt ein Scheduler die Zähler, und die Worker melden über einen Channel zurück."
+      }
+    }
+  ]
+}

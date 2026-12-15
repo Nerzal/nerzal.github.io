@@ -1,0 +1,15 @@
+[
+  {"name": "exact match", "timestamps": [10, 20, 30], "start": 20, "want": 1},
+  {"name": "between two lines", "timestamps": [10, 20, 30], "start": 25, "want": 2},
+  {"name": "duplicates return the first", "timestamps": [1, 2, 2, 2, 3], "start": 2, "want": 1},
+  {"name": "empty", "timestamps": [], "start": 5, "want": 0},
+  {"name": "single line equal", "timestamps": [7], "start": 7, "want": 0},
+  {"name": "single line older", "timestamps": [7], "start": 8, "want": 1},
+  {"name": "single line newer", "timestamps": [7], "start": 6, "want": 0},
+  {"name": "every line is older", "timestamps": [1, 2, 3], "start": 10, "want": 3},
+  {"name": "every line is newer", "timestamps": [5, 6, 7], "start": 1, "want": 0},
+  {"name": "first line matches", "timestamps": [4, 8, 9], "start": 4, "want": 0},
+  {"name": "last line matches", "timestamps": [1, 2, 9], "start": 9, "want": 2},
+  {"name": "all equal", "timestamps": [3, 3, 3, 3], "start": 3, "want": 0},
+  {"name": "large values", "timestamps": [999999999998, 999999999999, 1000000000000], "start": 999999999999, "want": 1}
+]

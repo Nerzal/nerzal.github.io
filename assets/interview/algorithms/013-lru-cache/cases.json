@@ -1,0 +1,12 @@
+[
+  {"name": "hit after put", "capacity": 2, "ops": [["put", 1, 10], ["get", 1, 10]]},
+  {"name": "miss on empty cache", "capacity": 2, "ops": [["get", 1, null]]},
+  {"name": "evicts the oldest", "capacity": 2, "ops": [["put", 1, 10], ["put", 2, 20], ["put", 3, 30], ["get", 1, null], ["get", 2, 20], ["get", 3, 30]]},
+  {"name": "get refreshes the key", "capacity": 2, "ops": [["put", 1, 10], ["put", 2, 20], ["get", 1, 10], ["put", 3, 30], ["get", 1, 10], ["get", 2, null]]},
+  {"name": "put on existing key refreshes it", "capacity": 2, "ops": [["put", 1, 10], ["put", 2, 20], ["put", 1, 11], ["put", 3, 30], ["get", 1, 11], ["get", 2, null]]},
+  {"name": "capacity one", "capacity": 1, "ops": [["put", 1, 10], ["put", 2, 20], ["get", 1, null], ["get", 2, 20]]},
+  {"name": "update does not grow the cache", "capacity": 2, "ops": [["put", 1, 10], ["put", 1, 11], ["put", 1, 12], ["put", 2, 20], ["get", 1, 12], ["get", 2, 20]]},
+  {"name": "miss does not refresh anything", "capacity": 2, "ops": [["put", 1, 10], ["put", 2, 20], ["get", 3, null], ["put", 3, 30], ["get", 1, null], ["get", 2, 20], ["get", 3, 30]]},
+  {"name": "zero is a valid value", "capacity": 2, "ops": [["put", 5, 0], ["get", 5, 0], ["get", 6, null]]},
+  {"name": "evicted key can return", "capacity": 2, "ops": [["put", 1, 10], ["put", 2, 20], ["put", 3, 30], ["put", 1, 15], ["get", 3, 30], ["get", 1, 15], ["get", 2, null]]}
+]

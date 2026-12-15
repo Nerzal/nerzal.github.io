@@ -1,0 +1,290 @@
+{
+  "id": "pairs-under-budget",
+  "track": "algorithms",
+  "order": 4,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {
+    "en": "Pairs of items within a budget",
+    "de": "Paare von Artikeln im Budget"
+  },
+  "description": {
+    "en": "Coding interview exercise on the two pointers pattern: count pairs in a sorted price list whose sum stays within a budget, in O(n), with Go and Python tests.",
+    "de": "Coding-Interview-Übung zum Two-Pointers-Muster: Paare in einer sortierten Preisliste zählen, deren Summe im Budget bleibt, in O(n), mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "A shop lists item prices in ascending order. Count the pairs of different items whose prices add up to at most the budget. A pair is two indices i < j, and equal prices at different indices count separately.\nExample: prices [1, 2, 3, 4], budget 5 gives 4, the pairs 1+2, 1+3, 1+4 and 2+3.\nExample: prices [5, 6, 7], budget 10 gives 0.\nUp to 200,000 prices, each between -10^9 and 10^9. The count can reach about 2·10^10, so use a 64-bit integer.",
+    "de": "Ein Shop listet Artikelpreise aufsteigend sortiert. Zähle die Paare verschiedener Artikel, deren Preise zusammen höchstens das Budget ergeben. Ein Paar sind zwei Indizes i < j, gleiche Preise an verschiedenen Indizes zählen einzeln.\nBeispiel: Preise [1, 2, 3, 4], Budget 5 ergibt 4, die Paare 1+2, 1+3, 1+4 und 2+3.\nBeispiel: Preise [5, 6, 7], Budget 10 ergibt 0.\nBis zu 200.000 Preise, jeder zwischen -10^9 und 10^9. Die Anzahl kann etwa 2·10^10 erreichen, nimm also eine 64-Bit-Ganzzahl."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {
+        "en": "Approach",
+        "de": "Ansatz"
+      },
+      "prompt": {
+        "en": "Which approach fits best, given that the prices are sorted?",
+        "de": "Welcher Ansatz passt am besten, wenn die Preise sortiert sind?"
+      },
+      "choices": [
+        {
+          "id": "nested",
+          "valid": false,
+          "title": {
+            "en": "Two nested loops",
+            "de": "Zwei verschachtelte Schleifen"
+          },
+          "body": {
+            "en": "Check every pair i < j. O(n²) time, O(1) extra memory.",
+            "de": "Jedes Paar i < j prüfen. O(n²) Zeit, O(1) zusätzlicher Speicher."
+          },
+          "explanation": {
+            "en": "Say it out loud as the baseline. With 200,000 prices that is about 20 billion pair checks.",
+            "de": "Sprich ihn als Ausgangspunkt laut aus. Bei 200.000 Preisen sind das rund 20 Milliarden Paarprüfungen."
+          }
+        },
+        {
+          "id": "pointers",
+          "valid": true,
+          "title": {
+            "en": "Two pointers from both ends",
+            "de": "Zwei Zeiger von beiden Enden"
+          },
+          "body": {
+            "en": "Compare the cheapest and the most expensive remaining item. If they fit, all items between them fit with the cheapest one. Otherwise drop the most expensive. O(n) time, O(1) memory.",
+            "de": "Den günstigsten und den teuersten verbleibenden Artikel vergleichen. Passen sie, passen auch alle Artikel dazwischen mit dem günstigsten. Sonst den teuersten verwerfen. O(n) Zeit, O(1) Speicher."
+          },
+          "explanation": {
+            "en": "Sorted order makes each comparison decide a whole group of pairs at once. Every step moves one pointer inward for good, so there are at most n steps.",
+            "de": "Die Sortierung lässt jeden Vergleich über eine ganze Gruppe von Paaren entscheiden. Jeder Schritt rückt einen Zeiger endgültig nach innen, es gibt also höchstens n Schritte."
+          }
+        },
+        {
+          "id": "binary",
+          "valid": false,
+          "title": {
+            "en": "Binary search per item",
+            "de": "Binary Search pro Artikel"
+          },
+          "body": {
+            "en": "For each item, binary search the last partner that still fits and add the number of partners. O(n log n) time, O(1) memory.",
+            "de": "Für jeden Artikel per Binary Search den letzten noch passenden Partner suchen und die Anzahl der Partner addieren. O(n log n) Zeit, O(1) Speicher."
+          },
+          "explanation": {
+            "en": "This is correct and a fine fallback. Two pointers do the same job in O(n) because the cut point only moves in one direction.",
+            "de": "Das ist korrekt und ein guter Plan B. Zwei Zeiger leisten dasselbe in O(n), weil sich der Schnittpunkt nur in eine Richtung bewegt."
+          }
+        },
+        {
+          "id": "map",
+          "valid": false,
+          "title": {
+            "en": "Hash map of complements",
+            "de": "Hashmap der Komplemente"
+          },
+          "body": {
+            "en": "For each item, look up budget minus price in a map of the prices seen so far. O(n) time, O(n) memory.",
+            "de": "Für jeden Artikel Budget minus Preis in einer Map der bisher gesehenen Preise nachschlagen. O(n) Zeit, O(n) Speicher."
+          },
+          "explanation": {
+            "en": "A map answers whether one exact price exists. The task asks for every partner with a price up to a limit, which a map cannot answer in one lookup.",
+            "de": "Eine Map beantwortet, ob ein bestimmter Preis existiert. Die Aufgabe will jeden Partner mit einem Preis bis zu einer Grenze, und das beantwortet eine Map nicht mit einem Zugriff."
+          }
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {
+        "en": "Find the bug",
+        "de": "Bug finden"
+      },
+      "prompt": {
+        "en": "This solution fails one test. Mark the line that causes the wrong answer.",
+        "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."
+      },
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "partner-count",
+          "line": 9,
+          "acceptedLines": [
+            8,
+            9
+          ],
+          "note": {
+            "en": "When left and right fit, the items left+1 through right all pair with left, which is right - left partners. The code adds one too few. For [1, 2] and budget 3 it returns 0 instead of 1. Use count += right - left.",
+            "de": "Passen left und right, bilden die Artikel left+1 bis right alle ein Paar mit left, das sind right - left Partner. Der Code addiert einen zu wenig. Bei [1, 2] und Budget 3 gibt er 0 statt 1 zurück. Nimm count += right - left."
+          }
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {
+        "en": "Test before you say done",
+        "de": "Testen, bevor du fertig sagst"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "openPrompt": {
+        "en": "Your code passes the two examples. Which inputs do you try next, and what should each return?",
+        "de": "Dein Code besteht die zwei Beispiele. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"
+      },
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {
+              "id": "smallest",
+              "correct": true,
+              "text": {
+                "en": "Prices [1, 2] with budget 3 must return 1: the smallest possible input with a pair checks the partner count.",
+                "de": "Preise [1, 2] mit Budget 3 müssen 1 liefern: Die kleinste Eingabe mit einem Paar prüft die Anzahl der Partner."
+              },
+              "why": {
+                "en": "With two items, right - left is 1. A count that is off by one shows up here before it hides in a bigger input.",
+                "de": "Bei zwei Artikeln ist right - left gleich 1. Eine um eins falsche Anzahl fällt hier auf, bevor sie sich in einer größeren Eingabe versteckt."
+              }
+            },
+            {
+              "id": "tiny",
+              "correct": true,
+              "text": {
+                "en": "An empty list and a single item return 0 without a special case, because left < right is false from the start.",
+                "de": "Eine leere Liste und ein einzelner Artikel liefern 0 ohne Sonderfall, weil left < right von Anfang an falsch ist."
+              },
+              "why": {
+                "en": "For an empty list, right starts at -1. The loop condition already stops it, so no extra guard is needed.",
+                "de": "Bei einer leeren Liste startet right bei -1. Die Schleifenbedingung stoppt sofort, ein zusätzlicher Schutz ist nicht nötig."
+              }
+            },
+            {
+              "id": "equal",
+              "correct": true,
+              "text": {
+                "en": "Equal prices count separately: [1, 1, 1] with budget 2 returns 3.",
+                "de": "Gleiche Preise zählen einzeln: [1, 1, 1] mit Budget 2 liefert 3."
+              },
+              "why": {
+                "en": "The pairs are index pairs, so three equal items form three pairs. Code that deduplicates values would return 1.",
+                "de": "Die Paare sind Indexpaare, drei gleiche Artikel bilden also drei Paare. Code, der Werte dedupliziert, würde 1 liefern."
+              }
+            },
+            {
+              "id": "self",
+              "correct": false,
+              "text": {
+                "en": "An item can pair with itself when twice its price fits the budget.",
+                "de": "Ein Artikel darf mit sich selbst ein Paar bilden, wenn sein doppelter Preis ins Budget passt."
+              },
+              "why": {
+                "en": "A pair needs two different indices i < j. The loop condition left < right rules out the same index.",
+                "de": "Ein Paar braucht zwei verschiedene Indizes i < j. Die Schleifenbedingung left < right schließt denselben Index aus."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {
+        "en": "The interviewer follows up",
+        "de": "Der Interviewer hakt nach"
+      },
+      "prompt": {
+        "en": "Select the statements you would stand behind.",
+        "de": "Wähle die Aussagen, hinter denen du stehen würdest."
+      },
+      "groups": [
+        {
+          "id": "unsorted",
+          "title": {
+            "en": "The prices arrive unsorted. What changes?",
+            "de": "Die Preise kommen unsortiert. Was ändert sich?"
+          },
+          "options": [
+            {
+              "id": "sort-first",
+              "correct": true,
+              "text": {
+                "en": "Sort a copy first. The count of unordered pairs does not depend on the original order, so the total cost is O(n log n).",
+                "de": "Zuerst eine Kopie sortieren. Die Anzahl ungeordneter Paare hängt nicht von der ursprünglichen Reihenfolge ab, die Gesamtkosten sind also O(n log n)."
+              },
+              "why": {
+                "en": "The sort dominates and the pointer pass stays O(n). Sorting would hurt only if the answer needed the original indices.",
+                "de": "Das Sortieren überwiegt, der Zeigerlauf bleibt O(n). Schaden würde es nur, wenn die Antwort die ursprünglichen Indizes bräuchte."
+              }
+            },
+            {
+              "id": "unsorted-ok",
+              "correct": false,
+              "text": {
+                "en": "The same pointer loop works on unsorted prices, because it compares the sum with the budget.",
+                "de": "Dieselbe Zeigerschleife funktioniert auch mit unsortierten Preisen, weil sie die Summe mit dem Budget vergleicht."
+              },
+              "why": {
+                "en": "The step relies on the order: only in sorted data does a fitting pair imply that everything between fits too.",
+                "de": "Der Schritt beruht auf der Ordnung: Nur in sortierten Daten folgt aus einem passenden Paar, dass auch alles dazwischen passt."
+              }
+            }
+          ]
+        },
+        {
+          "id": "triples",
+          "title": {
+            "en": "Count triples of items whose prices add up to at most the budget.",
+            "de": "Zähle Tripel von Artikeln, deren Preise zusammen höchstens das Budget ergeben."
+          },
+          "options": [
+            {
+              "id": "fix-one",
+              "correct": true,
+              "text": {
+                "en": "Fix the first item and run the two pointer count on the items to its right. That is O(n²) time.",
+                "de": "Den ersten Artikel festhalten und die Zwei-Zeiger-Zählung auf die Artikel rechts davon anwenden. Das ist O(n²) Zeit."
+              },
+              "why": {
+                "en": "Each of the n choices costs one O(n) pass. A triple loop would cost O(n³).",
+                "de": "Jede der n Wahlen kostet einen O(n)-Lauf. Eine Dreifachschleife kostete O(n³)."
+              }
+            },
+            {
+              "id": "linear",
+              "correct": false,
+              "text": {
+                "en": "Sorted input keeps it O(n), because the pointers still only move inward.",
+                "de": "Sortierte Eingabe hält es bei O(n), weil sich die Zeiger weiterhin nur nach innen bewegen."
+              },
+              "why": {
+                "en": "The third item adds a loop. With n items to fix, the total grows to O(n²), and the output count alone can reach O(n³).",
+                "de": "Der dritte Artikel bringt eine Schleife dazu. Bei n festzuhaltenden Artikeln wächst die Summe auf O(n²), und allein die Ausgabezahl kann O(n³) erreichen."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {
+        "en": "Summary",
+        "de": "Auswertung"
+      },
+      "modelAnswer": {
+        "en": "Brute force first: check every pair, O(n²), too slow for 200,000 prices. The prices are sorted, so use two pointers at both ends. If the cheapest and the most expensive remaining item fit the budget, then every item between them also fits with the cheapest one. Add right minus left to the count and move left forward. Otherwise the most expensive item fits with nobody remaining, so move right inward. Each step removes one item for good, which gives O(n) time and O(1) memory. Test [1, 2] with 3, equal prices, an empty list and negative prices. For unsorted input, sort a copy first, which makes it O(n log n).",
+        "de": "Zuerst Brute Force: jedes Paar prüfen, O(n²), zu langsam für 200.000 Preise. Die Preise sind sortiert, nimm also zwei Zeiger an beiden Enden. Passen der günstigste und der teuerste verbleibende Artikel ins Budget, passt auch jeder Artikel dazwischen mit dem günstigsten. Addiere right minus left zur Anzahl und rücke left vor. Sonst passt der teuerste Artikel mit keinem der übrigen, rücke also right nach innen. Jeder Schritt scheidet einen Artikel endgültig aus, das ergibt O(n) Zeit und O(1) Speicher. Teste [1, 2] mit 3, gleiche Preise, eine leere Liste und negative Preise. Bei unsortierter Eingabe sortierst du zuerst eine Kopie, das macht es O(n log n)."
+      }
+    }
+  ]
+}
