@@ -1,6 +1,6 @@
 ---
 title: "Backend interview training"
-description: "Interactive Go backend interview exercises: code analysis, pprof profiling, API design and system design, with real benchmarks and profiles."
+description: "Interactive Go backend interview exercises: Go internals, code analysis, pprof profiling, API design, system design, algorithms and story bank."
 cascade:
     omit_title_text: true
 menu:
@@ -9,4 +9,4 @@ menu:
         weight: 5
 ---
 
-Interactive exercises for Go backend interviews: code analysis, pprof, API design and system design. Your progress stays in your browser.
+Interactive exercises on Go internals, code analysis, pprof, API design, system design and algorithms — built from real benchmarks and profiles. Your progress stays local in your browser.

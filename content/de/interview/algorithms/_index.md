@@ -4,7 +4,10 @@ description: "Erkenne die gängigen Muster aus Coding-Interviews, wähle einen A
 weight: -2
 ---
 
-Jede Aufgabe trainiert ein Muster aus Coding-Interviews. Im Browser wählst du einen Ansatz und nennst seine Komplexität, findest den Bug in einer hastigen Lösung und beantwortest die Nachfragen. Danach löst du dieselbe Aufgabe lokal: Jeder Übungsordner enthält einen Stub, gemeinsame Testfälle und eine Referenzlösung in Go und Python.
+Jede Aufgabe trainiert ein Muster aus Coding-Interviews: Im Browser wählst du Ansatz und Komplexität, findest den Bug in einer hastigen Lösung und beantwortest Nachfragen – optional löst du dieselbe Aufgabe lokal in Go oder Python.
+
+<details class="iv-setup-details">
+<summary>Lokales Setup für Go &amp; Python (optional)</summary>
 
 Klone das Repository einmal:
 
@@ -35,3 +38,5 @@ cd algorithms/001-pair-with-sum/python; $env:PRACTICE = "1"; python -m unittest
 {{< /os-tabs >}}
 
 Du brauchst [Go 1.27](https://go.dev/dl/) und [Python 3.10 oder neuer](https://www.python.org/downloads/). Stell einen Timer auf 30 Minuten und erkläre deinen Ansatz laut, während du tippst.
+
+</details>

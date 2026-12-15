@@ -1,15 +1,17 @@
-/** Learning progress, review queue, filtering, and backup on the overview and track pages. */
+/** Learning progress, Option B level filter, 1-click track starts, review queue, and backup on overview/track pages. */
 import { element, readJson } from './dom';
 import { localProgressStore, needsReview, type Progress } from './domain/progress';
 
 type ExerciseState = 'done' | 'started' | 'new';
 type FilterMode = 'all' | 'open' | 'done' | 'review';
+type LevelFilter = 'all' | 'beginner' | 'intermediate' | 'expert';
 
 interface CatalogItem {
   readonly key: string;
   readonly title: string;
   readonly url: string;
   readonly track: string;
+  readonly trackUrl: string;
   readonly level: string;
 }
 
@@ -48,17 +50,22 @@ function markExercise(link: HTMLElement, progress: Progress, labels: DOMStringMa
   }
 }
 
+/** Hide empty 0/N progress bars on first visit so they don't clutter the layout; show them as soon as progress exists. */
 function showSummary(el: HTMLElement, states: readonly ExerciseState[]): void {
   const done = states.filter((state) => state === 'done').length;
   const started = states.filter((state) => state === 'started').length;
+  if (done + started === 0) {
+    el.hidden = true;
+    return;
+  }
   const text = el.querySelector('.iv-learn-text');
   if (text !== null) text.textContent = fillTemplate(el.dataset['ivTemplate'] ?? '', { done, started, total: states.length });
   el.style.setProperty('--iv-done', String(percent(done, states.length)));
   el.style.setProperty('--iv-started', String(percent(done + started, states.length)));
-  el.classList.toggle('iv-learn--empty', done + started === 0);
   el.hidden = false;
 }
 
+/** Compact 1-line resume / review strip — shown only for returning users who have started or review-flagged exercises. */
 function renderStartStrip(root: HTMLElement, catalog: readonly CatalogItem[], load: (key: string) => Progress): void {
   const host = document.getElementById('iv-start-strip');
   if (host === null || catalog.length === 0) return;
@@ -77,25 +84,14 @@ function renderStartStrip(root: HTMLElement, catalog: readonly CatalogItem[], lo
 
   if (started[0] !== undefined) {
     const first = started[0].item;
-    blocks.push(element('div', { class: 'iv-start-card' }, [
-      element('span', { class: 'iv-start-label' }, [labels['ivResumeHeading'] ?? 'Continue']),
-      element('a', { href: first.url, class: 'iv-button iv-button--primary' }, [`${first.title} →`]),
-      element('span', { class: 'iv-exercise-meta' }, [first.track]),
+    blocks.push(element('div', { class: 'iv-resume-bar' }, [
+      element('div', { class: 'iv-resume-info' }, [
+        element('span', { class: 'iv-state iv-state--done' }, [labels['ivResumeHeading'] ?? 'Continue']),
+        element('strong', {}, [first.title]),
+        element('span', { class: 'iv-exercise-meta' }, [`(${first.track})`]),
+      ]),
+      element('a', { href: first.url, class: 'iv-button iv-button--primary iv-resume-btn' }, [labels['ivTrackContinue'] ?? 'Continue →']),
     ]));
-  } else if (reviewItems.length === 0) {
-    const unseen = withProgress.filter(({ progress }) => exerciseState(progress) === 'new');
-    const starter = (
-      unseen.find(({ item }) => item.level === 'beginner')
-      ?? unseen.find(({ item }) => item.level === 'intermediate')
-      ?? unseen[0]
-    )?.item;
-    if (starter !== undefined) {
-      blocks.push(element('div', { class: 'iv-start-card' }, [
-        element('span', { class: 'iv-start-label' }, [labels['ivStartHeading'] ?? 'Suggested start']),
-        element('a', { href: starter.url, class: 'iv-button iv-button--primary' }, [`${labels['ivStartCta'] ?? 'Start'}: ${starter.title} →`]),
-        element('span', { class: 'iv-exercise-meta' }, [starter.track]),
-      ]));
-    }
   }
 
   if (reviewItems.length > 0) {
@@ -114,10 +110,89 @@ function renderStartStrip(root: HTMLElement, catalog: readonly CatalogItem[], lo
   }
 }
 
+/** Option B: Global level filter on /interview/ retargets every track card's 1-click Start/Continue CTA and count. */
+function wireOverviewLevelFilter(root: HTMLElement, catalog: readonly CatalogItem[], load: (key: string) => Progress): void {
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-iv-level-filter]')];
+  const cards = [...root.querySelectorAll<HTMLElement>('.iv-track-card[data-iv-track]')];
+  if (cards.length === 0) return;
+  const labels = root.dataset;
+  const startLabel = labels['ivTrackStart'] ?? 'Start →';
+  const continueLabel = labels['ivTrackContinue'] ?? 'Continue →';
+
+  const byTrack = new Map<string, readonly { item: CatalogItem; progress: Progress }[]>();
+  for (const card of cards) {
+    const trackUrl = card.dataset['ivTrack'] ?? '';
+    byTrack.set(
+      trackUrl,
+      catalog.filter((item) => item.trackUrl === trackUrl).map((item) => ({ item, progress: load(item.key) })),
+    );
+  }
+
+  const applyLevel = (level: LevelFilter): void => {
+    for (const btn of buttons) btn.setAttribute('aria-pressed', String(btn.dataset['ivLevelFilter'] === level));
+    for (const card of cards) {
+      const trackUrl = card.dataset['ivTrack'] ?? '';
+      const allInTrack = byTrack.get(trackUrl) ?? [];
+      const matching = level === 'all' ? allInTrack : allInTrack.filter(({ item }) => item.level === level);
+      const countBadge = card.querySelector<HTMLElement>('[data-iv-track-count]');
+      const startLink = card.querySelector<HTMLAnchorElement>('[data-iv-track-start]');
+
+      if (countBadge !== null) countBadge.textContent = String(matching.length);
+      card.classList.toggle('iv-track-card--empty', matching.length === 0);
+
+      if (startLink !== null) {
+        if (matching.length === 0) {
+          startLink.setAttribute('aria-disabled', 'true');
+          startLink.tabIndex = -1;
+          startLink.textContent = startLabel;
+        } else {
+          startLink.removeAttribute('aria-disabled');
+          startLink.removeAttribute('tabindex');
+          const startedEntry = matching
+            .filter(({ progress }) => exerciseState(progress) === 'started')
+            .sort((a, b) => (b.progress.updatedAt ?? 0) - (a.progress.updatedAt ?? 0))[0];
+          const unseenEntry = matching.find(({ progress }) => exerciseState(progress) === 'new');
+          const target = startedEntry ?? unseenEntry ?? matching[0];
+          const hasProgress = matching.some(({ progress }) => exerciseState(progress) !== 'new');
+          if (target !== undefined) {
+            startLink.href = target.item.url;
+            startLink.title = target.item.title;
+          }
+          startLink.textContent = hasProgress && unseenEntry !== undefined ? continueLabel : startedEntry !== undefined ? continueLabel : startLabel;
+        }
+      }
+    }
+  };
+
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      const level = btn.dataset['ivLevelFilter'] as LevelFilter | undefined;
+      if (level !== undefined) applyLevel(level);
+    });
+  }
+  applyLevel('all');
+}
+
+/** Updates the track page's header CTA to point to the first started or unseen exercise in that track. */
+function wireTrackNextCta(root: HTMLElement): void {
+  const cta = document.getElementById('iv-track-next-cta') as HTMLAnchorElement | null;
+  if (cta === null) return;
+  const links = [...root.querySelectorAll<HTMLAnchorElement>('.iv-exercise-link[data-iv-key]')];
+  const started = links.find((link) => link.dataset['ivState'] === 'started');
+  const unseen = links.find((link) => link.dataset['ivState'] === 'new');
+  const target = started ?? unseen ?? links[0];
+  if (target !== undefined) {
+    cta.href = target.href;
+    const title = target.querySelector('.iv-exercise-title')?.textContent;
+    if (title !== undefined && title !== '') cta.title = title;
+  }
+}
+
 function wireTrackFilters(root: HTMLElement): void {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-iv-filter]')];
   if (buttons.length === 0) return;
   const emptyNotice = document.getElementById('iv-filter-empty');
+  const resetFilterBtn = document.getElementById('iv-filter-reset');
   const sections = [...root.querySelectorAll<HTMLElement>('.iv-level-section')];
   const jumpLinks = [...root.querySelectorAll<HTMLAnchorElement>('.iv-jump-links a[href^="#"]')];
 
@@ -158,6 +233,7 @@ function wireTrackFilters(root: HTMLElement): void {
       if (mode !== undefined) apply(mode);
     });
   }
+  resetFilterBtn?.addEventListener('click', () => { apply('all'); });
 }
 
 function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]): void {
@@ -264,9 +340,11 @@ function main(): void {
     showSummary(summary, keysOf(summary).map((key) => exerciseState(load(key))));
   }
   wireTrackFilters(root);
+  wireTrackNextCta(root);
   const catalog = (readJson('iv-catalog') as readonly CatalogItem[] | undefined) ?? [];
   if (catalog.length > 0) {
     renderStartStrip(root, catalog, load);
+    wireOverviewLevelFilter(root, catalog, load);
     wireProgressBackup(root, catalog);
   }
 }

@@ -1,4 +1,4 @@
-{{- /* Interview overview (all tracks with counts per level) and track pages (exercises grouped by level). */ -}}
+{{- /* Interview overview (compact 2x3 grid with level filter & 1-click starts) and track pages (2-column exercise cards). */ -}}
 {{ define "head" }}
 {{ partial "head-additions.html" . }}
 {{ partial "interview-style.html" . }}
@@ -14,8 +14,8 @@
   data-iv-filter-empty="{{ i18n "interviewFilterEmpty" }}"
   data-iv-resume-heading="{{ i18n "interviewResumeHeading" }}"
   data-iv-review-heading="{{ i18n "interviewReviewHeading" }}"
-  data-iv-start-heading="{{ i18n "interviewStartHeading" }}"
-  data-iv-start-cta="{{ i18n "interviewStartCta" }}"
+  data-iv-track-start="{{ i18n "interviewTrackStart" }}"
+  data-iv-track-continue="{{ i18n "interviewTrackContinue" }}"
   data-iv-reset-confirm="{{ i18n "interviewProgressResetConfirm" }}"
   data-iv-imported="{{ i18n "interviewProgressImported" }}"
   data-iv-import-failed="{{ i18n "interviewProgressImportFailed" }}">
@@ -25,63 +25,125 @@
       <a href="{{ .Parent.RelPermalink }}" class="post-breadcrumb-link">← {{ .Parent.Title }}</a>
     </nav>
     {{ end }}
-    <header class="iv-header">
-      <h1 class="iv-title">{{ .Title }}</h1>
-      {{ with .Content }}<div class="iv-intro">{{ . }}</div>{{ end }}
-    </header>
+
     {{ if $isOverview }}
     {{- $allExercises := slice -}}
     {{- $catalog := slice -}}
     {{- range .Sections.ByWeight -}}
       {{- $trackTitle := .Title -}}
-      {{- range .RegularPages.ByWeight -}}
-        {{- $allExercises = $allExercises | append . -}}
-        {{- $catalog = $catalog | append (dict "key" (partial "func/interview-progress-key.html" .) "title" .Title "url" .RelPermalink "track" $trackTitle "level" .Params.level) -}}
+      {{- $trackUrl := .RelPermalink -}}
+      {{- $trackPages := .RegularPages.ByWeight -}}
+      {{- range $levels -}}
+        {{- range (where $trackPages "Params.level" .) -}}
+          {{- $allExercises = $allExercises | append . -}}
+          {{- $catalog = $catalog | append (dict "key" (partial "func/interview-progress-key.html" .) "title" .Title "url" .RelPermalink "track" $trackTitle "trackUrl" $trackUrl "level" .Params.level) -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
-    <div class="iv-overview-progress">
-      {{ partial "interview-progress.html" $allExercises }}
-    </div>
+
+    <header class="iv-overview-head">
+      <div class="iv-header iv-header--compact">
+        <h1 class="iv-title">{{ .Title }}</h1>
+        {{ with .Content }}<div class="iv-intro">{{ . }}</div>{{ end }}
+        <div class="iv-overview-progress">
+          {{ partial "interview-progress.html" $allExercises }}
+        </div>
+      </div>
+      <div class="iv-overview-utils">
+        <span class="iv-meta-local">{{ i18n "interviewMetaLocal" (len $allExercises) }}</span>
+        <details class="iv-stories-backup-menu">
+          <summary class="iv-button iv-button--ghost iv-util-btn">{{ i18n "interviewBackupShort" }} ▾</summary>
+          <div class="iv-stories-backup-body">
+            <p class="iv-answer-hint">{{ i18n "interviewProgressBackup" }}</p>
+            <div class="iv-actions">
+              <button type="button" class="iv-button iv-button--secondary" id="iv-progress-export">{{ i18n "interviewProgressExport" }}</button>
+              <label class="iv-button iv-button--secondary" for="iv-progress-import">{{ i18n "interviewProgressImport" }}</label>
+              <input type="file" accept="application/json,.json" id="iv-progress-import" class="iv-visually-hidden">
+              <button type="button" class="iv-button iv-button--ghost" id="iv-progress-reset">{{ i18n "interviewProgressReset" }}</button>
+            </div>
+            <p class="iv-answer-hint" id="iv-progress-status" role="status"></p>
+          </div>
+        </details>
+      </div>
+    </header>
+
     <section class="iv-start-strip" id="iv-start-strip" hidden></section>
-    <h2 class="iv-section-label">{{ i18n "interviewTracksHeading" }}</h2>
+
+    <div class="iv-tracks-head">
+      <h2 class="iv-section-label">{{ i18n "interviewTracksHeading" }}</h2>
+      <div class="iv-filter-bar" role="group" aria-label="{{ i18n "interviewLevelFilterGroup" }}">
+        <button type="button" class="iv-filter-btn" data-iv-level-filter="all" aria-pressed="true">{{ i18n "interviewAllLevels" }}</button>
+        {{ range $levels }}
+        <button type="button" class="iv-filter-btn" data-iv-level-filter="{{ . }}" aria-pressed="false">{{ i18n (printf "interviewLevel_%s" .) }}</button>
+        {{ end }}
+      </div>
+    </div>
+
     <ul class="iv-tracks">
       {{ range .Sections.ByWeight }}
       {{ $track := . }}
-      <li class="iv-track-card">
-        <h3 class="iv-track-title"><a href="{{ .RelPermalink }}" class="link">{{ .Title }}</a></h3>
+      {{ $ordered := slice }}
+      {{ $trackPages := .RegularPages.ByWeight }}
+      {{ range $levels }}
+        {{ range (where $trackPages "Params.level" .) }}{{ $ordered = $ordered | append . }}{{ end }}
+      {{ end }}
+      {{ $firstEx := index $ordered 0 }}
+      <li class="iv-track-card" data-iv-track="{{ .RelPermalink }}">
+        <div class="iv-track-top">
+          <h3 class="iv-track-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+          <span class="iv-track-badge" data-iv-track-count>{{ len $trackPages }}</span>
+        </div>
         {{ with .Description }}<p class="iv-track-text">{{ . }}</p>{{ end }}
-        {{ partial "interview-progress.html" .RegularPages }}
-        <ul class="iv-level-counts">
+        <div class="iv-level-meta">
           {{ range $levels }}
-          {{ $count := len (where $track.RegularPages "Params.level" .) }}
+          {{ $count := len (where $trackPages "Params.level" .) }}
           {{ if $count }}
-          <li><a href="{{ $track.RelPermalink }}#{{ . }}" class="iv-level-chip iv-level--{{ . }}">{{ i18n (printf "interviewLevel_%s" .) }} · {{ i18n "interviewExerciseCount" $count }}</a></li>
+          <span class="iv-level-dot-item"><span class="iv-level-dot iv-level-dot--{{ . }}" aria-hidden="true"></span>{{ $count }} {{ i18n (printf "interviewLevel_%s" .) }}</span>
           {{ end }}
           {{ end }}
-        </ul>
+        </div>
+        {{ partial "interview-progress.html" $trackPages }}
+        <div class="iv-track-footer">
+          {{ with $firstEx }}
+          <a href="{{ .RelPermalink }}" class="iv-button iv-button--primary iv-track-start" data-iv-track-start="{{ $track.RelPermalink }}">{{ i18n "interviewTrackStart" }}</a>
+          {{ end }}
+          <a href="{{ .RelPermalink }}" class="iv-button iv-button--ghost iv-track-browse">{{ replace (i18n "interviewTrackBrowse") "{count}" (printf "%d" (len $trackPages)) }}</a>
+        </div>
       </li>
       {{ end }}
     </ul>
+
     {{ with .GetPage "stories" }}
-    <h2 class="iv-section-label">{{ i18n "interviewBehavioralHeading" }}</h2>
-    <a href="{{ .RelPermalink }}" class="iv-stories-card">
-      <span class="iv-stories-card-title">{{ .Title }}</span>
-      <span class="iv-exercise-meta">{{ .Description }}</span>
-    </a>
-    {{ end }}
-    <details class="iv-progress-backup">
-      <summary class="iv-story-summary">{{ i18n "interviewProgressBackup" }}</summary>
-      <div class="iv-actions">
-        <button type="button" class="iv-button iv-button--secondary" id="iv-progress-export">{{ i18n "interviewProgressExport" }}</button>
-        <label class="iv-button iv-button--secondary" for="iv-progress-import">{{ i18n "interviewProgressImport" }}</label>
-        <input type="file" accept="application/json,.json" id="iv-progress-import" class="iv-visually-hidden">
-        <button type="button" class="iv-button iv-button--ghost" id="iv-progress-reset">{{ i18n "interviewProgressReset" }}</button>
+    <section class="iv-behavioral-wrap" aria-labelledby="iv-behavioral-heading">
+      <div class="iv-stories-banner">
+        <div class="iv-stories-banner-text">
+          <h2 class="iv-stories-banner-title" id="iv-behavioral-heading">{{ .Title }}</h2>
+          {{ with .Description }}<p class="iv-track-text">{{ . }}</p>{{ end }}
+        </div>
+        <a href="{{ .RelPermalink }}" class="iv-button iv-button--secondary iv-stories-open">{{ i18n "interviewStoriesOpen" }}</a>
       </div>
-      <p class="iv-answer-hint" id="iv-progress-status" role="status"></p>
-    </details>
+    </section>
+    {{ end }}
+
     <script type="application/json" id="iv-catalog">{{ $catalog | jsonify | safeJS }}</script>
     {{ else }}
     {{ $pages := .RegularPages.ByWeight }}
+    {{ $ordered := slice }}
+    {{ range $levels }}
+      {{ range (where $pages "Params.level" .) }}{{ $ordered = $ordered | append . }}{{ end }}
+    {{ end }}
+    {{ $firstEx := index $ordered 0 }}
+    <header class="iv-overview-head">
+      <div class="iv-header iv-header--compact">
+        <h1 class="iv-title">{{ .Title }}</h1>
+        {{ with .Content }}<div class="iv-intro">{{ . }}</div>{{ end }}
+      </div>
+      {{ with $firstEx }}
+      <div class="iv-overview-utils">
+        <a href="{{ .RelPermalink }}" class="iv-button iv-button--primary" id="iv-track-next-cta">{{ i18n "interviewTrackNextCta" }}</a>
+      </div>
+      {{ end }}
+    </header>
     <nav class="iv-track-toolbar" aria-label="{{ .Title }}">
       <div class="iv-filter-bar" role="group" aria-label="{{ i18n "interviewFilterGroup" }}">
         <button type="button" class="iv-filter-btn" data-iv-filter="all" aria-pressed="true">{{ i18n "interviewFilterAll" }}</button>
@@ -98,19 +160,28 @@
         {{ end }}
       </div>
     </nav>
-    <p class="iv-answer-hint iv-filter-empty" id="iv-filter-empty" role="status" hidden>{{ i18n "interviewFilterEmpty" }}</p>
+    <div class="iv-filter-empty" id="iv-filter-empty" role="status" hidden>
+      <p class="iv-answer-hint">{{ i18n "interviewFilterEmpty" }}</p>
+      <button type="button" class="iv-button iv-button--secondary" id="iv-filter-reset">{{ i18n "interviewShowAll" }}</button>
+    </div>
     {{ range $levels }}
     {{ $inLevel := where $pages "Params.level" . }}
     {{ if $inLevel }}
     <section class="iv-level-section" aria-labelledby="{{ . }}">
-      <h2 class="iv-track-title" id="{{ . }}">{{ i18n (printf "interviewLevel_%s" .) }}</h2>
+      <h2 class="iv-section-label" id="{{ . }}">{{ i18n (printf "interviewLevel_%s" .) }}</h2>
       {{ partial "interview-progress.html" $inLevel }}
       <ul class="iv-exercises">
         {{ range $inLevel }}
         <li>
           <a href="{{ .RelPermalink }}" class="iv-exercise-link" data-iv-key="{{ partial "func/interview-progress-key.html" . }}">
-            <span class="iv-exercise-title">{{ .Title }}</span>
-            {{ with .Description }}<span class="iv-exercise-meta">{{ . }}</span>{{ end }}
+            <span class="iv-exercise-main">
+              <span class="iv-exercise-title">{{ .Title }}</span>
+              {{ with .Description }}
+              {{ $cleanDesc := replaceRE `^(Go-Interviewübung|Go interview exercise):\s*` "" . }}
+              <span class="iv-exercise-meta">{{ $cleanDesc }}</span>
+              {{ end }}
+            </span>
+            <span class="iv-exercise-arrow" aria-hidden="true">→</span>
           </a>
         </li>
         {{ end }}

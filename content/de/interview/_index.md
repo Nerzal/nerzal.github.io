@@ -1,6 +1,6 @@
 ---
 title: "Backend-Interview-Training"
-description: "Interaktive Übungen für Go-Backend-Interviews: Code-Analyse, pprof-Profiling, API-Design und System Design, mit echten Benchmarks und Profilen."
+description: "Interaktive Übungen für Go-Backend-Interviews: Go-Interna, Code-Analyse, pprof-Profiling, API-Design, System Design, Algorithmen und Story-Sammlung."
 cascade:
     omit_title_text: true
 menu:
@@ -9,4 +9,4 @@ menu:
         weight: 5
 ---
 
-Interaktive Übungen für Go-Backend-Interviews: Code-Analyse, pprof, API-Design und System Design. Dein Fortschritt bleibt in deinem Browser.
+Interaktive Übungen zu Go-Interna, Code-Analyse, pprof, API-Design, System Design und Algorithmen – gebaut aus echten Benchmarks und Profilen. Dein Fortschritt bleibt lokal im Browser.

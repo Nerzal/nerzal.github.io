@@ -4,7 +4,10 @@ description: "Recognise the common coding interview patterns, pick an approach w
 weight: -2
 ---
 
-Each task trains one pattern from coding interviews. In the browser you pick an approach and state its complexity, find the bug in a rushed solution and answer the follow-up questions. Then solve the same task locally: every exercise folder has a stub, shared test cases and a reference solution in Go and Python.
+Each task trains one coding-interview pattern: in the browser you pick an approach and state its complexity, spot the bug in a rushed solution and answer follow-ups — optionally solve the same task locally in Go or Python.
+
+<details class="iv-setup-details">
+<summary>Local setup for Go &amp; Python (optional)</summary>
 
 Clone the repository once:
 
@@ -35,3 +38,5 @@ cd algorithms/001-pair-with-sum/python; $env:PRACTICE = "1"; python -m unittest
 {{< /os-tabs >}}
 
 You need [Go 1.27](https://go.dev/dl/) and [Python 3.10 or newer](https://www.python.org/downloads/). Set a 30 minute timer and talk through your approach out loud while you type.
+
+</details>
