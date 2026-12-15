@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A product team asks you to design a URL shortener. Users paste a long URL and get a short link such as short.example/aZ3k9Q. Opening the short link redirects to the long URL. The service creates 100 million links per month, keeps them for 5 years and sees about 100 reads for every write.",
-    "de": "Ein Produktteam bittet dich, einen URL-Shortener zu entwerfen. Nutzer fügen eine lange URL ein und erhalten einen Kurzlink wie short.example/aZ3k9Q. Das Öffnen des Kurzlinks leitet auf die lange URL weiter. Der Dienst legt 100 Millionen Links pro Monat an, behält sie 5 Jahre und sieht etwa 100 Lesezugriffe pro Schreibzugriff."
+    "de": "Ein Produktteam bittet dich, einen URL-Shortener zu entwerfen. Nutzer fügen eine lange URL ein und erhalten einen Kurzlink wie short.example/aZ3k9Q. Das Öffnen des Kurzlinks leitet auf die lange URL weiter. Der Dienst legt 100 Millionen Links pro Monat an, behält sie 5 Jahre, und auf jeden Schreibzugriff kommen etwa 100 Lesezugriffe."
   },
   "steps": [
     {
@@ -211,7 +211,7 @@
           },
           "explanation": {
             "en": "Valid. No collisions by construction. The counter must not become a bottleneck, so each API server leases a range of 1,000 IDs.",
-            "de": "Gültig. Kollisionen sind konstruktionsbedingt ausgeschlossen. Der Zähler darf kein Engpass werden, deshalb least jeder API-Server einen Bereich von 1.000 IDs."
+            "de": "Gültig. Kollisionen sind konstruktionsbedingt ausgeschlossen. Der Zähler darf kein Engpass werden, deshalb holt sich jeder API-Server per Lease einen Bereich von 1.000 IDs."
           },
           "diagram": {
             "title": {
@@ -568,7 +568,7 @@
                 },
                 "text": {
                   "en": "Leasing ranges of 1,000 means the allocator sees one call per 1,000 new links.",
-                  "de": "Das Leasen von Bereichen zu 1.000 heißt, dass die ID-Vergabe einen Aufruf pro 1.000 neue Links sieht."
+                  "de": "Wer Bereiche zu je 1.000 IDs least, belastet die ID-Vergabe nur mit einem Aufruf pro 1.000 neue Links."
                 },
                 "why": {
                   "en": "A crashed server wastes at most 1,000 IDs, which is harmless with 56.8 billion possible codes.",
@@ -584,7 +584,7 @@
                 },
                 "text": {
                   "en": "Sequential IDs let anyone enumerate links. Scramble the number with a keyed permutation if that matters.",
-                  "de": "Fortlaufende IDs erlauben es jedem, Links aufzuzählen. Verwürfle die Zahl mit einer Schlüssel-Permutation, wenn das wichtig ist."
+                  "de": "Fortlaufende IDs erlauben es jedem, Links aufzuzählen. Verschleiere die Zahl mit einer schlüsselabhängigen Permutation, falls das ein Problem ist."
                 },
                 "why": {
                   "en": "Without that step, code 100001 is a neighbour of code 100000.",
@@ -639,7 +639,7 @@
                 },
                 "text": {
                   "en": "With 6 billion links in 56.8 billion codes, about 10 percent of new inserts hit an existing code and must retry.",
-                  "de": "Bei 6 Milliarden Links in 56,8 Milliarden Codes treffen etwa 10 Prozent der neuen Inserts auf einen vorhandenen Code und müssen wiederholen."
+                  "de": "Bei 6 Milliarden Links in 56,8 Milliarden Codes treffen etwa 10 Prozent der neuen Inserts auf einen vorhandenen Code und müssen es erneut versuchen."
                 },
                 "why": {
                   "en": "The rate grows as the table fills, so the unique key and the retry are mandatory.",
@@ -714,7 +714,7 @@
                 },
                 "why": {
                   "en": "Do not call that security: with 6 billion of 56.8 billion six-character codes in use, about 1 in 10 guesses hits a link, and anyone with the link can open it. Private links need a longer code or an access check.",
-                  "de": "Nenne das keine Sicherheit: Bei 6 Milliarden von 56,8 Milliarden sechsstelligen Codes in Benutzung trifft etwa jeder zehnte Rateversuch einen Link, und wer den Link hat, kann ihn öffnen. Private Links brauchen einen längeren Code oder eine Zugriffsprüfung."
+                  "de": "Das ist keine Sicherheit: Bei 6 Milliarden von 56,8 Milliarden sechsstelligen Codes in Benutzung trifft etwa jeder zehnte Rateversuch einen Link, und wer den Link hat, kann ihn öffnen. Private Links brauchen einen längeren Code oder eine Zugriffsprüfung."
                 }
               },
               {
@@ -726,7 +726,7 @@
                 },
                 "text": {
                   "en": "About 10 percent of inserts retry once the table holds 6 billion links.",
-                  "de": "Etwa 10 Prozent der Inserts wiederholen, sobald die Tabelle 6 Milliarden Links enthält."
+                  "de": "Etwa 10 Prozent der Inserts müssen es erneut versuchen, sobald die Tabelle 6 Milliarden Links enthält."
                 },
                 "why": {
                   "en": "At 40 writes per second, that is a few retries per second, which is cheap.",
@@ -781,7 +781,7 @@
                 },
                 "text": {
                   "en": "Base64 contains + and / and padding, which are awkward in a URL path.",
-                  "de": "Base64 enthält + und / sowie Padding, das im URL-Pfad unpraktisch ist."
+                  "de": "Base64 enthält + und / sowie Padding, was im URL-Pfad umständlich ist."
                 },
                 "why": {
                   "en": "Base64url exists for this reason, but the length problem remains.",
@@ -829,7 +829,7 @@
               "correct": true,
               "text": {
                 "en": "A 301 is heuristically cacheable (RFC 9110, section 15.4.2), so browsers can skip your service on repeat visits. That cuts load and hides the clicks from your analytics.",
-                "de": "Ein 301 ist heuristisch cachebar (RFC 9110, Abschnitt 15.4.2), Browser können deinen Dienst bei Wiederholungsbesuchen also überspringen. Das senkt die Last und verbirgt die Klicks vor deiner Statistik."
+                "de": "Ein 301 ist heuristisch cachebar (RFC 9110, Abschnitt 15.4.2), Browser können deinen Dienst bei wiederholten Besuchen also überspringen. Das senkt die Last und verbirgt die Klicks vor deiner Statistik."
               },
               "why": {
                 "en": "Use 301 when links never change and you do not count clicks.",
@@ -897,7 +897,7 @@
       },
       "prompt": {
         "en": "The service answers 4,000 redirects per second, and one viral link can take a large share of them. Which component absorbs the repeated lookups so the store does not see them? Tap it.",
-        "de": "Der Dienst beantwortet 4.000 Redirects pro Sekunde, und ein viraler Link kann einen großen Teil davon ausmachen. Welche Komponente fängt die wiederholten Lookups ab, damit der Speicher sie nicht sieht? Tipp sie an."
+        "de": "Der Dienst beantwortet 4.000 Redirects pro Sekunde, und ein viraler Link kann einen großen Teil davon ausmachen. Welche Komponente fängt die wiederholten Lookups ab, damit der Speicher sie nicht sieht? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -997,7 +997,7 @@
           ],
           "note": {
             "en": "The cache. Links are written once and read many times, so a small in-memory cache keeps the hot codes and the store only sees misses. A CDN in front of a 301 does the same job at the edge.",
-            "de": "Der Cache. Links werden einmal geschrieben und oft gelesen, ein kleiner Cache im Speicher hält die heißen Codes, und der Speicher sieht nur Misses. Ein CDN vor einem 301 leistet am Rand dasselbe."
+            "de": "Der Cache. Links werden einmal geschrieben und oft gelesen. Ein kleiner Cache im Speicher hält die heißen Codes, und der Speicher sieht nur Misses. Ein CDN vor einem 301 übernimmt dieselbe Aufgabe am Rand."
           }
         }
       ],
@@ -1008,7 +1008,7 @@
           ],
           "text": {
             "en": "The store holds the truth. It is the component you want to protect.",
-            "de": "Der Speicher hält die Wahrheit. Ihn willst du schützen."
+            "de": "Der Speicher hält die maßgeblichen Daten. Ihn willst du schützen."
           }
         },
         {
@@ -1043,7 +1043,7 @@
               "correct": true,
               "text": {
                 "en": "One link goes viral and a single cache key takes most of the traffic.",
-                "de": "Ein Link geht viral, und ein einzelner Cache-Key trägt den Großteil des Verkehrs."
+                "de": "Ein Link geht viral, und ein einzelner Cache-Key zieht den Großteil der Last auf sich."
               },
               "why": {
                 "en": "Replicate hot keys across cache nodes or let the CDN serve a 301.",
@@ -1059,7 +1059,7 @@
               },
               "why": {
                 "en": "A unique key on the code makes the second insert fail, and it retries with a new code.",
-                "de": "Ein Unique-Key auf dem Code lässt den zweiten Insert scheitern, und er versucht es mit neuem Code erneut."
+                "de": "Ein Unique-Key auf dem Code lässt den zweiten Insert scheitern, und er wird mit einem neuen Code wiederholt."
               }
             },
             {
@@ -1079,11 +1079,11 @@
               "correct": true,
               "text": {
                 "en": "A deleted or expired link still redirects from the cache.",
-                "de": "Ein gelöschter oder abgelaufener Link leitet weiter aus dem Cache weiter."
+                "de": "Ein gelöschter oder abgelaufener Link wird weiterhin aus dem Cache umgeleitet."
               },
               "why": {
                 "en": "Give cache entries a TTL no longer than your tolerance, and purge on delete.",
-                "de": "Gib Cache-Einträgen eine TTL, die nicht länger als deine Toleranz ist, und lösche beim Entfernen."
+                "de": "Gib Cache-Einträgen eine TTL, die nicht länger als deine Toleranz ist, und entferne den Eintrag beim Löschen."
               }
             },
             {
@@ -1107,7 +1107,7 @@
               },
               "why": {
                 "en": "Old copies of the short link still exist in documents and caches, so the new target would receive that traffic.",
-                "de": "Alte Kopien des Kurzlinks existieren weiter in Dokumenten und Caches, das neue Ziel würde diesen Verkehr erhalten."
+                "de": "Alte Kopien des Kurzlinks existieren weiter in Dokumenten und Caches, das neue Ziel würde diese Anfragen abbekommen."
               }
             }
           ]
@@ -1123,7 +1123,7 @@
       },
       "modelAnswer": {
         "en": "I ask about aliases, expiry, analytics and the read to write ratio first. 100 million links per month for 5 years are 6 billion links, 62^6 = 56.8 billion codes cover that with 6 characters, and the store holds 6 billion x 500 bytes = 3 TB, sharded by code. Traffic is about 40 writes and 4,000 redirects per second. For the code I lease ranges of 1,000 IDs per server and encode them in base62, because that has no collisions, and I scramble the number if links must not be enumerable. Random codes with a conditional insert are the alternative, and they retry on about 10 percent of inserts when the table is full. The redirect path reads a cache first and the store only on a miss. I return 302 when I count clicks or allow edits and 301 for permanent links, since a 301 is heuristically cacheable (RFC 9110, 15.4.2). I handle viral links with replicated cache keys or the CDN, and I check targets for abuse.",
-        "de": "Ich frage zuerst nach Aliasen, Ablauf, Statistiken und dem Verhältnis von Lesen zu Schreiben. 100 Millionen Links pro Monat über 5 Jahre sind 6 Milliarden Links, 62^6 = 56,8 Milliarden Codes decken das mit 6 Zeichen ab, und der Speicher hält 6 Milliarden x 500 Byte = 3 TB, geshardet nach Code. Der Verkehr beträgt etwa 40 Schreibzugriffe und 4.000 Redirects pro Sekunde. Für den Code leihe ich pro Server Bereiche zu 1.000 IDs und kodiere sie in Base62, weil das keine Kollisionen hat, und ich verwürfle die Zahl, wenn Links nicht aufzählbar sein dürfen. Zufällige Codes mit bedingtem Insert sind die Alternative, sie wiederholen bei etwa 10 Prozent der Inserts, wenn die Tabelle voll ist. Der Redirect-Pfad liest zuerst den Cache und den Speicher nur bei einem Miss. Ich liefere 302, wenn ich Klicks zähle oder Änderungen erlaube, und 301 für dauerhafte Links, denn ein 301 ist heuristisch cachebar (RFC 9110, 15.4.2). Virale Links fange ich mit replizierten Cache-Keys oder dem CDN ab, und ich prüfe Ziele auf Missbrauch."
+        "de": "Ich frage zuerst nach Aliasen, Ablauf, Statistiken und dem Verhältnis von Lesen zu Schreiben. 100 Millionen Links pro Monat über 5 Jahre sind 6 Milliarden Links, 62^6 = 56,8 Milliarden Codes decken das mit 6 Zeichen ab, und der Speicher hält 6 Milliarden x 500 Byte = 3 TB, geshardet nach Code. Die Last liegt bei etwa 40 Schreibzugriffen und 4.000 Redirects pro Sekunde. Für den Code vergebe ich pro Server per Lease Bereiche zu 1.000 IDs und kodiere sie in Base62, weil es dann keine Kollisionen gibt, und ich verschleiere die Zahl, wenn Links nicht aufzählbar sein dürfen. Zufällige Codes mit bedingtem Insert sind die Alternative, sie müssen bei etwa 10 Prozent der Inserts wiederholen, wenn die Tabelle voll ist. Der Redirect-Pfad liest zuerst den Cache und den Speicher nur bei einem Miss. Ich liefere 302, wenn ich Klicks zähle oder Änderungen erlaube, und 301 für dauerhafte Links, denn ein 301 ist heuristisch cachebar (RFC 9110, 15.4.2). Virale Links fange ich mit replizierten Cache-Keys oder dem CDN ab, und ich prüfe Ziele auf Missbrauch."
       },
       "diagram": {
         "title": {
@@ -1203,7 +1203,7 @@
             "kind": "store",
             "note": {
               "en": "3 TB, sharded by code",
-              "de": "3 TB, Shard nach Code"
+              "de": "3 TB, Shards nach Code"
             }
           }
         ],

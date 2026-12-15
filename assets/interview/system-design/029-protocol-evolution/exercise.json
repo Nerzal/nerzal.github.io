@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go system design exercise: evolve the wire protocol between a Go client library and an analytical database server with version negotiation in the handshake, capability flags, a compatibility window and deprecation telemetry, and compute the test matrix and the time until an old version can be switched off.",
-    "de": "Go-System-Design-Übung: Entwickle das Wire-Protokoll zwischen einer Go-Client-Bibliothek und einem Analytik-Datenbankserver weiter, mit Versionsverhandlung im Handshake, Capability-Flags, Kompatibilitätsfenster und Deprecation-Telemetrie, und berechne Testmatrix und Zeit bis zum Abschalten einer alten Version."
+    "de": "Go-System-Design-Übung: Entwickle das Wire-Protokoll zwischen einer Go-Client-Bibliothek und einem Analyse-Datenbankserver weiter, mit Versionsverhandlung im Handshake, Capability-Flags, Kompatibilitätsfenster und Abkündigungs-Telemetrie, und berechne Testmatrix und Zeit bis zum Abschalten einer alten Version."
   },
   "intro": {
     "en": "Your team ships a Go client library and the server it talks to. Customers upgrade the library at their own pace. The server sees 5,000 customer deployments. Protocol version 1 is still used by 400 of them (8 percent), and about 40 deployments move to a newer version per month. You release a new protocol version every 3 months and today support the last 4 versions. The new release must add compressed result blocks, and 6 optional features are planned for the next year.",
@@ -61,11 +61,11 @@
               "correct": true,
               "text": {
                 "en": "Which changes are breaking, and which are additive?",
-                "de": "Welche Änderungen sind brechend, und welche sind additiv?"
+                "de": "Welche Änderungen sind inkompatibel (breaking), und welche sind additiv?"
               },
               "why": {
                 "en": "Additive changes with ignored unknown fields need no new version. Only breaking ones do.",
-                "de": "Additive Änderungen mit ignorierten unbekannten Feldern brauchen keine neue Version. Nur brechende brauchen eine."
+                "de": "Additive Änderungen mit ignorierten unbekannten Feldern brauchen keine neue Version. Nur inkompatible brauchen eine."
               }
             },
             {
@@ -133,7 +133,7 @@
           },
           "explanation": {
             "en": "Correct, if the rate stays constant. In practice the last deployments are the slowest, so the telemetry must show real zero, and you contact the owners of the rest.",
-            "de": "Stimmt, wenn die Rate konstant bleibt. In der Praxis sind die letzten Deployments die langsamsten, die Telemetrie muss also echte Null zeigen, und du sprichst die Besitzer des Rests an."
+            "de": "Stimmt, wenn die Rate konstant bleibt. In der Praxis sind die letzten Deployments die langsamsten, die Telemetrie muss also echte Null zeigen, und du sprichst die Verantwortliche des Rests an."
           }
         },
         {
@@ -181,7 +181,7 @@
           },
           "explanation": {
             "en": "Plan for it with a deadline, notices and a way to contact owners, instead of waiting for zero forever.",
-            "de": "Plane es mit einer Frist, Hinweisen und einem Weg, Besitzer zu erreichen, statt ewig auf Null zu warten."
+            "de": "Plane es mit einer Frist, Hinweisen und einem Weg, Verantwortliche zu erreichen, statt ewig auf Null zu warten."
           }
         }
       ]
@@ -290,7 +290,7 @@
           "diagram": {
             "title": {
               "en": "Capabilities on every request",
-              "de": "Capabilities in jedem Request"
+              "de": "Capabilities in jeder Anfrage"
             },
             "layers": [
               [
@@ -321,7 +321,7 @@
                 },
                 "note": {
                   "en": "decides per request",
-                  "de": "entscheidet pro Request"
+                  "de": "entscheidet pro Anfrage"
                 },
                 "kind": "service"
               }
@@ -332,7 +332,7 @@
                 "to": "server",
                 "label": {
                   "en": "request with caps header",
-                  "de": "Request mit Caps-Header"
+                  "de": "Anfrage mit Caps-Header"
                 }
               }
             ]
@@ -453,7 +453,7 @@
                 },
                 "note": {
                   "en": "if prefix is client/1.",
-                  "de": "if Präfix client/1."
+                  "de": "wenn Präfix client/1."
                 },
                 "kind": "service"
               }
@@ -498,7 +498,7 @@
                 },
                 "text": {
                   "en": "With 6 optional features as flags, you test each flag on and off against a baseline, 12 runs, instead of all 2^6 = 64 combinations as with a version number per combination.",
-                  "de": "Mit 6 optionalen Features als Flags testest du jedes Flag an und aus gegen eine Basis, 12 Läufe, statt aller 2^6 = 64 Kombinationen wie bei einer Versionsnummer pro Kombination."
+                  "de": "Mit 6 optionalen Features als Flags testest du jedes Flag ein und aus gegen eine Basis, 12 Läufe, statt aller 2^6 = 64 Kombinationen wie bei einer Versionsnummer pro Kombination."
                 },
                 "why": {
                   "en": "Interactions between flags still need a few targeted tests.",
@@ -530,11 +530,11 @@
                 },
                 "text": {
                   "en": "The server sees every client version at handshake and can count it per customer, which delivers the deprecation telemetry for free.",
-                  "de": "Der Server sieht jede Client-Version im Handshake und kann sie pro Kunde zählen, was die Deprecation-Telemetrie gratis liefert."
+                  "de": "Der Server sieht jede Client-Version im Handshake und kann sie pro Kunde zählen, die Telemetrie für die Abkündigung entsteht also ohne Zusatzaufwand."
                 },
                 "why": {
                   "en": "Warn in the server hello 3 months before a version ends.",
-                  "de": "Warne im Server-Hello 3 Monate bevor eine Version endet."
+                  "de": "Warne im Server-Hello 3 Monate, bevor eine Version endet."
                 }
               },
               {
@@ -589,7 +589,7 @@
                 },
                 "why": {
                   "en": "The overhead is negligible next to result sizes, but the cost is real for tiny queries.",
-                  "de": "Der Overhead ist neben Ergebnisgrößen vernachlässigbar, aber für winzige Abfragen real."
+                  "de": "Der Mehraufwand ist neben den Ergebnisgrößen vernachlässigbar, aber für winzige Abfragen real."
                 }
               },
               {
@@ -711,7 +711,7 @@
                 },
                 "text": {
                   "en": "The string is not validated, so custom builds, proxies and forks each need their own rule, and nothing in a test fails when it is wrong.",
-                  "de": "Der String wird nicht validiert, benutzerdefinierte Builds, Proxys und Forks brauchen also je eine eigene Regel, und kein Test schlägt fehl, wenn sie falsch ist."
+                  "de": "Der String wird nicht validiert, eigene Builds, Proxys und Forks brauchen also je eine eigene Regel, und kein Test schlägt fehl, wenn sie falsch ist."
                 },
                 "why": {
                   "en": "Behaviour must follow a declared capability, never an inferred identity.",
@@ -839,7 +839,7 @@
       },
       "modelAnswer": {
         "en": "A wire protocol is a contract with clients I cannot upgrade. I negotiate in the handshake: the client sends its supported range and a capability bitmask, the server picks the highest common version and answers with its own flags. Unknown fields and flags are ignored, a rule that must exist from version 1. Additive features become flags, so 6 optional features cost 12 test runs instead of 64 combinations, and only breaking changes get a new version. I support the last 4 versions, 12 months at a release every 3 months, so a release tests 4 x 2 = 8 client-server pairs with pinned old clients in CI. For version 1, 400 deployments with 40 upgrading per month leave 10 months, which fits the window, but the last deployments are the slowest, so I count versions per customer at handshake, warn 3 months before the end in the server hello, contact the owners and switch off in stages, new connections first. Per-request capability headers are a valid alternative for stateless proxies, at 16 bytes per request, 160,000 bytes per second at 10,000 requests per second. I never sniff the User-Agent, and a semantic change under the same version number is not allowed.",
-        "de": "Ein Wire-Protokoll ist ein Vertrag mit Clients, die ich nicht aktualisieren kann. Ich verhandle im Handshake: Der Client sendet seinen unterstützten Bereich und eine Capability-Bitmaske, der Server wählt die höchste gemeinsame Version und antwortet mit seinen eigenen Flags. Unbekannte Felder und Flags werden ignoriert, eine Regel, die es ab Version 1 geben muss. Additive Features werden zu Flags, 6 optionale Features kosten so 12 Testläufe statt 64 Kombinationen, und nur brechende Änderungen bekommen eine neue Version. Ich unterstütze die letzten 4 Versionen, 12 Monate bei einem Release alle 3 Monate, ein Release testet also 4 x 2 = 8 Client-Server-Paare mit fest eingebundenen alten Clients in der CI. Bei Version 1 bleiben bei 400 Deployments und 40 Aktualisierungen pro Monat 10 Monate, was ins Fenster passt, aber die letzten Deployments sind die langsamsten, also zähle ich Versionen pro Kunde im Handshake, warne 3 Monate vor dem Ende im Server-Hello, spreche die Besitzer an und schalte stufenweise ab, zuerst neue Verbindungen. Capability-Header pro Anfrage sind eine gültige Alternative für zustandslose Proxys, bei 16 Bytes pro Anfrage, 160.000 Bytes pro Sekunde bei 10.000 Anfragen pro Sekunde. Ich schnüffle nie im User-Agent, und eine semantische Änderung unter derselben Versionsnummer ist nicht erlaubt."
+        "de": "Ein Wire-Protokoll ist ein Vertrag mit Clients, die ich nicht aktualisieren kann. Ich verhandle im Handshake: Der Client sendet seinen unterstützten Bereich und eine Capability-Bitmaske, der Server wählt die höchste gemeinsame Version und antwortet mit seinen eigenen Flags. Unbekannte Felder und Flags werden ignoriert, eine Regel, die es ab Version 1 geben muss. Additive Features werden zu Flags, 6 optionale Features kosten so 12 Testläufe statt 64 Kombinationen, und nur inkompatible Änderungen bekommen eine neue Version. Ich unterstütze die letzten 4 Versionen, 12 Monate bei einem Release alle 3 Monate, ein Release testet also 4 x 2 = 8 Client-Server-Paare mit fest eingebundenen alten Clients in der CI. Bei Version 1 bleiben bei 400 Deployments und 40 Aktualisierungen pro Monat 10 Monate, was ins Fenster passt, aber die letzten Deployments sind die langsamsten, also zähle ich Versionen pro Kunde im Handshake, warne 3 Monate vor dem Ende im Server-Hello, spreche die Verantwortlichen an und schalte stufenweise ab, zuerst neue Verbindungen. Capability-Header pro Anfrage sind eine gültige Alternative für zustandslose Proxys, bei 16 Bytes pro Anfrage, 160.000 Bytes pro Sekunde bei 10.000 Anfragen pro Sekunde. Ich werte den User-Agent nie aus, und eine semantische Änderung unter derselben Versionsnummer ist nicht erlaubt."
       },
       "diagram": {
         "title": {

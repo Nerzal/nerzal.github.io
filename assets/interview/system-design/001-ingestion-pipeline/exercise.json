@@ -65,7 +65,7 @@
               },
               "why": {
                 "en": "A ten-second burst can be absorbed by a buffer. A peak that lasts for hours has to be matched by database capacity.",
-                "de": "Einen Burst von zehn Sekunden fängt ein Puffer ab. Eine Spitze über Stunden muss die Datenbank-Kapazität tragen."
+                "de": "Einen Burst von zehn Sekunden fängt ein Puffer ab. Eine Spitze über Stunden muss die Datenbankkapazität tragen."
               }
             },
             {
@@ -177,7 +177,7 @@
           },
           "explanation": {
             "en": "One byte is eight bits. 200 MB/s is 1.6 Gbit/s, which does not fit through a 1 Gbit/s link, even before compression or protocol overhead.",
-            "de": "Ein Byte sind acht Bit. 200 MB/s sind 1,6 Gbit/s und passen schon ohne Protokoll-Overhead nicht durch eine 1-Gbit/s-Leitung, auch nicht mit Kompression im Kopf."
+            "de": "Ein Byte sind acht Bit. 200 MB/s sind 1,6 Gbit/s und passen nicht durch eine 1-Gbit/s-Leitung, noch bevor Kompression oder Protokoll-Overhead ins Spiel kommen."
           }
         },
         {
@@ -189,7 +189,7 @@
           },
           "body": {
             "en": "The bandwidth is right, but one insert per row means 1,000,000 inserts/s. Even a batch of 1,000 rows would mean 1,000 inserts/s of only 200 KB.",
-            "de": "Die Bandbreite stimmt, aber ein Insert pro Zeile bedeutet 1.000.000 Inserts/s. Selbst ein Batch aus 1.000 Zeilen wären 1.000 Inserts/s mit nur 200 KB."
+            "de": "Die Bandbreite stimmt, aber ein Insert pro Zeile bedeutet 1.000.000 Inserts/s. Selbst Batches zu 1.000 Zeilen ergäben 1.000 Inserts/s mit nur 200 KB."
           },
           "explanation": {
             "en": "Bandwidth is not the limit. The cost per insert is: round trip, parsing, one data part per insert. The brief says the database prefers large batches.",
@@ -220,7 +220,7 @@
           "file": "pipeline/batcher.go",
           "explanation": {
             "en": "Memory is bounded by construction, a full queue pushes back on producers, and Close drains.",
-            "de": "Der Speicher ist per Konstruktion begrenzt, eine volle Queue drückt auf die Produzenten zurück, und Close leert aus."
+            "de": "Der Speicher ist per Konstruktion begrenzt, eine volle Queue drückt auf die Produzenten zurück, und Close leert die Queue vollständig."
           },
           "diagram": {
             "title": {
@@ -393,7 +393,7 @@
           },
           "explanation": {
             "en": "It is fast while the database keeps up and fails badly the moment it does not.",
-            "de": "Schnell, solange die Datenbank mithält, und schlimm kaputt, sobald sie es nicht tut."
+            "de": "Schnell, solange die Datenbank mithält, und sobald sie es nicht mehr tut, bricht es hart zusammen."
           },
           "diagram": {
             "title": {
@@ -660,7 +660,7 @@
                 },
                 "why": {
                   "en": "At 200 MB/s the 120 MB in memory is 0.6 s of traffic. If that is not acceptable, you need a durable buffer or an acknowledgement protocol upstream.",
-                  "de": "Bei 200 MB/s sind die 120 MB im Speicher 0,6 s Verkehr. Ist das nicht akzeptabel, brauchst du einen dauerhaften Puffer oder ein Acknowledgement-Protokoll upstream."
+                  "de": "Bei 200 MB/s sind die 120 MB im Speicher 0,6 s Verkehr. Ist das nicht akzeptabel, brauchst du einen dauerhaften Puffer oder ein Bestätigungsprotokoll zur Quelle hin."
                 }
               },
               {
@@ -747,7 +747,7 @@
                 },
                 "why": {
                   "en": "The producer never learns that the database is struggling, so it keeps going until the process runs out of memory.",
-                  "de": "Der Produzent erfährt nie, dass die Datenbank kämpft, und macht weiter, bis dem Prozess der Speicher ausgeht."
+                  "de": "Der Produzent erfährt nie, dass die Datenbank überlastet ist, und macht weiter, bis dem Prozess der Speicher ausgeht."
                 }
               },
               {
@@ -933,11 +933,11 @@
                 },
                 "text": {
                   "en": "You now own segment rotation, offset tracking, compaction and corruption recovery.",
-                  "de": "Du besitzt jetzt Segment-Rotation, Offset-Verwaltung, Compaction und Recovery nach Beschädigung."
+                  "de": "Du pflegst jetzt Segment-Rotation, Offset-Verwaltung, Compaction und Recovery nach Beschädigung."
                 },
                 "why": {
                   "en": "That is a small storage engine. Many teams use an existing log or queue instead of writing one.",
-                  "de": "Das ist eine kleine Storage-Engine. Viele Teams nutzen ein vorhandenes Log oder eine Queue, statt eines zu bauen."
+                  "de": "Das ist eine kleine Storage-Engine. Viele Teams nutzen ein vorhandenes Log oder eine Queue, statt selbst eine zu bauen."
                 }
               },
               {
@@ -970,7 +970,7 @@
       },
       "prompt": {
         "en": "The database slows down to half its insert rate. In the chosen design, which component stops the producers from filling memory? Tap it.",
-        "de": "Die Datenbank schafft plötzlich nur noch die Hälfte der Inserts. Welche Komponente im gewählten Design hält die Producer davon ab, den Speicher zu füllen? Tipp sie an."
+        "de": "Die Datenbank schafft plötzlich nur noch die Hälfte der Inserts. Welche Komponente im gewählten Design hält die Producer davon ab, den Speicher zu füllen? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -1223,7 +1223,7 @@
       },
       "modelAnswer": {
         "en": "\"First I'd pin down the guarantees: at-least-once, the latency budget, what happens when the database is slow. The load is 200 MB/s, but with batches of 100,000 rows the database sees only 10 inserts per second of 20 MB. So I'd build a bounded queue in front of a fixed number of batching workers, each flushing on size or on a timer. A full queue blocks Add, which is the backpressure, and the queue plus the workers' batches cap memory at 120 MB. Retries use backoff with a cap and need an idempotent batch, because at-least-once means duplicates. On shutdown I stop intake, drain with a fresh deadline and report what failed. If the data must survive a crash or a long outage, I'd put a write-ahead log in front and size the disk for it: 60 GB for five minutes at full rate.\"",
-        "de": "„Zuerst kläre ich die Garantien: at-least-once, das Latenzbudget, was bei langsamer Datenbank passiert. Die Last sind 200 MB/s, aber mit Batches zu 100.000 Zeilen sieht die Datenbank nur 10 Inserts pro Sekunde mit je 20 MB. Ich baue also eine begrenzte Queue vor einer festen Zahl Batching-Worker, die je nach Größe oder Timer flushen. Eine volle Queue blockiert Add, das ist das Backpressure, und Queue plus Worker-Batches deckeln den Speicher bei 120 MB. Retries laufen mit Backoff und Obergrenze und brauchen einen idempotenten Batch, weil at-least-once Duplikate bedeutet. Beim Shutdown stoppe ich die Annahme, leere mit frischer Deadline und melde, was fehlgeschlagen ist. Müssen die Daten einen Absturz oder einen langen Ausfall überleben, setze ich ein Write-Ahead-Log davor und dimensioniere die Platte dafür: 60 GB für fünf Minuten bei voller Rate.“"
+        "de": "„Zuerst kläre ich die Garantien: at-least-once, das Latenzbudget, was bei langsamer Datenbank passiert. Die Last sind 200 MB/s, aber mit Batches zu 100.000 Zeilen sieht die Datenbank nur 10 Inserts pro Sekunde mit je 20 MB. Ich baue also eine begrenzte Queue vor einer festen Zahl Batching-Worker, die nach Größe oder per Timer flushen. Eine volle Queue blockiert Add, das ist das Backpressure, und Queue plus Worker-Batches deckeln den Speicher bei 120 MB. Retries laufen mit Backoff und Obergrenze und brauchen einen idempotenten Batch, weil at-least-once Duplikate bedeutet. Beim Shutdown stoppe ich die Annahme, leere mit frischer Deadline und melde, was fehlgeschlagen ist. Müssen die Daten einen Absturz oder einen langen Ausfall überleben, setze ich ein Write-Ahead-Log davor und dimensioniere die Platte dafür: 60 GB für fünf Minuten bei voller Rate.“"
       },
       "diagram": {
         "title": {

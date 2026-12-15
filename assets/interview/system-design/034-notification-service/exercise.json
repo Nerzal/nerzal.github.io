@@ -65,7 +65,7 @@
               },
               "why": {
                 "en": "Retries give at-least-once delivery. Avoiding duplicates needs a provider that honours an idempotency key, because a check, send, record sequence on your side still duplicates or loses a message when it crashes between the steps.",
-                "de": "Retries ergeben at-least-once-Zustellung. Duplikate vermeiden braucht einen Anbieter, der einen Idempotenz-Schlüssel beachtet, denn eine Abfolge aus Prüfen, Senden und Speichern auf deiner Seite dupliziert oder verliert bei einem Absturz zwischen den Schritten eine Nachricht."
+                "de": "Retries ergeben at-least-once-Zustellung. Um Duplikate zu vermeiden, brauchst du einen Anbieter, der einen Idempotenz-Schlüssel beachtet, denn eine Abfolge aus Prüfen, Senden und Speichern auf deiner Seite dupliziert oder verliert bei einem Absturz zwischen den Schritten eine Nachricht."
               }
             },
             {
@@ -351,7 +351,7 @@
           "valid": true,
           "title": {
             "en": "The product service writes an outbox row in the same database transaction as its own data, and a relay publishes it to the queue.",
-            "de": "Der Produktdienst schreibt eine Outbox-Zeile in derselben Datenbanktransaktion wie seine eigenen Daten, und ein Relay veröffentlicht sie in die Queue."
+            "de": "Der Produktdienst schreibt eine Outbox-Zeile in derselben Datenbanktransaktion wie seine eigenen Daten, und ein Relay veröffentlicht sie anschließend in der Queue."
           },
           "body": {
             "en": "BEGIN; write order; write outbox; COMMIT",
@@ -359,7 +359,7 @@
           },
           "explanation": {
             "en": "Valid when a notification must never be lost or sent for a rolled-back change. It feeds the same queue and workers.",
-            "de": "Gültig, wenn eine Benachrichtigung nie verloren gehen oder für eine zurückgerollte Änderung gesendet werden darf. Es speist dieselbe Queue und Worker."
+            "de": "Gültig, wenn eine Benachrichtigung nie verloren gehen oder für eine zurückgerollte Änderung gesendet werden darf. Es speist dieselbe Queue und dieselben Worker."
           },
           "diagram": {
             "title": {
@@ -463,7 +463,7 @@
           },
           "explanation": {
             "en": "A provider outage or slow answer now slows or fails the user's request, there is no retry after a crash, and bursts hit the providers' rate limits directly.",
-            "de": "Ein Anbieterausfall oder eine langsame Antwort verlangsamt oder bricht nun den Request des Nutzers, nach einem Absturz gibt es keinen Retry, und Spitzen treffen direkt auf die Ratenlimits der Anbieter."
+            "de": "Ein Anbieterausfall oder eine langsame Antwort verlangsamt oder bricht nun den Request des Nutzers, nach einem Absturz gibt es keinen Retry, und Spitzen treffen direkt auf die Rate Limits der Anbieter."
           },
           "diagram": {
             "title": {
@@ -515,7 +515,7 @@
                 "kind": "external",
                 "note": {
                   "en": "slow, rate limited",
-                  "de": "langsam, limitiert"
+                  "de": "langsam, Rate Limit"
                 }
               }
             ],
@@ -529,7 +529,7 @@
                 "to": "prov",
                 "label": {
                   "en": "blocks on it",
-                  "de": "blockiert darauf"
+                  "de": "wartet blockierend"
                 }
               }
             ]
@@ -615,7 +615,7 @@
                 },
                 "why": {
                   "en": "The provider call and the acknowledgement cannot be atomic, so exactly once is not available.",
-                  "de": "Anbieteraufruf und Bestätigung können nicht atomar sein, exactly once ist also nicht verfügbar."
+                  "de": "Anbieteraufruf und Bestätigung können nicht atomar sein, exactly-once ist also nicht erreichbar."
                 }
               }
             ]
@@ -670,7 +670,7 @@
                 },
                 "why": {
                   "en": "A 12 million recipient campaign should not be 12 million outbox rows. Expand recipients later.",
-                  "de": "Eine Kampagne an 12 Millionen Empfänger sollte nicht 12 Millionen Outbox-Zeilen sein. Expandiere Empfänger später."
+                  "de": "Eine Kampagne an 12 Millionen Empfänger sollte nicht 12 Millionen Outbox-Zeilen sein. Expandiere die Empfänger erst später."
                 }
               },
               {
@@ -705,7 +705,7 @@
                 },
                 "text": {
                   "en": "It has the fewest parts and is fine for one email per signup.",
-                  "de": "Es hat die wenigsten Teile und passt für eine E-Mail pro Anmeldung."
+                  "de": "Es hat die wenigsten Bestandteile und genügt für eine E-Mail pro Anmeldung."
                 },
                 "why": {
                   "en": "Even then, move it to a background job once volume grows.",
@@ -737,7 +737,7 @@
                 },
                 "text": {
                   "en": "A campaign at 20,000 per second hits the provider's rate limit with no buffer to hold the rest.",
-                  "de": "Eine Kampagne mit 20.000 pro Sekunde trifft das Ratenlimit des Anbieters ohne Puffer für den Rest."
+                  "de": "Eine Kampagne mit 20.000 pro Sekunde trifft das Rate Limit des Anbieters, und es gibt keinen Puffer für den Rest."
                 },
                 "why": {
                   "en": "Rejected sends are lost unless the caller retries.",
@@ -774,7 +774,7 @@
       },
       "prompt": {
         "en": "A user muted marketing push and already received 5 notifications today, which is the daily cap. Which component do you ask before enqueueing so the message is dropped early? Tap it.",
-        "de": "Ein Nutzer hat Marketing-Push stummgeschaltet und heute schon 5 Benachrichtigungen erhalten, das Tageslimit. Welche Komponente fragst du vor dem Einreihen, damit die Nachricht früh verworfen wird? Tipp sie an."
+        "de": "Ein Nutzer hat Marketing-Push stummgeschaltet und heute schon 5 Benachrichtigungen erhalten, das Tageslimit. Welche Komponente fragst du vor dem Einreihen, damit die Nachricht früh verworfen wird? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -916,7 +916,7 @@
           ],
           "note": {
             "en": "The preferences and limits store. Checking opt-outs, quiet hours and the daily cap before enqueueing keeps dropped messages out of the queue and the workers. Check again at send time for long queues.",
-            "de": "Der Speicher für Präferenzen und Limits. Opt-outs, Ruhezeiten und das Tageslimit vor dem Einreihen zu prüfen hält verworfene Nachrichten aus Queue und Workern heraus. Prüfe bei langen Queues beim Senden erneut."
+            "de": "Der Speicher für Präferenzen und Limits. Wer Opt-outs, Ruhezeiten und das Tageslimit schon vor dem Einreihen prüft, hält verworfene Nachrichten aus Queue und Workern heraus. Prüfe bei langen Queues beim Senden erneut."
           }
         }
       ],
@@ -966,7 +966,7 @@
               },
               "why": {
                 "en": "Back off, keep the jobs queued, and fail over to a second provider for transactional messages. Cap the queue age for time-sensitive ones.",
-                "de": "Weiche mit Backoff aus, halte die Jobs in der Queue und wechsle für transaktionale Nachrichten zu einem zweiten Anbieter. Begrenze das Alter bei zeitkritischen."
+                "de": "Weiche mit Backoff aus, halte die Jobs in der Queue und wechsle für transaktionale Nachrichten zu einem zweiten Anbieter. Begrenze bei zeitkritischen Nachrichten das Alter in der Queue."
               }
             },
             {
@@ -978,7 +978,7 @@
               },
               "why": {
                 "en": "Stop after the retry budget, move it to a dead-letter queue, and remove the invalid token.",
-                "de": "Höre nach dem Retry-Budget auf, verschiebe ihn in eine Dead-Letter-Queue und entferne das ungültige Token."
+                "de": "Brich nach dem Retry-Budget ab, verschiebe den Job in eine Dead-Letter-Queue und entferne das ungültige Token."
               }
             },
             {
@@ -986,7 +986,7 @@
               "correct": true,
               "text": {
                 "en": "The same event is published twice by an upstream retry.",
-                "de": "Dasselbe Event wird durch einen Retry im Vorgänger doppelt veröffentlicht."
+                "de": "Dasselbe Event wird durch einen Retry im vorgelagerten Dienst doppelt veröffentlicht."
               },
               "why": {
                 "en": "Dedupe on the idempotency key in the notification API.",
@@ -998,7 +998,7 @@
               "correct": true,
               "text": {
                 "en": "A campaign fills the queue and a password reset waits behind it.",
-                "de": "Eine Kampagne füllt die Queue und ein Passwort-Reset wartet dahinter."
+                "de": "Eine Kampagne füllt die Queue, und ein Passwort-Reset wartet dahinter."
               },
               "why": {
                 "en": "Use separate queues or priorities for transactional messages.",
@@ -1022,7 +1022,7 @@
               "correct": false,
               "text": {
                 "en": "A provider's accepted response proves the user saw the message.",
-                "de": "Eine Akzeptiert-Antwort des Anbieters beweist, dass der Nutzer die Nachricht gesehen hat."
+                "de": "Die Annahmebestätigung des Anbieters beweist, dass der Nutzer die Nachricht gesehen hat."
               },
               "why": {
                 "en": "It proves the provider took it. Delivery and reading are separate, later signals.",
@@ -1042,7 +1042,7 @@
       },
       "modelAnswer": {
         "en": "I ask about channels, message kinds, burst size and duplicate tolerance first. A campaign to 12 million users in 600 seconds is 20,000 sends per second, and at 500 per worker that needs 40 push workers. Product services call a notification API that validates the request, dedupes on user ID plus event ID, checks preferences, quiet hours and the daily cap of 5, and enqueues one job per channel. Separate queues and priorities keep transactional messages ahead of campaigns, and dedicated workers per channel retry with exponential backoff and jitter (1, 2, 4, 8, 16 seconds, 31 in total), then use a dead-letter queue. Delivery is at least once, so the idempotency key matters, and where the event must survive a rollback I add a transactional outbox. A provider outage keeps jobs queued, and a second provider takes over for transactional messages.",
-        "de": "Ich frage zuerst nach Kanälen, Nachrichtenarten, Spitzengröße und Duplikat-Toleranz. Eine Kampagne an 12 Millionen Nutzer in 600 Sekunden sind 20.000 Sendungen pro Sekunde, und bei 500 pro Worker brauche ich 40 Push-Worker. Produktdienste rufen eine Notification-API auf, die die Anfrage validiert, über Nutzer-ID plus Event-ID dedupliziert, Präferenzen, Ruhezeiten und das Tageslimit von 5 prüft und pro Kanal einen Job einreiht. Getrennte Queues und Prioritäten halten transaktionale Nachrichten vor Kampagnen, und eigene Worker pro Kanal wiederholen mit exponentiellem Backoff und Jitter (1, 2, 4, 8, 16 Sekunden, zusammen 31), danach folgt eine Dead-Letter-Queue. Die Zustellung ist at-least-once, deshalb zählt der Idempotenz-Schlüssel, und wo das Event einen Rollback überleben muss, ergänze ich ein Transactional Outbox. Ein Anbieterausfall hält Jobs in der Queue, und ein zweiter Anbieter übernimmt bei transaktionalen Nachrichten."
+        "de": "Ich frage zuerst nach Kanälen, Nachrichtenarten, Spitzengröße und Duplikattoleranz. Eine Kampagne an 12 Millionen Nutzer in 600 Sekunden sind 20.000 Sendungen pro Sekunde, und bei 500 pro Worker brauche ich 40 Push-Worker. Produktdienste rufen eine Notification-API auf, die die Anfrage validiert, über Nutzer-ID plus Event-ID dedupliziert, Präferenzen, Ruhezeiten und das Tageslimit von 5 prüft und pro Kanal einen Job einreiht. Getrennte Queues und Prioritäten halten transaktionale Nachrichten vor den Kampagnen, und eigene Worker pro Kanal wiederholen mit exponentiellem Backoff und Jitter (1, 2, 4, 8, 16 Sekunden, zusammen 31), danach landet der Job in einer Dead-Letter-Queue. Die Zustellung ist at-least-once, deshalb zählt der Idempotenz-Schlüssel, und wo das Event einen Rollback überleben muss, ergänze ich eine Transactional Outbox. Ein Anbieterausfall hält Jobs in der Queue, und ein zweiter Anbieter übernimmt bei transaktionalen Nachrichten."
       },
       "diagram": {
         "title": {

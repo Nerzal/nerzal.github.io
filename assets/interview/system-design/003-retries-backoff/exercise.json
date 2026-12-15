@@ -89,7 +89,7 @@
               },
               "why": {
                 "en": "Popularity does not change the policy. A dozen lines of stdlib cover the loop.",
-                "de": "Beliebtheit ändert die Strategie nicht. Ein Dutzend Zeilen Standardbibliothek decken die Schleife ab."
+                "de": "Beliebtheit ändert die Strategie nicht. Für die Schleife reichen ein paar Zeilen Standardbibliothek."
               }
             },
             {
@@ -323,7 +323,7 @@
           },
           "explanation": {
             "en": "Each layer looks safe in isolation. Together they turn a hiccup into 27 times the load on a database that is already struggling.",
-            "de": "Jede Schicht wirkt für sich sicher. Zusammen machen sie aus einem Aussetzer das 27-Fache an Last auf eine Datenbank, die ohnehin kämpft."
+            "de": "Jede Schicht wirkt für sich sicher. Zusammen machen sie aus einem Aussetzer das 27-Fache an Last auf eine Datenbank, die ohnehin schon angeschlagen ist."
           },
           "diagram": {
             "title": {
@@ -567,7 +567,7 @@
                 },
                 "text": {
                   "en": "A retry costs latency: five retries wait 100 + 200 + 400 + 800 + 1,600 = 3,100 ms at most, 1,550 ms on average with full jitter.",
-                  "de": "Ein Retry kostet Latenz: fünf Retries warten 100 + 200 + 400 + 800 + 1.600 = 3.100 ms höchstens, mit Full Jitter im Mittel 1.550 ms."
+                  "de": "Ein Retry kostet Latenz: Fünf Retries warten höchstens 100 + 200 + 400 + 800 + 1.600 = 3.100 ms, mit Full Jitter im Mittel 1.550 ms."
                 },
                 "why": {
                   "en": "The total has to fit into the caller's deadline, otherwise the last attempts are wasted.",
@@ -741,7 +741,7 @@
               },
               "why": {
                 "en": "Transient by nature, but a reset can arrive after the server applied the request, so a non-idempotent POST needs an idempotency token first (RFC 9110, section 9.2.2). Honour a Retry-After header if the server sends one (RFC 9110, section 10.2.3).",
-                "de": "Von Natur aus vorübergehend, aber ein Reset kann eintreffen, nachdem der Server die Anfrage angewendet hat, ein nicht-idempotenter POST braucht also zuerst einen Idempotenz-Token (RFC 9110, Abschnitt 9.2.2). Beachte einen Retry-After-Header, falls der Server ihn sendet (RFC 9110, Abschnitt 10.2.3)."
+                "de": "Von Natur aus vorübergehend, aber ein Reset kann eintreffen, nachdem der Server die Anfrage angewendet hat. Ein nicht-idempotenter POST braucht deshalb zuerst ein Idempotenz-Token (RFC 9110, Abschnitt 9.2.2). Beachte einen Retry-After-Header, falls der Server ihn sendet (RFC 9110, Abschnitt 10.2.3)."
               }
             },
             {
@@ -777,7 +777,7 @@
               },
               "why": {
                 "en": "Credentials and permissions do not heal by waiting. Refresh the token once, then fail.",
-                "de": "Zugangsdaten und Rechte heilen nicht durch Warten. Token einmal erneuern, dann scheitern."
+                "de": "Zugangsdaten und Berechtigungen heilen nicht durch Warten. Token einmal erneuern, dann scheitern."
               }
             },
             {

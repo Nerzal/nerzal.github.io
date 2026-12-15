@@ -41,7 +41,7 @@
               },
               "why": {
                 "en": "Failover and hedging resend work. For writes that needs idempotency tokens first.",
-                "de": "Failover und Hedging senden Arbeit erneut. Bei Schreibvorgängen braucht das zuerst Idempotenz-Token."
+                "de": "Failover und Hedging senden Arbeit erneut. Bei Schreibvorgängen braucht das zuerst ein Idempotenz-Token."
               }
             },
             {
@@ -85,7 +85,7 @@
               "correct": false,
               "text": {
                 "en": "Should the node list be stored in DNS or in a config file?",
-                "de": "Soll die Knotenliste in DNS oder in einer Konfigdatei stehen?"
+                "de": "Soll die Knotenliste in DNS oder in einer Konfigurationsdatei stehen?"
               },
               "why": {
                 "en": "Relevant later, but it does not shape the failure behaviour.",
@@ -216,7 +216,7 @@
           "diagram": {
             "title": {
               "en": "Breaker per node and hedging",
-              "de": "Breaker pro Node und Hedging"
+              "de": "Breaker pro Knoten und Hedging"
             },
             "layers": [
               [
@@ -248,7 +248,7 @@
                 "id": "client",
                 "label": {
                   "en": "Client, breaker per node",
-                  "de": "Client, Breaker pro Node"
+                  "de": "Client, Breaker pro Knoten"
                 },
                 "note": {
                   "en": "health checks, shared deadline",
@@ -260,7 +260,7 @@
                 "id": "a",
                 "label": {
                   "en": "Node A",
-                  "de": "Node A"
+                  "de": "Knoten A"
                 },
                 "kind": "service"
               },
@@ -268,7 +268,7 @@
                 "id": "b",
                 "label": {
                   "en": "Node B",
-                  "de": "Node B"
+                  "de": "Knoten B"
                 },
                 "kind": "service"
               },
@@ -276,7 +276,7 @@
                 "id": "c",
                 "label": {
                   "en": "Node C",
-                  "de": "Node C"
+                  "de": "Knoten C"
                 },
                 "note": {
                   "en": "dead, swallows packets",
@@ -376,7 +376,7 @@
                 "id": "a",
                 "label": {
                   "en": "Node A",
-                  "de": "Node A"
+                  "de": "Knoten A"
                 },
                 "kind": "service"
               },
@@ -384,7 +384,7 @@
                 "id": "b",
                 "label": {
                   "en": "Node B",
-                  "de": "Node B"
+                  "de": "Knoten B"
                 },
                 "kind": "service"
               },
@@ -392,7 +392,7 @@
                 "id": "c",
                 "label": {
                   "en": "Node C",
-                  "de": "Node C"
+                  "de": "Knoten C"
                 },
                 "note": {
                   "en": "dead, swallows packets",
@@ -419,7 +419,7 @@
                 "to": "c",
                 "label": {
                   "en": "tries dead node again",
-                  "de": "probiert toten Node erneut"
+                  "de": "probiert toten Knoten erneut"
                 }
               }
             ]
@@ -443,7 +443,7 @@
           "diagram": {
             "title": {
               "en": "Hedge every request",
-              "de": "Jeden Request hedgen"
+              "de": "Jede Anfrage hedgen"
             },
             "layers": [
               [
@@ -479,7 +479,7 @@
                 },
                 "note": {
                   "en": "sends each request twice",
-                  "de": "schickt jeden Request doppelt"
+                  "de": "schickt jede Anfrage doppelt"
                 },
                 "kind": "service"
               },
@@ -487,7 +487,7 @@
                 "id": "a",
                 "label": {
                   "en": "Node A",
-                  "de": "Node A"
+                  "de": "Knoten A"
                 },
                 "kind": "service"
               },
@@ -495,7 +495,7 @@
                 "id": "b",
                 "label": {
                   "en": "Node B",
-                  "de": "Node B"
+                  "de": "Knoten B"
                 },
                 "kind": "service"
               },
@@ -503,7 +503,7 @@
                 "id": "c",
                 "label": {
                   "en": "Node C",
-                  "de": "Node C"
+                  "de": "Knoten C"
                 },
                 "note": {
                   "en": "dead, swallows packets",
@@ -522,7 +522,7 @@
                 "to": "a",
                 "label": {
                   "en": "every request",
-                  "de": "jeder Request"
+                  "de": "jede Anfrage"
                 }
               },
               {
@@ -530,7 +530,7 @@
                 "to": "b",
                 "label": {
                   "en": "every request",
-                  "de": "jeder Request"
+                  "de": "jede Anfrage"
                 }
               }
             ]
@@ -590,7 +590,7 @@
                 },
                 "note": {
                   "en": "one error rate for all nodes",
-                  "de": "eine Fehlerrate für alle Nodes"
+                  "de": "eine Fehlerrate für alle Knoten"
                 },
                 "kind": "service"
               },
@@ -598,7 +598,7 @@
                 "id": "a",
                 "label": {
                   "en": "Node A",
-                  "de": "Node A"
+                  "de": "Knoten A"
                 },
                 "kind": "service"
               },
@@ -606,7 +606,7 @@
                 "id": "b",
                 "label": {
                   "en": "Node B",
-                  "de": "Node B"
+                  "de": "Knoten B"
                 },
                 "kind": "service"
               },
@@ -614,7 +614,7 @@
                 "id": "c",
                 "label": {
                   "en": "Node C",
-                  "de": "Node C"
+                  "de": "Knoten C"
                 },
                 "note": {
                   "en": "dead, trips the breaker",
@@ -723,7 +723,7 @@
                 },
                 "why": {
                   "en": "A fault-injection test with a blackholed node is the only way to know they work together.",
-                  "de": "Ein Fault-Injection-Test mit einem verschluckenden Knoten ist der einzige Weg zu wissen, dass sie zusammenarbeiten."
+                  "de": "Nur ein Fault-Injection-Test mit einem Knoten, der Pakete verschluckt, zeigt dir, dass sie zusammenarbeiten."
                 }
               },
               {
@@ -921,12 +921,12 @@
       },
       "prompt": {
         "en": "Node C swallows packets instead of refusing them. In the layered design, which component notices and stops sending requests to it? Tap it.",
-        "de": "Node C schluckt Pakete, statt sie abzulehnen. Welche Komponente im geschichteten Design bemerkt das und schickt keine Requests mehr dorthin? Tipp sie an."
+        "de": "Knoten C schluckt Pakete, statt sie abzulehnen. Welche Komponente im geschichteten Design bemerkt das und schickt keine Anfragen mehr dorthin? Tippe sie an."
       },
       "diagram": {
         "title": {
           "en": "Breaker per node and hedging",
-          "de": "Breaker pro Node und Hedging"
+          "de": "Breaker pro Knoten und Hedging"
         },
         "layers": [
           [
@@ -958,7 +958,7 @@
             "id": "client",
             "label": {
               "en": "Client, breaker per node",
-              "de": "Client, Breaker pro Node"
+              "de": "Client, Breaker pro Knoten"
             },
             "note": {
               "en": "health checks, shared deadline",
@@ -970,7 +970,7 @@
             "id": "a",
             "label": {
               "en": "Node A",
-              "de": "Node A"
+              "de": "Knoten A"
             },
             "kind": "service"
           },
@@ -978,7 +978,7 @@
             "id": "b",
             "label": {
               "en": "Node B",
-              "de": "Node B"
+              "de": "Knoten B"
             },
             "kind": "service"
           },
@@ -986,7 +986,7 @@
             "id": "c",
             "label": {
               "en": "Node C",
-              "de": "Node C"
+              "de": "Knoten C"
             },
             "note": {
               "en": "dead, swallows packets",
@@ -1031,7 +1031,7 @@
           ],
           "note": {
             "en": "The client with its breaker per node. It counts failures for each node, opens the breaker for node C and fails over to A and B.",
-            "de": "Der Client mit seinem Breaker pro Node. Er zählt Fehler je Node, öffnet den Breaker für Node C und weicht auf A und B aus."
+            "de": "Der Client mit seinem Breaker pro Knoten. Er zählt Fehler je Knoten, öffnet den Breaker für Knoten C und weicht auf A und B aus."
           }
         }
       ],
@@ -1042,7 +1042,7 @@
           ],
           "text": {
             "en": "The dead node reports nothing, which is the whole problem. It cannot decide anything.",
-            "de": "Der tote Node meldet nichts, genau das ist das Problem. Er kann nichts entscheiden."
+            "de": "Der tote Knoten meldet nichts, genau das ist das Problem. Er kann nichts entscheiden."
           }
         },
         {
@@ -1052,7 +1052,7 @@
           ],
           "text": {
             "en": "The healthy nodes just serve what arrives. They do not choose where requests go.",
-            "de": "Die gesunden Nodes bedienen nur, was ankommt. Sie wählen nicht, wohin Requests gehen."
+            "de": "Die gesunden Knoten bedienen nur, was ankommt. Sie wählen nicht, wohin Anfragen gehen."
           }
         },
         {
@@ -1204,7 +1204,7 @@
             "id": "client",
             "label": {
               "en": "Client, breaker per node",
-              "de": "Client, Breaker pro Node"
+              "de": "Client, Breaker pro Knoten"
             },
             "note": {
               "en": "probe through half-open, with jitter",
@@ -1216,7 +1216,7 @@
             "id": "a",
             "label": {
               "en": "Node A",
-              "de": "Node A"
+              "de": "Knoten A"
             },
             "kind": "service"
           },
@@ -1224,7 +1224,7 @@
             "id": "b",
             "label": {
               "en": "Node B",
-              "de": "Node B"
+              "de": "Knoten B"
             },
             "kind": "service"
           },
@@ -1232,7 +1232,7 @@
             "id": "c",
             "label": {
               "en": "Node C",
-              "de": "Node C"
+              "de": "Knoten C"
             },
             "note": {
               "en": "dead, swallows packets",

@@ -211,7 +211,7 @@
           },
           "explanation": {
             "en": "Correct. Memory is a constant 32 MB, and TCP flow control carries the backpressure to the server without extra code.",
-            "de": "Stimmt. Der Speicher beträgt konstant 32 MB, und die TCP-Flusskontrolle trägt das Backpressure ohne zusätzlichen Code zum Server."
+            "de": "Stimmt. Der Speicher beträgt konstant 32 MB, und die TCP-Flusskontrolle gibt das Backpressure ohne zusätzlichen Code an den Server weiter."
           },
           "diagram": {
             "title": {
@@ -490,11 +490,11 @@
                 },
                 "text": {
                   "en": "If the user cancels after 10 s, cancelling the context stops the server within moments. Without it the server keeps the query running for the rest of the transfer: 400 s - 10 s at link speed, or 1,000 s - 10 s at the consumer's 50 MB/s.",
-                  "de": "Bricht der Nutzer nach 10 s ab, stoppt das Abbrechen des Contexts den Server binnen Momenten. Ohne das lässt der Server die Abfrage für den Rest der Übertragung weiterlaufen: 400 s - 10 s bei Link-Geschwindigkeit oder 1.000 s - 10 s bei den 50 MB/s des Consumers."
+                  "de": "Bricht der Nutzer nach 10 s ab, stoppt das Abbrechen des Contexts den Server nach kurzer Zeit. Ohne das lässt der Server die Abfrage für den Rest der Übertragung weiterlaufen: 400 s - 10 s bei voller Leitungsgeschwindigkeit oder 1.000 s - 10 s bei den 50 MB/s des Konsumenten."
                 },
                 "why": {
                   "en": "At the full link speed of 125 MB/s the first 10 s would move 1.25 GB. With backpressure holding the rate at the consumer's 50 MB/s it is 500 MB, and either way the transfer is wasted.",
-                  "de": "Bei der vollen Link-Geschwindigkeit von 125 MB/s würden die ersten 10 s 1,25 GB bewegen. Hält Backpressure die Rate bei den 50 MB/s des Consumers, sind es 500 MB, und in beiden Fällen ist die Übertragung verschwendet."
+                  "de": "Bei der vollen Leitungsgeschwindigkeit von 125 MB/s würden die ersten 10 s 1,25 GB bewegen. Hält Backpressure die Rate bei den 50 MB/s des Konsumenten, sind es 500 MB, und in beiden Fällen ist die Übertragung verschwendet."
                 }
               },
               {
@@ -506,7 +506,7 @@
                 },
                 "text": {
                   "en": "The stream can simply be dropped when the loop ends early.",
-                  "de": "Der Stream kann einfach liegen bleiben, wenn die Schleife früher endet."
+                  "de": "Der Stream kann einfach ungeschlossen bleiben, wenn die Schleife früher endet."
                 },
                 "why": {
                   "en": "A stream that is not closed holds its connection and the server work.",
@@ -712,7 +712,7 @@
               },
               "why": {
                 "en": "A stalled connection would block the job forever and hold a database slot.",
-                "de": "Eine hängende Verbindung würde den Job für immer blockieren und einen Datenbank-Slot halten."
+                "de": "Eine hängende Verbindung würde den Job für immer blockieren und einen Datenbankslot halten."
               }
             }
           ]

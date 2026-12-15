@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A Go service runs in 20 pods and connects to the analytical database with a password. Security wants the password rotated every 90 days without downtime. A rolling restart replaces one pod every 30 seconds. Design how the service gets its configuration and its secret.",
-    "de": "Ein Go-Service läuft in 20 Pods und verbindet sich mit einem Passwort zur analytischen Datenbank. Die Security will das Passwort alle 90 Tage ohne Ausfall rotieren. Ein Rolling Restart ersetzt alle 30 Sekunden einen Pod. Entwirf, wie der Service seine Konfiguration und sein Secret bekommt."
+    "de": "Ein Go-Service läuft in 20 Pods und verbindet sich mit einem Passwort zur analytischen Datenbank. Das Security-Team will das Passwort alle 90 Tage ohne Ausfall rotieren. Ein Rolling Restart ersetzt alle 30 Sekunden einen Pod. Entwirf, wie der Service seine Konfiguration und sein Secret bekommt."
   },
   "steps": [
     {
@@ -400,7 +400,7 @@
                 "to": "db",
                 "label": {
                   "en": "connects with what it got",
-                  "de": "verbindet mit dem Erhaltenen"
+                  "de": "nimmt, was ankommt"
                 }
               }
             ]
@@ -535,7 +535,7 @@
                 },
                 "why": {
                   "en": "A crash loop at deploy time is cheaper than wrong behaviour at runtime.",
-                  "de": "Eine Crash-Schleife beim Deploy ist billiger als falsches Verhalten zur Laufzeit."
+                  "de": "Eine Crash-Schleife beim Deploy ist günstiger als falsches Verhalten zur Laufzeit."
                 }
               },
               {
@@ -622,7 +622,7 @@
                 },
                 "why": {
                   "en": "Fail fast with a clear message instead.",
-                  "de": "Brich stattdessen früh mit klarer Meldung ab."
+                  "de": "Brich stattdessen früh mit einer klaren Meldung ab."
                 }
               },
               {
@@ -657,7 +657,7 @@
                 },
                 "text": {
                   "en": "Nothing to set up, so it works on the first try.",
-                  "de": "Nichts einzurichten, es funktioniert also beim ersten Versuch."
+                  "de": "Es gibt nichts einzurichten, also läuft es gleich beim ersten Versuch."
                 },
                 "why": {
                   "en": "That convenience is the only advantage.",
@@ -745,7 +745,7 @@
               "correct": true,
               "text": {
                 "en": "Exit at startup with a clear message when a required setting is missing.",
-                "de": "Beende dich beim Start mit klarer Meldung, wenn eine nötige Einstellung fehlt."
+                "de": "Beende dich beim Start mit einer klaren Meldung, wenn eine nötige Einstellung fehlt."
               },
               "why": {
                 "en": "The deployment fails visibly, and the old pods keep serving.",
@@ -789,7 +789,7 @@
       },
       "modelAnswer": {
         "en": "I would take plain settings from flags or environment variables, validate all of them at startup and exit with a clear message when a required value is missing. The password comes from a mounted file, never from a flag, an image or the repository. The service re-reads the file when it changes and opens new connections with the new password, so rotation needs no restart. The database accepts both passwords during the rotation. A rolling restart of 20 pods at 30 seconds each takes 600 seconds, so I would keep the old password valid for at least that long, in practice an hour, and revoke it afterwards. The config type masks the password in String and log output, and no error message or URL that I log contains it.",
-        "de": "Einfache Einstellungen nehme ich aus Flags oder Umgebungsvariablen, validiere alle beim Start und beende mich mit klarer Meldung, wenn ein nötiger Wert fehlt. Das Passwort kommt aus einer gemounteten Datei, nie aus einem Flag, einem Image oder dem Repository. Der Service liest die Datei bei Änderung neu und öffnet neue Verbindungen mit dem neuen Passwort, die Rotation braucht also keinen Neustart. Die Datenbank akzeptiert während der Rotation beide Passwörter. Ein Rolling Restart von 20 Pods mit je 30 Sekunden dauert 600 Sekunden, ich würde das alte Passwort deshalb mindestens so lange gültig lassen, praktisch eine Stunde, und danach widerrufen. Der Config-Typ maskiert das Passwort in String- und Log-Ausgabe, und keine Fehlermeldung und keine URL, die ich logge, enthält es."
+        "de": "Einfache Einstellungen nehme ich aus Flags oder Umgebungsvariablen, validiere alle beim Start und beende mich mit einer klaren Meldung, wenn ein nötiger Wert fehlt. Das Passwort kommt aus einer gemounteten Datei, nie aus einem Flag, einem Image oder dem Repository. Der Service liest die Datei bei Änderung neu und öffnet neue Verbindungen mit dem neuen Passwort, die Rotation braucht also keinen Neustart. Die Datenbank akzeptiert während der Rotation beide Passwörter. Ein Rolling Restart von 20 Pods mit je 30 Sekunden dauert 600 Sekunden. Deshalb würde ich das alte Passwort mindestens so lange gültig lassen, praktisch eine Stunde, und es erst danach widerrufen. Der Config-Typ maskiert das Passwort in String- und Log-Ausgabe, und keine Fehlermeldung und keine URL, die ich logge, enthält es."
       },
       "diagram": {
         "title": {

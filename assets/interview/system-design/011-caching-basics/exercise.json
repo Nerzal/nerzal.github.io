@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A Go service answers 2,000 requests per second for dashboard summaries. Every request runs a query on the analytical database. The database is at its limit. Add a cache so the database load drops without showing wrong data for long.",
-    "de": "Ein Go-Service beantwortet 2.000 Anfragen pro Sekunde für Dashboard-Zusammenfassungen. Jede Anfrage führt eine Abfrage auf der analytischen Datenbank aus. Die Datenbank ist am Limit. Setze einen Cache davor, damit die Last sinkt und keine lange falschen Daten erscheinen."
+    "de": "Ein Go-Service beantwortet 2.000 Anfragen pro Sekunde für Dashboard-Zusammenfassungen. Jede Anfrage führt eine Abfrage auf der analytischen Datenbank aus. Die Datenbank ist am Limit. Setze einen Cache davor, damit die Last sinkt, ohne dass lange falsche Daten angezeigt werden."
   },
   "steps": [
     {
@@ -77,7 +77,7 @@
               },
               "why": {
                 "en": "Tooling taste does not shape the design.",
-                "de": "Der Werkzeuggeschmack formt das Design nicht."
+                "de": "Der Geschmack bei Werkzeugen beeinflusst das Design nicht."
               }
             },
             {
@@ -105,7 +105,7 @@
       },
       "prompt": {
         "en": "Dashboard requests are 2,000 per second. The cache hit rate is 90 percent. How many queries per second reach the database?",
-        "de": "Dashboard-Anfragen sind 2.000 pro Sekunde. Die Cache-Trefferquote liegt bei 90 Prozent. Wie viele Abfragen pro Sekunde erreichen die Datenbank?"
+        "de": "Es kommen 2.000 Dashboard-Anfragen pro Sekunde. Die Cache-Trefferquote liegt bei 90 Prozent. Wie viele Abfragen pro Sekunde erreichen die Datenbank?"
       },
       "choices": [
         {
@@ -117,11 +117,11 @@
           },
           "body": {
             "en": "database load = requests x miss rate\n2,000 x (1 - 0.90) = 200",
-            "de": "Datenbanklast = Anfragen x Fehlerquote\n2.000 x (1 - 0,90) = 200"
+            "de": "Datenbanklast = Anfragen x Miss-Quote\n2.000 x (1 - 0,90) = 200"
           },
           "explanation": {
             "en": "Correct. Only misses reach the database. At a 95 percent hit rate the load halves to 100 per second.",
-            "de": "Stimmt. Nur Fehlzugriffe erreichen die Datenbank. Bei 95 Prozent Trefferquote halbiert sich die Last auf 100 pro Sekunde."
+            "de": "Stimmt. Nur Cache-Misses erreichen die Datenbank. Bei 95 Prozent Trefferquote halbiert sich die Last auf 100 pro Sekunde."
           }
         },
         {
@@ -165,11 +165,11 @@
           },
           "body": {
             "en": "This is 1 percent of 2,000, a slip in the percent calculation.",
-            "de": "Das sind 1 Prozent von 2.000, ein Fehler bei der Prozentrechnung."
+            "de": "Das sind 1 Prozent von 2.000, ein Rechenfehler bei den Prozenten."
           },
           "explanation": {
             "en": "10 percent misses are 0.10 x 2,000 = 200, not 20.",
-            "de": "10 Prozent Fehlzugriffe sind 0,10 x 2.000 = 200, nicht 20."
+            "de": "10 Prozent Misses sind 0,10 x 2.000 = 200, nicht 20."
           }
         }
       ]
@@ -224,7 +224,7 @@
                 },
                 "note": {
                   "en": "owns the cache logic",
-                  "de": "besitzt die Cache-Logik"
+                  "de": "steuert den Cache"
                 },
                 "kind": "service"
               },
@@ -236,7 +236,7 @@
                 },
                 "note": {
                   "en": "TTL 60 s, deleted on write",
-                  "de": "TTL 60 s, bei Write gelöscht"
+                  "de": "TTL 60 s, beim Schreiben gelöscht"
                 },
                 "kind": "cache"
               },
@@ -263,7 +263,7 @@
                 "to": "db",
                 "label": {
                   "en": "on miss, and writes",
-                  "de": "bei Miss und Writes"
+                  "de": "bei Miss und beim Schreiben"
                 }
               }
             ]
@@ -388,7 +388,7 @@
                 },
                 "note": {
                   "en": "owns the cache logic",
-                  "de": "besitzt die Cache-Logik"
+                  "de": "steuert den Cache"
                 },
                 "kind": "service"
               },
@@ -465,7 +465,7 @@
                 },
                 "text": {
                   "en": "The service decides what is cached, so a cache outage only costs speed.",
-                  "de": "Der Service entscheidet, was gecacht wird, ein Cache-Ausfall kostet also nur Geschwindigkeit."
+                  "de": "Der Service entscheidet, was gecacht wird. Ein Cache-Ausfall kostet daher nur Geschwindigkeit."
                 },
                 "why": {
                   "en": "On a cache error the service queries the database directly.",
@@ -485,7 +485,7 @@
                 },
                 "why": {
                   "en": "The delete on write shrinks the window, but a reader that missed and read the old row before the update can still write that old value back into the cache after the delete.",
-                  "de": "Das Löschen beim Schreiben verkleinert das Fenster, aber ein Leser, der vor dem Update danebenlag und die alte Zeile gelesen hat, kann diesen alten Wert nach dem Löschen wieder in den Cache schreiben."
+                  "de": "Das Löschen beim Schreiben verkleinert das Fenster. Ein Leser, der einen Miss hatte und die alte Zeile vor dem Update gelesen hat, kann diesen alten Wert aber nach dem Löschen wieder in den Cache schreiben."
                 }
               },
               {
@@ -501,7 +501,7 @@
                 },
                 "why": {
                   "en": "A TTL cache trades freshness for load. It is never exact.",
-                  "de": "Ein TTL-Cache tauscht Frische gegen Last. Er ist nie exakt."
+                  "de": "Ein TTL-Cache tauscht Aktualität gegen Entlastung. Exakt ist er nie."
                 }
               }
             ]
@@ -540,7 +540,7 @@
                 },
                 "why": {
                   "en": "A broken loader or cache layer breaks every read, not only the cached ones.",
-                  "de": "Ein defekter Loader oder eine defekte Cache-Schicht bricht jeden Lesezugriff, nicht nur die gecachten."
+                  "de": "Ein defekter Loader oder eine defekte Cache-Schicht betrifft jeden Lesezugriff, nicht nur die gecachten."
                 }
               },
               {
@@ -579,7 +579,7 @@
                 },
                 "why": {
                   "en": "Nothing ever expires, so only the first read per key misses.",
-                  "de": "Nichts läuft ab, nur der erste Lesezugriff pro Schlüssel ist ein Fehlzugriff."
+                  "de": "Nichts läuft ab, nur der erste Lesezugriff pro Schlüssel ist ein Miss."
                 }
               },
               {
@@ -628,7 +628,7 @@
       },
       "prompt": {
         "en": "A key is not in the cache. In the cache-aside design, which component goes to the database and stores the result? Tap it.",
-        "de": "Ein Key liegt nicht im Cache. Welche Komponente geht im Cache-Aside-Design zur Datenbank und legt das Ergebnis ab? Tipp sie an."
+        "de": "Ein Schlüssel liegt nicht im Cache. Welche Komponente geht im Cache-Aside-Design zur Datenbank und legt das Ergebnis ab? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -653,7 +653,7 @@
             },
             "note": {
               "en": "owns the cache logic",
-              "de": "besitzt die Cache-Logik"
+              "de": "steuert den Cache"
             },
             "kind": "service"
           },
@@ -665,7 +665,7 @@
             },
             "note": {
               "en": "TTL 60 s, deleted on write",
-              "de": "TTL 60 s, bei Write gelöscht"
+              "de": "TTL 60 s, beim Schreiben gelöscht"
             },
             "kind": "cache"
           },
@@ -692,7 +692,7 @@
             "to": "db",
             "label": {
               "en": "on miss, and writes",
-              "de": "bei Miss und Writes"
+              "de": "bei Miss und beim Schreiben"
             }
           }
         ]
@@ -705,7 +705,7 @@
           ],
           "note": {
             "en": "The service. In cache-aside the application owns the logic, so a cache outage costs speed but not correctness.",
-            "de": "Der Service. Bei Cache-Aside besitzt die Anwendung die Logik, ein Cache-Ausfall kostet also Tempo, aber keine Korrektheit."
+            "de": "Der Service. Bei Cache-Aside steuert die Anwendung die Logik, ein Cache-Ausfall kostet also Geschwindigkeit, aber keine Korrektheit."
           }
         }
       ],
@@ -725,7 +725,7 @@
           ],
           "text": {
             "en": "The database only answers queries. It does not know a cache exists.",
-            "de": "Die Datenbank beantwortet nur Queries. Sie weiß nichts von einem Cache."
+            "de": "Die Datenbank beantwortet nur Abfragen. Sie weiß nichts von einem Cache."
           }
         }
       ],
@@ -755,7 +755,7 @@
               },
               "why": {
                 "en": "The hit rate is 0 percent, so all 2,000 requests per second reach the database until the cache warms up.",
-                "de": "Die Trefferquote liegt bei 0 Prozent, alle 2.000 Anfragen pro Sekunde erreichen die Datenbank, bis der Cache warm ist."
+                "de": "Die Trefferquote liegt bei 0 Prozent. Alle 2.000 Anfragen pro Sekunde erreichen die Datenbank, bis der Cache warm ist."
               }
             },
             {
@@ -767,7 +767,7 @@
               },
               "why": {
                 "en": "Users keep seeing the failure for the whole TTL after the database has recovered.",
-                "de": "Nutzer sehen den Fehler die ganze TTL lang, obwohl sich die Datenbank erholt hat."
+                "de": "Nutzer sehen den Fehler die ganze TTL lang, nachdem sich die Datenbank erholt hat."
               }
             },
             {
@@ -819,7 +819,7 @@
       },
       "modelAnswer": {
         "en": "I would use cache-aside with a 60 second TTL and delete the key on writes. The service owns the cache, so a cache outage costs speed but not correctness. The database load is requests times miss rate: at 2,000 requests per second and a 90 percent hit rate, 200 queries per second reach the database, and at 95 percent only 100. The TTL bounds staleness: a reader can see data up to 60 seconds old, which I would confirm with the product owner. I would cap the cache size with LRU eviction, never cache errors, and expect a cold start to send the full 2,000 requests per second to the database once, so I would warm the cache or limit concurrency on restart. Read-through is equally valid when several callers share one loader.",
-        "de": "Ich würde Cache-Aside mit 60 Sekunden TTL nutzen und den Schlüssel beim Schreiben löschen. Der Service besitzt den Cache, ein Cache-Ausfall kostet also Geschwindigkeit, aber keine Korrektheit. Die Datenbanklast ist Anfragen mal Fehlerquote: Bei 2.000 Anfragen pro Sekunde und 90 Prozent Trefferquote erreichen 200 Abfragen pro Sekunde die Datenbank, bei 95 Prozent nur 100. Die TTL begrenzt die Veralterung: Ein Leser sieht Daten, die bis zu 60 Sekunden alt sind, das würde ich mit dem Product Owner abstimmen. Ich würde die Cache-Größe per LRU-Verdrängung begrenzen, nie Fehler cachen und beim Kaltstart einmal die vollen 2.000 Anfragen pro Sekunde auf der Datenbank erwarten, also den Cache vorwärmen oder die Nebenläufigkeit beim Neustart begrenzen. Read-Through ist genauso gültig, wenn mehrere Aufrufer einen Loader teilen."
+        "de": "Ich würde Cache-Aside mit 60 Sekunden TTL nutzen und den Schlüssel beim Schreiben löschen. Der Service steuert den Cache, ein Cache-Ausfall kostet also Geschwindigkeit, aber keine Korrektheit. Die Datenbanklast ist Anfragen mal Miss-Quote: Bei 2.000 Anfragen pro Sekunde und 90 Prozent Trefferquote erreichen 200 Abfragen pro Sekunde die Datenbank, bei 95 Prozent nur 100. Die TTL begrenzt die Veralterung: Ein Leser kann Daten sehen, die bis zu 60 Sekunden alt sind. Das würde ich mit dem Product Owner abstimmen. Ich würde die Cache-Größe per LRU-Verdrängung begrenzen, nie Fehler cachen und beim Kaltstart damit rechnen, dass einmalig alle 2.000 Anfragen pro Sekunde die Datenbank treffen. Deshalb würde ich den Cache vorwärmen oder die Nebenläufigkeit beim Neustart begrenzen. Read-Through ist genauso gültig, wenn mehrere Aufrufer einen Loader teilen."
       },
       "diagram": {
         "title": {
@@ -844,7 +844,7 @@
             },
             "note": {
               "en": "owns the cache logic",
-              "de": "besitzt die Cache-Logik"
+              "de": "steuert den Cache"
             },
             "kind": "service"
           },
@@ -869,7 +869,7 @@
             "kind": "store",
             "note": {
               "en": "200 queries/s at 90% hits",
-              "de": "200 Queries/s bei 90% Treffern"
+              "de": "200 Abfragen/s bei 90% Treffern"
             }
           }
         ],
@@ -887,7 +887,7 @@
             "to": "db",
             "label": {
               "en": "200 queries/s at 90% hits",
-              "de": "200 Queries/s bei 90% Hits"
+              "de": "200 Abfragen/s bei 90% Hits"
             }
           }
         ]

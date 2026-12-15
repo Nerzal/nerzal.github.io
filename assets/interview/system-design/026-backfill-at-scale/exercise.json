@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A bug in a Go enrichment step corrupted one column for the last 90 days. The history holds 200,000,000 rows per day, 18,000,000,000 rows in total, and must be reprocessed and rewritten. The analytical cluster can ingest 100,000 rows per second at most. Live ingestion uses 60,000 rows per second, and the on-call team wants 20 percent of the capacity kept free as headroom. Product wants the fixed data in a week.",
-    "de": "Ein Fehler in einem Go-Anreicherungsschritt hat eine Spalte der letzten 90 Tage beschädigt. Die Historie umfasst 200.000.000 Zeilen pro Tag, insgesamt 18.000.000.000 Zeilen, die neu verarbeitet und geschrieben werden müssen. Der Analytik-Cluster kann höchstens 100.000 Zeilen pro Sekunde aufnehmen. Die Live-Ingestion nutzt 60.000 Zeilen pro Sekunde, und das Bereitschaftsteam will 20 Prozent der Kapazität als Reserve freihalten. Das Produkt will die korrigierten Daten in einer Woche."
+    "de": "Ein Fehler in einem Go-Anreicherungsschritt hat eine Spalte der letzten 90 Tage beschädigt. Die Historie umfasst 200.000.000 Zeilen pro Tag, insgesamt 18.000.000.000 Zeilen, die neu verarbeitet und geschrieben werden müssen. Der Analyse-Cluster kann höchstens 100.000 Zeilen pro Sekunde aufnehmen. Die Live-Ingestion nutzt 60.000 Zeilen pro Sekunde, und das On-Call-Team will 20 Prozent der Kapazität als Reserve freihalten. Das Produktteam will die korrigierten Daten in einer Woche."
   },
   "steps": [
     {
@@ -41,7 +41,7 @@
               },
               "why": {
                 "en": "A restart repeats work. Without idempotent writes every retry corrupts the data again.",
-                "de": "Ein Neustart wiederholt Arbeit. Ohne idempotente Schreibvorgänge verfälscht jeder Retry die Daten erneut."
+                "de": "Ein Neustart wiederholt Arbeit. Ohne idempotente Schreibvorgänge verfälscht jede Wiederholung die Daten erneut."
               }
             },
             {
@@ -149,7 +149,7 @@
           },
           "explanation": {
             "en": "100,000 - 60,000 = 40,000 would spend the safety margin that on-call asked to keep.",
-            "de": "100.000 - 60.000 = 40.000 würde die Sicherheitsreserve aufbrauchen, die das Bereitschaftsteam behalten will."
+            "de": "100.000 - 60.000 = 40.000 würde die Sicherheitsreserve aufbrauchen, die das On-Call-Team behalten will."
           }
         },
         {
@@ -161,11 +161,11 @@
           },
           "body": {
             "en": "This divides by the full 100,000.",
-            "de": "Das teilt durch volle 100.000."
+            "de": "Das teilt durch die vollen 100.000."
           },
           "explanation": {
             "en": "The backfill cannot use the capacity that live traffic holds.",
-            "de": "Der Backfill kann die Kapazität nicht nutzen, die der Live-Verkehr hält."
+            "de": "Der Backfill kann die Kapazität nicht nutzen, die der Live-Verkehr belegt."
           }
         },
         {
@@ -181,7 +181,7 @@
           },
           "explanation": {
             "en": "A factor of ten is off. 18,000,000,000 / 20,000 is 900,000 s.",
-            "de": "Ein Faktor zehn daneben. 18.000.000.000 / 20.000 sind 900.000 s."
+            "de": "Das ist um den Faktor zehn daneben. 18.000.000.000 / 20.000 sind 900.000 s."
           }
         }
       ]
@@ -207,11 +207,11 @@
           },
           "body": {
             "en": "chunk = one day = 200,000,000 rows\ncheckpoint every 1,000,000 rows\nwrite = replace partition or upsert by key\nrate limit adapts to ingest lag and p99",
-            "de": "Chunk = ein Tag = 200.000.000 Zeilen\nCheckpoint alle 1.000.000 Zeilen\nSchreiben = Partition ersetzen oder Upsert per Schlüssel\nRate-Limit passt sich an Ingest-Lag und p99 an"
+            "de": "Chunk = ein Tag = 200.000.000 Zeilen\nCheckpoint alle 1.000.000 Zeilen\nSchreiben = Partition ersetzen oder Upsert per Schlüssel\nRate Limit passt sich an Ingest-Lag und p99 an"
           },
           "explanation": {
             "en": "Valid. It balances the speed against the risk. The next step weighs the cost.",
-            "de": "Gültig. Es balanciert Tempo und Risiko. Der nächste Schritt wägt die Kosten ab."
+            "de": "Gültig. Er bringt Tempo und Risiko ins Gleichgewicht. Der nächste Schritt wägt die Kosten ab."
           },
           "diagram": {
             "title": {
@@ -235,7 +235,7 @@
                 "id": "src",
                 "label": {
                   "en": "History source",
-                  "de": "Historien-Quelle"
+                  "de": "Historienquelle"
                 },
                 "note": {
                   "en": "18,000,000,000 rows",
@@ -310,7 +310,7 @@
                 "to": "live",
                 "label": {
                   "en": "swap after verify",
-                  "de": "Swap nach Prüfung"
+                  "de": "Tausch nach Prüfung"
                 }
               },
               {
@@ -338,7 +338,7 @@
           },
           "explanation": {
             "en": "Fails the deadline. With 60,000 spare rows per second for 8 hours a night, the backfill needs about 10.4 nights, and product wants it in a week. Night runs work as an extra on top of a throttled daytime job.",
-            "de": "Verfehlt die Frist. Mit 60.000 freien Zeilen pro Sekunde für 8 Stunden pro Nacht braucht der Backfill etwa 10,4 Nächte, das Produkt will ihn in einer Woche. Nachtläufe taugen als Zusatz zu einem gedrosselten Job tagsüber."
+            "de": "Verfehlt die Frist. Mit 60.000 freien Zeilen pro Sekunde für 8 Stunden pro Nacht braucht der Backfill etwa 10,4 Nächte, das Produktteam will ihn in einer Woche. Nachtläufe taugen als Zusatz zu einem gedrosselten Job tagsüber."
           },
           "diagram": {
             "title": {
@@ -361,7 +361,7 @@
                 "id": "src",
                 "label": {
                   "en": "History source",
-                  "de": "Historien-Quelle"
+                  "de": "Historienquelle"
                 },
                 "kind": "store"
               },
@@ -415,7 +415,7 @@
           "valid": true,
           "title": {
             "en": "Process on a separate pool, write to staging tables, and swap partitions into place.",
-            "de": "Auf einem getrennten Pool verarbeiten, in Staging-Tabellen schreiben und Partitionen einwechseln."
+            "de": "Auf einem getrennten Pool verarbeiten, in Staging-Tabellen schreiben und Partitionen austauschen."
           },
           "body": {
             "en": "pool: 50,000 rows/s of its own capacity\nswap: one metadata operation per day",
@@ -428,7 +428,7 @@
           "diagram": {
             "title": {
               "en": "Dedicated pool and partition swap",
-              "de": "Eigener Pool und Partitions-Swap"
+              "de": "Eigener Pool und Partitionstausch"
             },
             "layers": [
               [
@@ -449,7 +449,7 @@
                 "id": "src",
                 "label": {
                   "en": "History source",
-                  "de": "Historien-Quelle"
+                  "de": "Historienquelle"
                 },
                 "kind": "store"
               },
@@ -485,7 +485,7 @@
                 },
                 "note": {
                   "en": "untouched by the bulk work",
-                  "de": "von der Bulk-Arbeit unberührt"
+                  "de": "von der Bulk-Last unberührt"
                 },
                 "kind": "store"
               }
@@ -519,7 +519,7 @@
           "valid": false,
           "title": {
             "en": "Start 50 parallel workers without a limit and finish within hours.",
-            "de": "50 parallele Worker ohne Limit starten und in Stunden fertig sein."
+            "de": "50 parallele Worker ohne Limit starten und binnen Stunden fertig sein."
           },
           "body": {
             "en": "for day := range days { go backfill(day) }",
@@ -550,7 +550,7 @@
                 "id": "src",
                 "label": {
                   "en": "History source",
-                  "de": "Historien-Quelle"
+                  "de": "Historienquelle"
                 },
                 "kind": "store"
               },
@@ -574,7 +574,7 @@
                 },
                 "note": {
                   "en": "writes beyond 100,000 rows/s queue",
-                  "de": "Writes über 100.000 Zeilen/s stauen sich"
+                  "de": "über 100.000 Zeilen/s: Stau"
                 },
                 "kind": "store"
               }
@@ -932,7 +932,7 @@
               },
               "why": {
                 "en": "Feed the lag into the rate limiter, so the job slows down or pauses by itself.",
-                "de": "Führe den Lag in den Rate-Limiter, sodass der Job von selbst langsamer wird oder pausiert."
+                "de": "Gib den Lag an den Rate Limiter weiter, sodass der Job von selbst langsamer wird oder pausiert."
               }
             },
             {
@@ -968,7 +968,7 @@
               },
               "why": {
                 "en": "Past the spare capacity of 20,000 rows per second, more workers only queue.",
-                "de": "Über der freien Kapazität von 20.000 Zeilen pro Sekunde reihen sich mehr Worker nur ein."
+                "de": "Über der freien Kapazität von 20.000 Zeilen pro Sekunde stauen sich zusätzliche Worker nur."
               }
             }
           ]
@@ -984,7 +984,7 @@
       },
       "modelAnswer": {
         "en": "The corrupted history is 90 days x 200,000,000 = 18,000,000,000 rows. Capacity is 100,000 rows per second, 20 percent is reserved, so 80,000 are usable and live ingestion takes 60,000, leaving 20,000 rows per second. On the live cluster that is 900,000 seconds, 250 hours, which misses the week of 168 hours. I therefore combine two things. A temporary pool processes chunks of one day at 50,000 rows per second, 100 hours in total, and writes to staging partitions that are swapped in after verification. The live cluster gets only the throttled rest. A rate limiter reads ingest lag and p99 latency and slows or pauses the job by itself. Work goes newest first with a checkpoint every 1,000,000 rows, so a crash costs 50 seconds instead of a 10,000-second chunk. Writes are idempotent by key or by partition, and a version check keeps the backfill from overwriting newer live rows.",
-        "de": "Die beschädigte Historie sind 90 Tage x 200.000.000 = 18.000.000.000 Zeilen. Die Kapazität beträgt 100.000 Zeilen pro Sekunde, 20 Prozent sind reserviert, also sind 80.000 nutzbar, und die Live-Ingestion nimmt 60.000, es bleiben 20.000 Zeilen pro Sekunde. Auf dem Live-Cluster sind das 900.000 Sekunden, 250 Stunden, und die Woche mit 168 Stunden wird verfehlt. Ich kombiniere deshalb zwei Dinge. Ein temporärer Pool verarbeitet Chunks von einem Tag mit 50.000 Zeilen pro Sekunde, insgesamt 100 Stunden, und schreibt in Staging-Partitionen, die nach der Verifikation eingetauscht werden. Der Live-Cluster bekommt nur den gedrosselten Rest. Ein Rate-Limiter liest Ingest-Lag und p99-Latenz und bremst oder pausiert den Job von selbst. Die Arbeit läuft neueste zuerst mit einem Checkpoint alle 1.000.000 Zeilen, ein Absturz kostet also 50 Sekunden statt eines Chunks von 10.000 Sekunden. Schreibvorgänge sind idempotent per Schlüssel oder Partition, und eine Versionsprüfung verhindert, dass der Backfill neuere Live-Zeilen überschreibt."
+        "de": "Die beschädigte Historie sind 90 Tage x 200.000.000 = 18.000.000.000 Zeilen. Die Kapazität beträgt 100.000 Zeilen pro Sekunde, 20 Prozent sind reserviert, also sind 80.000 nutzbar, und die Live-Ingestion nimmt 60.000, es bleiben 20.000 Zeilen pro Sekunde. Auf dem Live-Cluster sind das 900.000 Sekunden, 250 Stunden, und die Woche mit 168 Stunden wird verfehlt. Ich kombiniere deshalb zwei Dinge. Ein temporärer Pool verarbeitet Chunks von einem Tag mit 50.000 Zeilen pro Sekunde, insgesamt 100 Stunden, und schreibt in Staging-Partitionen, die nach der Verifikation ausgetauscht werden. Der Live-Cluster bekommt nur den gedrosselten Rest. Ein Rate Limiter liest Ingest-Lag und p99-Latenz und bremst oder pausiert den Job von selbst. Die Arbeit läuft neueste zuerst mit einem Checkpoint alle 1.000.000 Zeilen, ein Absturz kostet also 50 Sekunden statt eines Chunks von 10.000 Sekunden. Schreibvorgänge sind idempotent per Schlüssel oder Partition, und eine Versionsprüfung verhindert, dass der Backfill neuere Live-Zeilen überschreibt."
       },
       "diagram": {
         "title": {
@@ -1008,7 +1008,7 @@
             "id": "src",
             "label": {
               "en": "History source",
-              "de": "Historien-Quelle"
+              "de": "Historienquelle"
             },
             "note": {
               "en": "18,000,000,000 rows",
@@ -1083,7 +1083,7 @@
             "to": "live",
             "label": {
               "en": "swap after verify",
-              "de": "Swap nach Prüfung"
+              "de": "Tausch nach Prüfung"
             }
           },
           {

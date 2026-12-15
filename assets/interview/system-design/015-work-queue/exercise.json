@@ -195,7 +195,7 @@
           },
           "body": {
             "en": "capacity = 30 / 0.040 s = 750 jobs per second\nThe ack comes after the write. On a crash the job is redelivered.",
-            "de": "capacity = 30 / 0.040 s = 750 jobs per second\nDas Ack kommt nach dem Write. Bei einem Crash wird der Job erneut ausgeliefert."
+            "de": "Kapazität = 30 / 0,040 s = 750 Jobs pro Sekunde\nDas Ack kommt nach dem Write. Bei einem Crash wird der Job erneut ausgeliefert."
           },
           "explanation": {
             "en": "Correct. 750 jobs per second against 500 leaves 250 per second of headroom, and acknowledging late means a crash cannot lose a job.",
@@ -471,7 +471,7 @@
                 },
                 "note": {
                   "en": "backlog never drains",
-                  "de": "Backlog leert sich nie"
+                  "de": "Rückstau baut sich nie ab"
                 },
                 "kind": "queue"
               },
@@ -561,7 +561,7 @@
                 },
                 "why": {
                   "en": "Spare capacity is what lets a queue recover.",
-                  "de": "Freie Kapazität lässt eine Queue sich erholen."
+                  "de": "Mit freier Kapazität kann sich die Queue erholen."
                 }
               },
               {
@@ -720,7 +720,7 @@
       },
       "prompt": {
         "en": "The database slows down to 80 ms per job and the consumers can no longer keep up. Which component holds the growing backlog? Tap it.",
-        "de": "Die Datenbank braucht 80 ms pro Job und die Consumer kommen nicht mehr mit. Welche Komponente hält den wachsenden Rückstau? Tipp sie an."
+        "de": "Die Datenbank braucht 80 ms pro Job, und die Consumer kommen nicht mehr mit. Welche Komponente hält den wachsenden Rückstau? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -827,7 +827,7 @@
           ],
           "note": {
             "en": "The queue. Jobs wait there until a consumer is free, so queue depth and age are the metrics to alert on.",
-            "de": "Die Queue. Dort warten die Jobs, bis ein Consumer frei ist. Queue-Tiefe und Alter sind darum die Metriken für den Alarm."
+            "de": "Die Queue. Dort warten die Jobs, bis ein Consumer frei ist. Queue-Tiefe und Alter sind darum die Metriken, auf die du alarmierst."
           }
         }
       ],
@@ -910,7 +910,7 @@
               },
               "why": {
                 "en": "Adding consumers beyond that adds waiting, not throughput. The database is the limit.",
-                "de": "Mehr Consumer darüber hinaus bringen Warten, keinen Durchsatz. Die Datenbank ist die Grenze."
+                "de": "Mehr Consumer darüber hinaus bringen nur Wartezeit, keinen Durchsatz. Die Datenbank ist die Grenze."
               }
             },
             {
@@ -950,7 +950,7 @@
       },
       "modelAnswer": {
         "en": "Consumers equal arrival rate times time per item: 500 jobs per second at 40 ms need 500 x 0.04 = 20 consumers. That leaves no headroom, so I run 30, which handle 750 jobs per second and drain a backlog of 7,500 jobs in 30 seconds. With only 15 consumers the backlog grows by 125 jobs per second. I acknowledge a job only after the write succeeded, which gives at-least-once delivery, so the handler is idempotent. I limit retries and send poison messages to a dead-letter queue. If the database slows to 80 ms per job, the formula asks for 40 consumers, so I alert on queue depth and age, and I cap the consumer count at what the database accepts in parallel.",
-        "de": "Consumer entsprechen Ankunftsrate mal Zeit pro Element: 500 Jobs pro Sekunde bei 40 ms brauchen 500 x 0,04 = 20 Consumer. Das lässt keinen Spielraum, ich betreibe also 30, die 750 Jobs pro Sekunde schaffen und einen Rückstau von 7.500 Jobs in 30 Sekunden abbauen. Mit nur 15 Consumern wächst der Rückstau um 125 Jobs pro Sekunde. Ich bestätige einen Job erst nach erfolgreichem Schreiben, das ergibt At-least-once-Zustellung, der Handler ist also idempotent. Ich begrenze Wiederholungen und schicke Poison Messages in eine Dead-Letter-Queue. Verlangsamt sich die Datenbank auf 80 ms pro Job, verlangt die Formel 40 Consumer, deshalb alarmiere ich auf Queue-Tiefe und -Alter und deckle die Consumerzahl auf das, was die Datenbank parallel akzeptiert."
+        "de": "Consumer entsprechen Ankunftsrate mal Zeit pro Element: 500 Jobs pro Sekunde bei 40 ms brauchen 500 x 0,04 = 20 Consumer. Das lässt keinen Spielraum, ich betreibe also 30, die 750 Jobs pro Sekunde schaffen und einen Rückstau von 7.500 Jobs in 30 Sekunden abbauen. Mit nur 15 Consumern wächst der Rückstau um 125 Jobs pro Sekunde. Ich bestätige einen Job erst nach erfolgreichem Schreiben. Das ergibt At-least-once-Zustellung, daher muss der Handler idempotent sein. Ich begrenze Wiederholungen und schicke Poison Messages in eine Dead-Letter-Queue. Verlangsamt sich die Datenbank auf 80 ms pro Job, verlangt die Formel 40 Consumer. Deshalb alarmiere ich auf Queue-Tiefe und -Alter und begrenze die Consumerzahl auf das, was die Datenbank parallel akzeptiert."
       },
       "diagram": {
         "title": {

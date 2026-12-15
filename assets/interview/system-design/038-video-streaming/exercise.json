@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "Your team builds a short-video platform. Creators upload videos of about 10 minutes, 100,000 uploads arrive per day, and a video should be playable a few minutes after the upload. Viewers watch on phones and TVs with very different connections, and a popular moment can bring 1 million concurrent viewers at an average of 3 Mbps.",
-    "de": "Dein Team baut eine Kurzvideo-Plattform. Creator laden Videos von etwa 10 Minuten hoch, pro Tag kommen 100.000 Uploads an, und ein Video soll wenige Minuten nach dem Upload abspielbar sein. Zuschauer schauen auf Handys und Fernsehern mit sehr verschiedenen Verbindungen, und ein beliebter Moment kann 1 Million gleichzeitige Zuschauer mit durchschnittlich 3 Mbit/s bringen."
+    "de": "Dein Team baut eine Kurzvideo-Plattform. Creator laden Videos von etwa 10 Minuten hoch, pro Tag kommen 100.000 Uploads an, und ein Video soll wenige Minuten nach dem Upload abspielbar sein. Zuschauer schauen auf Smartphones und Fernsehern mit sehr unterschiedlichen Verbindungen, und ein beliebter Moment kann 1 Million gleichzeitige Zuschauer mit durchschnittlich 3 Mbit/s bringen."
   },
   "steps": [
     {
@@ -181,7 +181,7 @@
           },
           "explanation": {
             "en": "That is the traffic of 1,000 viewers.",
-            "de": "Das ist der Verkehr von 1.000 Zuschauern."
+            "de": "Das ist der Traffic von 1.000 Zuschauern."
           }
         }
       ]
@@ -195,7 +195,7 @@
       },
       "prompt": {
         "en": "How do you turn an uploaded video into something 1 million people can watch?",
-        "de": "Wie machst du aus einem hochgeladenen Video etwas, das 1 Million Menschen schauen können?"
+        "de": "Wie machst du aus einem hochgeladenen Video etwas, das 1 Million Menschen ansehen können?"
       },
       "choices": [
         {
@@ -203,11 +203,11 @@
           "valid": true,
           "title": {
             "en": "Split the original at keyframes into chunks, transcode chunks in parallel into a bitrate ladder, package 4-second HLS or DASH segments and serve them through a CDN.",
-            "de": "Das Original an Keyframes in Chunks teilen, Chunks parallel in eine Bitraten-Leiter transcodieren, 4-Sekunden-Segmente für HLS oder DASH packen und über ein CDN ausliefern."
+            "de": "Das Original an Keyframes in Chunks teilen, Chunks parallel in eine Bitraten-Leiter transcodieren, 4-Sekunden-Segmente für HLS oder DASH paketieren und über ein CDN ausliefern."
           },
           "body": {
             "en": "split -> transcode x4 in parallel -> package -> CDN",
-            "de": "teilen -> transcodieren x4 parallel -> packen -> CDN"
+            "de": "teilen -> transcodieren x4 parallel -> paketieren -> CDN"
           },
           "explanation": {
             "en": "Valid and the standard answer. A 10-minute video becomes 150 chunks per rendition that run on many workers at once, so it is playable in minutes.",
@@ -280,7 +280,7 @@
                 "kind": "service",
                 "note": {
                   "en": "4 renditions, then package",
-                  "de": "4 Renditionen, dann packen"
+                  "de": "4 Renditionen, dann paketieren"
                 }
               },
               {
@@ -358,7 +358,7 @@
           "valid": true,
           "title": {
             "en": "One worker transcodes the whole video into all renditions, then packages it.",
-            "de": "Ein Worker transcodiert das ganze Video in alle Renditionen und packt es dann."
+            "de": "Ein Worker transcodiert das ganze Video in alle Renditionen und paketiert es dann."
           },
           "body": {
             "en": "worker.Transcode(video, ladder)",
@@ -548,7 +548,7 @@
                 },
                 "why": {
                   "en": "Transcode rarely watched videos lazily, and move old renditions to cold storage.",
-                  "de": "Transcodiere selten gesehene Videos träge und verschiebe alte Renditionen in kalten Speicher."
+                  "de": "Transcodiere selten gesehene Videos erst bei Bedarf und verschiebe alte Renditionen in Cold Storage."
                 }
               },
               {
@@ -619,7 +619,7 @@
                 },
                 "why": {
                   "en": "Run renditions on separate workers to cut it.",
-                  "de": "Lass Renditionen auf getrennten Workern laufen, um sie zu kürzen."
+                  "de": "Lass Renditionen auf getrennten Workern laufen, um die Zeit zu verkürzen."
                 }
               },
               {
@@ -739,7 +739,7 @@
       },
       "prompt": {
         "en": "During playback, the network changes. Which component decides which rendition to fetch for the next 4-second segment? Tap it.",
-        "de": "Während der Wiedergabe ändert sich das Netz. Welche Komponente entscheidet, welche Rendition für das nächste 4-Sekunden-Segment geholt wird? Tipp sie an."
+        "de": "Während der Wiedergabe ändert sich das Netz. Welche Komponente entscheidet, welche Rendition für das nächste 4-Sekunden-Segment geholt wird? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -868,7 +868,7 @@
               "correct": true,
               "text": {
                 "en": "A transcode worker dies halfway through a chunk.",
-                "de": "Ein Transcode-Worker stirbt mitten in einem Chunk."
+                "de": "Ein Transcode-Worker fällt aus mitten in einem Chunk."
               },
               "why": {
                 "en": "Make the job idempotent: the output key is derived from video, rendition and chunk number, so a retry overwrites the partial file.",
@@ -948,7 +948,7 @@
       },
       "modelAnswer": {
         "en": "I ask about on-demand versus live, devices, viewer count and time to playable first. Egress is the main number: 1 million viewers at 3 Mbps are 3 Tbps, which only a CDN can serve, and a 95 percent hit rate leaves 150 Gbps for the origin. The upload goes to raw storage with a resumable protocol. A splitter cuts it at keyframes, a queue fans out chunk jobs, and workers transcode them in parallel into a ladder of 5, 3, 1.5 and 0.5 Mbps. A 10-minute video then has 150 segments of 4 seconds per rendition. The packager writes segments and the manifest last, and a 10-minute video needs 750 MB, so 100,000 uploads per day add 75 TB per day. The player chooses the rendition per segment from its measured throughput. Jobs are idempotent, an origin shield protects the origin from viral videos, and rarely watched renditions move to cold storage.",
-        "de": "Ich frage zuerst nach On-Demand gegen Live, Geräten, Zuschauerzahl und Zeit bis zur Abspielbarkeit. Der Egress ist die wichtigste Zahl: 1 Million Zuschauer mit 3 Mbit/s sind 3 Tbit/s, das kann nur ein CDN liefern, und eine Trefferquote von 95 Prozent lässt 150 Gbit/s für den Origin. Der Upload geht mit einem fortsetzbaren Protokoll in den Rohspeicher. Ein Splitter schneidet an Keyframes, eine Queue verteilt Chunk-Jobs, und Worker transcodieren sie parallel in eine Leiter aus 5, 3, 1,5 und 0,5 Mbit/s. Ein Video von 10 Minuten hat dann 150 Segmente zu 4 Sekunden pro Rendition. Der Packager schreibt Segmente und zuletzt das Manifest, ein Video von 10 Minuten braucht 750 MB, 100.000 Uploads pro Tag fügen also 75 TB pro Tag hinzu. Der Player wählt die Rendition pro Segment aus seinem gemessenen Durchsatz. Jobs sind idempotent, ein Origin Shield schützt den Origin vor viralen Videos, und selten gesehene Renditionen wandern in kalten Speicher."
+        "de": "Ich frage zuerst nach On-Demand oder Live, Geräten, Zuschauerzahl und Zeit bis zur Abspielbarkeit. Der Egress ist die wichtigste Zahl: 1 Million Zuschauer mit 3 Mbit/s sind 3 Tbit/s, das kann nur ein CDN liefern, und eine Trefferquote von 95 Prozent lässt 150 Gbit/s für den Origin übrig. Der Upload geht mit einem fortsetzbaren Protokoll in den Rohspeicher. Ein Splitter schneidet an Keyframes, eine Queue verteilt Chunk-Jobs, und Worker transcodieren sie parallel in eine Leiter aus 5, 3, 1,5 und 0,5 Mbit/s. Ein Video von 10 Minuten hat dann 150 Segmente zu 4 Sekunden pro Rendition. Der Packager schreibt Segmente und zuletzt das Manifest, ein Video von 10 Minuten braucht 750 MB, 100.000 Uploads pro Tag fügen also 75 TB pro Tag hinzu. Der Player wählt die Rendition pro Segment aus seinem gemessenen Durchsatz. Jobs sind idempotent, ein Origin Shield schützt den Origin vor viralen Videos, und selten gesehene Renditionen wandern in Cold Storage."
       },
       "diagram": {
         "title": {
@@ -1017,7 +1017,7 @@
             "kind": "service",
             "note": {
               "en": "4 renditions, then package",
-              "de": "4 Renditionen, dann packen"
+              "de": "4 Renditionen, dann paketieren"
             }
           },
           {

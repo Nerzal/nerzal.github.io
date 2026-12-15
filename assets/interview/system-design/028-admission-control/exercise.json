@@ -6,15 +6,15 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Protect an analytical cluster from expensive queries",
-    "de": "Schütze einen Analytik-Cluster vor teuren Abfragen"
+    "de": "Schütze einen Analyse-Cluster vor teuren Abfragen"
   },
   "description": {
     "en": "Go system design exercise: protect a 32-core analytical cluster from bursts of expensive ad-hoc queries with cost estimation, concurrency limits per query class, queue timeouts and a choice between rejection and degradation, and compute the CPU share and queue wait in a burst.",
-    "de": "Go-System-Design-Übung: Schütze einen Analytik-Cluster mit 32 Kernen vor Wellen teurer Ad-hoc-Abfragen mit Kostenschätzung, Parallelitätslimits pro Abfrageklasse, Queue-Timeouts und der Wahl zwischen Ablehnen und Degradieren, und berechne CPU-Anteil und Wartezeit in einer Welle."
+    "de": "Go-System-Design-Übung: Schütze einen Analyse-Cluster mit 32 Kernen vor Wellen teurer Ad-hoc-Abfragen mit Kostenschätzung, Parallelitätslimits pro Abfrageklasse, Queue-Timeouts und der Wahl zwischen Ablehnen und Degradieren, und berechne CPU-Anteil und Wartezeit in einer Welle."
   },
   "intro": {
     "en": "Your Go gateway sends queries to an analytical cluster with 32 cores. Dashboards issue 300 interactive queries per second that cost 40 ms of CPU each, so they need 12 cores. Analysts also run ad-hoc queries. A heavy one costs 20 CPU-seconds and runs on 8 cores for 2.5 seconds if the cluster is idle. Sometimes 10 of them arrive within one second, for example when a notebook is re-run, and the dashboards slow down.",
-    "de": "Dein Go-Gateway schickt Abfragen an einen Analytik-Cluster mit 32 Kernen. Dashboards stellen 300 interaktive Abfragen pro Sekunde, die je 40 ms CPU kosten und damit 12 Kerne brauchen. Analysten führen außerdem Ad-hoc-Abfragen aus. Eine schwere kostet 20 CPU-Sekunden und läuft auf 8 Kernen 2,5 Sekunden lang, wenn der Cluster leer ist. Manchmal treffen 10 davon innerhalb einer Sekunde ein, etwa wenn ein Notebook neu läuft, und die Dashboards werden langsam."
+    "de": "Dein Go-Gateway schickt Abfragen an einen Analyse-Cluster mit 32 Kernen. Dashboards stellen 300 interaktive Abfragen pro Sekunde, die je 40 ms CPU kosten und damit 12 Kerne brauchen. Analysten führen außerdem Ad-hoc-Abfragen aus. Eine schwere kostet 20 CPU-Sekunden und läuft auf 8 Kernen 2,5 Sekunden lang, wenn der Cluster leer ist. Manchmal treffen 10 davon innerhalb einer Sekunde ein, etwa wenn ein Notebook erneut ausgeführt wird, und die Dashboards werden langsam."
   },
   "steps": [
     {
@@ -49,7 +49,7 @@
               "correct": true,
               "text": {
                 "en": "Can the cost of a query be estimated before it runs, and how wrong is the estimate?",
-                "de": "Lässt sich der Preis einer Abfrage vor der Ausführung schätzen, und wie falsch liegt die Schätzung?"
+                "de": "Lässt sich der Aufwand einer Abfrage vor der Ausführung schätzen, und wie falsch liegt die Schätzung?"
               },
               "why": {
                 "en": "Admission needs a number up front. A bad estimator puts a heavy query into the light class.",
@@ -240,7 +240,7 @@
                 },
                 "note": {
                   "en": "300 queries/s, 12 cores",
-                  "de": "300 Queries/s, 12 Cores"
+                  "de": "300 Abfragen/s, 12 Kerne"
                 },
                 "kind": "client"
               },
@@ -252,7 +252,7 @@
                 },
                 "note": {
                   "en": "10 heavy queries, 80 cores",
-                  "de": "10 schwere Queries, 80 Cores"
+                  "de": "10 schwere Abfragen, 80 Kerne"
                 },
                 "kind": "client"
               },
@@ -260,7 +260,7 @@
                 "id": "adm",
                 "label": {
                   "en": "Admission control",
-                  "de": "Admission Control"
+                  "de": "Zulassungssteuerung"
                 },
                 "note": {
                   "en": "classifies by estimated cost",
@@ -276,7 +276,7 @@
                 },
                 "note": {
                   "en": "16 cores reserved",
-                  "de": "16 Cores reserviert"
+                  "de": "16 Kerne reserviert"
                 },
                 "kind": "service"
               },
@@ -307,7 +307,7 @@
                 "to": "light",
                 "label": {
                   "en": "light queries",
-                  "de": "leichte Queries"
+                  "de": "leichte Abfragen"
                 }
               },
               {
@@ -315,7 +315,7 @@
                 "to": "heavy",
                 "label": {
                   "en": "heavy queries",
-                  "de": "schwere Queries"
+                  "de": "schwere Abfragen"
                 }
               },
               {
@@ -339,7 +339,7 @@
           },
           "body": {
             "en": "Under load, heavy queries run on a 10 percent sample or hit the cache, marked approximate.",
-            "de": "Unter Last laufen schwere Queries auf einem 10-Prozent-Sample oder treffen den Cache, als ungefähr markiert."
+            "de": "Unter Last laufen schwere Abfragen auf einem 10-Prozent-Sample oder treffen den Cache, als ungefähr markiert."
           },
           "explanation": {
             "en": "Valid when approximate answers are useful. Analysts keep working, at the price of exactness.",
@@ -348,7 +348,7 @@
           "diagram": {
             "title": {
               "en": "Degrade heavy queries",
-              "de": "Schwere Queries abschwächen"
+              "de": "Schwere Abfragen degradieren"
             },
             "layers": [
               [
@@ -388,11 +388,11 @@
                 "id": "adm",
                 "label": {
                   "en": "Admission control",
-                  "de": "Admission Control"
+                  "de": "Zulassungssteuerung"
                 },
                 "note": {
                   "en": "under load, degrade heavy",
-                  "de": "unter Last schwere abschwächen"
+                  "de": "unter Last schwere degradieren"
                 },
                 "kind": "service"
               },
@@ -404,7 +404,7 @@
                 },
                 "note": {
                   "en": "exact queries",
-                  "de": "exakte Queries"
+                  "de": "exakte Abfragen"
                 },
                 "kind": "store"
               },
@@ -435,7 +435,7 @@
                 "to": "full",
                 "label": {
                   "en": "light queries",
-                  "de": "leichte Queries"
+                  "de": "leichte Abfragen"
                 }
               },
               {
@@ -443,7 +443,7 @@
                 "to": "approx",
                 "label": {
                   "en": "heavy queries",
-                  "de": "schwere Queries"
+                  "de": "schwere Abfragen"
                 }
               }
             ]
@@ -462,7 +462,7 @@
           },
           "explanation": {
             "en": "The burst of heavy queries fills all 8 slots for 2.5 seconds, and the 300 dashboard queries per second queue behind them, about 750 queries in the first 2.5 seconds alone.",
-            "de": "Die Welle schwerer Abfragen füllt alle 8 Plätze für 2,5 Sekunden, und die 300 Dashboard-Abfragen pro Sekunde stauen sich dahinter, allein in den ersten 2,5 Sekunden etwa 750 Abfragen."
+            "de": "Die Welle schwerer Abfragen füllt alle 8 Slots für 2,5 Sekunden, und die 300 Dashboard-Abfragen pro Sekunde stauen sich dahinter, allein in den ersten 2,5 Sekunden etwa 750 Abfragen."
           },
           "diagram": {
             "title": {
@@ -490,7 +490,7 @@
                 },
                 "note": {
                   "en": "300 queries/s wait behind",
-                  "de": "300 Queries/s warten dahinter"
+                  "de": "300 Abfragen/s warten dahinter"
                 },
                 "kind": "client"
               },
@@ -502,7 +502,7 @@
                 },
                 "note": {
                   "en": "burst fills all 8 slots",
-                  "de": "Burst füllt alle 8 Slots"
+                  "de": "Welle füllt alle 8 Slots"
                 },
                 "kind": "client"
               },
@@ -526,7 +526,7 @@
                 },
                 "note": {
                   "en": "32 cores",
-                  "de": "32 Cores"
+                  "de": "32 Kerne"
                 },
                 "kind": "service"
               }
@@ -565,7 +565,7 @@
           "diagram": {
             "title": {
               "en": "Per-query timeout of 30 s",
-              "de": "Timeout von 30 s pro Query"
+              "de": "Timeout von 30 s pro Abfrage"
             },
             "layers": [
               [
@@ -597,7 +597,7 @@
                 },
                 "note": {
                   "en": "heavy query takes several seconds",
-                  "de": "schwere Query braucht mehrere Sekunden"
+                  "de": "schwere Abfrage braucht mehrere Sekunden"
                 },
                 "kind": "client"
               },
@@ -609,7 +609,7 @@
                 },
                 "note": {
                   "en": "32 cores, no admission",
-                  "de": "32 Cores, keine Admission"
+                  "de": "32 Kerne, keine Zulassung"
                 },
                 "kind": "service"
               }
@@ -694,7 +694,7 @@
                 },
                 "text": {
                   "en": "A query estimated at 4 CPU-seconds that really costs 20 slips into the light class, 5 times over, and bypasses the limit.",
-                  "de": "Eine Abfrage, die auf 4 CPU-Sekunden geschätzt wird und wirklich 20 kostet, rutscht fünffach daneben in die leichte Klasse und umgeht das Limit."
+                  "de": "Eine Abfrage, die auf 4 CPU-Sekunden geschätzt wird und tatsächlich 20 kostet, rutscht fünffach unterschätzt in die leichte Klasse und umgeht das Limit."
                 },
                 "why": {
                   "en": "Add a runtime guard that reclassifies or cancels a query that exceeds 3 times its estimate.",
@@ -785,7 +785,7 @@
                 },
                 "why": {
                   "en": "The point of this design is that they do not.",
-                  "de": "Der Sinn dieses Designs ist, dass sie es nicht tun."
+                  "de": "Der Sinn dieses Designs ist gerade, dass sie es nicht bleiben."
                 }
               }
             ]
@@ -820,7 +820,7 @@
                 },
                 "text": {
                   "en": "Heavy queries hold all 8 slots for the first 2.5 seconds, and in that time 300 x 2.5 = 750 dashboard queries wait.",
-                  "de": "Schwere Abfragen halten alle 8 Plätze die ersten 2,5 Sekunden lang, und in dieser Zeit warten 300 x 2,5 = 750 Dashboard-Abfragen."
+                  "de": "Schwere Abfragen halten alle 8 Slots die ersten 2,5 Sekunden lang, und in dieser Zeit warten 300 x 2,5 = 750 Dashboard-Abfragen."
                 },
                 "why": {
                   "en": "The limit needs classes to protect the light queries.",
@@ -939,7 +939,7 @@
               },
               "why": {
                 "en": "Propagate the context cancellation into the queue and to the cluster, so abandoned work stops.",
-                "de": "Gib die Context-Abbruchsignale an die Queue und den Cluster weiter, damit verlassene Arbeit stoppt."
+                "de": "Gib das Abbrechen des Contexts an die Queue und an den Cluster weiter, damit verlassene Arbeit stoppt."
               }
             },
             {
@@ -963,7 +963,7 @@
               },
               "why": {
                 "en": "Give the heavy class a guaranteed minimum, such as 1 slot, so it always makes progress.",
-                "de": "Gib der schweren Klasse ein garantiertes Minimum, etwa 1 Platz, damit sie immer vorankommt."
+                "de": "Gib der schweren Klasse ein garantiertes Minimum, etwa 1 Slot, damit sie immer vorankommt."
               }
             },
             {
@@ -987,7 +987,7 @@
               },
               "why": {
                 "en": "Memory for joins and aggregations, disk reads and network can saturate first. Admit on the scarcest resource per query.",
-                "de": "Speicher für Joins und Aggregationen, Plattenzugriffe und Netzwerk können zuerst saturieren. Lasse nach der knappsten Ressource pro Abfrage zu."
+                "de": "Speicher für Joins und Aggregationen, Plattenzugriffe und Netzwerk können zuerst an ihre Grenze kommen. Lasse nach der knappsten Ressource pro Abfrage zu."
               }
             }
           ]
@@ -1003,7 +1003,7 @@
       },
       "modelAnswer": {
         "en": "The problem is mixing two classes in one pool. With no admission control, 10 heavy queries want 80 cores next to the dashboards' 12, so on 32 cores the dashboards get about 4 and are about 3 times slower. I classify queries by estimated cost, for example 5 CPU-seconds or more is heavy, and give heavy queries a limit of 2 concurrent queries, at most 16 cores, so 16 stay free for the 12 the dashboards need. Heavy queries wait in a queue with a timeout of 4 seconds. In a burst of 10, groups of 2 start every 2.5 seconds, so 4 run, 6 are rejected with 429 and Retry-After, and clients back off with jitter. For analysts who need an answer, I offer a marked sample, which costs about a tenth of the CPU, as a degraded option. Because estimates are wrong, a runtime guard reclassifies or cancels queries that exceed 3 times their estimate, and the heavy class keeps at least 1 slot so it does not starve. Disconnects cancel queued and running work.",
-        "de": "Das Problem ist die Mischung zweier Klassen in einem Pool. Ohne Zulassungssteuerung wollen 10 schwere Abfragen 80 Kerne neben den 12 der Dashboards, auf 32 Kernen bekommen die Dashboards also etwa 4 und sind etwa 3-mal langsamer. Ich klassifiziere Abfragen nach geschätzten Kosten, zum Beispiel ab 5 CPU-Sekunden schwer, und gebe schweren Abfragen ein Limit von 2 gleichzeitigen Abfragen, höchstens 16 Kerne, sodass 16 für die 12 der Dashboards frei bleiben. Schwere Abfragen warten in einer Queue mit einem Timeout von 4 Sekunden. In einer Welle von 10 starten alle 2,5 Sekunden Gruppen zu 2, also laufen 4, 6 werden mit 429 und Retry-After abgelehnt, und Clients weichen mit Jitter zurück. Für Analysten, die eine Antwort brauchen, biete ich als degradierte Option ein markiertes Sample an, das etwa ein Zehntel der CPU kostet. Weil Schätzungen falsch liegen, stuft eine Laufzeitprüfung Abfragen um oder bricht sie ab, die das Dreifache ihrer Schätzung überschreiten, und die schwere Klasse behält mindestens 1 Platz, damit sie nicht verhungert. Verbindungsabbrüche stoppen wartende und laufende Arbeit."
+        "de": "Das Problem ist die Mischung zweier Klassen in einem Pool. Ohne Zulassungssteuerung wollen 10 schwere Abfragen 80 Kerne neben den 12 der Dashboards, auf 32 Kernen bekommen die Dashboards also etwa 4 und sind etwa 3-mal langsamer. Ich klassifiziere Abfragen nach geschätzten Kosten, zum Beispiel ab 5 CPU-Sekunden schwer, und gebe schweren Abfragen ein Limit von 2 gleichzeitigen Abfragen, höchstens 16 Kerne, sodass 16 für die 12 der Dashboards frei bleiben. Schwere Abfragen warten in einer Queue mit einem Timeout von 4 Sekunden. In einer Welle von 10 starten alle 2,5 Sekunden Gruppen zu 2, also laufen 4, 6 werden mit 429 und Retry-After abgelehnt, und Clients weichen mit Jitter zurück. Für Analysten, die eine Antwort brauchen, biete ich als degradierte Option ein markiertes Sample an, das etwa ein Zehntel der CPU kostet. Weil Schätzungen falsch liegen, stuft eine Laufzeitprüfung Abfragen um oder bricht sie ab, die das Dreifache ihrer Schätzung überschreiten, und die schwere Klasse behält mindestens 1 Slot, damit sie nicht verhungert. Verbindungsabbrüche stoppen wartende und laufende Arbeit."
       },
       "diagram": {
         "title": {
@@ -1032,7 +1032,7 @@
             },
             "note": {
               "en": "300 queries/s, 12 cores",
-              "de": "300 Queries/s, 12 Cores"
+              "de": "300 Abfragen/s, 12 Kerne"
             },
             "kind": "client"
           },
@@ -1044,7 +1044,7 @@
             },
             "note": {
               "en": "10 heavy queries, 80 cores",
-              "de": "10 schwere Queries, 80 Cores"
+              "de": "10 schwere Abfragen, 80 Kerne"
             },
             "kind": "client"
           },
@@ -1052,7 +1052,7 @@
             "id": "adm",
             "label": {
               "en": "Admission control",
-              "de": "Admission Control"
+              "de": "Zulassungssteuerung"
             },
             "note": {
               "en": "guard cancels over 3× estimate",
@@ -1068,7 +1068,7 @@
             },
             "note": {
               "en": "16 cores free for dashboards",
-              "de": "16 Cores frei für Dashboards"
+              "de": "16 Kerne frei für Dashboards"
             },
             "kind": "service"
           },
@@ -1080,7 +1080,7 @@
             },
             "note": {
               "en": "at most 16 cores, keeps 1 slot",
-              "de": "höchstens 16 Cores, behält 1 Slot"
+              "de": "höchstens 16 Kerne, behält 1 Slot"
             },
             "kind": "service"
           }
@@ -1099,7 +1099,7 @@
             "to": "light",
             "label": {
               "en": "light queries",
-              "de": "leichte Queries"
+              "de": "leichte Abfragen"
             }
           },
           {
@@ -1107,7 +1107,7 @@
             "to": "heavy",
             "label": {
               "en": "heavy queries",
-              "de": "schwere Queries"
+              "de": "schwere Abfragen"
             }
           },
           {

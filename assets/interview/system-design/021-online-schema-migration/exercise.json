@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go system design exercise: change a column of a 120,000,000-row table while old and new service versions run together, with expand and contract, dual writes, a batched backfill and a rollback path.",
-    "de": "Go-System-Design-Übung: Ändere eine Spalte einer Tabelle mit 120.000.000 Zeilen, während alte und neue Service-Versionen gleichzeitig laufen, mit Expand und Contract, Dual Writes, gebatchtem Backfill und Rollback-Pfad."
+    "de": "Go-System-Design-Übung: Ändere eine Spalte einer Tabelle mit 120.000.000 Zeilen, während alte und neue Service-Versionen parallel laufen, mit Expand und Contract, Dual Writes, Backfill in Batches und Rollback-Pfad."
   },
   "intro": {
     "en": "Your Go service stores a payment amount as a decimal in the column amount of a table with 120,000,000 rows. You must switch to integer cents in a new column amount_cents. The service runs on 10 instances, takes 400 writes per second and is deployed as a rolling update that replaces one instance every 30 seconds. Nobody may see downtime, and you must be able to go back at every step.",
@@ -53,7 +53,7 @@
               },
               "why": {
                 "en": "Whether a step is online depends on the database. Check it on a copy with production-sized data.",
-                "de": "Ob ein Schritt online läuft, hängt von der Datenbank ab. Prüfe es auf einer Kopie mit Produktionsgröße."
+                "de": "Ob ein Schritt online läuft, hängt von der Datenbank ab. Prüfe das auf einer Kopie mit Daten in Produktionsgröße."
               }
             },
             {
@@ -320,7 +320,7 @@
           "diagram": {
             "title": {
               "en": "Rename in place",
-              "de": "Umbenennen an Ort und Stelle"
+              "de": "Direkt umbenennen"
             },
             "layers": [
               [
@@ -399,7 +399,7 @@
           },
           "explanation": {
             "en": "The transaction holds locks and a huge amount of log for its whole runtime, replicas fall behind, and a failure at the end undoes everything.",
-            "de": "Die Transaktion hält Sperren und sehr viel Log über ihre ganze Laufzeit, Replikas fallen zurück, und ein Fehler am Ende macht alles rückgängig."
+            "de": "Die Transaktion hält Sperren und sehr viel Log über ihre ganze Laufzeit, Replicas fallen zurück, und ein Fehler am Ende macht alles rückgängig."
           },
           "diagram": {
             "title": {
@@ -505,7 +505,7 @@
                 },
                 "why": {
                   "en": "Once the old column stops receiving writes, rolling back loses the newer data. Only the final drop is irreversible, so it comes last and waits until nobody reads the column.",
-                  "de": "Sobald die alte Spalte keine Writes mehr bekommt, verliert ein Rollback die neueren Daten. Nur das endgültige Löschen ist unumkehrbar, deshalb kommt es zuletzt und wartet, bis niemand die Spalte mehr liest."
+                  "de": "Sobald die alte Spalte keine Schreibvorgänge mehr bekommt, verliert ein Rollback die neueren Daten. Nur das endgültige Löschen ist unumkehrbar, deshalb kommt es zuletzt und wartet, bis niemand die Spalte mehr liest."
                 }
               },
               {
@@ -576,7 +576,7 @@
                 },
                 "why": {
                   "en": "That is the whole appeal, and it only holds for a service that may stop during the deploy.",
-                  "de": "Das ist der ganze Reiz, und er gilt nur für einen Service, der beim Deploy anhalten darf."
+                  "de": "Das ist der ganze Reiz, und der gilt nur für einen Service, der beim Deploy anhalten darf."
                 }
               },
               {
@@ -643,7 +643,7 @@
                 },
                 "text": {
                   "en": "Locks and log volume grow with the transaction, replicas lag, and live writes to locked rows wait.",
-                  "de": "Sperren und Logvolumen wachsen mit der Transaktion, Replikas hinken hinterher, und Live-Schreibvorgänge auf gesperrte Zeilen warten."
+                  "de": "Sperren und Logvolumen wachsen mit der Transaktion, Replicas hinken hinterher, und Schreibvorgänge auf gesperrte Zeilen warten."
                 },
                 "why": {
                   "en": "Batches of 10,000 rows bound all three.",
@@ -707,7 +707,7 @@
               },
               "why": {
                 "en": "Rows that were missed read as NULL or zero. Gate the switch on a count of rows where the two columns disagree.",
-                "de": "Übersehene Zeilen lesen sich als NULL oder null. Mache den Wechsel von einer Zählung der Zeilen abhängig, in denen beide Spalten abweichen."
+                "de": "Übersehene Zeilen lesen sich als NULL oder Null. Mache den Wechsel von einer Zählung der Zeilen abhängig, in denen beide Spalten abweichen."
               }
             },
             {
@@ -731,7 +731,7 @@
               },
               "why": {
                 "en": "Make batch size and pause adjustable at runtime and stop when replica lag or latency rises.",
-                "de": "Mache Batchgröße und Pause zur Laufzeit einstellbar und stoppe, wenn Replika-Lag oder Latenz steigen."
+                "de": "Mache Batchgröße und Pause zur Laufzeit einstellbar und stoppe, wenn Replica-Lag oder Latenz steigen."
               }
             },
             {
@@ -771,7 +771,7 @@
       },
       "modelAnswer": {
         "en": "Instances of both versions run together for 300 seconds, so I use expand and contract. I add a nullable amount_cents, release a version that writes both columns and reads the old one, and wait until the last old instance is gone. During those 300 seconds at 400 writes per second, 120,000 rows were written without the new column, so the backfill runs after the rollout. It works in batches of 10,000 rows, which makes 12,000 batches at 250 ms, about 50 minutes, updates only rows where the new column is still NULL, and stops when replica lag rises. I verify with a count of rows where the columns disagree, switch reads in a second release, stop the old writes in a third and drop the old column only after several release cycles, because the drop is the one step I cannot roll back.",
-        "de": "Instanzen beider Versionen laufen 300 Sekunden lang zusammen, deshalb nutze ich Expand und Contract. Ich lege ein nullable amount_cents an, rolle eine Version aus, die beide Spalten schreibt und die alte liest, und warte, bis die letzte alte Instanz weg ist. In diesen 300 Sekunden wurden bei 400 Schreibvorgängen pro Sekunde 120.000 Zeilen ohne die neue Spalte geschrieben, der Backfill läuft deshalb nach dem Rollout. Er arbeitet in Batches zu 10.000 Zeilen, das sind 12.000 Batches zu 250 ms, etwa 50 Minuten, aktualisiert nur Zeilen, in denen die neue Spalte noch NULL ist, und stoppt, wenn der Replika-Lag steigt. Ich verifiziere mit einer Zählung der Zeilen, in denen die Spalten abweichen, schalte das Lesen in einem zweiten Release um, beende das alte Schreiben in einem dritten und lösche die alte Spalte erst nach mehreren Release-Zyklen, weil das Löschen der einzige Schritt ist, den ich nicht zurückrollen kann."
+        "de": "Instanzen beider Versionen laufen 300 Sekunden lang nebeneinander, deshalb nutze ich Expand und Contract. Ich lege ein nullable amount_cents an, rolle eine Version aus, die beide Spalten schreibt und die alte liest, und warte, bis die letzte alte Instanz weg ist. In diesen 300 Sekunden wurden bei 400 Schreibvorgängen pro Sekunde 120.000 Zeilen ohne die neue Spalte geschrieben, deshalb läuft der Backfill erst nach dem Rollout. Er arbeitet in Batches zu 10.000 Zeilen, das sind 12.000 Batches zu 250 ms, etwa 50 Minuten, aktualisiert nur Zeilen, in denen die neue Spalte noch NULL ist, und stoppt, wenn der Replica-Lag steigt. Ich verifiziere mit einer Zählung der Zeilen, in denen die Spalten abweichen, schalte das Lesen in einem zweiten Release um, beende das alte Schreiben in einem dritten und lösche die alte Spalte erst nach mehreren Release-Zyklen, weil das Löschen der einzige Schritt ist, den ich nicht zurückrollen kann."
       },
       "diagram": {
         "title": {

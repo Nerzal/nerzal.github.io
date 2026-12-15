@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "Your team builds a chat service for mobile and web. Users send 1:1 messages and post in groups of up to 500 members. At peak 50 million users are connected at the same time. Messages must arrive in order within a conversation, show delivery and read receipts, and reach users who are offline when they come back.",
-    "de": "Dein Team baut einen Chat-Dienst für Mobil und Web. Nutzer senden 1:1-Nachrichten und posten in Gruppen mit bis zu 500 Mitgliedern. Zur Spitze sind 50 Millionen Nutzer gleichzeitig verbunden. Nachrichten müssen innerhalb einer Konversation in Reihenfolge ankommen, Zustell- und Lesebestätigungen zeigen und Nutzer erreichen, die offline sind, wenn sie zurückkommen."
+    "de": "Dein Team baut einen Chat-Dienst für Mobilgeräte und Web. Nutzer senden 1:1-Nachrichten und posten in Gruppen mit bis zu 500 Mitgliedern. In der Spitze sind 50 Millionen Nutzer gleichzeitig verbunden. Nachrichten müssen innerhalb einer Konversation in der richtigen Reihenfolge ankommen, Zustell- und Lesebestätigungen anzeigen und Nutzer erreichen, die offline waren, sobald sie zurückkommen."
   },
   "steps": [
     {
@@ -117,7 +117,7 @@
       },
       "prompt": {
         "en": "At peak 50 million users hold an open connection. One gateway server holds 100,000 sockets. How many gateways do you need, before any headroom?",
-        "de": "Zur Spitze halten 50 Millionen Nutzer eine offene Verbindung. Ein Gateway-Server hält 100.000 Sockets. Wie viele Gateways brauchst du, noch ohne Reserve?"
+        "de": "In der Spitze halten 50 Millionen Nutzer eine offene Verbindung. Ein Gateway-Server hält 100.000 Sockets. Wie viele Gateways brauchst du, noch ohne Reserve?"
       },
       "choices": [
         {
@@ -133,7 +133,7 @@
           },
           "explanation": {
             "en": "Correct. At about 10 KB of memory per socket, each gateway needs around 1 GB for connections. Idle sockets are cheap, so the limit is file descriptors and memory, not CPU. A crash drops 100,000 clients at once.",
-            "de": "Stimmt. Bei etwa 10 KB Speicher pro Socket braucht jedes Gateway rund 1 GB für Verbindungen. Ruhende Sockets sind billig, das Limit sind Dateideskriptoren und Speicher, nicht CPU. Ein Absturz trennt 100.000 Clients auf einmal."
+            "de": "Stimmt. Bei etwa 10 KB Speicher pro Socket braucht jedes Gateway rund 1 GB für Verbindungen. Untätige Sockets sind billig, begrenzt wird durch Dateideskriptoren und Speicher, nicht durch die CPU. Ein Absturz trennt 100.000 Clients auf einmal."
           }
         },
         {
@@ -574,7 +574,7 @@
                 },
                 "text": {
                   "en": "Load balancing is by connection count, not by request, so drain gateways before a deploy.",
-                  "de": "Lastverteilung erfolgt nach Verbindungszahl, nicht nach Request, entleere Gateways also vor einem Deployment."
+                  "de": "Die Lastverteilung richtet sich nach der Verbindungszahl statt nach Requests, also entleere Gateways vor einem Deployment (Drain)."
                 },
                 "why": {
                   "en": "Round robin of requests does not apply to long-lived sockets.",
@@ -629,7 +629,7 @@
                 },
                 "text": {
                   "en": "Sending is a separate request, so typing indicators and receipts cost a full HTTP request each.",
-                  "de": "Senden ist ein eigener Request, Tipp-Anzeigen und Bestätigungen kosten also je einen vollen HTTP-Request."
+                  "de": "Senden ist ein eigener Request, Tippanzeigen und Bestätigungen kosten also je einen vollen HTTP-Request."
                 },
                 "why": {
                   "en": "A WebSocket sends them as small frames on the open connection.",
@@ -716,11 +716,11 @@
                 },
                 "text": {
                   "en": "Delivery latency is up to the poll interval, and a shorter interval multiplies the load.",
-                  "de": "Die Zustell-Latenz beträgt bis zu das Poll-Intervall, ein kürzeres vervielfacht die Last."
+                  "de": "Die Zustell-Latenz beträgt bis zu einem Poll-Intervall, und ein kürzeres Intervall vervielfacht die Last."
                 },
                 "why": {
                   "en": "Long polling reduces the empty answers but holds connections again.",
-                  "de": "Long Polling senkt die leeren Antworten, hält aber wieder Verbindungen."
+                  "de": "Long Polling reduziert leere Antworten, hält aber wieder Verbindungen offen."
                 }
               },
               {
@@ -753,7 +753,7 @@
       },
       "prompt": {
         "en": "A message for user B arrives at the chat service. Which component tells it which of the 500 gateways holds B's connection? Tap it.",
-        "de": "Eine Nachricht für Nutzer B erreicht den Chat-Dienst. Welche Komponente sagt ihm, welches der 500 Gateways die Verbindung von B hält? Tipp sie an."
+        "de": "Eine Nachricht für Nutzer B erreicht den Chat-Dienst. Welche Komponente sagt ihm, welches der 500 Gateways die Verbindung von B hält? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -888,7 +888,7 @@
           ],
           "note": {
             "en": "The session registry. It maps a user to the gateway of each of their devices, and the gateway writes the entry on connect with a TTL. If there is no entry, the message goes to the store and a push notification.",
-            "de": "Die Session-Registry. Sie bildet einen Nutzer auf das Gateway jedes seiner Geräte ab, und das Gateway schreibt den Eintrag beim Verbinden mit einer TTL. Gibt es keinen Eintrag, geht die Nachricht in den Speicher und als Push-Benachrichtigung hinaus."
+            "de": "Die Session-Registry. Sie bildet einen Nutzer auf das Gateway jedes seiner Geräte ab, und das Gateway schreibt den Eintrag beim Verbinden mit einer TTL. Gibt es keinen Eintrag, wird die Nachricht gespeichert und als Push-Benachrichtigung verschickt."
           }
         }
       ],
@@ -934,7 +934,7 @@
               "correct": true,
               "text": {
                 "en": "A gateway dies and 100,000 clients reconnect at once.",
-                "de": "Ein Gateway stirbt und 100.000 Clients verbinden sich gleichzeitig neu."
+                "de": "Ein Gateway fällt aus, und 100.000 Clients verbinden sich gleichzeitig neu."
               },
               "why": {
                 "en": "Reconnect with exponential backoff and jitter, and resync from the last seen sequence number.",
@@ -946,7 +946,7 @@
               "correct": true,
               "text": {
                 "en": "A client retries a send after a timeout and the message is stored twice.",
-                "de": "Ein Client wiederholt das Senden nach einem Timeout und die Nachricht wird doppelt gespeichert."
+                "de": "Ein Client wiederholt das Senden nach einem Timeout, und die Nachricht wird doppelt gespeichert."
               },
               "why": {
                 "en": "Let the client generate a message ID and dedupe on it, giving at-least-once delivery with exactly-once effect.",
@@ -958,7 +958,7 @@
               "correct": true,
               "text": {
                 "en": "Two members send at the same moment and clients show different orders.",
-                "de": "Zwei Mitglieder senden im selben Moment und Clients zeigen verschiedene Reihenfolgen."
+                "de": "Zwei Mitglieder senden im selben Moment, und Clients zeigen unterschiedliche Reihenfolgen."
               },
               "why": {
                 "en": "Route a conversation to one shard, which assigns an increasing sequence number per conversation.",
@@ -1014,7 +1014,7 @@
       },
       "modelAnswer": {
         "en": "I ask about concurrent users, group size, ordering and receipts first. 50 million concurrent connections at 100,000 sockets per gateway need 500 gateways. Clients hold a WebSocket to a gateway, the chat service assigns an increasing sequence number per conversation (the conversation is one shard), appends to the message store, looks up the recipients' gateways in a session registry and pushes. Sequence numbers define order, client-generated message IDs make retries idempotent, and receipts are small messages that move a per-device read position. An offline recipient gets a push notification and syncs everything after the last acknowledged sequence number on reconnect. Polling every 2 seconds would cost 25,000,000 requests per second, so I only keep it as a fallback. Reconnects after a gateway crash use backoff with jitter, which turns 100,000 clients into about 3,333 connections per second over 30 seconds.",
-        "de": "Ich frage zuerst nach gleichzeitigen Nutzern, Gruppengröße, Reihenfolge und Bestätigungen. 50 Millionen gleichzeitige Verbindungen bei 100.000 Sockets pro Gateway brauchen 500 Gateways. Clients halten einen WebSocket zu einem Gateway, der Chat-Dienst vergibt pro Konversation eine steigende Sequenznummer (die Konversation ist ein Shard), hängt an den Nachrichtenspeicher an, schlägt die Gateways der Empfänger in einer Session-Registry nach und pusht. Sequenznummern definieren die Reihenfolge, vom Client erzeugte Nachrichten-IDs machen Wiederholungen idempotent, und Bestätigungen sind kleine Nachrichten, die eine Leseposition pro Gerät bewegen. Ein Offline-Empfänger bekommt eine Push-Benachrichtigung und synchronisiert beim Verbinden alles nach der zuletzt bestätigten Sequenznummer. Polling alle 2 Sekunden würde 25.000.000 Requests pro Sekunde kosten, ich behalte es nur als Fallback. Reconnects nach einem Gateway-Absturz nutzen Backoff mit Jitter, das macht aus 100.000 Clients etwa 3.333 Verbindungen pro Sekunde über 30 Sekunden."
+        "de": "Ich frage zuerst nach gleichzeitigen Nutzern, Gruppengröße, Reihenfolge und Bestätigungen. 50 Millionen gleichzeitige Verbindungen bei 100.000 Sockets pro Gateway brauchen 500 Gateways. Clients halten einen WebSocket zu einem Gateway, der Chat-Dienst vergibt pro Konversation eine steigende Sequenznummer (die Konversation liegt auf einem Shard), hängt die Nachricht an den Nachrichtenspeicher an, schlägt die Gateways der Empfänger in einer Session-Registry nach und pusht. Sequenznummern legen die Reihenfolge fest, vom Client erzeugte Nachrichten-IDs machen Wiederholungen idempotent, und Bestätigungen sind kleine Nachrichten, die eine Leseposition pro Gerät weiterschieben. Ein Offline-Empfänger bekommt eine Push-Benachrichtigung und synchronisiert beim Verbinden alles nach der zuletzt bestätigten Sequenznummer. Polling alle 2 Sekunden würde 25.000.000 Requests pro Sekunde kosten, deshalb behalte ich es nur als Fallback. Reconnects nach einem Gateway-Absturz laufen mit Backoff und Jitter, das verteilt 100.000 Clients auf etwa 3.333 Verbindungen pro Sekunde über 30 Sekunden."
       },
       "diagram": {
         "title": {

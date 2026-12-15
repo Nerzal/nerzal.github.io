@@ -216,7 +216,7 @@
           "diagram": {
             "title": {
               "en": "Token bucket per tenant",
-              "de": "Token-Bucket pro Tenant"
+              "de": "Token Bucket pro Mandant"
             },
             "layers": [
               [
@@ -234,7 +234,7 @@
                 "id": "tenants",
                 "label": {
                   "en": "Tenants",
-                  "de": "Tenants"
+                  "de": "Mandanten"
                 },
                 "kind": "client"
               },
@@ -242,7 +242,7 @@
                 "id": "limiter",
                 "label": {
                   "en": "Bucket per tenant",
-                  "de": "Bucket pro Tenant"
+                  "de": "Bucket pro Mandant"
                 },
                 "note": {
                   "en": "refill 20/s, capacity 40",
@@ -254,7 +254,7 @@
                 "id": "api",
                 "label": {
                   "en": "Query API",
-                  "de": "Query-API"
+                  "de": "Abfrage-API"
                 },
                 "kind": "store"
               }
@@ -293,7 +293,7 @@
           "diagram": {
             "title": {
               "en": "Fixed window per tenant",
-              "de": "Festes Fenster pro Tenant"
+              "de": "Festes Fenster pro Mandant"
             },
             "layers": [
               [
@@ -311,7 +311,7 @@
                 "id": "tenants",
                 "label": {
                   "en": "Tenants",
-                  "de": "Tenants"
+                  "de": "Mandanten"
                 },
                 "kind": "client"
               },
@@ -319,7 +319,7 @@
                 "id": "limiter",
                 "label": {
                   "en": "Window per tenant",
-                  "de": "Fenster pro Tenant"
+                  "de": "Fenster pro Mandant"
                 },
                 "note": {
                   "en": "20 per calendar second",
@@ -331,7 +331,7 @@
                 "id": "api",
                 "label": {
                   "en": "Query API",
-                  "de": "Query-API"
+                  "de": "Abfrage-API"
                 },
                 "note": {
                   "en": "40 within a few ms at the boundary",
@@ -392,7 +392,7 @@
                 "id": "tenants",
                 "label": {
                   "en": "Tenants",
-                  "de": "Tenants"
+                  "de": "Mandanten"
                 },
                 "kind": "client"
               },
@@ -404,7 +404,7 @@
                 },
                 "note": {
                   "en": "600 queries/s, no tenant key",
-                  "de": "600 Queries/s, ohne Tenant-Key"
+                  "de": "600/s, ohne Mandantenschlüssel"
                 },
                 "kind": "service"
               },
@@ -412,11 +412,11 @@
                 "id": "api",
                 "label": {
                   "en": "Query API",
-                  "de": "Query-API"
+                  "de": "Abfrage-API"
                 },
                 "note": {
                   "en": "one noisy tenant takes all",
-                  "de": "ein lauter Tenant nimmt alles"
+                  "de": "ein lauter Mandant nimmt alles"
                 },
                 "kind": "store"
               }
@@ -644,7 +644,7 @@
       },
       "prompt": {
         "en": "All 50 tenants send their full 20 queries per second at once. Every tenant stays within its own limit. Which component keeps the database from being overrun? Tap it.",
-        "de": "Alle 50 Tenants schicken gleichzeitig ihre vollen 20 Queries pro Sekunde. Jeder Tenant bleibt in seinem Limit. Welche Komponente schützt die Datenbank vor der Überlast? Tipp sie an."
+        "de": "Alle 50 Mandanten schicken gleichzeitig ihre vollen 20 Abfragen pro Sekunde. Jeder Mandant bleibt in seinem Limit. Welche Komponente schützt die Datenbank vor der Überlast? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -670,7 +670,7 @@
             "id": "tenants",
             "label": {
               "en": "50 tenants",
-              "de": "50 Tenants"
+              "de": "50 Mandanten"
             },
             "kind": "client"
           },
@@ -678,7 +678,7 @@
             "id": "bucket",
             "label": {
               "en": "Bucket per tenant",
-              "de": "Bucket pro Tenant"
+              "de": "Bucket pro Mandant"
             },
             "note": {
               "en": "20/s, capacity 40",
@@ -694,7 +694,7 @@
             },
             "note": {
               "en": "sheds low priority first",
-              "de": "verwirft Niedrig-Prio zuerst"
+              "de": "verwirft niedrige Prio zuerst"
             },
             "kind": "service"
           },
@@ -706,7 +706,7 @@
             },
             "note": {
               "en": "600 queries/s",
-              "de": "600 Queries/s"
+              "de": "600 Abfragen/s"
             },
             "kind": "store"
           }
@@ -742,7 +742,7 @@
           ],
           "note": {
             "en": "The global load shedding. Per-tenant limits promise 1,000 queries per second against a capacity of 600, so only a limit on the total can protect the database.",
-            "de": "Das globale Load Shedding. Die Tenant-Limits versprechen 1.000 Queries pro Sekunde bei einer Kapazität von 600. Nur ein Limit auf die Summe schützt die Datenbank."
+            "de": "Das globale Load Shedding. Die Mandanten-Limits versprechen 1.000 Abfragen pro Sekunde bei einer Kapazität von 600. Nur ein Limit auf die Summe schützt die Datenbank."
           }
         }
       ],
@@ -753,7 +753,7 @@
           ],
           "text": {
             "en": "Every tenant is within its bucket, so no bucket ever rejects anything here.",
-            "de": "Jeder Tenant liegt in seinem Bucket, also lehnt hier kein Bucket etwas ab."
+            "de": "Jeder Mandant liegt in seinem Bucket, also lehnt hier kein Bucket etwas ab."
           }
         },
         {
@@ -762,7 +762,7 @@
           ],
           "text": {
             "en": "The tenants are the source of the load. They are not the place to protect.",
-            "de": "Die Tenants sind die Quelle der Last, nicht der Ort für den Schutz."
+            "de": "Die Mandanten sind die Quelle der Last, nicht der Ort für den Schutz."
           }
         },
         {
@@ -903,7 +903,7 @@
             "id": "tenants",
             "label": {
               "en": "50 tenants",
-              "de": "50 Tenants"
+              "de": "50 Mandanten"
             },
             "kind": "client"
           },
@@ -911,7 +911,7 @@
             "id": "bucket",
             "label": {
               "en": "Bucket per tenant",
-              "de": "Bucket pro Tenant"
+              "de": "Bucket pro Mandant"
             },
             "note": {
               "en": "20/s, capacity 40",
@@ -927,7 +927,7 @@
             },
             "note": {
               "en": "sheds low priority first",
-              "de": "verwirft Niedrig-Prio zuerst"
+              "de": "verwirft niedrige Prio zuerst"
             },
             "kind": "service"
           },
@@ -939,7 +939,7 @@
             },
             "note": {
               "en": "600 queries/s",
-              "de": "600 Queries/s"
+              "de": "600 Abfragen/s"
             },
             "kind": "store"
           }

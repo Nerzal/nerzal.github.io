@@ -6,15 +6,15 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Prevent a cache stampede on expiry",
-    "de": "Verhindere einen Cache-Stampede beim Ablauf"
+    "de": "Verhindere eine Cache-Stampede beim Ablauf"
   },
   "description": {
     "en": "Go system design exercise: prevent a thundering herd when a hot cache entry expires, using request coalescing, probabilistic early refresh and jittered TTLs, and compute the load spike on the analytical database.",
-    "de": "Go-System-Design-Übung: Verhindere eine Thundering Herd, wenn ein heißer Cache-Eintrag abläuft, mit Request-Coalescing, probabilistischem frühem Refresh und TTL-Jitter, und berechne den Lastspitze auf der analytischen Datenbank."
+    "de": "Go-System-Design-Übung: Verhindere eine Thundering Herd, wenn ein heißer Cache-Eintrag abläuft, mit Request-Coalescing, probabilistischem frühem Refresh und TTL-Jitter, und berechne die Lastspitze auf der analytischen Datenbank."
   },
   "intro": {
     "en": "A dashboard summary is requested 5,000 times per second and cached for 60 seconds. Recomputing it on the analytical database takes 200 ms. Every minute, at the moment the entry expires, the database spikes and the dashboard slows down. Fix the expiry behaviour.",
-    "de": "Eine Dashboard-Zusammenfassung wird 5.000-mal pro Sekunde abgefragt und 60 Sekunden gecacht. Die Neuberechnung auf der analytischen Datenbank dauert 200 ms. Jede Minute, wenn der Eintrag abläuft, springt die Datenbank-Last, und das Dashboard wird langsam. Behebe das Ablaufverhalten."
+    "de": "Eine Dashboard-Zusammenfassung wird 5.000-mal pro Sekunde abgefragt und 60 Sekunden gecacht. Die Neuberechnung auf der analytischen Datenbank dauert 200 ms. Jede Minute, wenn der Eintrag abläuft, springt die Last auf der Datenbank hoch, und das Dashboard wird langsam. Behebe das Ablaufverhalten."
   },
   "steps": [
     {
@@ -41,7 +41,7 @@
               },
               "why": {
                 "en": "Many parallel heavy queries are the actual risk. A cheap query would not need protection.",
-                "de": "Viele parallele schwere Abfragen sind das eigentliche Risiko. Eine billige Abfrage bräuchte keinen Schutz."
+                "de": "Viele parallele schwere Abfragen sind das eigentliche Risiko. Eine günstige Abfrage bräuchte keinen Schutz."
               }
             },
             {
@@ -105,7 +105,7 @@
       },
       "prompt": {
         "en": "At the moment of expiry, all requests miss until the first recompute of 200 ms finishes. Requests arrive at 5,000 per second. How many identical queries hit the database?",
-        "de": "Im Moment des Ablaufs sind alle Anfragen Fehlzugriffe, bis die erste Neuberechnung von 200 ms fertig ist. Anfragen kommen mit 5.000 pro Sekunde an. Wie viele identische Abfragen treffen die Datenbank?"
+        "de": "Im Moment des Ablaufs sind alle Anfragen Misses, bis die erste Neuberechnung von 200 ms fertig ist. Anfragen kommen mit 5.000 pro Sekunde an. Wie viele identische Abfragen treffen die Datenbank?"
       },
       "choices": [
         {
@@ -117,7 +117,7 @@
           },
           "body": {
             "en": "misses = rate x recompute time\n5,000 per second x 0.200 s = 1,000",
-            "de": "Fehlzugriffe = Rate x Neuberechnungszeit\n5.000 pro Sekunde x 0,200 s = 1.000"
+            "de": "Misses = Rate x Neuberechnungszeit\n5.000 pro Sekunde x 0,200 s = 1.000"
           },
           "explanation": {
             "en": "Correct. Every request in the 200 ms window starts its own identical query. The database does 1,000 times the work it needs, and a slower recompute makes the window and the spike larger.",
@@ -137,7 +137,7 @@
           },
           "explanation": {
             "en": "The cache fills only after the 200 ms query ends. Until then every request misses.",
-            "de": "Der Cache füllt sich erst, wenn die 200-ms-Abfrage endet. Bis dahin ist jede Anfrage ein Fehlzugriff."
+            "de": "Der Cache füllt sich erst, wenn die 200-ms-Abfrage endet. Bis dahin ist jede Anfrage ein Miss."
           }
         },
         {
@@ -199,12 +199,12 @@
           },
           "explanation": {
             "en": "Correct. Coalescing cuts the 1,000 queries to 1. Jitter spreads many keys over time. Early refresh avoids the miss altogether.",
-            "de": "Stimmt. Coalescing macht aus 1.000 Abfragen eine. Jitter verteilt viele Schlüssel über die Zeit. Früher Refresh vermeidet den Fehlzugriff ganz."
+            "de": "Stimmt. Coalescing macht aus 1.000 Abfragen eine. Jitter verteilt viele Schlüssel über die Zeit. Früher Refresh vermeidet den Miss ganz."
           },
           "diagram": {
             "title": {
               "en": "Coalesce, jitter, early refresh",
-              "de": "Coalescing, Jitter, frühes Refresh"
+              "de": "Coalescing, Jitter, früher Refresh"
             },
             "layers": [
               [
@@ -225,11 +225,11 @@
                 "id": "req",
                 "label": {
                   "en": "Requests",
-                  "de": "Requests"
+                  "de": "Anfragen"
                 },
                 "note": {
                   "en": "5,000/s for one key",
-                  "de": "5.000/s für einen Key"
+                  "de": "5.000/s für einen Schlüssel"
                 },
                 "kind": "client"
               },
@@ -241,7 +241,7 @@
                 },
                 "note": {
                   "en": "TTL 60 s ± 10%, early refresh",
-                  "de": "TTL 60 s ± 10%, frühes Refresh"
+                  "de": "TTL 60 s ± 10%, früher Refresh"
                 },
                 "kind": "cache"
               },
@@ -253,7 +253,7 @@
                 },
                 "note": {
                   "en": "one load per key",
-                  "de": "ein Load pro Key"
+                  "de": "ein Load pro Schlüssel"
                 },
                 "kind": "service"
               },
@@ -265,7 +265,7 @@
                 },
                 "note": {
                   "en": "1 query instead of 1,000",
-                  "de": "1 Query statt 1.000"
+                  "de": "1 Abfrage statt 1.000"
                 },
                 "kind": "store"
               }
@@ -292,7 +292,7 @@
                 "to": "db",
                 "label": {
                   "en": "1 load per key",
-                  "de": "1 Load pro Key"
+                  "de": "1 Load pro Schlüssel"
                 }
               }
             ]
@@ -311,7 +311,7 @@
           },
           "explanation": {
             "en": "The spike stays exactly as large and only becomes rarer. Data also gets 10 times staler.",
-            "de": "Die Spitze bleibt genauso groß und wird nur seltener. Die Daten werden außerdem 10-mal veralteter."
+            "de": "Die Spitze bleibt genauso groß und wird nur seltener. Die Daten sind außerdem bis zu 10-mal älter."
           },
           "diagram": {
             "title": {
@@ -337,11 +337,11 @@
                 "id": "req",
                 "label": {
                   "en": "Requests",
-                  "de": "Requests"
+                  "de": "Anfragen"
                 },
                 "note": {
                   "en": "5,000/s for one key",
-                  "de": "5.000/s für einen Key"
+                  "de": "5.000/s für einen Schlüssel"
                 },
                 "kind": "client"
               },
@@ -377,7 +377,7 @@
                 },
                 "note": {
                   "en": "same 1,000 queries, less often",
-                  "de": "dieselben 1.000 Queries, seltener"
+                  "de": "dieselben 1.000 Abfragen, seltener"
                 },
                 "kind": "store"
               }
@@ -449,11 +449,11 @@
                 "id": "req",
                 "label": {
                   "en": "Requests",
-                  "de": "Requests"
+                  "de": "Anfragen"
                 },
                 "note": {
                   "en": "5,000/s for one key",
-                  "de": "5.000/s für einen Key"
+                  "de": "5.000/s für einen Schlüssel"
                 },
                 "kind": "client"
               },
@@ -477,7 +477,7 @@
                 },
                 "note": {
                   "en": "loads of all keys in a row",
-                  "de": "Loads aller Keys hintereinander"
+                  "de": "Loads aller Schlüssel nacheinander"
                 },
                 "kind": "service"
               },
@@ -602,7 +602,7 @@
                 },
                 "why": {
                   "en": "It adds a few extra loads. It removes the latency of the miss, not the work.",
-                  "de": "Es fügt ein paar zusätzliche Loads hinzu. Es beseitigt die Latenz des Fehlzugriffs, nicht die Arbeit."
+                  "de": "Es fügt ein paar zusätzliche Loads hinzu. Es beseitigt die Latenz des Miss, nicht die Arbeit."
                 }
               }
             ]
@@ -676,7 +676,7 @@
                 },
                 "text": {
                   "en": "Only one load runs at any time, so the database never sees a stampede.",
-                  "de": "Es läuft immer nur ein Load, die Datenbank sieht also nie einen Stampede."
+                  "de": "Es läuft immer nur ein Load, die Datenbank sieht also nie eine Stampede."
                 },
                 "why": {
                   "en": "That includes loads for different keys, which is the problem.",
@@ -729,12 +729,12 @@
       },
       "prompt": {
         "en": "A hot key expires and 1,000 identical requests miss at the same moment. Which component turns those 1,000 loads into one? Tap it.",
-        "de": "Ein heißer Key läuft ab und 1.000 identische Requests laufen gleichzeitig in den Miss. Welche Komponente macht aus den 1.000 Loads einen? Tipp sie an."
+        "de": "Ein heißer Schlüssel läuft ab, und 1.000 identische Anfragen laufen gleichzeitig in den Miss. Welche Komponente macht aus den 1.000 Loads einen? Tippe sie an."
       },
       "diagram": {
         "title": {
           "en": "Coalesce, jitter, early refresh",
-          "de": "Coalescing, Jitter, frühes Refresh"
+          "de": "Coalescing, Jitter, früher Refresh"
         },
         "layers": [
           [
@@ -755,11 +755,11 @@
             "id": "req",
             "label": {
               "en": "Requests",
-              "de": "Requests"
+              "de": "Anfragen"
             },
             "note": {
               "en": "5,000/s for one key",
-              "de": "5.000/s für einen Key"
+              "de": "5.000/s für einen Schlüssel"
             },
             "kind": "client"
           },
@@ -771,7 +771,7 @@
             },
             "note": {
               "en": "TTL 60 s ± 10%, early refresh",
-              "de": "TTL 60 s ± 10%, frühes Refresh"
+              "de": "TTL 60 s ± 10%, früher Refresh"
             },
             "kind": "cache"
           },
@@ -783,7 +783,7 @@
             },
             "note": {
               "en": "one load per key",
-              "de": "ein Load pro Key"
+              "de": "ein Load pro Schlüssel"
             },
             "kind": "service"
           },
@@ -795,7 +795,7 @@
             },
             "note": {
               "en": "1 query instead of 1,000",
-              "de": "1 Query statt 1.000"
+              "de": "1 Abfrage statt 1.000"
             },
             "kind": "store"
           }
@@ -822,7 +822,7 @@
             "to": "db",
             "label": {
               "en": "1 load per key",
-              "de": "1 Load pro Key"
+              "de": "1 Load pro Schlüssel"
             }
           }
         ]
@@ -835,7 +835,7 @@
           ],
           "note": {
             "en": "The single-flight layer. The first caller loads, the others wait for its result, so the database sees 1 query instead of 1,000.",
-            "de": "Die Single-Flight-Schicht. Der erste Aufrufer lädt, die anderen warten auf sein Ergebnis. Die Datenbank sieht 1 Query statt 1.000."
+            "de": "Die Single-Flight-Schicht. Der erste Aufrufer lädt, die anderen warten auf sein Ergebnis. Die Datenbank sieht 1 Abfrage statt 1.000."
           }
         }
       ],
@@ -855,7 +855,7 @@
           ],
           "text": {
             "en": "The database is what is endangered, and it cannot merge identical queries itself.",
-            "de": "Die Datenbank ist gefährdet und kann identische Queries nicht selbst zusammenfassen."
+            "de": "Die Datenbank ist gefährdet und kann identische Abfragen nicht selbst zusammenfassen."
           }
         },
         {
@@ -864,7 +864,7 @@
           ],
           "text": {
             "en": "The requests are the load. You cannot ask callers to coordinate.",
-            "de": "Die Requests sind die Last. Aufrufer lassen sich nicht zur Abstimmung bewegen."
+            "de": "Die Anfragen sind die Last. Die Aufrufer stimmen sich nicht untereinander ab."
           }
         }
       ],
@@ -958,7 +958,7 @@
       },
       "modelAnswer": {
         "en": "At expiry every request in the recompute window misses: 5,000 requests per second times 0.2 s is 1,000 identical queries for one key. I coalesce loads per key, so the first caller loads and the others wait for its result, which turns 1,000 queries into 1. A small stdlib group with a map, a mutex and a channel does this, and it must release waiters when the load panics. I add jitter to the TTL, for example plus or minus 10 percent, so 10,000 keys that were filled together expire over 12 seconds instead of one. For hot keys I refresh before expiry with a probability that rises near the deadline, an idea from the paper on optimal probabilistic cache stampede prevention by Vattani and others from 2015. On a failed load I serve the stale value, run the load with its own timeout and context, and never cache the error for the whole TTL.",
-        "de": "Beim Ablauf ist jede Anfrage im Neuberechnungsfenster ein Fehlzugriff: 5.000 Anfragen pro Sekunde mal 0,2 s sind 1.000 identische Abfragen für einen Schlüssel. Ich fasse Loads pro Schlüssel zusammen, der erste Aufrufer lädt und die anderen warten auf sein Ergebnis, das macht aus 1.000 Abfragen eine. Eine kleine Stdlib-Gruppe mit Map, Mutex und Channel erledigt das und muss Wartende freigeben, wenn der Load in eine Panic läuft. Ich lege Jitter auf die TTL, etwa plus oder minus 10 Prozent, sodass 10.000 gemeinsam gefüllte Schlüssel über 12 Sekunden statt einer ablaufen. Heiße Schlüssel erneuere ich vor dem Ablauf mit einer Wahrscheinlichkeit, die zur Deadline hin steigt, eine Idee aus dem Paper zu optimaler probabilistischer Cache-Stampede-Vermeidung von Vattani und anderen aus 2015. Bei einem fehlgeschlagenen Load liefere ich den alten Wert aus, führe den Load mit eigenem Timeout und Context aus und cache den Fehler nie für die ganze TTL."
+        "de": "Beim Ablauf ist jede Anfrage im Neuberechnungsfenster ein Miss: 5.000 Anfragen pro Sekunde mal 0,2 s sind 1.000 identische Abfragen für einen Schlüssel. Ich fasse Loads pro Schlüssel zusammen: Der erste Aufrufer lädt, die anderen warten auf sein Ergebnis, und aus 1.000 Abfragen wird eine. Eine kleine Gruppe aus der Standardbibliothek mit Map, Mutex und Channel erledigt das und muss Wartende freigeben, wenn der Load in eine Panic läuft. Ich lege Jitter auf die TTL, etwa plus oder minus 10 Prozent, sodass 10.000 gemeinsam gefüllte Schlüssel über 12 Sekunden statt in einer einzigen ablaufen. Heiße Schlüssel erneuere ich vor dem Ablauf mit einer Wahrscheinlichkeit, die zur Deadline hin steigt. Die Idee stammt aus dem Paper zu optimaler probabilistischer Cache-Stampede-Vermeidung von Vattani et al. (2015). Bei einem fehlgeschlagenen Load liefere ich den alten Wert aus, führe den Load mit eigenem Timeout und Context aus und cache den Fehler nie für die ganze TTL."
       },
       "diagram": {
         "title": {
@@ -984,11 +984,11 @@
             "id": "req",
             "label": {
               "en": "Requests",
-              "de": "Requests"
+              "de": "Anfragen"
             },
             "note": {
               "en": "5,000/s for one key",
-              "de": "5.000/s für einen Key"
+              "de": "5.000/s für einen Schlüssel"
             },
             "kind": "client"
           },
@@ -1000,7 +1000,7 @@
             },
             "note": {
               "en": "TTL 60 s ± 10%, stale on error",
-              "de": "TTL 60 s ± 10%, stale bei Fehler"
+              "de": "TTL 60 s ± 10%, alter Wert bei Fehler"
             },
             "kind": "cache"
           },
@@ -1024,7 +1024,7 @@
             },
             "note": {
               "en": "1 query instead of 1,000",
-              "de": "1 Query statt 1.000"
+              "de": "1 Abfrage statt 1.000"
             },
             "kind": "store"
           }
@@ -1051,7 +1051,7 @@
             "to": "db",
             "label": {
               "en": "1 load per key",
-              "de": "1 Load pro Key"
+              "de": "1 Load pro Schlüssel\n"
             }
           }
         ]

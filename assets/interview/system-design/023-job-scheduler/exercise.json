@@ -6,15 +6,15 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Run scheduled jobs on several replicas",
-    "de": "Führe geplante Jobs auf mehreren Replikas aus"
+    "de": "Führe geplante Jobs auf mehreren Replicas aus"
   },
   "description": {
     "en": "Go system design exercise: run a scheduled job exactly when needed on three replicas with a lease-based leader election, fencing tokens, idempotent jobs and a policy for missed and overlapping runs, and compute the failover gap from the lease settings.",
-    "de": "Go-System-Design-Übung: Führe einen geplanten Job auf drei Replikas genau dann aus, wenn nötig, mit Leader-Wahl über Leases, Fencing-Tokens, idempotenten Jobs und einer Regel für verpasste und überlappende Läufe, und berechne die Failover-Lücke aus den Lease-Einstellungen."
+    "de": "Go-System-Design-Übung: Führe einen geplanten Job auf drei Replicas genau dann aus, wenn nötig, mit Leader-Wahl über Leases, Fencing-Tokens, idempotenten Jobs und einer Regel für verpasste und überlappende Läufe, und berechne die Failover-Lücke aus den Lease-Einstellungen."
   },
   "intro": {
     "en": "A Go service runs on 3 replicas. A job that compacts a summary table must run every 60 seconds and takes up to 90 seconds. Today every replica has its own timer, so the job runs three times and the results collide. You want one leader that holds a lease of 30 seconds in a shared store, renews it every 10 seconds, and is watched by followers that poll every 5 seconds. Clocks can differ by up to 2 seconds.",
-    "de": "Ein Go-Service läuft auf 3 Replikas. Ein Job, der eine Zusammenfassungstabelle verdichtet, muss alle 60 Sekunden laufen und braucht bis zu 90 Sekunden. Heute hat jede Replika einen eigenen Timer, der Job läuft also dreimal, und die Ergebnisse kollidieren. Du willst einen Leader, der in einem gemeinsamen Speicher eine Lease von 30 Sekunden hält, sie alle 10 Sekunden erneuert und von Followern beobachtet wird, die alle 5 Sekunden nachsehen. Uhren können um bis zu 2 Sekunden abweichen."
+    "de": "Ein Go-Service läuft auf 3 Replicas. Ein Job, der eine Zusammenfassungstabelle verdichtet, muss alle 60 Sekunden laufen und braucht bis zu 90 Sekunden. Heute hat jede Replica einen eigenen Timer, der Job läuft also dreimal, und die Ergebnisse kollidieren. Du willst einen Leader, der in einem gemeinsamen Speicher eine Lease von 30 Sekunden hält, sie alle 10 Sekunden erneuert und von Followern beobachtet wird, die alle 5 Sekunden nachsehen. Uhren können um bis zu 2 Sekunden abweichen."
   },
   "steps": [
     {
@@ -53,7 +53,7 @@
               },
               "why": {
                 "en": "A job that processes everything since the last watermark can skip missed ticks. A job tied to a time slot cannot.",
-                "de": "Ein Job, der alles seit der letzten Wasserlinie verarbeitet, kann verpasste Ticks überspringen. Ein Job für einen festen Zeitslot kann das nicht."
+                "de": "Ein Job, der alles seit der letzten Watermark verarbeitet, kann verpasste Ticks überspringen. Ein Job für einen festen Zeitslot kann das nicht."
               }
             },
             {
@@ -207,11 +207,11 @@
           },
           "body": {
             "en": "leader = holder of the lease (30 s, renewed every 10 s)\nevery write carries the fencing token\nstart a run only if no run is active\njob works per interval id, so a repeat is harmless",
-            "de": "Leader = Halter der Lease (30 s, alle 10 s erneuert)\njeder Schreibzugriff trägt das Fencing-Token\nLauf nur starten, wenn keiner aktiv ist\nJob arbeitet pro Intervall-ID, ein Wiederholen ist harmlos"
+            "de": "Leader = Halter der Lease (30 s, alle 10 s erneuert)\njeder Schreibzugriff trägt das Fencing-Token\nLauf nur starten, wenn keiner aktiv ist\nJob arbeitet pro Intervall-ID, eine Wiederholung ist harmlos"
           },
           "explanation": {
             "en": "Correct. The lease keeps duplicates rare, the fencing token rejects a stale leader, and the idempotent job makes the remaining duplicates harmless.",
-            "de": "Stimmt. Die Lease hält Duplikate selten, das Fencing-Token weist einen veralteten Leader ab, und der idempotente Job macht die verbleibenden Duplikate harmlos."
+            "de": "Stimmt. Die Lease hält Duplikate selten, das Fencing-Token weist einen veralteten Leader ab, und der idempotente Job macht die übrigen Duplikate harmlos."
           },
           "diagram": {
             "title": {
@@ -257,7 +257,7 @@
                 "id": "lease",
                 "label": {
                   "en": "Lease store",
-                  "de": "Lease-Store"
+                  "de": "Lease-Speicher"
                 },
                 "note": {
                   "en": "30 s, renewed every 10 s",
@@ -311,7 +311,7 @@
           "valid": false,
           "title": {
             "en": "Every replica runs the job after a random delay and skips it when it sees a recent result.",
-            "de": "Jede Replika führt den Job nach zufälliger Verzögerung aus und überspringt ihn, wenn sie ein frisches Ergebnis sieht."
+            "de": "Jede Replica führt den Job nach zufälliger Verzögerung aus und überspringt ihn, wenn sie ein aktuelles Ergebnis sieht."
           },
           "body": {
             "en": "sleep(rand(0..20 s)); if !recentResult() { run() }",
@@ -319,12 +319,12 @@
           },
           "explanation": {
             "en": "Two replicas can both see no result at the same moment. The check and the start are not atomic, so duplicates stay common.",
-            "de": "Zwei Replikas können im selben Moment kein Ergebnis sehen. Prüfung und Start sind nicht atomar, Duplikate bleiben also häufig."
+            "de": "Zwei Replicas können im selben Moment kein Ergebnis sehen. Prüfung und Start sind nicht atomar, Duplikate bleiben also häufig."
           },
           "diagram": {
             "title": {
               "en": "Random delay on every replica",
-              "de": "Zufällige Verzögerung auf jedem Replica"
+              "de": "Zufällige Verzögerung auf jeder Replica"
             },
             "layers": [
               [
@@ -351,7 +351,7 @@
                 "id": "result",
                 "label": {
                   "en": "Result store",
-                  "de": "Ergebnis-Store"
+                  "de": "Ergebnisspeicher"
                 },
                 "note": {
                   "en": "two replicas can both miss it",
@@ -377,7 +377,7 @@
           "valid": false,
           "title": {
             "en": "Run the job only on replica 0, selected by an environment variable.",
-            "de": "Den Job nur auf Replika 0 laufen lassen, gewählt über eine Umgebungsvariable."
+            "de": "Den Job nur auf Replica 0 laufen lassen, gewählt über eine Umgebungsvariable."
           },
           "body": {
             "en": "if os.Getenv(\"REPLICA\") == \"0\" { run() }",
@@ -385,7 +385,7 @@
           },
           "explanation": {
             "en": "No duplicates, but also no failover: when replica 0 dies, the job stops until a human or the orchestrator brings it back.",
-            "de": "Keine Duplikate, aber auch kein Failover: Stirbt Replika 0, steht der Job, bis ein Mensch oder der Orchestrator sie zurückbringt."
+            "de": "Keine Duplikate, aber auch kein Failover: Stirbt Replica 0, steht der Job, bis ein Mensch oder der Orchestrator sie zurückbringt."
           },
           "diagram": {
             "title": {
@@ -508,7 +508,7 @@
                 },
                 "why": {
                   "en": "Run once at takeover if the last success is older than the interval.",
-                  "de": "Lauf einmal bei der Übernahme, wenn der letzte Erfolg älter als das Intervall ist."
+                  "de": "Führe bei der Übernahme einmal einen Lauf aus, wenn der letzte Erfolg älter als das Intervall ist."
                 }
               },
               {
@@ -520,11 +520,11 @@
                 },
                 "text": {
                   "en": "Renewing every 10 seconds on a 30-second lease tolerates 2 missed renewals before the lease expires, so one slow request does not trigger a failover.",
-                  "de": "Eine Erneuerung alle 10 Sekunden bei einer Lease von 30 Sekunden toleriert 2 verpasste Erneuerungen vor dem Ablauf, ein einzelner langsamer Request löst also kein Failover aus."
+                  "de": "Eine Erneuerung alle 10 Sekunden bei einer Lease von 30 Sekunden toleriert 2 verpasste Erneuerungen vor dem Ablauf, ein einzelner langsamer Aufruf löst also kein Failover aus."
                 },
                 "why": {
                   "en": "A shorter lease fails over faster but flaps more often.",
-                  "de": "Eine kürzere Lease wechselt schneller, flattert aber öfter."
+                  "de": "Eine kürzere Lease schaltet schneller um, flattert aber öfter."
                 }
               },
               {
@@ -575,11 +575,11 @@
                 },
                 "text": {
                   "en": "Replicas can still start together, and the 60-second schedule with a job of up to 90 seconds makes overlapping runs common.",
-                  "de": "Replikas können weiter gemeinsam starten, und der 60-Sekunden-Takt mit einem Job von bis zu 90 Sekunden macht überlappende Läufe häufig."
+                  "de": "Replicas können weiter gemeinsam starten, und der 60-Sekunden-Takt mit einem Job von bis zu 90 Sekunden macht überlappende Läufe häufig."
                 },
                 "why": {
                   "en": "Only an atomic claim in the shared store closes the race.",
-                  "de": "Nur ein atomares Beanspruchen im gemeinsamen Speicher schließt die Race Condition."
+                  "de": "Nur ein atomarer Claim im gemeinsamen Speicher schließt die Race Condition."
                 }
               },
               {
@@ -630,7 +630,7 @@
                 },
                 "text": {
                   "en": "Replica 0 is a single point of failure. A crash stops the job until someone intervenes.",
-                  "de": "Replika 0 ist ein Single Point of Failure. Ein Absturz stoppt den Job, bis jemand eingreift."
+                  "de": "Replica 0 ist ein Single Point of Failure. Ein Absturz stoppt den Job, bis jemand eingreift."
                 },
                 "why": {
                   "en": "The compaction would fall behind and the summary table would get stale.",
@@ -646,7 +646,7 @@
                 },
                 "text": {
                   "en": "Three replicas give high availability for the job.",
-                  "de": "Drei Replikas geben dem Job Hochverfügbarkeit."
+                  "de": "Drei Replicas machen den Job hochverfügbar."
                 },
                 "why": {
                   "en": "Only one of them is allowed to run it.",
@@ -714,11 +714,11 @@
               "correct": true,
               "text": {
                 "en": "A replica clock runs ahead and judges the lease expired early.",
-                "de": "Die Uhr einer Replika geht vor und hält die Lease zu früh für abgelaufen."
+                "de": "Die Uhr einer Replica geht vor und hält die Lease zu früh für abgelaufen."
               },
               "why": {
                 "en": "Use the store's time for expiry, or include the skew bound in the takeover wait.",
-                "de": "Nutze die Zeit des Speichers für den Ablauf, oder rechne die Abweichungsgrenze in die Übernahmewartezeit ein."
+                "de": "Nutze die Zeit des Speichers für den Ablauf, oder rechne die Abweichungsgrenze in die Wartezeit bei der Übernahme ein."
               }
             },
             {
@@ -804,7 +804,7 @@
             "id": "lease",
             "label": {
               "en": "Lease store",
-              "de": "Lease-Store"
+              "de": "Lease-Speicher"
             },
             "note": {
               "en": "30 s, renewed every 10 s",

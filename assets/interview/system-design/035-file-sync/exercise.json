@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "Your team builds a file sync service. A desktop client watches a folder and keeps it identical on all of a user's devices. Files range from small documents to disk images of several GiB, users edit on laptops that go offline, and links to files can be shared with other users. Syncing a small edit should not re-upload the whole file.",
-    "de": "Dein Team baut einen Datei-Sync-Dienst. Ein Desktop-Client beobachtet einen Ordner und hält ihn auf allen Geräten eines Nutzers identisch. Dateien reichen von kleinen Dokumenten bis zu Disk-Images von mehreren GiB, Nutzer arbeiten auf Laptops, die offline gehen, und Links auf Dateien lassen sich mit anderen Nutzern teilen. Das Synchronisieren einer kleinen Änderung soll nicht die ganze Datei erneut hochladen."
+    "de": "Dein Team baut einen Datei-Sync-Dienst. Ein Desktop-Client beobachtet einen Ordner und hält ihn auf allen Geräten eines Nutzers identisch. Dateien reichen von kleinen Dokumenten bis zu Disk-Images von mehreren GiB, Nutzer arbeiten auf Laptops, die offline gehen, und Links auf Dateien lassen sich mit anderen Nutzern teilen. Beim Synchronisieren einer kleinen Änderung soll nicht die ganze Datei erneut hochgeladen werden."
   },
   "steps": [
     {
@@ -53,7 +53,7 @@
               },
               "why": {
                 "en": "Large files that change often reward chunking, small files do not.",
-                "de": "Große Dateien, die sich oft ändern, belohnen Chunking, kleine nicht."
+                "de": "Große Dateien, die sich oft ändern, profitieren von Chunking, kleine nicht."
               }
             },
             {
@@ -85,7 +85,7 @@
               "correct": false,
               "text": {
                 "en": "Which icon theme should the sync status overlay use?",
-                "de": "Welches Icon-Thema soll die Sync-Statusanzeige nutzen?"
+                "de": "Welches Icon-Set soll die Sync-Statusanzeige nutzen?"
               },
               "why": {
                 "en": "It has no effect on the sync design.",
@@ -211,7 +211,7 @@
           },
           "explanation": {
             "en": "Valid and the standard answer. Edits and inserts change few chunks, identical chunks are stored once, and an interrupted upload resumes by asking again which chunks are missing.",
-            "de": "Gültig und die Standardantwort. Änderungen und Einfügungen betreffen wenige Chunks, identische Chunks werden einmal gespeichert, und ein unterbrochener Upload setzt fort, indem er erneut fragt, welche Chunks fehlen."
+            "de": "Gültig und die Standardantwort. Änderungen und Einfügungen betreffen wenige Chunks, identische Chunks werden nur einmal gespeichert, und ein unterbrochener Upload lässt sich fortsetzen, indem der Client erneut fragt, welche Chunks fehlen."
           },
           "diagram": {
             "title": {
@@ -514,7 +514,7 @@
           },
           "explanation": {
             "en": "Metadata needs small transactional rows and blobs need cheap bulk storage. Mixing them bloats the database, its backups and its cache.",
-            "de": "Metadaten brauchen kleine transaktionale Zeilen, Blobs billigen Massenspeicher. Beides zu mischen bläht Datenbank, Backups und Cache auf."
+            "de": "Metadaten brauchen kleine transaktionale Zeilen, Blobs brauchen billigen Massenspeicher. Beides zu mischen bläht Datenbank, Backups und Cache auf."
           },
           "diagram": {
             "title": {
@@ -674,11 +674,11 @@
                 },
                 "text": {
                   "en": "Chunking needs no extra server logic.",
-                  "de": "Chunking braucht keine zusätzliche Server-Logik."
+                  "de": "Chunking braucht keine zusätzliche Serverlogik."
                 },
                 "why": {
                   "en": "The server must answer which hashes are missing, commit manifests and garbage-collect unreferenced chunks.",
-                  "de": "Der Server muss beantworten, welche Hashes fehlen, Manifeste committen und unreferenzierte Chunks aufräumen."
+                  "de": "Der Server muss beantworten, welche Hashes fehlen, Manifeste committen und unreferenzierte Chunks per Garbage Collection entfernen."
                 }
               }
             ]
@@ -804,7 +804,7 @@
                 },
                 "why": {
                   "en": "Chunks give resume for free, because each is its own request.",
-                  "de": "Chunks geben Fortsetzen kostenlos, weil jeder ein eigener Request ist."
+                  "de": "Chunks machen das Fortsetzen gratis, weil jeder Chunk ein eigener Request ist."
                 }
               },
               {
@@ -908,7 +908,7 @@
       },
       "prompt": {
         "en": "Before uploading anything, the client sends its chunk hashes and asks which ones the server does not have yet. Which component answers that question? Tap it.",
-        "de": "Vor dem Hochladen sendet der Client seine Chunk-Hashes und fragt, welche der Server noch nicht hat. Welche Komponente beantwortet die Frage? Tipp sie an."
+        "de": "Vor dem Hochladen sendet der Client seine Chunk-Hashes und fragt, welche der Server noch nicht hat. Welche Komponente beantwortet die Frage? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -1013,7 +1013,7 @@
           ],
           "note": {
             "en": "The metadata database holds the index of known chunk hashes with reference counts. It answers the lookup, and the client then uploads only the missing chunks directly to the blob store, for example with presigned URLs.",
-            "de": "Die Metadaten-Datenbank hält den Index bekannter Chunk-Hashes mit Referenzzähler. Sie beantwortet den Lookup, und der Client lädt nur die fehlenden Chunks direkt in den Blob-Speicher hoch, zum Beispiel mit vorsignierten URLs."
+            "de": "Die Metadaten-Datenbank hält den Index bekannter Chunk-Hashes mit Referenzzählern. Sie beantwortet den Lookup, und der Client lädt nur die fehlenden Chunks direkt in den Blob-Speicher hoch, zum Beispiel mit vorsignierten URLs."
           }
         }
       ],
@@ -1024,7 +1024,7 @@
           ],
           "text": {
             "en": "The blob store holds the bytes. Asking it per hash for millions of chunks is slow, so the index lives next to the metadata.",
-            "de": "Der Blob-Speicher hält die Bytes. Ihn pro Hash für Millionen Chunks zu fragen ist langsam, deshalb liegt der Index bei den Metadaten."
+            "de": "Der Blob-Speicher hält die Bytes. Ihn für Millionen Chunks einzeln pro Hash abzufragen ist langsam, deshalb liegt der Index bei den Metadaten."
           }
         },
         {
@@ -1087,7 +1087,7 @@
               },
               "why": {
                 "en": "Commit the manifest only after the server confirms every chunk exists. Chunks without a manifest are garbage and get collected later.",
-                "de": "Committe das Manifest erst, nachdem der Server bestätigt, dass jeder Chunk existiert. Chunks ohne Manifest sind Müll und werden später aufgeräumt."
+                "de": "Committe das Manifest erst, nachdem der Server bestätigt, dass jeder Chunk existiert. Chunks ohne Manifest sind verwaist und werden später per Garbage Collection entfernt."
               }
             },
             {
@@ -1099,7 +1099,7 @@
               },
               "why": {
                 "en": "Chunks go to the blob store through presigned URLs, so the API never sees the bytes. Verify the SHA-256 before the manifest commit, with a checksum enforced by the blob store or a verifier that reads the chunk, and reject the manifest if a chunk fails. Otherwise one user can poison a chunk that others dedupe against.",
-                "de": "Chunks gehen über Presigned URLs in den Blob-Speicher, die API sieht die Bytes also nie. Prüfe das SHA-256 vor dem Manifest-Commit, mit einer vom Blob-Speicher durchgesetzten Prüfsumme oder einem Verifier, der den Chunk liest, und weise das Manifest ab, wenn ein Chunk durchfällt. Sonst kann ein Nutzer einen Chunk vergiften, gegen den andere deduplizieren."
+                "de": "Chunks gehen über Presigned URLs in den Blob-Speicher, die API sieht die Bytes also nie. Prüfe das SHA-256 vor dem Manifest-Commit, mit einer vom Blob-Speicher durchgesetzten Prüfsumme oder einem Verifier, der den Chunk liest, und weise das Manifest ab, wenn ein Chunk die Prüfung nicht besteht. Sonst kann ein Nutzer einen Chunk vergiften, gegen den andere deduplizieren."
               }
             },
             {
@@ -1107,7 +1107,7 @@
               "correct": false,
               "text": {
                 "en": "Last writer wins is safe for documents, so conflicts need no handling.",
-                "de": "Last Writer Wins ist für Dokumente sicher, Konflikte brauchen also keine Behandlung."
+                "de": "Last-Writer-Wins ist für Dokumente sicher, Konflikte brauchen also keine Behandlung."
               },
               "why": {
                 "en": "It silently discards one user's edit.",
@@ -1123,7 +1123,7 @@
               },
               "why": {
                 "en": "A client is untrusted input, whoever wrote it.",
-                "de": "Ein Client ist nicht vertrauenswürdige Eingabe, egal wer ihn geschrieben hat."
+                "de": "Die Eingaben eines Clients sind nicht vertrauenswürdig, egal wer ihn geschrieben hat."
               }
             }
           ]
@@ -1139,7 +1139,7 @@
       },
       "modelAnswer": {
         "en": "I ask about conflicts, file sizes, versions and cross-account dedup first. The client splits files into content-defined chunks, because with fixed 4 MiB chunks one inserted byte changes all 256 chunks of a 1 GiB file and the client re-uploads 1 GiB. It hashes each chunk with SHA-256 and asks the sync API which hashes are missing. The metadata database answers from its chunk index, the client uploads only those chunks to the blob store, and a checksum check in the blob store or a verifier confirms each hash before the manifest commit. Then the client commits a manifest, 256 hashes x 32 bytes = 8 KiB for a 1 GiB file, together with the version it started from. The metadata database holds the file tree, manifests, versions and chunk reference counts, and the blob store holds immutable chunks, so capacity and transactions scale separately. An interrupted upload resumes by asking again which chunks are missing, unreferenced chunks are garbage-collected, and a commit from a stale base version becomes a conflicted copy instead of an overwrite.",
-        "de": "Ich frage zuerst nach Konflikten, Dateigrößen, Versionen und Dedup über Konten. Der Client teilt Dateien in Content-defined Chunks, denn bei festen 4-MiB-Chunks ändert ein eingefügtes Byte alle 256 Chunks einer 1-GiB-Datei, und der Client lädt 1 GiB erneut hoch. Er hasht jeden Chunk mit SHA-256 und fragt die Sync-API, welche Hashes fehlen. Die Metadaten-Datenbank antwortet aus ihrem Chunk-Index, der Client lädt nur diese Chunks in den Blob-Speicher hoch, und eine Prüfsummenkontrolle im Blob-Speicher oder ein Verifier bestätigt jeden Hash vor dem Manifest-Commit. Dann committet der Client ein Manifest, 256 Hashes x 32 Byte = 8 KiB für eine 1-GiB-Datei, zusammen mit der Version, von der er ausging. Die Metadaten-Datenbank hält Dateibaum, Manifeste, Versionen und Referenzzähler der Chunks, der Blob-Speicher hält unveränderliche Chunks, Kapazität und Transaktionen skalieren also getrennt. Ein unterbrochener Upload setzt fort, indem er erneut fragt, welche Chunks fehlen, unreferenzierte Chunks werden aufgeräumt, und ein Commit von einer veralteten Basisversion wird zur Konfliktkopie statt zu einem Überschreiben."
+        "de": "Ich frage zuerst nach Konflikten, Dateigrößen, Versionen und Dedup über Konten. Der Client teilt Dateien in Content-defined Chunks, denn bei festen 4-MiB-Chunks ändert ein eingefügtes Byte alle 256 Chunks einer 1-GiB-Datei, und der Client lädt 1 GiB erneut hoch. Er hasht jeden Chunk mit SHA-256 und fragt die Sync-API, welche Hashes fehlen. Die Metadaten-Datenbank antwortet aus ihrem Chunk-Index, der Client lädt nur diese Chunks in den Blob-Speicher hoch, und eine Prüfsummenprüfung im Blob-Speicher oder ein Verifier bestätigt jeden Hash vor dem Manifest-Commit. Dann committet der Client ein Manifest, 256 Hashes x 32 Byte = 8 KiB für eine 1-GiB-Datei, zusammen mit der Version, von der er ausging. Die Metadaten-Datenbank hält Dateibaum, Manifeste, Versionen und Referenzzähler der Chunks, der Blob-Speicher hält unveränderliche Chunks, Kapazität und Transaktionen skalieren also getrennt. Ein unterbrochener Upload lässt sich fortsetzen, indem der Client erneut fragt, welche Chunks fehlen, unreferenzierte Chunks werden per Garbage Collection entfernt, und ein Commit von einer veralteten Basisversion wird zur Konfliktkopie statt zu einem Überschreiben."
       },
       "diagram": {
         "title": {

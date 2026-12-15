@@ -416,7 +416,7 @@
                 },
                 "note": {
                   "en": "equal timestamps are ambiguous",
-                  "de": "gleiche Zeitstempel uneindeutig"
+                  "de": "gleiche Zeitstempel sind mehrdeutig"
                 },
                 "kind": "store"
               }
@@ -524,7 +524,7 @@
                 },
                 "text": {
                   "en": "It is simple and supports jumping to any page and showing a total page count.",
-                  "de": "Es ist einfach und erlaubt das Springen zu jeder Seite und die Anzeige der Seitenzahl."
+                  "de": "Es ist einfach, erlaubt das Springen zu jeder Seite und kann die Gesamtseitenzahl anzeigen."
                 },
                 "why": {
                   "en": "That is why it fits small admin tables.",
@@ -540,7 +540,7 @@
                 },
                 "text": {
                   "en": "Page 1,000 reads 1,000,000 rows to return 1,000.",
-                  "de": "Seite 1.000 liest 1.000.000 Zeilen, um 1.000 zurückzugeben."
+                  "de": "Seite 1.000 liest 1.000.000 Zeilen, um 1.000 Zeilen zurückzugeben."
                 },
                 "why": {
                   "en": "The database cannot skip rows without reading them.",
@@ -595,7 +595,7 @@
                 },
                 "text": {
                   "en": "If 3 rows share the timestamp at the boundary and the page ends after the first, the other 2 are never returned.",
-                  "de": "Teilen 3 Zeilen den Zeitstempel an der Grenze und die Seite endet nach der ersten, werden die anderen 2 nie geliefert."
+                  "de": "Haben 3 Zeilen an der Grenze denselben Zeitstempel und endet die Seite nach der ersten, kommen die anderen 2 nie zurück."
                 },
                 "why": {
                   "en": "The next query asks for strictly smaller timestamps.",
@@ -647,7 +647,7 @@
               },
               "why": {
                 "en": "Clients cannot build or edit it, so you can change its content later without breaking them.",
-                "de": "Clients können ihn weder bauen noch ändern, du kannst seinen Inhalt also später ändern, ohne sie zu brechen."
+                "de": "Clients können ihn weder selbst erzeugen noch ändern. Du kannst seinen Inhalt also später ändern, ohne Clients zu brechen."
               }
             },
             {
@@ -659,7 +659,7 @@
               },
               "why": {
                 "en": "A tampered cursor must produce a 400 error, not an arbitrary query.",
-                "de": "Ein manipulierter Cursor muss einen 400-Fehler liefern, keine beliebige Abfrage."
+                "de": "Ein manipulierter Cursor muss einen 400-Fehler liefern und darf keine beliebige Abfrage auslösen."
               }
             },
             {
@@ -671,7 +671,7 @@
               },
               "why": {
                 "en": "A client sending limit=100000000 must not control your memory.",
-                "de": "Ein Client mit limit=100000000 darf deinen Speicher nicht steuern."
+                "de": "Ein Client mit limit=100000000 darf nicht bestimmen, wie viel Speicher du belegst."
               }
             },
             {
@@ -711,7 +711,7 @@
       },
       "modelAnswer": {
         "en": "I would use keyset pagination on (created_at, id) with an index on both columns. The id makes the order total, so no row is skipped or repeated at a page boundary. The cursor is an opaque base64 string that encodes the last key; the server validates it and caps the page size at 1,000. With OFFSET, a full export of 1,000,000 rows at 1,000 per page reads 500,500,000 rows because page n reads n times 1,000 rows. Keyset reads each row once, 1,000,000 in total. OFFSET stays acceptable for small tables or when users must jump to an arbitrary page. I would avoid an exact total count and offer an estimate if the UI needs one.",
-        "de": "Ich würde Keyset-Pagination auf (created_at, id) mit einem Index auf beiden Spalten nutzen. Die id macht die Ordnung total, so wird an einer Seitengrenze keine Zeile übersprungen oder wiederholt. Der Cursor ist ein opaker base64-String mit dem letzten Schlüssel; der Server validiert ihn und begrenzt die Seitengröße auf 1.000. Mit OFFSET liest ein vollständiger Export von 1.000.000 Zeilen bei 1.000 pro Seite 500.500.000 Zeilen, weil Seite n das n-Fache von 1.000 Zeilen liest. Keyset liest jede Zeile einmal, insgesamt 1.000.000. OFFSET bleibt für kleine Tabellen oder beim Springen zu beliebigen Seiten akzeptabel. Eine exakte Gesamtzahl würde ich vermeiden und bei Bedarf eine Schätzung anbieten."
+        "de": "Ich würde Keyset-Pagination auf (created_at, id) mit einem Index auf beiden Spalten nutzen. Die id macht die Ordnung total, damit an einer Seitengrenze keine Zeile übersprungen oder wiederholt wird. Der Cursor ist ein opaker base64-String mit dem letzten Schlüssel. Der Server validiert ihn und begrenzt die Seitengröße auf 1.000. Mit OFFSET liest ein vollständiger Export von 1.000.000 Zeilen bei 1.000 pro Seite 500.500.000 Zeilen, weil Seite n das n-Fache von 1.000 Zeilen liest. Keyset liest jede Zeile einmal, insgesamt 1.000.000. OFFSET bleibt für kleine Tabellen oder beim Springen zu beliebigen Seiten akzeptabel. Eine exakte Gesamtzahl würde ich vermeiden und bei Bedarf eine Schätzung anbieten."
       },
       "diagram": {
         "title": {

@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "Your team builds the home timeline of a microblogging platform. 200 million users open the app 10 times a day, 5,000 posts arrive per second, and an average account has 200 followers and follows 300 accounts. The biggest account has 50 million followers. The timeline is reverse chronological, and a new post should show up within a few seconds.",
-    "de": "Dein Team baut die Home-Timeline einer Microblogging-Plattform. 200 Millionen Nutzer öffnen die App 10 Mal am Tag, pro Sekunde kommen 5.000 Posts an, ein durchschnittliches Konto hat 200 Follower und folgt 300 Konten. Das größte Konto hat 50 Millionen Follower. Die Timeline ist umgekehrt chronologisch, und ein neuer Post soll innerhalb weniger Sekunden erscheinen."
+    "de": "Dein Team baut die Home-Timeline einer Microblogging-Plattform. 200 Millionen Nutzer öffnen die App 10-mal am Tag, pro Sekunde kommen 5.000 Posts an, ein durchschnittliches Konto hat 200 Follower und folgt 300 Konten. Das größte Konto hat 50 Millionen Follower. Die Timeline ist umgekehrt chronologisch, und ein neuer Post soll innerhalb weniger Sekunden erscheinen."
   },
   "steps": [
     {
@@ -37,7 +37,7 @@
               "correct": true,
               "text": {
                 "en": "Is the timeline reverse chronological or ranked?",
-                "de": "Ist die Timeline umgekehrt chronologisch oder gerankt?"
+                "de": "Ist die Timeline umgekehrt chronologisch oder nach Relevanz sortiert?"
               },
               "why": {
                 "en": "Ranking needs candidate lists plus a scoring step, chronological order only a merge.",
@@ -53,7 +53,7 @@
               },
               "why": {
                 "en": "Fan-out cost is the follower count of the author, so the tail decides the design.",
-                "de": "Die Fan-out-Kosten sind die Follower-Zahl des Autors, der Ausreißer entscheidet also das Design."
+                "de": "Die Fan-out-Kosten entsprechen der Follower-Zahl des Autors, deshalb bestimmen die Ausreißer das Design."
               }
             },
             {
@@ -77,7 +77,7 @@
               },
               "why": {
                 "en": "Reads dominate, which favors work at write time.",
-                "de": "Lesen überwiegt, was Arbeit beim Schreiben begünstigt."
+                "de": "Lesezugriffe überwiegen, das spricht dafür, die Arbeit schon beim Schreiben zu erledigen."
               }
             },
             {
@@ -97,7 +97,7 @@
               "correct": false,
               "text": {
                 "en": "Which ORM should the post service use?",
-                "de": "Welchen ORM soll der Post-Dienst nutzen?"
+                "de": "Welches ORM soll der Post-Dienst nutzen?"
               },
               "why": {
                 "en": "A library choice comes after the architecture.",
@@ -133,7 +133,7 @@
           },
           "explanation": {
             "en": "Correct. And the pool does nothing else meanwhile: ordinary posts, at 5,000 posts per second with 200 followers on average, already need 5,000 x 200 = 1,000,000 inserts per second. The celebrity post waits in the same queue, or starves the others.",
-            "de": "Stimmt. Und der Pool tut in der Zeit nichts anderes: Normale Posts brauchen bei 5.000 Posts pro Sekunde und durchschnittlich 200 Followern schon 5.000 x 200 = 1.000.000 Inserts pro Sekunde. Der Promi-Post wartet in derselben Queue oder hungert die anderen aus."
+            "de": "Stimmt. Und in dieser Zeit schafft der Pool nichts anderes: Normale Posts brauchen bei 5.000 Posts pro Sekunde und durchschnittlich 200 Followern schon 5.000 x 200 = 1.000.000 Inserts pro Sekunde. Der Promi-Post wartet in derselben Queue oder lässt die anderen Posts verhungern."
           }
         },
         {
@@ -307,7 +307,7 @@
           "valid": true,
           "title": {
             "en": "Fan-out on read: at load time, fetch recent posts of every followed account and merge them.",
-            "de": "Fan-out beim Lesen: Beim Laden die neuen Posts jedes gefolgten Kontos holen und mischen."
+            "de": "Fan-out beim Lesen: Beim Laden die neuen Posts jedes gefolgten Kontos holen und zusammenführen."
           },
           "body": {
             "en": "on open: merge(recent(a) for a in following)",
@@ -355,7 +355,7 @@
                 "kind": "service",
                 "note": {
                   "en": "merges 300 feeds",
-                  "de": "mischt 300 Feeds"
+                  "de": "merged 300 Feeds"
                 }
               },
               {
@@ -392,7 +392,7 @@
           "valid": true,
           "title": {
             "en": "Hybrid: push for normal accounts, pull for accounts above a follower threshold, merged at read time.",
-            "de": "Hybrid: Push für normale Konten, Pull für Konten über einer Follower-Schwelle, beim Lesen gemischt."
+            "de": "Hybrid: Push für normale Konten, Pull für Konten über einer Follower-Schwelle, beim Lesen zusammengeführt."
           },
           "body": {
             "en": "push if followers < 100,000 else pull",
@@ -525,7 +525,7 @@
           },
           "explanation": {
             "en": "At about 23,000 opens per second every query touches 300 authors, and one database cannot sort that at interactive latency.",
-            "de": "Bei etwa 23.000 Öffnungen pro Sekunde berührt jede Abfrage 300 Autoren, und eine Datenbank sortiert das nicht in interaktiver Latenz."
+            "de": "Bei etwa 23.000 Öffnungen pro Sekunde berührt jede Abfrage 300 Autoren, und eine einzelne Datenbank kann das nicht mit interaktiver Latenz sortieren."
           },
           "diagram": {
             "title": {
@@ -606,7 +606,7 @@
                 },
                 "text": {
                   "en": "A timeline read is one list lookup, so latency is low and flat.",
-                  "de": "Ein Timeline-Lesen ist ein Listen-Lookup, die Latenz ist niedrig und konstant."
+                  "de": "Das Lesen einer Timeline ist ein einziger Listen-Lookup, die Latenz bleibt niedrig und gleichmäßig."
                 },
                 "why": {
                   "en": "Storage is bounded: 800 post IDs x 8 bytes x 200 million users = 1.28 TB.",
@@ -626,7 +626,7 @@
                 },
                 "why": {
                   "en": "Most of those entries belong to users who never open the app that day.",
-                  "de": "Die meisten dieser Einträge gehören Nutzern, die an dem Tag die App nie öffnen."
+                  "de": "Die meisten dieser Einträge gehören Nutzern, die an diesem Tag die App gar nicht öffnen."
                 }
               },
               {
@@ -638,11 +638,11 @@
                 },
                 "text": {
                   "en": "A post from a 50 million follower account needs 500 seconds of the whole pool.",
-                  "de": "Ein Post eines Kontos mit 50 Millionen Followern braucht 500 Sekunden des ganzen Pools."
+                  "de": "Ein Post von einem Konto mit 50 Millionen Followern belegt den ganzen Pool 500 Sekunden lang."
                 },
                 "why": {
                   "en": "Followers see it at very different times.",
-                  "de": "Follower sehen ihn zu sehr verschiedenen Zeitpunkten."
+                  "de": "Follower sehen ihn zu sehr unterschiedlichen Zeitpunkten."
                 }
               },
               {
@@ -713,7 +713,7 @@
                 },
                 "why": {
                   "en": "Cache recent posts per author to flatten it.",
-                  "de": "Cache die neuen Posts pro Autor, um sie zu glätten."
+                  "de": "Cache die neuen Posts pro Autor, um die Latenz zu glätten."
                 }
               },
               {
@@ -780,7 +780,7 @@
                 },
                 "text": {
                   "en": "Fan-out can skip users inactive for 30 days and build their timeline on their next open.",
-                  "de": "Das Fan-out kann Nutzer überspringen, die 30 Tage inaktiv sind, und baut ihre Timeline beim nächsten Öffnen."
+                  "de": "Das Fan-out kann Nutzer überspringen, die 30 Tage inaktiv sind, und ihre Timeline erst beim nächsten Öffnen aufbauen."
                 },
                 "why": {
                   "en": "This cuts most of the wasted inserts.",
@@ -823,7 +823,7 @@
                 },
                 "why": {
                   "en": "Start here for a prototype and measure.",
-                  "de": "Starte hier für einen Prototyp und miss."
+                  "de": "Für einen Prototyp ist das ein guter Start, dann misst du."
                 }
               },
               {
@@ -851,7 +851,7 @@
                 },
                 "text": {
                   "en": "The single database serves all reads, so it is both the bottleneck and a single point of failure.",
-                  "de": "Die eine Datenbank bedient alle Lesezugriffe, sie ist also Engpass und Single Point of Failure."
+                  "de": "Die einzelne Datenbank bedient alle Lesezugriffe, sie ist also Engpass und Single Point of Failure."
                 },
                 "why": {
                   "en": "Sharding by author makes the join cross-shard.",
@@ -888,7 +888,7 @@
       },
       "prompt": {
         "en": "In the hybrid design, posts from accounts above the threshold must not enter the fan-out path. Which component would otherwise receive 50 million inserts for one post? Tap it.",
-        "de": "Im Hybrid-Design dürfen Posts von Konten über der Schwelle nicht in den Fan-out-Pfad. Welche Komponente würde sonst 50 Millionen Inserts für einen Post erhalten? Tipp sie an."
+        "de": "Im Hybrid-Design dürfen Posts von Konten über der Schwelle nicht in den Fan-out-Pfad gelangen. Welche Komponente würde sonst 50 Millionen Inserts für einen Post erhalten? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -1081,7 +1081,7 @@
               },
               "why": {
                 "en": "Rebuild the affected timelines lazily from the post store with the pull path.",
-                "de": "Baue die betroffenen Timelines träge aus dem Post-Speicher mit dem Pull-Pfad neu auf."
+                "de": "Baue die betroffenen Timelines bei Bedarf über den Pull-Pfad aus dem Post-Speicher neu auf."
               }
             },
             {
@@ -1117,7 +1117,7 @@
               },
               "why": {
                 "en": "Workers run in parallel and finish out of order. Sort by post ID or timestamp.",
-                "de": "Worker laufen parallel und enden in beliebiger Reihenfolge. Sortiere nach Post-ID oder Zeitstempel."
+                "de": "Worker laufen parallel und werden in beliebiger Reihenfolge fertig. Sortiere nach Post-ID oder Zeitstempel."
               }
             }
           ]
@@ -1133,7 +1133,7 @@
       },
       "modelAnswer": {
         "en": "I ask about ranking, the follower distribution and the freshness target first. Reads dominate: about 23,000 opens per second against 5,000 posts per second. Pure fan-out on write costs 5,000 x 200 = 1,000,000 inserts per second, and one post from a 50 million follower account needs 500 seconds of a 100,000 inserts per second pool. Pure fan-out on read costs roughly 7 million lookups per second. So I use a hybrid: push for accounts below 100,000 followers into a list of 800 post IDs per user (1.28 TB for 200 million users), skip inactive users, and pull celebrity posts at read time and merge them. Fan-out jobs are idempotent by post ID, queues are split by account size, and deleted posts are filtered on read.",
-        "de": "Ich frage zuerst nach Ranking, der Follower-Verteilung und dem Frische-Ziel. Lesen dominiert: etwa 23.000 Öffnungen pro Sekunde gegen 5.000 Posts pro Sekunde. Reines Fan-out beim Schreiben kostet 5.000 x 200 = 1.000.000 Inserts pro Sekunde, und ein Post eines Kontos mit 50 Millionen Followern braucht 500 Sekunden eines Pools mit 100.000 Inserts pro Sekunde. Reines Fan-out beim Lesen kostet rund 7 Millionen Lookups pro Sekunde. Deshalb nutze ich ein Hybrid: Push für Konten unter 100.000 Followern in eine Liste von 800 Post-IDs pro Nutzer (1,28 TB für 200 Millionen Nutzer), inaktive Nutzer überspringen, und Promi-Posts beim Lesen holen und mischen. Fan-out-Jobs sind idempotent über die Post-ID, Queues sind nach Kontogröße getrennt, und gelöschte Posts werden beim Lesen gefiltert."
+        "de": "Ich frage zuerst nach Ranking, der Follower-Verteilung und dem Aktualitätsziel. Lesen dominiert: etwa 23.000 Öffnungen pro Sekunde gegenüber 5.000 Posts pro Sekunde. Reines Fan-out beim Schreiben kostet 5.000 x 200 = 1.000.000 Inserts pro Sekunde, und ein Post eines Kontos mit 50 Millionen Followern belegt einen Pool mit 100.000 Inserts pro Sekunde 500 Sekunden lang. Reines Fan-out beim Lesen kostet rund 7 Millionen Lookups pro Sekunde. Deshalb nutze ich ein Hybrid: Für Konten unter 100.000 Followern pushe ich in eine Liste von 800 Post-IDs pro Nutzer (1,28 TB für 200 Millionen Nutzer) und überspringe inaktive Nutzer. Promi-Posts hole ich beim Lesen und führe sie zusammen. Fan-out-Jobs sind idempotent über die Post-ID, Queues sind nach Kontogröße getrennt, und gelöschte Posts werden beim Lesen gefiltert."
       },
       "diagram": {
         "title": {

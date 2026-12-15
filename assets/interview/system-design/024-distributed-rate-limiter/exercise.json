@@ -6,7 +6,7 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Enforce one rate limit across 20 instances",
-    "de": "Erzwinge ein Ratenlimit über 20 Instanzen"
+    "de": "Erzwinge ein Rate Limit über 20 Instanzen"
   },
   "description": {
     "en": "Go system design exercise: enforce a limit of 1,000 requests per second per API key across 20 service instances and weigh a central counter, local token batches and sticky routing by accuracy, added latency and availability, with the numbers of each.",
@@ -41,7 +41,7 @@
               },
               "why": {
                 "en": "A bound on overshoot of 5 or 10 percent allows local counting. A contractual hard cap does not.",
-                "de": "Eine Überschreitungsgrenze von 5 oder 10 Prozent erlaubt lokales Zählen. Eine vertragliche harte Grenze nicht."
+                "de": "Eine Überschreitungsgrenze von 5 oder 10 Prozent erlaubt lokales Zählen. Eine vertraglich zugesicherte harte Obergrenze nicht."
               }
             },
             {
@@ -89,7 +89,7 @@
               },
               "why": {
                 "en": "Go has no classes, and the name does not change the design.",
-                "de": "Das ist eine Namensfrage ohne Einfluss auf das Design."
+                "de": "Go kennt keine Klassen, und der Name ändert nichts am Design."
               }
             },
             {
@@ -238,7 +238,7 @@
                 },
                 "note": {
                   "en": "1,000 requests/s per key",
-                  "de": "1.000 Requests/s pro Key"
+                  "de": "1.000 Anfragen/s pro Key"
                 },
                 "kind": "client"
               },
@@ -250,7 +250,7 @@
                 },
                 "note": {
                   "en": "ask the store each time",
-                  "de": "fragen jedes Mal den Store"
+                  "de": "fragen jedes Mal den Speicher"
                 },
                 "kind": "service"
               },
@@ -258,7 +258,7 @@
                 "id": "store",
                 "label": {
                   "en": "Shared store",
-                  "de": "Geteilter Store"
+                  "de": "Gemeinsamer Speicher"
                 },
                 "note": {
                   "en": "40,000 checks per second",
@@ -277,7 +277,7 @@
                 "to": "store",
                 "label": {
                   "en": "IncrBy per request",
-                  "de": "IncrBy pro Request"
+                  "de": "IncrBy pro Anfrage"
                 }
               }
             ]
@@ -288,7 +288,7 @@
           "valid": true,
           "title": {
             "en": "Each instance leases batches of tokens from the shared store and serves requests locally.",
-            "de": "Jede Instanz least Token-Batches vom gemeinsamen Speicher und bedient Anfragen lokal."
+            "de": "Jede Instanz holt sich per Lease Token-Batches vom gemeinsamen Speicher und bedient Anfragen lokal."
           },
           "body": {
             "en": "batch = 25 tokens\nrefill when the local batch is empty\nfall back to limit / 20 when the store is down",
@@ -323,7 +323,7 @@
                 },
                 "note": {
                   "en": "1,000 requests/s per key",
-                  "de": "1.000 Requests/s pro Key"
+                  "de": "1.000 Anfragen/s pro Key"
                 },
                 "kind": "client"
               },
@@ -343,11 +343,11 @@
                 "id": "store",
                 "label": {
                   "en": "Shared store",
-                  "de": "Geteilter Store"
+                  "de": "Gemeinsamer Speicher"
                 },
                 "note": {
                   "en": "40 calls/s for a hot key",
-                  "de": "40 Calls/s für einen heißen Key"
+                  "de": "40 Aufrufe/s für einen heißen Key"
                 },
                 "kind": "store"
               }
@@ -362,7 +362,7 @@
                 "to": "store",
                 "label": {
                   "en": "lease 25 tokens",
-                  "de": "25 Tokens leasen"
+                  "de": "25 Token leasen"
                 }
               }
             ]
@@ -428,7 +428,7 @@
                 },
                 "note": {
                   "en": "count locally, no store",
-                  "de": "zählen lokal, ohne Store"
+                  "de": "zählen lokal, ohne Speicher"
                 },
                 "kind": "service"
               }
@@ -462,7 +462,7 @@
           },
           "explanation": {
             "en": "The estimate showed it rejects 80 percent of the allowed traffic of a skewed key.",
-            "de": "Die Schätzung hat gezeigt, dass es 80 Prozent des erlaubten Verkehrs eines schiefen Keys abweist."
+            "de": "Die Schätzung hat gezeigt, dass es 80 Prozent des erlaubten Verkehrs eines ungleich verteilten Keys abweist."
           },
           "diagram": {
             "title": {
@@ -701,7 +701,7 @@
                 },
                 "text": {
                   "en": "A very hot key lands on one instance and can saturate it, while the others idle.",
-                  "de": "Ein sehr heißer Key landet auf einer Instanz und kann sie sättigen, während die anderen leer laufen."
+                  "de": "Ein sehr heißer Key landet auf einer Instanz und kann sie sättigen, während die anderen im Leerlauf sind."
                 },
                 "why": {
                   "en": "Nothing in this design spreads one key over several instances.",
@@ -717,7 +717,7 @@
                 },
                 "text": {
                   "en": "When one instance dies, its 5 percent of the keys (1 of 20) move and start counting from zero, and with plain modulo hashing, changing 20 to 19 instances moves most keys.",
-                  "de": "Stirbt eine Instanz, wandern ihre 5 Prozent der Keys (1 von 20) und zählen bei null neu, und mit einfachem Modulo-Hashing verschiebt der Wechsel von 20 auf 19 Instanzen die meisten Keys."
+                  "de": "Stirbt eine Instanz, wandern ihre 5 Prozent der Keys (1 von 20) und fangen bei null an zu zählen, und mit einfachem Modulo-Hashing verschiebt der Wechsel von 20 auf 19 Instanzen die meisten Keys."
                 },
                 "why": {
                   "en": "Use consistent hashing so that only the dead instance's keys move.",
@@ -809,7 +809,7 @@
       },
       "prompt": {
         "en": "In the central-counter design, every request needs one answer. Which component turns its own outage into a gateway outage? Tap it.",
-        "de": "Im Design mit zentralem Zähler braucht jeder Request eine Antwort. Welche Komponente macht ihren eigenen Ausfall zum Gateway-Ausfall? Tipp sie an."
+        "de": "Im Design mit zentralem Zähler braucht jede Anfrage eine Antwort. Welche Komponente macht ihren eigenen Ausfall zum Gateway-Ausfall? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -836,7 +836,7 @@
             },
             "note": {
               "en": "1,000 requests/s per key",
-              "de": "1.000 Requests/s pro Key"
+              "de": "1.000 Anfragen/s pro Key"
             },
             "kind": "client"
           },
@@ -848,7 +848,7 @@
             },
             "note": {
               "en": "ask the store each time",
-              "de": "fragen jedes Mal den Store"
+              "de": "fragen jedes Mal den Speicher"
             },
             "kind": "service"
           },
@@ -856,7 +856,7 @@
             "id": "store",
             "label": {
               "en": "Shared store",
-              "de": "Geteilter Store"
+              "de": "Gemeinsamer Speicher"
             },
             "note": {
               "en": "40,000 checks per second",
@@ -875,7 +875,7 @@
             "to": "store",
             "label": {
               "en": "IncrBy per request",
-              "de": "IncrBy pro Request"
+              "de": "IncrBy pro Anfrage"
             }
           }
         ]
@@ -888,7 +888,7 @@
           ],
           "note": {
             "en": "The shared store. Every request waits for its count, so when the store is down the gateways cannot decide. Leased batches or a local fallback share remove that dependency.",
-            "de": "Der geteilte Store. Jeder Request wartet auf seinen Zählerstand, fällt der Store aus, können die Gateways nicht entscheiden. Geleaste Batches oder ein lokaler Fallback-Anteil entfernen diese Abhängigkeit."
+            "de": "Der gemeinsame Speicher. Jede Anfrage wartet auf ihren Zählerstand, fällt der Speicher aus, können die Gateways nicht entscheiden. Geleaste Batches oder ein lokaler Fallback-Anteil entfernen diese Abhängigkeit."
           }
         }
       ],
@@ -908,7 +908,7 @@
           ],
           "text": {
             "en": "The clients only send requests. They are not part of the limiter.",
-            "de": "Die Clients senden nur Requests. Sie sind nicht Teil des Limiters."
+            "de": "Die Clients senden nur Anfragen. Sie sind nicht Teil des Limiters."
           }
         }
       ],
@@ -1041,7 +1041,7 @@
             },
             "note": {
               "en": "1,000 requests/s per key",
-              "de": "1.000 Requests/s pro Key"
+              "de": "1.000 Anfragen/s pro Key"
             },
             "kind": "client"
           },
@@ -1053,7 +1053,7 @@
             },
             "note": {
               "en": "local share if the store is down",
-              "de": "lokaler Anteil bei Store-Ausfall"
+              "de": "lokaler Anteil bei Ausfall"
             },
             "kind": "service"
           },
@@ -1061,11 +1061,11 @@
             "id": "store",
             "label": {
               "en": "Shared store",
-              "de": "Geteilter Store"
+              "de": "Gemeinsamer Speicher"
             },
             "note": {
               "en": "overshoot at most 500 tokens",
-              "de": "Überschuss höchstens 500 Tokens"
+              "de": "Überschuss höchstens 500 Token"
             },
             "kind": "store"
           }
@@ -1080,7 +1080,7 @@
             "to": "store",
             "label": {
               "en": "lease 25 tokens",
-              "de": "25 Tokens leasen"
+              "de": "25 Token leasen"
             }
           }
         ]

@@ -349,7 +349,7 @@
                 },
                 "note": {
                   "en": "still sends requests",
-                  "de": "schickt noch Requests"
+                  "de": "schickt noch Anfragen"
                 },
                 "kind": "service"
               },
@@ -392,7 +392,7 @@
                 "to": "server",
                 "label": {
                   "en": "requests in flight cut",
-                  "de": "laufende Requests gekappt"
+                  "de": "laufende Anfragen gekappt"
                 }
               },
               {
@@ -457,7 +457,7 @@
                 },
                 "note": {
                   "en": "still sends requests",
-                  "de": "schickt noch Requests"
+                  "de": "schickt noch Anfragen"
                 },
                 "kind": "service"
               },
@@ -641,7 +641,7 @@
                 },
                 "why": {
                   "en": "At-least-once delivery from the sender helps only if the sender never got an ack for them.",
-                  "de": "At-least-once-Zustellung des Senders hilft nur, wenn er für sie nie ein Ack bekam."
+                  "de": "At-least-once-Zustellung des Senders hilft nur, wenn der Sender für diese Zeilen nie ein Ack bekam."
                 }
               },
               {
@@ -676,7 +676,7 @@
                 },
                 "text": {
                   "en": "On a normal return from main the deferred Close does run.",
-                  "de": "Bei normalem Rückkehren aus main läuft das aufgeschobene Close."
+                  "de": "Kehrt main normal zurück, läuft das aufgeschobene Close."
                 },
                 "why": {
                   "en": "True, but a pod is stopped by a signal, not by main returning.",
@@ -744,7 +744,7 @@
               },
               "why": {
                 "en": "It is the standard-library way to turn a signal into cancellation.",
-                "de": "Das ist der Standardbibliotheks-Weg, aus einem Signal eine Abbruchmeldung zu machen."
+                "de": "So macht die Standardbibliothek aus einem Signal eine Abbruchmeldung."
               }
             },
             {

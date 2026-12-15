@@ -65,7 +65,7 @@
               },
               "why": {
                 "en": "Strict caps waste capacity when the others are quiet. Burstable limits use it and yield when needed.",
-                "de": "Strikte Obergrenzen verschwenden Kapazität, wenn die anderen ruhig sind. Burst-fähige Limits nutzen sie und weichen bei Bedarf."
+                "de": "Strikte Obergrenzen verschwenden Kapazität, wenn die anderen ruhig sind. Limits mit Burst nutzen sie und geben sie bei Bedarf wieder frei."
               }
             },
             {
@@ -204,7 +204,7 @@
           "diagram": {
             "title": {
               "en": "Fair queue per tenant",
-              "de": "Faire Queue pro Tenant"
+              "de": "Faire Queue pro Mandant"
             },
             "layers": [
               [
@@ -224,7 +224,7 @@
                 "id": "heavy",
                 "label": {
                   "en": "Heavy tenant",
-                  "de": "Schwerer Tenant"
+                  "de": "Schwerer Mandant"
                 },
                 "note": {
                   "en": "200 reports, 32 s each",
@@ -236,7 +236,7 @@
                 "id": "others",
                 "label": {
                   "en": "Other tenants",
-                  "de": "Andere Tenants"
+                  "de": "Andere Mandanten"
                 },
                 "kind": "client"
               },
@@ -244,7 +244,7 @@
                 "id": "queue",
                 "label": {
                   "en": "Queue per tenant",
-                  "de": "Queue pro Tenant"
+                  "de": "Queue pro Mandant"
                 },
                 "note": {
                   "en": "round robin, cap 8 slots",
@@ -260,7 +260,7 @@
                 },
                 "note": {
                   "en": "4 GB memory per query",
-                  "de": "4 GB Speicher pro Query"
+                  "de": "4 GB Speicher pro Abfrage"
                 },
                 "kind": "service"
               },
@@ -272,7 +272,7 @@
                 },
                 "note": {
                   "en": "for tenants over their share",
-                  "de": "für Tenants über ihrem Anteil"
+                  "de": "für Mandanten über ihrem Anteil"
                 },
                 "kind": "service"
               }
@@ -324,7 +324,7 @@
           "diagram": {
             "title": {
               "en": "More nodes, same FIFO",
-              "de": "Mehr Nodes, gleiche FIFO"
+              "de": "Mehr Knoten, gleiche FIFO"
             },
             "layers": [
               [
@@ -343,7 +343,7 @@
                 "id": "heavy",
                 "label": {
                   "en": "Heavy tenant",
-                  "de": "Schwerer Tenant"
+                  "de": "Schwerer Mandant"
                 },
                 "note": {
                   "en": "200 reports, 32 s each",
@@ -355,7 +355,7 @@
                 "id": "others",
                 "label": {
                   "en": "Other tenants",
-                  "de": "Andere Tenants"
+                  "de": "Andere Mandanten"
                 },
                 "kind": "client"
               },
@@ -445,7 +445,7 @@
                 "id": "heavy",
                 "label": {
                   "en": "Heavy tenant",
-                  "de": "Schwerer Tenant"
+                  "de": "Schwerer Mandant"
                 },
                 "note": {
                   "en": "200 reports, 32 s each",
@@ -457,7 +457,7 @@
                 "id": "others",
                 "label": {
                   "en": "Other tenants",
-                  "de": "Andere Tenants"
+                  "de": "Andere Mandanten"
                 },
                 "kind": "client"
               },
@@ -481,7 +481,7 @@
                 },
                 "note": {
                   "en": "kills queries over 10 s",
-                  "de": "bricht Queries über 10 s ab"
+                  "de": "bricht Abfragen über 10 s ab"
                 },
                 "kind": "service"
               }
@@ -684,7 +684,7 @@
                 },
                 "why": {
                   "en": "Retrying them only repeats the load.",
-                  "de": "Sie zu wiederholen, wiederholt nur die Last."
+                  "de": "Wiederholungen erzeugen nur dieselbe Last erneut."
                 }
               },
               {
@@ -713,16 +713,16 @@
       "id": "fairness",
       "title": {
         "en": "Who limits the heavy tenant",
-        "de": "Wer begrenzt den schweren Tenant"
+        "de": "Wer begrenzt den schweren Mandanten"
       },
       "prompt": {
         "en": "A tenant submits 200 reports of 32 s each into a cluster with 64 slots. Which component keeps this tenant from occupying every slot? Tap it.",
-        "de": "Ein Tenant schickt 200 Reports zu je 32 s in einen Cluster mit 64 Slots. Welche Komponente hindert ihn daran, alle Slots zu belegen? Tipp sie an."
+        "de": "Ein Mandant schickt 200 Reports zu je 32 s in einen Cluster mit 64 Slots. Welche Komponente hindert ihn daran, alle Slots zu belegen? Tipp sie an."
       },
       "diagram": {
         "title": {
           "en": "Fair queue per tenant",
-          "de": "Faire Queue pro Tenant"
+          "de": "Faire Queue pro Mandant"
         },
         "layers": [
           [
@@ -742,7 +742,7 @@
             "id": "heavy",
             "label": {
               "en": "Heavy tenant",
-              "de": "Schwerer Tenant"
+              "de": "Schwerer Mandant"
             },
             "note": {
               "en": "200 reports, 32 s each",
@@ -754,7 +754,7 @@
             "id": "others",
             "label": {
               "en": "Other tenants",
-              "de": "Andere Tenants"
+              "de": "Andere Mandanten"
             },
             "kind": "client"
           },
@@ -762,7 +762,7 @@
             "id": "queue",
             "label": {
               "en": "Queue per tenant",
-              "de": "Queue pro Tenant"
+              "de": "Queue pro Mandant"
             },
             "note": {
               "en": "round robin, cap 8 slots",
@@ -778,7 +778,7 @@
             },
             "note": {
               "en": "4 GB memory per query",
-              "de": "4 GB Speicher pro Query"
+              "de": "4 GB Speicher pro Abfrage"
             },
             "kind": "service"
           },
@@ -790,7 +790,7 @@
             },
             "note": {
               "en": "for tenants over their share",
-              "de": "für Tenants über ihrem Anteil"
+              "de": "für Mandanten über ihrem Anteil"
             },
             "kind": "service"
           }
@@ -831,7 +831,7 @@
           ],
           "note": {
             "en": "The per-tenant queue with round robin and a cap of 8 slots. It serves tenants in turn, so the heavy tenant waits in its own line and the others keep their slots.",
-            "de": "Die Queue pro Tenant mit Round Robin und einem Limit von 8 Slots. Sie bedient die Tenants reihum, der schwere Tenant wartet in seiner eigenen Schlange und die anderen behalten ihre Slots."
+            "de": "Die Queue pro Mandant mit Round Robin und einem Limit von 8 Slots. Sie bedient die Mandanten reihum, der schwere Mandant wartet in seiner eigenen Schlange und die anderen behalten ihre Slots."
           }
         }
       ],
@@ -851,7 +851,7 @@
           ],
           "text": {
             "en": "The dedicated pool is the escape hatch for tenants that regularly exceed their share. It does not stop the first burst.",
-            "de": "Der eigene Pool ist der Ausweg für Tenants, die dauerhaft über ihrem Anteil liegen. Den ersten Burst hält er nicht auf."
+            "de": "Der eigene Pool ist der Ausweg für Mandanten, die dauerhaft über ihrem Anteil liegen. Den ersten Burst hält er nicht auf."
           }
         },
         {
@@ -861,7 +861,7 @@
           ],
           "text": {
             "en": "The tenants are the source of the load. The protection sits between them and the pool.",
-            "de": "Die Tenants sind die Quelle der Last. Der Schutz sitzt zwischen ihnen und dem Pool."
+            "de": "Die Mandanten sind die Quelle der Last. Der Schutz sitzt zwischen ihnen und dem Pool."
           }
         }
       ],
@@ -927,7 +927,7 @@
               },
               "why": {
                 "en": "Let a tenant burst above its cap while capacity is free, and shrink it back when others queue.",
-                "de": "Lass einen Mandanten über seine Grenze bursten, solange Kapazität frei ist, und nimm sie zurück, wenn andere warten."
+                "de": "Erlaube einem Mandanten einen Burst über seine Grenze, solange Kapazität frei ist, und nimm sie zurück, wenn andere warten."
               }
             },
             {
@@ -955,12 +955,12 @@
       },
       "modelAnswer": {
         "en": "The noisy neighbour problem comes from first-in-first-out admission. With 64 slots, the heavy tenant's 200 reports of 32 seconds occupy all slots, and the 201st query waits 96 seconds, which is three waves of 32 seconds. I would give every tenant its own queue and serve the queues round robin, so with 32 active tenants each is guaranteed about 2 slots. I add a concurrency cap of 8 slots per tenant, which limits the heavy tenant to 12.5 percent of the cluster while it can still burst when others are idle, and a memory limit of 4 GB per query, so 64 queries stay within 256 GB. A row-read estimate rejects absurd queries before admission. The heavy tenant pays with 800 seconds for its 200 reports, so tenants that regularly exceed their share move to a dedicated pool. The tenant comes from the authenticated identity, and rejected queries return a retry-after hint so clients do not retry in a flood.",
-        "de": "Das Noisy-Neighbour-Problem kommt von der Zulassung in Ankunftsreihenfolge. Bei 64 Slots belegen die 200 Reports des schweren Mandanten mit je 32 Sekunden alle Slots, und die 201. Abfrage wartet 96 Sekunden, drei Wellen à 32 Sekunden. Ich würde jedem Mandanten eine eigene Queue geben und die Queues reihum bedienen, sodass bei 32 aktiven Mandanten jeder etwa 2 Slots garantiert bekommt. Dazu kommt eine Nebenläufigkeitsgrenze von 8 Slots pro Mandant, die den schweren Mandanten auf 12,5 Prozent des Clusters begrenzt, aber Burst bei Leerlauf erlaubt, und ein Speicherlimit von 4 GB pro Abfrage, damit 64 Abfragen in 256 GB bleiben. Eine Schätzung der gelesenen Zeilen lehnt absurde Abfragen vor der Zulassung ab. Der schwere Mandant zahlt mit 800 Sekunden für seine 200 Reports, Mandanten, die ihren Anteil regelmäßig überschreiten, wandern deshalb in einen eigenen Pool. Den Mandanten leite ich aus der authentifizierten Identität ab, und abgelehnte Abfragen liefern einen Retry-After-Hinweis, damit Clients nicht in einer Flut wiederholen."
+        "de": "Das Noisy-Neighbor-Problem kommt von der Zulassung in Ankunftsreihenfolge. Bei 64 Slots belegen die 200 Reports des schweren Mandanten mit je 32 Sekunden alle Slots, und die 201. Abfrage wartet 96 Sekunden, drei Wellen à 32 Sekunden. Ich würde jedem Mandanten eine eigene Queue geben und die Queues reihum bedienen, sodass bei 32 aktiven Mandanten jeder etwa 2 Slots garantiert bekommt. Dazu kommt eine Nebenläufigkeitsgrenze von 8 Slots pro Mandant, die den schweren Mandanten auf 12,5 Prozent des Clusters begrenzt, aber Burst bei Leerlauf erlaubt, und ein Speicherlimit von 4 GB pro Abfrage, damit 64 Abfragen in 256 GB bleiben. Eine Schätzung der gelesenen Zeilen lehnt absurde Abfragen vor der Zulassung ab. Der schwere Mandant zahlt dafür mit 800 Sekunden für seine 200 Reports. Mandanten, die ihren Anteil regelmäßig überschreiten, wandern deshalb in einen eigenen Pool. Den Mandanten leite ich aus der authentifizierten Identität ab, und abgelehnte Abfragen liefern einen Retry-After-Hinweis, damit Clients nicht in einer Flut wiederholen."
       },
       "diagram": {
         "title": {
           "en": "Reference: isolated tenants",
-          "de": "Referenz: isolierte Tenants"
+          "de": "Referenz: isolierte Mandanten"
         },
         "layers": [
           [
@@ -980,7 +980,7 @@
             "id": "heavy",
             "label": {
               "en": "Heavy tenant",
-              "de": "Schwerer Tenant"
+              "de": "Schwerer Mandant"
             },
             "note": {
               "en": "at most 12.5% of the cluster",
@@ -992,11 +992,11 @@
             "id": "others",
             "label": {
               "en": "Other tenants",
-              "de": "Andere Tenants"
+              "de": "Andere Mandanten"
             },
             "note": {
               "en": "about 2 slots each",
-              "de": "etwa 2 Slots je Tenant"
+              "de": "etwa 2 Slots je Mandant"
             },
             "kind": "client"
           },
@@ -1004,7 +1004,7 @@
             "id": "queue",
             "label": {
               "en": "Queue per tenant",
-              "de": "Queue pro Tenant"
+              "de": "Queue pro Mandant"
             },
             "note": {
               "en": "round robin, cap 8 slots",
@@ -1032,7 +1032,7 @@
             },
             "note": {
               "en": "for regular heavy tenants",
-              "de": "für dauerhaft schwere Tenants"
+              "de": "für dauerhaft schwere Mandanten"
             },
             "kind": "service"
           }

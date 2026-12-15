@@ -41,7 +41,7 @@
               },
               "why": {
                 "en": "This chooses between quorums with tuning and a leader with consensus.",
-                "de": "Das entscheidet zwischen Quoren mit Tuning und einem Leader mit Konsens."
+                "de": "Das entscheidet zwischen einstellbaren Quoren und einem Leader mit Konsens."
               }
             },
             {
@@ -53,7 +53,7 @@
               },
               "why": {
                 "en": "This is the availability against consistency decision of the CAP theorem.",
-                "de": "Das ist die Entscheidung Verfügbarkeit gegen Konsistenz des CAP-Theorems."
+                "de": "Das ist die Entscheidung zwischen Verfügbarkeit und Konsistenz im CAP-Theorem."
               }
             },
             {
@@ -253,26 +253,26 @@
                 "kind": "service",
                 "note": {
                   "en": "any node, hashes the key",
-                  "de": "jeder Knoten, hasht den Key"
+                  "de": "beliebiger Knoten, hasht den Key"
                 }
               },
               {
                 "id": "a",
                 "label": {
                   "en": "Replica A",
-                  "de": "Replik A"
+                  "de": "Replikat A"
                 },
                 "kind": "store",
                 "note": {
                   "en": "owns the key range",
-                  "de": "besitzt den Key-Bereich"
+                  "de": "hält den Key-Bereich"
                 }
               },
               {
                 "id": "b",
                 "label": {
                   "en": "Replica B",
-                  "de": "Replik B"
+                  "de": "Replikat B"
                 },
                 "kind": "store",
                 "note": {
@@ -284,7 +284,7 @@
                 "id": "c",
                 "label": {
                   "en": "Replica C",
-                  "de": "Replik C"
+                  "de": "Replikat C"
                 },
                 "kind": "store",
                 "note": {
@@ -432,7 +432,7 @@
           "valid": false,
           "title": {
             "en": "One primary acknowledges after its local write and copies to replicas asynchronously, and reads go to any replica.",
-            "de": "Ein Primary bestätigt nach seinem lokalen Write und kopiert asynchron an Replikas, Reads gehen an irgendein Replikat."
+            "de": "Ein Primary bestätigt nach seinem lokalen Write und kopiert asynchron auf Replikas, und Reads gehen an ein beliebiges Replikat."
           },
           "body": {
             "en": "ack after local fsync; replicate later",
@@ -440,12 +440,12 @@
           },
           "explanation": {
             "en": "If the primary dies before the copy, an acknowledged write is lost, and reads from replicas return stale data. It breaks the requirement that acknowledged writes survive a node failure.",
-            "de": "Stirbt der Primary vor der Kopie, geht ein bestätigter Write verloren, und Reads von Replikas liefern veraltete Daten. Es bricht die Anforderung, dass bestätigte Writes den Ausfall eines Knotens überleben."
+            "de": "Fällt der Primary vor der Kopie aus, geht ein bestätigter Write verloren, und Reads von Replikas liefern veraltete Daten. Damit ist die Anforderung verletzt, dass bestätigte Writes den Ausfall eines Knotens überleben."
           },
           "diagram": {
             "title": {
               "en": "Async primary-replica",
-              "de": "Asynchron Primary-Replika"
+              "de": "Asynchrone Replikation"
             },
             "layers": [
               [
@@ -492,7 +492,7 @@
                 "kind": "store",
                 "note": {
                   "en": "copy later, serve reads",
-                  "de": "kopieren später, lesen"
+                  "de": "kopieren später, bedienen Reads"
                 }
               }
             ],
@@ -549,7 +549,7 @@
                 },
                 "why": {
                   "en": "Latency follows the second-fastest replica, which hides one slow node.",
-                  "de": "Die Latenz folgt dem zweitschnellsten Replikat, was einen langsamen Knoten verbirgt."
+                  "de": "Die Latenz folgt dem zweitschnellsten Replikat und verdeckt so einen langsamen Knoten."
                 }
               },
               {
@@ -561,7 +561,7 @@
                 },
                 "text": {
                   "en": "Concurrent writes to the same key on different coordinators create conflicting versions that the store must resolve.",
-                  "de": "Gleichzeitige Writes auf denselben Key an verschiedenen Koordinatoren erzeugen konfliktierende Versionen, die der Speicher auflösen muss."
+                  "de": "Gleichzeitige Writes auf denselben Key über verschiedene Koordinatoren erzeugen widersprüchliche Versionen, die der Speicher auflösen muss."
                 },
                 "why": {
                   "en": "Last-write-wins is simple and silently drops one update. Vector clocks keep both versions for the client or a merge function.",
@@ -577,11 +577,11 @@
                 },
                 "text": {
                   "en": "Hinted handoff makes the quorum sloppy: the writes may sit on stand-in nodes, so R + W > N no longer guarantees overlap until the hints are replayed.",
-                  "de": "Hinted Handoff macht das Quorum schlampig: Die Writes können auf Ersatzknoten liegen, R + W > N garantiert also keine Überlappung mehr, bis die Hinweise abgespielt sind."
+                  "de": "Hinted Handoff macht das Quorum zu einem Sloppy Quorum: Die Writes können auf Ersatzknoten liegen, R + W > N garantiert also keine Überlappung mehr, bis die Hinweise erneut eingespielt sind."
                 },
                 "why": {
                   "en": "This buys write availability at the price of consistency.",
-                  "de": "Das kauft Schreib-Verfügbarkeit zum Preis der Konsistenz."
+                  "de": "Damit erkauft man Schreibverfügbarkeit mit Konsistenz."
                 }
               },
               {
@@ -703,7 +703,7 @@
                 },
                 "text": {
                   "en": "A primary crash can lose every write that was acknowledged but not yet copied.",
-                  "de": "Ein Primary-Absturz kann jeden Write verlieren, der bestätigt, aber noch nicht kopiert war."
+                  "de": "Ein Primary-Absturz kann jeden Write verlieren, der bestätigt, aber noch nicht kopiert wurde."
                 },
                 "why": {
                   "en": "Semi-synchronous replication to one replica narrows the window.",
@@ -756,7 +756,7 @@
       },
       "prompt": {
         "en": "Replica C is down while a write with W = 2 arrives. A and B acknowledge, and the coordinator also hands the write for C to another node so C can catch up later. Which node holds it? Tap it.",
-        "de": "Replik C ist ausgefallen, während ein Write mit W = 2 eintrifft. A und B bestätigen, und der Koordinator übergibt den Write für C zusätzlich an einen anderen Knoten, damit C später aufholen kann. Welcher Knoten hält ihn? Tipp ihn an."
+        "de": "Replik C ist ausgefallen, während ein Write mit W = 2 eintrifft. A und B bestätigen, und der Koordinator übergibt den Write für C zusätzlich an einen anderen Knoten, damit C später aufholen kann. Welcher Knoten hält ihn? Tippe ihn an."
       },
       "diagram": {
         "title": {
@@ -793,7 +793,7 @@
             "id": "a",
             "label": {
               "en": "Replica A",
-              "de": "Replik A"
+              "de": "Replikat A"
             },
             "kind": "store",
             "note": {
@@ -805,7 +805,7 @@
             "id": "b",
             "label": {
               "en": "Replica B",
-              "de": "Replik B"
+              "de": "Replikat B"
             },
             "kind": "store",
             "note": {
@@ -829,7 +829,7 @@
             "id": "c",
             "label": {
               "en": "Replica C",
-              "de": "Replik C"
+              "de": "Replikat C"
             },
             "kind": "store",
             "note": {
@@ -874,7 +874,7 @@
           ],
           "note": {
             "en": "Node D, the next node on the ring after the key's replicas. It stores the write with a hint naming C and replays it when C returns. This is hinted handoff, and it keeps writes available at the cost of the strict quorum overlap.",
-            "de": "Knoten D, der nächste Knoten auf dem Ring nach den Replikas des Keys. Er speichert den Write mit einem Hinweis auf C und spielt ihn ab, wenn C zurückkehrt. Das ist Hinted Handoff, es hält Writes verfügbar auf Kosten der strikten Quorum-Überlappung."
+            "de": "Knoten D, der nächste Knoten auf dem Ring nach den Replikas des Keys. Er speichert den Write mit einem Hinweis auf C und spielt ihn erneut ein, wenn C zurückkehrt. Das ist Hinted Handoff, es hält Writes verfügbar auf Kosten der strikten Quorum-Überlappung."
           }
         }
       ],
@@ -921,7 +921,7 @@
               "correct": true,
               "text": {
                 "en": "Replicas diverge after missed writes, for example because a node was down longer than hints are kept.",
-                "de": "Replikas laufen nach verpassten Writes auseinander, etwa weil ein Knoten länger ausfiel, als Hinweise gehalten werden."
+                "de": "Replikas laufen nach verpassten Writes auseinander, etwa weil ein Knoten länger ausgefallen war, als Hinweise aufbewahrt werden."
               },
               "why": {
                 "en": "Run anti-entropy in the background: compare Merkle tree hashes of key ranges and sync only the ranges that differ. Read repair fixes stale replicas that a read happens to touch.",
@@ -933,7 +933,7 @@
               "correct": true,
               "text": {
                 "en": "A node joins or leaves and keys must move.",
-                "de": "Ein Knoten kommt hinzu oder geht und Keys müssen wandern."
+                "de": "Ein Knoten kommt hinzu oder verlässt den Cluster, und Keys müssen umverteilt werden."
               },
               "why": {
                 "en": "Consistent hashing with virtual nodes moves about 1/76 of the keys, 1.3 percent, when a 76th node joins, while hash(key) mod N would move 99 percent.",
@@ -957,11 +957,11 @@
               "correct": true,
               "text": {
                 "en": "One key takes a large share of the traffic.",
-                "de": "Ein Key trägt einen großen Teil des Verkehrs."
+                "de": "Auf einen einzelnen Key entfällt ein großer Teil der Last."
               },
               "why": {
                 "en": "Cache it in front, or split it into several sub-keys. More nodes do not help a single key.",
-                "de": "Cache ihn davor oder teile ihn in mehrere Teil-Keys. Mehr Knoten helfen einem einzelnen Key nicht."
+                "de": "Setze einen Cache davor oder teile ihn in mehrere Teil-Keys. Mehr Knoten helfen einem einzelnen Key nicht."
               }
             },
             {
@@ -973,7 +973,7 @@
               },
               "why": {
                 "en": "With R + W = 2 not above N = 3, a read can hit a replica that missed the write.",
-                "de": "Mit R + W = 2, nicht über N = 3, kann ein Read ein Replikat treffen, das den Write verpasst hat."
+                "de": "Mit R + W = 2, was nicht über N = 3 liegt, kann ein Read ein Replikat treffen, das den Write verpasst hat."
               }
             },
             {
@@ -1001,7 +1001,7 @@
       },
       "modelAnswer": {
         "en": "I ask about the consistency requirement, availability under failures, data size and operations first. For a highly available store I use a consistent-hashing ring with virtual nodes, so adding the 76th node moves 1.3 percent of the keys, where modulo hashing moves 99 percent. Every key has N = 3 replicas, and any node can coordinate. With W = 2 and R = 2, R + W = 4 > 3, so reads overlap the latest write and one node can fail. For N = 5 and W = 3, the smallest R is 3. Hinted handoff keeps writes available while a replica is down, at the price of a sloppy quorum. Conflicts from concurrent writes are resolved with version vectors, or last-write-wins where overwrites are harmless. Read repair and Merkle-tree anti-entropy bring diverged replicas back together. If reads must be linearizable, I choose a leader per partition with majority replication and accept that a partition without a majority refuses writes. A primary with asynchronous replicas loses acknowledged writes, so I rule it out.",
-        "de": "Ich frage zuerst nach der Konsistenzanforderung, Verfügbarkeit bei Ausfällen, Datenmenge und Operationen. Für einen hochverfügbaren Speicher nutze ich einen Consistent-Hashing-Ring mit virtuellen Knoten, sodass der 76. Knoten 1,3 Prozent der Keys verschiebt, wo Modulo-Hashing 99 Prozent verschiebt. Jeder Key hat N = 3 Replikas, und jeder Knoten kann koordinieren. Mit W = 2 und R = 2 gilt R + W = 4 > 3, Reads überlappen also den letzten Write, und ein Knoten darf ausfallen. Bei N = 5 und W = 3 ist das kleinste R gleich 3. Hinted Handoff hält Writes verfügbar, während ein Replikat ausgefallen ist, zum Preis eines schlampigen Quorums. Konflikte durch gleichzeitige Writes löse ich mit Versionsvektoren oder mit Last-Write-Wins dort, wo Überschreiben harmlos ist. Read Repair und Merkle-Baum-Anti-Entropy führen auseinandergelaufene Replikas wieder zusammen. Müssen Reads linearisierbar sein, wähle ich einen Leader pro Partition mit Mehrheitsreplikation und akzeptiere, dass eine Partition ohne Mehrheit Writes verweigert. Ein Primary mit asynchronen Replikas verliert bestätigte Writes, ich schließe ihn also aus."
+        "de": "Ich frage zuerst nach der Konsistenzanforderung, Verfügbarkeit bei Ausfällen, Datenmenge und Operationen. Für einen hochverfügbaren Speicher nutze ich einen Consistent-Hashing-Ring mit virtuellen Knoten, sodass der 76. Knoten 1,3 Prozent der Keys verschiebt, während Modulo-Hashing 99 Prozent verschiebt. Jeder Key hat N = 3 Replikas, und jeder Knoten kann koordinieren. Mit W = 2 und R = 2 gilt R + W = 4 > 3, Reads überlappen also den letzten Write, und ein Knoten darf ausfallen. Bei N = 5 und W = 3 ist das kleinste R gleich 3. Hinted Handoff hält Writes verfügbar, während ein Replikat ausgefallen ist, zum Preis eines Sloppy Quorums. Konflikte durch gleichzeitige Writes löse ich mit Versionsvektoren oder mit Last-Write-Wins dort, wo Überschreiben harmlos ist. Read Repair und Merkle-Baum-Anti-Entropy führen auseinandergelaufene Replikas wieder zusammen. Müssen Reads linearisierbar sein, wähle ich einen Leader pro Partition mit Mehrheitsreplikation und akzeptiere, dass eine Partition ohne Mehrheit Writes verweigert. Ein Primary mit asynchronen Replikas verliert bestätigte Writes, ich schließe ihn also aus."
       },
       "diagram": {
         "title": {
@@ -1043,26 +1043,26 @@
             "kind": "service",
             "note": {
               "en": "any node, hashes the key",
-              "de": "jeder Knoten, hasht den Key"
+              "de": "beliebiger Knoten, hasht den Key"
             }
           },
           {
             "id": "a",
             "label": {
               "en": "Replica A",
-              "de": "Replik A"
+              "de": "Replikat A"
             },
             "kind": "store",
             "note": {
               "en": "owns the key range",
-              "de": "besitzt den Key-Bereich"
+              "de": "hält den Key-Bereich"
             }
           },
           {
             "id": "b",
             "label": {
               "en": "Replica B",
-              "de": "Replik B"
+              "de": "Replikat B"
             },
             "kind": "store",
             "note": {
@@ -1074,7 +1074,7 @@
             "id": "c",
             "label": {
               "en": "Replica C",
-              "de": "Replik C"
+              "de": "Replikat C"
             },
             "kind": "store",
             "note": {

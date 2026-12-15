@@ -6,11 +6,11 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Plan capacity for ten times the traffic in six months",
-    "de": "Plane die Kapazität für zehnfachen Verkehr in sechs Monaten"
+    "de": "Plane die Kapazität für den zehnfachen Verkehr in sechs Monaten"
   },
   "description": {
     "en": "Go system design exercise: plan a Go service and its analytical database for 10 times the traffic in 6 months from given metrics, find which resource saturates first, compute node counts and cost for staged growth against up-front provisioning, and design the load test.",
-    "de": "Go-System-Design-Übung: Plane einen Go-Service und seine analytische Datenbank für zehnfachen Verkehr in 6 Monaten aus gegebenen Metriken, finde die zuerst saturierende Ressource, berechne Knotenzahlen und Kosten für gestuftes Wachstum gegen Vorab-Bereitstellung und entwirf den Lasttest."
+    "de": "Go-System-Design-Übung: Plane einen Go-Service und seine analytische Datenbank für zehnfachen Verkehr in 6 Monaten aus gegebenen Metriken, finde die Ressource, die zuerst an ihre Grenze kommt, berechne Knotenzahlen und Kosten für gestuftes Wachstum gegen Vorab-Bereitstellung und entwirf den Lasttest."
   },
   "intro": {
     "en": "A Go API service serves 2,000 requests per second at peak on 8 instances. At peak, instance CPU is at 35 percent and each instance sends 40 MB/s of a 125 MB/s link. The service keeps 50 database connections per instance. The analytical database has 6 nodes at 50 percent CPU at peak, reads 1.2 GB/s of the 4 GB/s the cluster can read, and allows 1,000 connections. Sales expect 10 times the traffic in 6 months, growing at a constant percentage each month. Your target is to stay at or below 70 percent of every resource at peak. A new database node takes 28 days from order to serving traffic, and costs EUR 1,000 per month.",
@@ -37,7 +37,7 @@
               "correct": true,
               "text": {
                 "en": "Does each resource grow linearly with traffic, or are there knees, such as lock contention or cache misses?",
-                "de": "Wächst jede Ressource linear mit dem Verkehr, oder gibt es Knicke, etwa durch Lock-Konkurrenz oder Cache-Fehlzugriffe?"
+                "de": "Wächst jede Ressource linear mit dem Verkehr, oder gibt es Knicke, etwa durch Lock-Contention oder Cache-Misses?"
               },
               "why": {
                 "en": "The whole plan multiplies current numbers by 10, which only holds for linear resources. The load test checks it.",
@@ -101,7 +101,7 @@
               },
               "why": {
                 "en": "A rewrite is not a capacity plan.",
-                "de": "Ein Rewrite ist kein Kapazitätsplan."
+                "de": "Ein Neuschreiben ist kein Kapazitätsplan."
               }
             }
           ]
@@ -117,7 +117,7 @@
       },
       "prompt": {
         "en": "With today's fleet and a target of 70 percent at peak, which resource saturates first, and at what multiple of today's traffic?",
-        "de": "Mit der heutigen Flotte und einem Ziel von 70 Prozent in der Spitze: Welche Ressource saturiert zuerst, und bei welchem Vielfachen des heutigen Verkehrs?"
+        "de": "Mit der heutigen Flotte und einem Ziel von 70 Prozent in der Spitze: Welche Ressource ist zuerst ausgelastet, und bei welchem Vielfachen des heutigen Verkehrs?"
       },
       "choices": [
         {
@@ -234,7 +234,7 @@
                 "id": "users",
                 "label": {
                   "en": "Traffic",
-                  "de": "Traffic"
+                  "de": "Verkehr"
                 },
                 "note": {
                   "en": "10× in 180 days",
@@ -258,7 +258,7 @@
                 "id": "db",
                 "label": {
                   "en": "DB nodes",
-                  "de": "DB-Nodes"
+                  "de": "DB-Knoten"
                 },
                 "note": {
                   "en": "43 by month 6, ordered 28 days early",
@@ -320,7 +320,7 @@
                 "id": "users",
                 "label": {
                   "en": "Traffic",
-                  "de": "Traffic"
+                  "de": "Verkehr"
                 },
                 "note": {
                   "en": "10× in 180 days",
@@ -356,7 +356,7 @@
                 "id": "db",
                 "label": {
                   "en": "DB nodes",
-                  "de": "DB-Nodes"
+                  "de": "DB-Knoten"
                 },
                 "note": {
                   "en": "26 by month 6 instead of 43",
@@ -375,7 +375,7 @@
                 "to": "cache",
                 "label": {
                   "en": "hot reads",
-                  "de": "heiße Reads"
+                  "de": "heiße Lesezugriffe"
                 }
               },
               {
@@ -383,7 +383,7 @@
                 "to": "db",
                 "label": {
                   "en": "remaining queries",
-                  "de": "restliche Queries"
+                  "de": "übrige Abfragen"
                 }
               }
             ]
@@ -425,7 +425,7 @@
                 "id": "users",
                 "label": {
                   "en": "Traffic",
-                  "de": "Traffic"
+                  "de": "Verkehr"
                 },
                 "note": {
                   "en": "10× in 180 days",
@@ -449,7 +449,7 @@
                 "id": "db",
                 "label": {
                   "en": "DB nodes",
-                  "de": "DB-Nodes"
+                  "de": "DB-Knoten"
                 },
                 "note": {
                   "en": "43 now",
@@ -487,7 +487,7 @@
           },
           "explanation": {
             "en": "An order takes 28 days, and the 70 percent mark arrives in about 26. The alert fires, and the cluster is saturated before the first new node serves a request.",
-            "de": "Eine Bestellung dauert 28 Tage, und die 70-Prozent-Marke kommt in etwa 26. Der Alarm löst aus, und der Cluster ist saturiert, bevor der erste neue Knoten eine Anfrage bedient."
+            "de": "Eine Bestellung dauert 28 Tage, und die 70-Prozent-Marke kommt in etwa 26. Der Alarm löst aus, und der Cluster ist überlastet, bevor der erste neue Knoten eine Anfrage bedient."
           },
           "diagram": {
             "title": {
@@ -510,7 +510,7 @@
                 "id": "users",
                 "label": {
                   "en": "Traffic",
-                  "de": "Traffic"
+                  "de": "Verkehr"
                 },
                 "note": {
                   "en": "10× in 180 days",
@@ -534,11 +534,11 @@
                 "id": "db",
                 "label": {
                   "en": "DB nodes",
-                  "de": "DB-Nodes"
+                  "de": "DB-Knoten"
                 },
                 "note": {
                   "en": "saturated before a node arrives",
-                  "de": "überlastet, bevor ein Node ankommt"
+                  "de": "überlastet, bevor ein Knoten ankommt"
                 },
                 "kind": "store"
               }
@@ -623,7 +623,7 @@
                 },
                 "why": {
                   "en": "The connection limit is a cliff, not a slope.",
-                  "de": "Das Verbindungslimit ist eine Klippe, keine Schräge."
+                  "de": "Das Verbindungslimit ist eine Klippe, keine Rampe."
                 }
               },
               {
@@ -635,11 +635,11 @@
                 },
                 "text": {
                   "en": "A correct forecast removes the risk of saturation.",
-                  "de": "Eine richtige Prognose beseitigt das Risiko einer Saturierung."
+                  "de": "Eine richtige Prognose beseitigt das Risiko einer Überlastung."
                 },
                 "why": {
                   "en": "Delivery delays, a launch peak or non-linear scaling can still saturate the cluster, so keep headroom and re-forecast.",
-                  "de": "Lieferverzug, eine Launch-Spitze oder nicht lineare Skalierung können den Cluster trotzdem saturieren, halte also Reserve und prognostiziere neu."
+                  "de": "Lieferverzug, eine Launch-Spitze oder nicht lineare Skalierung können den Cluster trotzdem überlasten, halte also Reserve und prognostiziere neu."
                 }
               },
               {
@@ -655,7 +655,7 @@
                 },
                 "why": {
                   "en": "Re-forecast every month, and keep one spare node ordered.",
-                  "de": "Prognostiziere jeden Monat neu, und halte einen Ersatzknoten bestellt."
+                  "de": "Prognostiziere jeden Monat neu, und halte einen weiteren Knoten vorbestellt."
                 }
               }
             ]
@@ -690,7 +690,7 @@
                 },
                 "text": {
                   "en": "The work must be done before the first month ends, since the 1.4 times mark arrives after 26 days. Until then, you still order nodes.",
-                  "de": "Die Arbeit muss vor Ende des ersten Monats fertig sein, denn die 1,4-Fach-Marke kommt nach 26 Tagen. Bis dahin bestellst du trotzdem Knoten."
+                  "de": "Die Arbeit muss vor Ende des ersten Monats fertig sein, denn die Marke beim 1,4-Fachen kommt nach 26 Tagen. Bis dahin bestellst du trotzdem Knoten."
                 },
                 "why": {
                   "en": "Order the next nodes now and cancel them if the optimisation lands.",
@@ -722,7 +722,7 @@
                 },
                 "text": {
                   "en": "It removes the need to scale at all.",
-                  "de": "Es beseitigt die Notwendigkeit zu skalieren völlig."
+                  "de": "Es erspart das Skalieren vollständig."
                 },
                 "why": {
                   "en": "26 nodes are still more than the 6 you have.",
@@ -745,7 +745,7 @@
                 },
                 "text": {
                   "en": "No forecast error can saturate the cluster, and there is no purchase pressure for 6 months.",
-                  "de": "Kein Prognosefehler kann den Cluster saturieren, und es gibt 6 Monate keinen Beschaffungsdruck."
+                  "de": "Kein Prognosefehler kann den Cluster überlasten, und es gibt 6 Monate keinen Beschaffungsdruck."
                 },
                 "why": {
                   "en": "This is the lowest-risk option.",
@@ -816,7 +816,7 @@
                 },
                 "text": {
                   "en": "The 70 percent mark comes after about 26 days and a node needs 28, so the cluster saturates before help arrives.",
-                  "de": "Die 70-Prozent-Marke kommt nach etwa 26 Tagen, und ein Knoten braucht 28, der Cluster saturiert also, bevor Hilfe eintrifft."
+                  "de": "Die 70-Prozent-Marke kommt nach etwa 26 Tagen, und ein Knoten braucht 28, der Cluster wird also überlastet, bevor Hilfe eintrifft."
                 },
                 "why": {
                   "en": "Latency rises sharply above 80 percent CPU and queries start to time out.",
@@ -864,7 +864,7 @@
               "correct": true,
               "text": {
                 "en": "A resource scales worse than linear, for example lock contention or a hot partition.",
-                "de": "Eine Ressource skaliert schlechter als linear, etwa durch Lock-Konkurrenz oder eine heiße Partition."
+                "de": "Eine Ressource skaliert schlechter als linear, etwa durch Lock-Contention oder eine heiße Partition."
               },
               "why": {
                 "en": "Test at 2, 4 and 8 times the load and look for the knee, instead of extrapolating from 1 times.",
@@ -900,7 +900,7 @@
               "correct": true,
               "text": {
                 "en": "A dependency, such as auth or a queue, saturates before the database.",
-                "de": "Eine Abhängigkeit, etwa Auth oder eine Queue, saturiert vor der Datenbank."
+                "de": "Eine Abhängigkeit, etwa Auth oder eine Queue, ist vor der Datenbank überlastet."
               },
               "why": {
                 "en": "Include every service on the request path in the plan.",
@@ -956,7 +956,7 @@
       },
       "modelAnswer": {
         "en": "Today the database CPU is the tightest resource: with a target of 70 percent it saturates at 70 / 50 = 1.4 times the traffic, while the app CPU has 2.0, the network 2.19 and the disk reads 2.33 times. At a constant growth of 10 times in 180 days, 1.4 times arrive after about 26 days, and a node takes 28 days to deliver, so I order nodes now. At 10 times I need 6 x 0.5 x 10 / 0.7 = 43 database nodes and 8 x 0.35 x 10 / 0.7 = 40 app instances. The connection limit is a cliff: 40 instances with 50 connections need 2,000 against 1,000, so the pool shrinks to 20 per instance, or a pooler goes in front. Staged growth costs 88 node-months, EUR 88,000, in extra database nodes, against EUR 222,000 for provisioning 10 times on day 1. I would try a 40 percent cut of the database work first, which brings the need to 26 nodes, but I treat that as a hypothesis that the load test must confirm. The load test runs on production-sized data, with an open-loop generator at 2, 4 and 8 times the load to find the knee, covers every dependency, and limits retries with a budget.",
-        "de": "Heute ist die Datenbank-CPU die engste Ressource: Bei einem Ziel von 70 Prozent saturiert sie bei 70 / 50 = dem 1,4-Fachen des Verkehrs, während die App-CPU das 2,0-Fache hat, das Netzwerk das 2,19-Fache und das Plattenlesen das 2,33-Fache. Bei konstantem Wachstum auf das Zehnfache in 180 Tagen ist das 1,4-Fache nach etwa 26 Tagen erreicht, und ein Knoten braucht 28 Tage Lieferzeit, also bestelle ich jetzt Knoten. Beim Zehnfachen brauche ich 6 x 0,5 x 10 / 0,7 = 43 Datenbankknoten und 8 x 0,35 x 10 / 0,7 = 40 App-Instanzen. Das Verbindungslimit ist eine Klippe: 40 Instanzen mit je 50 Verbindungen brauchen 2.000 bei 1.000, also schrumpft der Pool auf 20 pro Instanz, oder ein Pooler kommt davor. Gestuftes Wachstum kostet 88 Knotenmonate, 88.000 EUR, an zusätzlichen Datenbankknoten, gegen 222.000 EUR für das Bereitstellen des Zehnfachen am ersten Tag. Ich würde zuerst eine Senkung der Datenbankarbeit um 40 Prozent versuchen, die den Bedarf auf 26 Knoten bringt, behandle das aber als Hypothese, die der Lasttest bestätigen muss. Der Lasttest läuft auf Daten in Produktionsgröße, mit einem Open-Loop-Generator bei 2-, 4- und 8-facher Last, um das Knie zu finden, deckt jede Abhängigkeit ab und begrenzt Wiederholungen mit einem Budget."
+        "de": "Heute ist die Datenbank-CPU die engste Ressource: Bei einem Ziel von 70 Prozent ist sie bei 70 / 50 = dem 1,4-Fachen des Verkehrs ausgelastet, während die App-CPU das 2,0-Fache hat, das Netzwerk das 2,19-Fache und das Plattenlesen das 2,33-Fache. Bei konstantem Wachstum auf das Zehnfache in 180 Tagen ist das 1,4-Fache nach etwa 26 Tagen erreicht, und ein Knoten braucht 28 Tage Lieferzeit, also bestelle ich jetzt Knoten. Beim Zehnfachen brauche ich 6 x 0,5 x 10 / 0,7 = 43 Datenbankknoten und 8 x 0,35 x 10 / 0,7 = 40 App-Instanzen. Das Verbindungslimit ist eine Klippe: 40 Instanzen mit je 50 Verbindungen brauchen 2.000 bei 1.000, also schrumpft der Pool auf 20 pro Instanz, oder ein Pooler kommt davor. Gestuftes Wachstum kostet 88 Knotenmonate, 88.000 EUR, an zusätzlichen Datenbankknoten, gegen 222.000 EUR für das Bereitstellen des Zehnfachen am ersten Tag. Ich würde zuerst eine Senkung der Datenbankarbeit um 40 Prozent versuchen, die den Bedarf auf 26 Knoten bringt, behandle das aber als Hypothese, die der Lasttest bestätigen muss. Der Lasttest läuft auf Daten in Produktionsgröße, mit einem Open-Loop-Generator bei 2-, 4- und 8-facher Last, um das Knie zu finden, deckt jede Abhängigkeit ab und begrenzt Wiederholungen mit einem Budget."
       },
       "diagram": {
         "title": {
@@ -979,7 +979,7 @@
             "id": "users",
             "label": {
               "en": "Traffic",
-              "de": "Traffic"
+              "de": "Verkehr"
             },
             "note": {
               "en": "10× in 180 days",
@@ -1003,7 +1003,7 @@
             "id": "db",
             "label": {
               "en": "DB nodes",
-              "de": "DB-Nodes"
+              "de": "DB-Knoten"
             },
             "note": {
               "en": "43 at 10×, order 28 days early",

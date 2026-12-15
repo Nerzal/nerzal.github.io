@@ -65,7 +65,7 @@
               },
               "why": {
                 "en": "Idle and slow connections occupy slots. The limit shows how fast an attacker can exhaust them.",
-                "de": "Untätige und langsame Verbindungen belegen Plätze. Das Limit zeigt, wie schnell ein Angreifer sie erschöpfen kann."
+                "de": "Inaktive und langsame Verbindungen belegen Plätze. Das Limit zeigt, wie schnell ein Angreifer sie ausschöpfen kann."
               }
             },
             {
@@ -137,7 +137,7 @@
           },
           "explanation": {
             "en": "The caller gives up after 2,000 ms in total. A database call of 2,000 ms ends after the caller left.",
-            "de": "Der Aufrufer gibt nach insgesamt 2.000 ms auf. Ein Datenbankaufruf von 2.000 ms endet, nachdem der Aufrufer gegangen ist."
+            "de": "Der Aufrufer gibt nach insgesamt 2.000 ms auf. Ein Datenbankaufruf von 2.000 ms endet erst, wenn der Aufrufer längst weg ist."
           }
         },
         {
@@ -377,7 +377,7 @@
           },
           "explanation": {
             "en": "The caller leaves after 2 seconds, but your service keeps working for 28 more. Under load these abandoned requests pile up and use up the connections.",
-            "de": "Der Aufrufer geht nach 2 Sekunden, dein Service arbeitet aber noch 28 weiter. Unter Last stauen sich diese verlassenen Anfragen und füllen die Verbindungen."
+            "de": "Der Aufrufer geht nach 2 Sekunden, dein Service arbeitet aber noch 28 Sekunden weiter. Unter Last stauen sich diese verlassenen Anfragen und belegen Verbindungen."
           },
           "diagram": {
             "title": {
@@ -428,7 +428,7 @@
                 },
                 "note": {
                   "en": "keeps working for the dead caller",
-                  "de": "arbeitet für den toten Aufrufer"
+                  "de": "arbeitet für abgesprungenen Aufrufer"
                 },
                 "kind": "store"
               }
@@ -485,7 +485,7 @@
                 },
                 "why": {
                   "en": "Without it the slots stay occupied for as long as the attacker sends one byte now and then.",
-                  "de": "Ohne bleiben die Plätze belegt, solange der Angreifer ab und zu ein Byte sendet."
+                  "de": "Ohne ReadHeaderTimeout bleiben die Plätze belegt, solange der Angreifer ab und zu ein Byte sendet."
                 }
               },
               {
@@ -719,7 +719,7 @@
               "correct": false,
               "text": {
                 "en": "Leaving the server timeouts at zero applies a safe default.",
-                "de": "Die Server-Timeouts bei null zu lassen, wendet einen sicheren Standard an."
+                "de": "Wenn du die Server-Timeouts auf null lässt, gilt ein sicherer Standard."
               },
               "why": {
                 "en": "A zero value means no timeout for ReadTimeout and WriteTimeout. ReadHeaderTimeout and IdleTimeout fall back to ReadTimeout, which is then zero as well.",
@@ -739,7 +739,7 @@
       },
       "modelAnswer": {
         "en": "Every wait needs a bound that comes from the caller's deadline. On the server I set ReadHeaderTimeout to 5 seconds, which defeats slowloris: an attacker needs 2,000 new connections per second to occupy 10,000 slots. I also set ReadTimeout, WriteTimeout and IdleTimeout, and give long exports their own write deadline with http.ResponseController. For outgoing calls I use an http.Client with a Timeout and derive every context deadline from the remaining budget: of 2,000 ms, minus 300 ms spent and 100 ms reserved, the database call gets 1,600 ms. I pass the request context into the query so a cancelled caller cancels the work. Per pkg.go.dev/net/http, zero values mean no timeout, so none of these may be left unset. I choose the numbers from measured latencies.",
-        "de": "Jedes Warten braucht eine Grenze, die sich aus der Deadline des Aufrufers ableitet. Auf dem Server setze ich ReadHeaderTimeout auf 5 Sekunden, was Slowloris ausbremst: Ein Angreifer braucht 2.000 neue Verbindungen pro Sekunde, um 10.000 Plätze zu belegen. Dazu setze ich ReadTimeout, WriteTimeout und IdleTimeout und gebe langen Exporten mit http.ResponseController eine eigene Write-Deadline. Für ausgehende Aufrufe nutze ich einen http.Client mit Timeout und leite jede Context-Deadline aus dem verbleibenden Budget ab: Von 2.000 ms abzüglich 300 ms Verbrauch und 100 ms Reserve bekommt der Datenbankaufruf 1.600 ms. Ich reiche den Request-Context in die Abfrage durch, damit ein abgesprungener Aufrufer die Arbeit abbricht. Laut pkg.go.dev/net/http bedeuten Nullwerte kein Timeout, keines davon darf also fehlen. Die Zahlen wähle ich aus gemessenen Latenzen."
+        "de": "Jedes Warten braucht eine Grenze, die sich aus der Deadline des Aufrufers ableitet. Auf dem Server setze ich ReadHeaderTimeout auf 5 Sekunden, was Slowloris ausbremst: Ein Angreifer braucht 2.000 neue Verbindungen pro Sekunde, um 10.000 Plätze zu belegen. Dazu setze ich ReadTimeout, WriteTimeout und IdleTimeout und gebe langen Exporten mit http.ResponseController eine eigene Write-Deadline. Für ausgehende Aufrufe nutze ich einen http.Client mit Timeout und leite jede Context-Deadline aus dem verbleibenden Budget ab: Von 2.000 ms abzüglich 300 ms Verbrauch und 100 ms Reserve bekommt der Datenbankaufruf 1.600 ms. Ich reiche den Request-Context in die Abfrage durch, damit ein abgesprungener Aufrufer die Arbeit abbricht. Laut pkg.go.dev/net/http bedeuten Nullwerte kein Timeout, es darf also keines fehlen. Die Zahlen wähle ich aus gemessenen Latenzen."
       },
       "diagram": {
         "title": {

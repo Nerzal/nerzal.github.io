@@ -85,7 +85,7 @@
               "correct": false,
               "text": {
                 "en": "Which cloud vendor sells the cheapest balancer?",
-                "de": "Welcher Cloud-Anbieter verkauft den billigsten Balancer?"
+                "de": "Welcher Cloud-Anbieter verkauft den günstigsten Balancer?"
               },
               "why": {
                 "en": "A purchasing question for later.",
@@ -371,7 +371,7 @@
                 },
                 "note": {
                   "en": "request n goes to n mod 4",
-                  "de": "Request n geht an n mod 4"
+                  "de": "Anfrage n geht an n mod 4"
                 },
                 "kind": "service"
               },
@@ -535,7 +535,7 @@
                 },
                 "text": {
                   "en": "A new backend with 0 connections is handled gracefully.",
-                  "de": "Ein neues Backend mit 0 Verbindungen wird sanft behandelt."
+                  "de": "Ein neues Backend mit 0 Verbindungen wird gut verkraftet."
                 },
                 "why": {
                   "en": "It receives every new request at once until its count catches up. Use a slow start.",
@@ -578,7 +578,7 @@
                 },
                 "why": {
                   "en": "The tail latency of all requests on backend 4 rises.",
-                  "de": "Die Tail Latency aller Anfragen auf Backend 4 steigt."
+                  "de": "Die Tail-Latenz aller Anfragen auf Backend 4 steigt."
                 }
               },
               {
@@ -611,7 +611,7 @@
       },
       "prompt": {
         "en": "In the least-connections design, one component sees all traffic and holds all counters. Which one fails everyone if it goes down? Tap it.",
-        "de": "Im Least-Connections-Design sieht eine Komponente den gesamten Traffic und hält alle Zähler. Welche reißt bei einem Ausfall alle mit? Tipp sie an."
+        "de": "Im Least-Connections-Design sieht eine Komponente den gesamten Traffic und hält alle Zähler. Welche reißt bei einem Ausfall alle mit? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -686,7 +686,7 @@
           ],
           "note": {
             "en": "The central proxy. All requests pass through it, so it is a single point of failure and needs its own redundancy. Power of two choices avoids it by deciding on the client.",
-            "de": "Der zentrale Proxy. Alle Requests laufen durch ihn, er ist ein Single Point of Failure und braucht eigene Redundanz. Power of Two Choices vermeidet das, weil der Client entscheidet."
+            "de": "Der zentrale Proxy. Alle Anfragen laufen durch ihn, er ist ein Single Point of Failure und braucht eigene Redundanz. Power of Two Choices vermeidet das, weil der Client entscheidet."
           }
         }
       ],
@@ -697,7 +697,7 @@
           ],
           "text": {
             "en": "Four backends can lose one and keep serving, and a balancer routes around it.",
-            "de": "Vier Backends vertragen den Verlust eines Knotens, der Balancer routet drumherum."
+            "de": "Bei vier Backends kann eines ausfallen, und der Balancer routet um es herum."
           }
         },
         {
@@ -824,7 +824,7 @@
             },
             "note": {
               "en": "no shared lock",
-              "de": "ohne gemeinsame Sperre"
+              "de": "ohne gemeinsamen Lock"
             },
             "kind": "client"
           },

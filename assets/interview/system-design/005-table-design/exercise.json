@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "Your Go services write 100,000 events per second of about 500 bytes each into an analytical (columnar) database. Most queries ask: what did one tenant's service log in the last 15 minutes? Data older than 30 days is not needed. 1,000 tenants run 50 services each.",
-    "de": "Deine Go-Services schreiben 100.000 Events pro Sekunde zu je etwa 500 Byte in eine analytische (spaltenorientierte) Datenbank. Die meisten Abfragen fragen: Was hat der Service eines Mandanten in den letzten 15 Minuten geloggt? Daten über 30 Tage alt werden nicht gebraucht. 1.000 Mandanten betreiben je 50 Services."
+    "de": "Deine Go-Services schreiben 100.000 Events pro Sekunde zu je etwa 500 Byte in eine analytische (spaltenorientierte) Datenbank. Die meisten Abfragen lauten: Was hat der Service eines Mandanten in den letzten 15 Minuten geloggt? Daten über 30 Tage alt werden nicht gebraucht. 1.000 Mandanten betreiben je 50 Services."
   },
   "steps": [
     {
@@ -211,7 +211,7 @@
           },
           "explanation": {
             "en": "Correct. The typical query reads one tenant, one service and a short time range, which is one contiguous slice of one partition. Expiry drops whole partitions.",
-            "de": "Stimmt. Die typische Abfrage liest einen Mandanten, einen Service und einen kurzen Zeitraum, also einen zusammenhängenden Ausschnitt einer Partition. Das Ablaufen löscht ganze Partitionen."
+            "de": "Stimmt. Die typische Abfrage liest einen Mandanten, einen Service und einen kurzen Zeitraum, also einen zusammenhängenden Ausschnitt einer Partition. Der TTL-Ablauf löscht ganze Partitionen."
           }
         },
         {
@@ -393,11 +393,11 @@
                 },
                 "text": {
                   "en": "Expiry stays cheap, because every partition is small.",
-                  "de": "Das Ablaufen bleibt billig, weil jede Partition klein ist."
+                  "de": "Der TTL-Ablauf bleibt billig, weil jede Partition klein ist."
                 },
                 "why": {
                   "en": "Expiry is by age, and every user partition contains data of many days. Dropping a partition drops data that is still valid.",
-                  "de": "Das Ablaufen richtet sich nach Alter, und jede Nutzer-Partition enthält Daten vieler Tage. Eine Partition zu löschen löscht noch gültige Daten."
+                  "de": "Der TTL-Ablauf richtet sich nach dem Alter, und jede Nutzer-Partition enthält Daten vieler Tage. Eine Partition zu löschen löscht noch gültige Daten."
                 }
               }
             ]
@@ -491,7 +491,7 @@
                 },
                 "why": {
                   "en": "At 50 MB/s raw, 15 minutes are 45 GB raw of which one tenant is 0.1 percent.",
-                  "de": "Bei 50 MB/s roh sind 15 Minuten 45 GB roh, von denen ein Mandant 0,1 Prozent ausmacht."
+                  "de": "Bei 50 MB/s roh sind 15 Minuten 45 GB, von denen ein Mandant 0,1 Prozent ausmacht."
                 }
               },
               {
@@ -535,7 +535,7 @@
               "correct": true,
               "text": {
                 "en": "Store low-cardinality strings such as level or service in a dictionary-encoded column type.",
-                "de": "Strings mit niedriger Kardinalität wie level oder service in einem Wörterbuch-kodierten Spaltentyp speichern."
+                "de": "Strings mit niedriger Kardinalität wie level oder service in einem wörterbuchkodierten Spaltentyp speichern."
               },
               "why": {
                 "en": "They compress far better and filter faster than plain strings.",
@@ -654,7 +654,7 @@
             },
             "note": {
               "en": "by day, order tenant, service, time",
-              "de": "pro Tag, Order Tenant, Service, Zeit"
+              "de": "pro Tag, ORDER: Mandant, Service, Zeit"
             },
             "kind": "store"
           },

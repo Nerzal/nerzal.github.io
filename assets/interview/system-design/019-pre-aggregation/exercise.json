@@ -105,7 +105,7 @@
       },
       "prompt": {
         "en": "1,000 events per second arrive for 7 days, spread over 500 series. The dashboard reads one value per series and hour. How many times fewer rows does it read from an hourly rollup than from the raw events?",
-        "de": "1.000 Events pro Sekunde kommen 7 Tage lang an, verteilt auf 500 Serien. Das Dashboard liest einen Wert pro Serie und Stunde. Wie viel mal weniger Zeilen liest es aus einem Stunden-Rollup als aus den Rohevents?"
+        "de": "1.000 Events pro Sekunde kommen 7 Tage lang an, verteilt auf 500 Serien. Das Dashboard liest einen Wert pro Serie und Stunde. Um welchen Faktor weniger Zeilen liest es aus einem Stunden-Rollup als aus den Rohevents?"
       },
       "choices": [
         {
@@ -204,7 +204,7 @@
           "diagram": {
             "title": {
               "en": "Raw plus minute and hour rollups",
-              "de": "Raw plus Minuten- und Stunden-Rollups"
+              "de": "Rohdaten plus Minuten- und Stunden-Rollups"
             },
             "layers": [
               [
@@ -236,7 +236,7 @@
                 "id": "raw",
                 "label": {
                   "en": "Raw, 14 days",
-                  "de": "Raw, 14 Tage"
+                  "de": "Rohdaten, 14 Tage"
                 },
                 "kind": "store"
               },
@@ -327,7 +327,7 @@
           },
           "explanation": {
             "en": "A retried event is counted twice, a lost increment cannot be repaired, and a new question needs data that is already gone.",
-            "de": "Ein wiederholtes Event wird doppelt gezählt, ein verlorenes Inkrement lässt sich nicht reparieren, und eine neue Frage braucht Daten, die schon weg sind."
+            "de": "Ein erneut zugestelltes Event wird doppelt gezählt, ein verlorenes Inkrement lässt sich nicht reparieren, und eine neue Frage braucht Daten, die schon weg sind."
           },
           "diagram": {
             "title": {
@@ -371,7 +371,7 @@
                 "id": "raw",
                 "label": {
                   "en": "Raw, 1 day",
-                  "de": "Raw, 1 Tag"
+                  "de": "Rohdaten, 1 Tag"
                 },
                 "note": {
                   "en": "deleted after one day",
@@ -387,7 +387,7 @@
                 },
                 "note": {
                   "en": "no raw for drill-down or fixes",
-                  "de": "kein Raw für Drill-down oder Korrektur"
+                  "de": "keine Rohdaten für Drill-down"
                 },
                 "kind": "client"
               }
@@ -425,12 +425,12 @@
           },
           "explanation": {
             "en": "Every refresh scans 604,800,000 rows. Hardware buys a constant factor, while the data grows every day.",
-            "de": "Jeder Refresh scannt 604.800.000 Zeilen. Hardware kauft einen konstanten Faktor, die Daten wachsen aber täglich."
+            "de": "Jeder Refresh scannt 604.800.000 Zeilen. Hardware bringt nur einen konstanten Faktor, die Daten wachsen aber täglich."
           },
           "diagram": {
             "title": {
               "en": "Always query raw events",
-              "de": "Immer Raw-Events abfragen"
+              "de": "Immer Rohevents abfragen"
             },
             "layers": [
               [
@@ -456,7 +456,7 @@
                 "id": "raw",
                 "label": {
                   "en": "Raw events",
-                  "de": "Raw-Events"
+                  "de": "Rohevents"
                 },
                 "note": {
                   "en": "604,800,000 rows in 7 days",
@@ -628,7 +628,7 @@
                 },
                 "why": {
                   "en": "Only the pre-chosen dimensions survive.",
-                  "de": "Nur die vorab gewählten Dimensionen überleben."
+                  "de": "Es bleiben nur die vorab gewählten Dimensionen."
                 }
               }
             ]
@@ -679,11 +679,11 @@
                 },
                 "text": {
                   "en": "Hardware scales it indefinitely.",
-                  "de": "Hardware skaliert es unbegrenzt."
+                  "de": "Mit Hardware lässt es sich unbegrenzt skalieren."
                 },
                 "why": {
                   "en": "The data grows by 86,400,000 rows per day without bound.",
-                  "de": "Die Daten wachsen unbegrenzt um 86.400.000 Zeilen pro Tag."
+                  "de": "Die Daten wachsen jeden Tag um 86.400.000 Zeilen, ohne Obergrenze."
                 }
               }
             ]
@@ -727,7 +727,7 @@
               },
               "why": {
                 "en": "Store mergeable sketches, for example HyperLogLog for distinct counts, or accept an approximation.",
-                "de": "Speichere mergebare Sketches, etwa HyperLogLog für Distinct Counts, oder akzeptiere eine Näherung."
+                "de": "Speichere zusammenführbare Sketches, etwa HyperLogLog für Distinct Counts, oder akzeptiere eine Näherung."
               }
             },
             {
@@ -779,7 +779,7 @@
       },
       "modelAnswer": {
         "en": "Scanning raw events does not scale: 1,000 events per second are 86,400,000 rows per day and 604,800,000 for 7 days. A dashboard that needs one value per series and hour for 500 series reads 168 x 500 = 84,000 rows from an hourly rollup, which is 7,200 times fewer. I would keep raw events for a short period, build per-minute and per-hour rollups, and let dashboards read the rollups while drill-downs read raw data. A per-minute rollup has 720,000 rows per day, 120 times fewer than raw. I store counts and sums and divide at query time, because averages of averages are wrong, and I use mergeable sketches for distinct counts and percentiles. Late events fall into a lateness window, for example 2 hours, in which I rebuild the affected buckets from raw data so retries cannot double count. The price is that a filter outside the rollup dimensions needs raw data or another rollup.",
-        "de": "Rohevents zu scannen skaliert nicht: 1.000 Events pro Sekunde sind 86.400.000 Zeilen pro Tag und 604.800.000 für 7 Tage. Ein Dashboard, das einen Wert pro Serie und Stunde für 500 Serien braucht, liest aus einem Stunden-Rollup 168 x 500 = 84.000 Zeilen, also 7.200-mal weniger. Ich würde Rohevents kurz behalten, Minuten- und Stunden-Rollups bauen und Dashboards aus den Rollups lesen lassen, Drill-downs dagegen aus den Rohdaten. Ein Minuten-Rollup hat 720.000 Zeilen pro Tag, 120-mal weniger als roh. Ich speichere Anzahl und Summe und teile bei der Abfrage, weil Mittelwerte von Mittelwerten falsch sind, und nutze mergebare Sketches für Distinct Counts und Perzentile. Verspätete Events fallen in ein Verspätungsfenster, zum Beispiel 2 Stunden, in dem ich die betroffenen Buckets aus den Rohdaten neu baue, damit Wiederholungen nicht doppelt zählen. Der Preis: Ein Filter außerhalb der Rollup-Dimensionen braucht Rohdaten oder ein weiteres Rollup."
+        "de": "Rohevents zu scannen skaliert nicht: 1.000 Events pro Sekunde sind 86.400.000 Zeilen pro Tag und 604.800.000 für 7 Tage. Ein Dashboard, das einen Wert pro Serie und Stunde für 500 Serien braucht, liest aus einem Stunden-Rollup 168 x 500 = 84.000 Zeilen, also 7.200-mal weniger. Ich würde Rohevents kurz behalten, Minuten- und Stunden-Rollups bauen und Dashboards aus den Rollups lesen lassen, Drill-downs dagegen aus den Rohdaten. Ein Minuten-Rollup hat 720.000 Zeilen pro Tag, 120-mal weniger als roh. Ich speichere Anzahl und Summe und teile bei der Abfrage, weil Mittelwerte von Mittelwerten falsch sind, und nutze zusammenführbare Sketches für Distinct Counts und Perzentile. Verspätete Events fallen in ein Verspätungsfenster, zum Beispiel 2 Stunden, in dem ich die betroffenen Buckets aus den Rohdaten neu baue, damit Wiederholungen nicht doppelt zählen. Der Preis: Ein Filter außerhalb der Rollup-Dimensionen braucht Rohdaten oder ein weiteres Rollup."
       },
       "diagram": {
         "title": {
@@ -816,7 +816,7 @@
             "id": "raw",
             "label": {
               "en": "Raw, 14 days",
-              "de": "Raw, 14 Tage"
+              "de": "Rohdaten, 14 Tage"
             },
             "note": {
               "en": "rebuilds affected buckets",

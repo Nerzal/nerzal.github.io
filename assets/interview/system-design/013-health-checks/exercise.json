@@ -53,7 +53,7 @@
               },
               "why": {
                 "en": "A slow start needs a startup probe, or the liveness probe kills the pod while it is still loading.",
-                "de": "Ein langsamer Start braucht eine Startup-Probe, sonst tötet die Liveness-Probe den Pod beim Laden."
+                "de": "Ein langsamer Start braucht eine Startup-Probe, sonst beendet die Liveness-Probe den Pod beim Laden."
               }
             },
             {
@@ -121,7 +121,7 @@
           },
           "explanation": {
             "en": "Correct. The startup of 40 seconds is longer than that, so without a startup probe the pod would be killed while it is still loading its caches.",
-            "de": "Stimmt. Der Start dauert 40 Sekunden und damit länger, ohne Startup-Probe würde der Pod beim Laden der Caches getötet."
+            "de": "Stimmt. Der Start dauert 40 Sekunden und damit länger. Ohne Startup-Probe würde der Pod beim Laden der Caches beendet."
           }
         },
         {
@@ -199,7 +199,7 @@
           },
           "explanation": {
             "en": "Correct. Liveness detects only a stuck process. A database outage makes the pods unready and keeps them alive.",
-            "de": "Stimmt. Liveness erkennt nur einen hängenden Prozess. Ein Datenbankausfall macht die Pods nicht bereit, hält sie aber am Leben."
+            "de": "Stimmt. Liveness erkennt nur einen hängenden Prozess. Ein Datenbankausfall setzt die Pods auf nicht bereit, hält sie aber am Leben."
           },
           "diagram": {
             "title": {
@@ -288,7 +288,7 @@
           },
           "explanation": {
             "en": "A database outage fails liveness on all 20 pods, and the orchestrator restarts them all. Restarting cannot heal the database.",
-            "de": "Ein Datenbankausfall lässt die Liveness aller 20 Pods fehlschlagen, und der Orchestrator startet alle neu. Ein Neustart kann die Datenbank nicht heilen."
+            "de": "Ein Datenbankausfall lässt die Liveness aller 20 Pods fehlschlagen, und der Orchestrator startet alle neu. Ein Neustart kann die Datenbank nicht beheben."
           },
           "diagram": {
             "title": {
@@ -428,7 +428,7 @@
                 },
                 "note": {
                   "en": "down, pod still looks healthy",
-                  "de": "down, Pod wirkt gesund"
+                  "de": "ausgefallen, Pod wirkt gesund"
                 },
                 "kind": "store"
               }
@@ -501,7 +501,7 @@
                 },
                 "why": {
                   "en": "With 20 pods and a 10 second period that is 2 queries per second. Keep the check cheap and cache its result for a few seconds.",
-                  "de": "Bei 20 Pods und 10 Sekunden Periode sind das 2 Abfragen pro Sekunde. Halte die Prüfung billig und cache das Ergebnis einige Sekunden."
+                  "de": "Bei 20 Pods und 10 Sekunden Periode sind das 2 Abfragen pro Sekunde. Halte die Prüfung günstig und cache das Ergebnis einige Sekunden."
                 }
               },
               {
@@ -556,7 +556,7 @@
                 },
                 "why": {
                   "en": "The recovery then overloads the database that just came back.",
-                  "de": "Die Erholung überlastet dann die gerade zurückgekehrte Datenbank."
+                  "de": "Der Wiederanlauf überlastet dann die Datenbank, die gerade erst zurück ist."
                 }
               },
               {
@@ -644,7 +644,7 @@
       },
       "prompt": {
         "en": "The database goes down for two minutes. Which component must never be part of the liveness probe, because its outage would restart all 20 pods? Tap it.",
-        "de": "Die Datenbank fällt zwei Minuten aus. Welche Komponente darf nie Teil der Liveness-Probe sein, weil ihr Ausfall alle 20 Pods neu starten würde? Tipp sie an."
+        "de": "Die Datenbank fällt zwei Minuten aus. Welche Komponente darf nie Teil der Liveness-Probe sein, weil ihr Ausfall alle 20 Pods neu starten würde? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -727,7 +727,7 @@
           ],
           "note": {
             "en": "The database. Liveness only proves that the process is stuck or not. A database outage is a readiness matter, so pods stay up and stop receiving traffic.",
-            "de": "Die Datenbank. Liveness belegt nur, ob der Prozess hängt. Ein Datenbank-Ausfall ist Sache der Readiness, die Pods bleiben am Leben und bekommen keinen Traffic mehr."
+            "de": "Die Datenbank. Liveness zeigt nur, ob der Prozess hängt. Ein Datenbankausfall ist Sache der Readiness, die Pods bleiben am Leben und bekommen keinen Traffic mehr."
           }
         }
       ],
@@ -747,7 +747,7 @@
           ],
           "text": {
             "en": "The pod is what liveness is about. The question is which dependency must stay out of it.",
-            "de": "Der Pod ist der Gegenstand der Liveness. Gefragt ist, welche Abhängigkeit draußen bleiben muss."
+            "de": "Die Liveness bezieht sich auf den Pod selbst. Gefragt ist, welche Abhängigkeit draußen bleiben muss."
           }
         }
       ],
@@ -841,7 +841,7 @@
       },
       "modelAnswer": {
         "en": "I would use three probes. The startup probe waits until the caches are loaded, which can take 40 seconds, so liveness cannot kill the pod during startup. Liveness is cheap and only proves that the process still answers, for example by returning 200 from a handler. With a 10 second period and 3 failures it restarts a stuck pod after 30 seconds. Readiness checks the critical path, a quick query on the database pool with its own short timeout, and only removes the pod from the load balancer. I keep the database out of liveness because a database outage would restart all 20 pods and make them reconnect with 200 connections at once. Optional dependencies degrade features instead of failing readiness.",
-        "de": "Ich würde drei Probes nutzen. Die Startup-Probe wartet, bis die Caches geladen sind, was 40 Sekunden dauern kann, sodass Liveness den Pod beim Start nicht töten kann. Liveness ist billig und beweist nur, dass der Prozess noch antwortet, zum Beispiel durch 200 aus einem Handler. Mit 10 Sekunden Periode und 3 Fehlschlägen startet sie einen hängenden Pod nach 30 Sekunden neu. Readiness prüft den kritischen Pfad, eine schnelle Abfrage über den Datenbank-Pool mit eigenem kurzem Timeout, und nimmt den Pod nur aus dem Load Balancer. Die Datenbank bleibt aus der Liveness heraus, weil ein Datenbankausfall alle 20 Pods neu starten würde und sie sich mit 200 Verbindungen gleichzeitig neu verbinden. Optionale Abhängigkeiten schalten Features ab, statt die Readiness scheitern zu lassen."
+        "de": "Ich würde drei Probes nutzen. Die Startup-Probe wartet, bis die Caches geladen sind, was 40 Sekunden dauern kann, sodass Liveness den Pod beim Start nicht beenden kann. Liveness ist günstig und zeigt nur, dass der Prozess noch antwortet, etwa indem ein Handler 200 zurückgibt. Mit 10 Sekunden Periode und 3 Fehlschlägen startet sie einen hängenden Pod nach 30 Sekunden neu. Readiness prüft den kritischen Pfad, eine schnelle Abfrage über den Datenbank-Pool mit eigenem kurzem Timeout, und nimmt den Pod nur aus dem Load Balancer. Die Datenbank gehört nicht in die Liveness, weil ein Datenbankausfall alle 20 Pods neu starten würde und sie sich mit 200 Verbindungen gleichzeitig neu verbinden. Optionale Abhängigkeiten schalten Features ab, statt die Readiness scheitern zu lassen."
       },
       "diagram": {
         "title": {
@@ -911,7 +911,7 @@
             "to": "db",
             "label": {
               "en": "/readyz: quick query",
-              "de": "/readyz: schnelle Query"
+              "de": "/readyz: schnelle Abfrage"
             }
           }
         ]

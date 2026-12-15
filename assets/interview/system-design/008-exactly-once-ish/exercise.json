@@ -37,7 +37,7 @@
               "correct": true,
               "text": {
                 "en": "What does \"exactly once\" mean for the business: visible once in the results, or processed once?",
-                "de": "Was bedeutet \"genau einmal\" für das Business: einmal in den Ergebnissen sichtbar oder einmal verarbeitet?"
+                "de": "Was bedeutet „genau einmal“ für das Business: einmal in den Ergebnissen sichtbar oder einmal verarbeitet?"
               },
               "why": {
                 "en": "End-to-end exactly-once processing is impossible with failures. Exactly-once effect, achieved by deduplication, is possible.",
@@ -133,7 +133,7 @@
           },
           "explanation": {
             "en": "Correct. 864 retried batches look harmless as a count and cost 86.4 million wrong rows. Each of them double-counts 100,000 rows in every sum.",
-            "de": "Stimmt. 864 wiederholte Batches wirken als Zahl harmlos und kosten 86,4 Millionen falsche Zeilen. Jeder doppelt 100.000 Zeilen in jeder Summe."
+            "de": "Stimmt. 864 wiederholte Batches wirken als Zahl harmlos und kosten 86,4 Millionen falsche Zeilen. Jeder von ihnen zählt 100.000 Zeilen in jeder Summe doppelt."
           }
         },
         {
@@ -238,7 +238,7 @@
                 },
                 "note": {
                   "en": "replays what is not committed",
-                  "de": "spielt Uncommittetes erneut ab"
+                  "de": "spielt nicht Committetes erneut ab"
                 },
                 "kind": "queue"
               },
@@ -309,7 +309,7 @@
           },
           "explanation": {
             "en": "That is at-most-once. The 864 uncertain batches per day either lose up to 86.4 million rows or are applied, and nobody knows which.",
-            "de": "Das ist at-most-once. Die 864 unklaren Batches pro Tag verlieren entweder bis zu 86,4 Millionen Zeilen oder wurden angewendet, und niemand weiß, welche."
+            "de": "Das ist at-most-once. Die 864 unklaren Batches pro Tag verlieren entweder bis zu 86,4 Millionen Zeilen oder wurden angewendet, und niemand weiß, welcher."
           },
           "diagram": {
             "title": {
@@ -844,7 +844,7 @@
             },
             "note": {
               "en": "replays what is not committed",
-              "de": "spielt Uncommittetes erneut ab"
+              "de": "spielt nicht Committetes erneut ab"
             },
             "kind": "queue"
           },
@@ -995,7 +995,7 @@
               },
               "why": {
                 "en": "A poison batch blocks every batch behind it, because offsets are committed in order.",
-                "de": "Ein Giftbatch blockiert jeden Batch dahinter, weil Offsets der Reihe nach committet werden."
+                "de": "Ein Poison-Batch blockiert jeden Batch dahinter, weil Offsets der Reihe nach committet werden."
               }
             },
             {

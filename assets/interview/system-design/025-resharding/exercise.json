@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go system design exercise: add an 11th node to a sharded analytical store and compare modulo hashing, a consistent hash ring with virtual nodes, rendezvous hashing and fixed partitions by the data they move, the transfer time and the balance they give.",
-    "de": "Go-System-Design-Übung: Füge einem geshardeten analytischen Speicher einen 11. Knoten hinzu und vergleiche Modulo-Hashing, Consistent-Hash-Ring mit virtuellen Knoten, Rendezvous-Hashing und feste Partitionen nach bewegten Daten, Transferzeit und erzielter Balance."
+    "de": "Go-System-Design-Übung: Füge einem auf Shards verteilten analytischen Speicher einen 11. Knoten hinzu und vergleiche Modulo-Hashing, Consistent-Hash-Ring mit virtuellen Knoten, Rendezvous-Hashing und feste Partitionen nach verschobener Datenmenge, Transferzeit und erzielter Balance."
   },
   "intro": {
     "en": "A Go client library routes rows to 10 storage nodes with hash(key) mod 10. The nodes hold 22,000 GB in total, 2,200 GB each, and are 85 percent full, so you must add an 11th node. Rebalancing may use at most 200 MB per second of network in total, because live queries share the links. The service must stay online and accept writes during the move.",
@@ -41,7 +41,7 @@
               },
               "why": {
                 "en": "Hashing balances the number of keys, not their popularity. Hot keys need their own answer.",
-                "de": "Hashing balanciert die Zahl der Keys, nicht ihre Beliebtheit. Heiße Keys brauchen eine eigene Antwort."
+                "de": "Hashing verteilt die Anzahl der Keys gleichmäßig, nicht ihre Beliebtheit. Heiße Keys brauchen eine eigene Antwort."
               }
             },
             {
@@ -259,7 +259,7 @@
                 },
                 "note": {
                   "en": "versioned, partition to node",
-                  "de": "versioniert, Partition auf Node"
+                  "de": "versioniert, Partition auf Knoten"
                 },
                 "kind": "store"
               },
@@ -267,11 +267,11 @@
                 "id": "nodes",
                 "label": {
                   "en": "Nodes ×11",
-                  "de": "Nodes ×11"
+                  "de": "Knoten ×11"
                 },
                 "note": {
                   "en": "adding one moves about 93 partitions",
-                  "de": "neuer Node bewegt etwa 93 Partitionen"
+                  "de": "neuer Knoten bewegt etwa 93 Partitionen"
                 },
                 "kind": "store"
               }
@@ -322,7 +322,7 @@
           },
           "explanation": {
             "en": "Valid. A new node takes small arcs from many neighbours, so about 1 / 11 of the data moves, from all nodes in parallel.",
-            "de": "Gültig. Ein neuer Knoten übernimmt kleine Bögen von vielen Nachbarn, es wandert also etwa 1 / 11 der Daten, parallel von allen Knoten."
+            "de": "Gültig. Ein neuer Knoten übernimmt kleine Abschnitte des Rings von vielen Nachbarn, es wandert also etwa 1 / 11 der Daten, parallel von allen Knoten."
           },
           "diagram": {
             "title": {
@@ -357,7 +357,7 @@
                 },
                 "note": {
                   "en": "2,816 entries, 256 per node",
-                  "de": "2.816 Einträge, 256 pro Node"
+                  "de": "2.816 Einträge, 256 pro Knoten"
                 },
                 "kind": "service"
               },
@@ -365,7 +365,7 @@
                 "id": "nodes",
                 "label": {
                   "en": "Nodes ×11",
-                  "de": "Nodes ×11"
+                  "de": "Knoten ×11"
                 },
                 "note": {
                   "en": "about 1/11 of keys move",
@@ -384,7 +384,7 @@
                 "to": "nodes",
                 "label": {
                   "en": "first entry clockwise",
-                  "de": "erster Eintrag im Uhrzeiger"
+                  "de": "erster Eintrag rechtsherum"
                 }
               }
             ]
@@ -438,7 +438,7 @@
                 },
                 "note": {
                   "en": "11 hashes per lookup",
-                  "de": "11 Hashes pro Lookup"
+                  "de": "11 Hashes pro Abfrage"
                 },
                 "kind": "service"
               },
@@ -446,7 +446,7 @@
                 "id": "nodes",
                 "label": {
                   "en": "Nodes ×11",
-                  "de": "Nodes ×11"
+                  "de": "Knoten ×11"
                 },
                 "note": {
                   "en": "about 1/11 of keys move",
@@ -527,7 +527,7 @@
                 "id": "nodes",
                 "label": {
                   "en": "Nodes ×11",
-                  "de": "Nodes ×11"
+                  "de": "Knoten ×11"
                 },
                 "note": {
                   "en": "90.9% of data moves",
@@ -596,7 +596,7 @@
                 },
                 "text": {
                   "en": "The partition count is fixed at the start. Too few partitions limit the node count and make the balance coarse, and changing the count is a full reshard.",
-                  "de": "Die Partitionszahl liegt am Anfang fest. Zu wenige Partitionen begrenzen die Knotenzahl und machen die Balance grob, und die Zahl zu ändern ist ein vollständiger Reshard."
+                  "de": "Die Partitionszahl liegt am Anfang fest. Zu wenige Partitionen begrenzen die Knotenzahl und machen die Balance grob, und die Zahl zu ändern ist ein vollständiges Resharding."
                 },
                 "why": {
                   "en": "Pick a number well above the maximum node count, for example 100 partitions per expected node.",
@@ -655,7 +655,7 @@
                 },
                 "why": {
                   "en": "The new node receives all 2,000 GB, so its ingress is the limit.",
-                  "de": "Der neue Knoten empfängt alle 2.000 GB, sein Eingang ist also die Grenze."
+                  "de": "Der neue Knoten empfängt alle 2.000 GB, seine Eingangsbandbreite ist also die Grenze."
                 }
               },
               {
@@ -703,7 +703,7 @@
                 },
                 "why": {
                   "en": "One entry per node gives very uneven arcs, which is why virtual nodes exist.",
-                  "de": "Ein Eintrag pro Knoten ergibt sehr ungleiche Bögen, deshalb gibt es virtuelle Knoten."
+                  "de": "Ein Eintrag pro Knoten ergibt sehr ungleiche Abschnitte, deshalb gibt es virtuelle Knoten."
                 }
               }
             ]
@@ -738,7 +738,7 @@
                 },
                 "text": {
                   "en": "Each lookup computes a hash for every node, 11 now and 100 at a larger scale, which matters for per-row routing and needs a cache or batching.",
-                  "de": "Jede Abfrage berechnet einen Hash für jeden Knoten, jetzt 11 und in größerem Maßstab 100, was beim Routing pro Zeile ins Gewicht fällt und Cache oder Batching braucht."
+                  "de": "Jede Abfrage berechnet einen Hash für jeden Knoten, jetzt 11 und in größerem Maßstab 100, was beim Routing pro Zeile ins Gewicht fällt und einen Cache oder Batching erfordert."
                 },
                 "why": {
                   "en": "A ring needs a binary search over 2,816 entries, about 12 steps.",
@@ -861,7 +861,7 @@
               },
               "why": {
                 "en": "Write to the old and the new owner during the move, or forward on the old owner, and switch the read only after verification.",
-                "de": "Schreibe während des Umzugs zum alten und neuen Besitzer oder leite am alten Besitzer weiter, und schalte das Lesen erst nach Verifikation um."
+                "de": "Schreibe während des Umzugs zum alten und neuen Besitzer oder leite Schreibzugriffe über den alten Besitzer weiter, und schalte das Lesen erst nach Verifikation um."
               }
             },
             {
@@ -921,7 +921,7 @@
               },
               "why": {
                 "en": "Its data moves out and back unless you wait before you rebalance, so flapping nodes need a grace period.",
-                "de": "Seine Daten wandern hinaus und zurück, es sei denn, du wartest vor dem Rebalancing, flatternde Knoten brauchen also eine Karenzzeit."
+                "de": "Seine Daten wandern hinaus und wieder zurück, außer du wartest vor dem Rebalancing. Knoten, die ständig ausfallen und zurückkommen, brauchen deshalb eine Karenzzeit."
               }
             }
           ]
@@ -937,7 +937,7 @@
       },
       "modelAnswer": {
         "en": "Modulo hashing is the wrong tool here. Going from 10 to 11 nodes moves 10 / 11 = 90.9 percent of the 22,000 GB, which is 20,000 GB, and at 200 MB per second that takes 100,000 seconds, about 27.8 hours, with both copies on disks that are 85 percent full. A scheme with stable ownership moves only 1 / 11 = 9.1 percent, 2,000 GB, in 10,000 seconds, about 2.8 hours. I would pick fixed logical partitions, for example 1,024, mapped to nodes by a versioned table, because I control which 93 partitions move and when. A consistent hash ring with 256 virtual nodes per node, 2,816 entries, is the alternative without a table, with an expected deviation of about 6 percent. Rendezvous hashing needs 11 hashes per lookup and no shared structure. During the move, writes go to the old and the new owner, nodes redirect clients with an old table version, the new owner is verified before reads switch, and the transfer is capped at 200 MB per second. Hot keys need their own answer, because no hashing scheme balances requests.",
-        "de": "Modulo-Hashing ist hier das falsche Werkzeug. Der Wechsel von 10 auf 11 Knoten verschiebt 10 / 11 = 90,9 Prozent der 22.000 GB, also 20.000 GB, und das dauert bei 200 MB pro Sekunde 100.000 Sekunden, etwa 27,8 Stunden, mit beiden Kopien auf Platten, die zu 85 Prozent voll sind. Ein Schema mit stabilem Besitz verschiebt nur 1 / 11 = 9,1 Prozent, 2.000 GB, in 10.000 Sekunden, etwa 2,8 Stunden. Ich würde feste logische Partitionen wählen, etwa 1.024, per versionierter Tabelle auf Knoten abgebildet, weil ich steuere, welche 93 Partitionen wann wandern. Ein Consistent-Hash-Ring mit 256 virtuellen Knoten pro Knoten, 2.816 Einträge, ist die Alternative ohne Tabelle, mit einer erwarteten Abweichung von etwa 6 Prozent. Rendezvous-Hashing braucht 11 Hashes pro Abfrage und keine gemeinsame Struktur. Während des Umzugs gehen Schreibzugriffe an alten und neuen Besitzer, Knoten leiten Clients mit alter Tabellenversion um, der neue Besitzer wird verifiziert, bevor das Lesen umschaltet, und der Transfer ist auf 200 MB pro Sekunde begrenzt. Heiße Keys brauchen eine eigene Antwort, denn kein Hash-Schema balanciert Anfragen."
+        "de": "Modulo-Hashing ist hier das falsche Werkzeug. Der Wechsel von 10 auf 11 Knoten verschiebt 10 / 11 = 90,9 Prozent der 22.000 GB, also 20.000 GB, und das dauert bei 200 MB pro Sekunde 100.000 Sekunden, etwa 27,8 Stunden, mit beiden Kopien auf Platten, die zu 85 Prozent voll sind. Ein Schema mit stabilem Besitz verschiebt nur 1 / 11 = 9,1 Prozent, 2.000 GB, in 10.000 Sekunden, etwa 2,8 Stunden. Ich würde feste logische Partitionen wählen, etwa 1.024, per versionierter Tabelle auf Knoten abgebildet, weil ich steuere, welche 93 Partitionen wann wandern. Ein Consistent-Hash-Ring mit 256 virtuellen Knoten pro Knoten, 2.816 Einträge, ist die Alternative ohne Tabelle, mit einer erwarteten Abweichung von etwa 6 Prozent. Rendezvous-Hashing braucht 11 Hashes pro Abfrage und keine gemeinsame Struktur. Während des Umzugs gehen Schreibzugriffe an alten und neuen Besitzer, Knoten leiten Clients mit alter Tabellenversion um, der neue Besitzer wird verifiziert, bevor das Lesen umschaltet, und der Transfer ist auf 200 MB pro Sekunde begrenzt. Heiße Keys brauchen eine eigene Antwort, denn kein Hashing-Schema balanciert Anfragen."
       },
       "diagram": {
         "title": {
@@ -997,7 +997,7 @@
             "id": "nodes",
             "label": {
               "en": "Nodes ×11",
-              "de": "Nodes ×11"
+              "de": "Knoten ×11"
             },
             "note": {
               "en": "copy capped at 200 MB/s",

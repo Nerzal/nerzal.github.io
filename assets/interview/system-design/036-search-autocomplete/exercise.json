@@ -10,11 +10,11 @@
   },
   "description": {
     "en": "Go system design exercise: design search autocomplete for 17,400 requests per second at peak and compare precomputed top-k per prefix, an in-memory trie and a SQL LIKE query, with caching and the update pipeline.",
-    "de": "Go-System-Design-Übung: Entwirf Autocomplete für die Suche mit 17.400 Anfragen pro Sekunde zur Spitze und vergleiche vorberechnete Top-k pro Präfix, einen Trie im Speicher und eine SQL-LIKE-Abfrage, mit Caching und Update-Pipeline."
+    "de": "Go-System-Design-Übung: Entwirf Autocomplete für die Suche mit 17.400 Anfragen pro Sekunde in der Spitze und vergleiche vorberechnete Top-k pro Präfix, einen Trie im Speicher und eine SQL-LIKE-Abfrage, mit Caching und Update-Pipeline."
   },
   "intro": {
     "en": "Your team adds autocomplete to the search box of a large site. While the user types, the box shows the 5 most popular matching queries for the current prefix. Suggestions must appear within 100 ms, there are 100 million searches per day with about 5 prefix requests each, and traffic peaks at 3 times the average.",
-    "de": "Dein Team ergänzt Autocomplete im Suchfeld einer großen Website. Während der Nutzer tippt, zeigt das Feld die 5 beliebtesten passenden Anfragen zum aktuellen Präfix. Vorschläge müssen innerhalb von 100 ms erscheinen, es gibt 100 Millionen Suchen pro Tag mit je etwa 5 Präfix-Anfragen, und der Verkehr erreicht das Dreifache des Durchschnitts."
+    "de": "Dein Team ergänzt Autocomplete im Suchfeld einer großen Website. Während der Nutzer tippt, zeigt das Feld die 5 beliebtesten passenden Anfragen zum aktuellen Präfix. Vorschläge müssen innerhalb von 100 ms erscheinen, es gibt 100 Millionen Suchen pro Tag mit je etwa 5 Präfix-Anfragen, und der Traffic erreicht in der Spitze das Dreifache des Durchschnitts."
   },
   "steps": [
     {
@@ -49,11 +49,11 @@
               "correct": true,
               "text": {
                 "en": "How are suggestions ranked: global popularity, recency, or personal history?",
-                "de": "Wie werden Vorschläge gerankt: globale Beliebtheit, Aktualität oder persönlicher Verlauf?"
+                "de": "Wie werden Vorschläge sortiert: nach globaler Beliebtheit, Aktualität oder persönlichem Verlauf?"
               },
               "why": {
                 "en": "Personalization breaks shared caches. Recency needs a fast update path.",
-                "de": "Personalisierung bricht gemeinsame Caches. Aktualität braucht einen schnellen Update-Pfad."
+                "de": "Personalisierung macht gemeinsame Caches unbrauchbar. Aktualität braucht einen schnellen Update-Pfad."
               }
             },
             {
@@ -77,7 +77,7 @@
               },
               "why": {
                 "en": "Offensive or private terms need a blocklist applied at build time.",
-                "de": "Anstößige oder private Begriffe brauchen eine Blockliste beim Bauen."
+                "de": "Anstößige oder private Begriffe brauchen eine Blockliste, die zur Build-Zeit angewendet wird."
               }
             },
             {
@@ -117,7 +117,7 @@
       },
       "prompt": {
         "en": "100 million searches per day, 5 prefix requests per search, a peak of 3 times the average. That is about 17,400 requests per second at peak. Short popular prefixes make an edge cache answer 90 percent of them. How many requests per second reach the prefix store at peak?",
-        "de": "100 Millionen Suchen pro Tag, 5 Präfix-Anfragen pro Suche, eine Spitze vom Dreifachen des Durchschnitts. Das sind etwa 17.400 Anfragen pro Sekunde zur Spitze. Kurze, beliebte Präfixe lassen einen Edge-Cache 90 Prozent davon beantworten. Wie viele Anfragen pro Sekunde erreichen den Präfix-Speicher zur Spitze?"
+        "de": "100 Millionen Suchen pro Tag, 5 Präfix-Anfragen pro Suche, eine Spitze beim Dreifachen des Durchschnitts. Das sind etwa 17.400 Anfragen pro Sekunde in der Spitze. Kurze, beliebte Präfixe lassen einen Edge-Cache 90 Prozent davon beantworten. Wie viele Anfragen pro Sekunde erreichen den Präfix-Speicher in der Spitze?"
       },
       "choices": [
         {
@@ -149,7 +149,7 @@
           },
           "explanation": {
             "en": "That is the hit traffic. The store only sees the misses.",
-            "de": "Das ist der Treffer-Verkehr. Der Speicher sieht nur die Misses."
+            "de": "Das ist der Anteil der Treffer. Der Speicher sieht nur die Misses."
           }
         },
         {
@@ -519,7 +519,7 @@
                 },
                 "text": {
                   "en": "A lookup is one key read and the answer is the same for every user, so an edge cache absorbs 90 percent of the traffic.",
-                  "de": "Ein Lookup ist ein Key-Lesezugriff und die Antwort ist für jeden Nutzer gleich, ein Edge-Cache fängt also 90 Prozent des Verkehrs ab."
+                  "de": "Ein Lookup ist ein Key-Lesezugriff, und die Antwort ist für jeden Nutzer gleich, ein Edge-Cache fängt also 90 Prozent des Traffics ab."
                 },
                 "why": {
                   "en": "Cache by prefix and normalize case and whitespace first.",
@@ -555,7 +555,7 @@
                 },
                 "why": {
                   "en": "Merge a small streaming top list into the batch result.",
-                  "de": "Mische eine kleine Streaming-Topliste in das Batch-Ergebnis."
+                  "de": "Führe eine kleine Streaming-Topliste mit dem Batch-Ergebnis zusammen."
                 }
               },
               {
@@ -571,7 +571,7 @@
                 },
                 "why": {
                   "en": "Suggestions come from the last published build, not from live traffic.",
-                  "de": "Vorschläge stammen vom zuletzt veröffentlichten Build, nicht vom Live-Verkehr."
+                  "de": "Vorschläge stammen vom zuletzt veröffentlichten Build, nicht vom Live-Traffic."
                 }
               }
             ]
@@ -622,11 +622,11 @@
                 },
                 "text": {
                   "en": "The trie must fit in memory on each replica. The corpus is 10 million queries x 100 bytes = 1 GB, but a trie with the top 5 stored at every node is several times larger (a rough estimate is 5 to 30 GB), so plan for sharding by prefix.",
-                  "de": "Der Trie muss in den Speicher jedes Replikas passen. Der Korpus sind 10 Millionen Anfragen x 100 Byte = 1 GB, ein Trie mit den Top 5 an jedem Knoten ist aber um ein Vielfaches größer (grob geschätzt 5 bis 30 GB), plane also Sharding nach Präfix ein."
+                  "de": "Der Trie muss in den Speicher jedes Replikas passen. Der Korpus umfasst 10 Millionen Anfragen x 100 Byte = 1 GB, ein Trie mit den Top 5 an jedem Knoten ist aber um ein Vielfaches größer (grob geschätzt 5 bis 30 GB), plane also Sharding nach Präfix ein."
                 },
                 "why": {
                   "en": "Shard by the first one or two letters, and watch the hot letters.",
-                  "de": "Shard nach den ersten ein bis zwei Buchstaben und beachte die heißen Buchstaben."
+                  "de": "Shard nach den ersten ein bis zwei Buchstaben und beachte die besonders häufigen Anfangsbuchstaben."
                 }
               },
               {
@@ -713,7 +713,7 @@
                 },
                 "why": {
                   "en": "Short prefixes repeat across users, but the misses still run the full query.",
-                  "de": "Kurze Präfixe wiederholen sich über Nutzer, aber die Misses führen weiter die volle Abfrage aus."
+                  "de": "Kurze Präfixe wiederholen sich bei verschiedenen Nutzern, aber die Misses führen weiter die volle Abfrage aus."
                 }
               }
             ]
@@ -730,7 +730,7 @@
       },
       "prompt": {
         "en": "Counting queries and recomputing the top 5 per prefix is heavy work. Which component does it so the suggest API never has to? Tap it.",
-        "de": "Anfragen zu zählen und die Top 5 pro Präfix neu zu berechnen ist schwere Arbeit. Welche Komponente übernimmt sie, damit die Suggest-API es nie muss? Tipp sie an."
+        "de": "Anfragen zu zählen und die Top 5 pro Präfix neu zu berechnen ist schwere Arbeit. Welche Komponente übernimmt sie, damit die Suggest-API es nie muss? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -870,7 +870,7 @@
           ],
           "note": {
             "en": "The top-k builder. It reads the query logs, counts with a time decay, applies the blocklist and publishes new top-5 lists per prefix. The read path stays a plain key lookup.",
-            "de": "Der Top-k-Builder. Er liest die Query-Logs, zählt mit Zeitabklingen, wendet die Blockliste an und veröffentlicht neue Top-5-Listen pro Präfix. Der Lesepfad bleibt ein einfacher Key-Lookup."
+            "de": "Der Top-k-Builder. Er liest die Query-Logs, zählt mit zeitlichem Abklingen, wendet die Blockliste an und veröffentlicht neue Top-5-Listen pro Präfix. Der Lesepfad bleibt ein einfacher Key-Lookup."
           }
         }
       ],
@@ -916,7 +916,7 @@
               "correct": true,
               "text": {
                 "en": "A fast typist sends a request per keystroke and old answers arrive after new ones.",
-                "de": "Ein schneller Tipper sendet pro Tastendruck einen Request, und alte Antworten kommen nach neuen an."
+                "de": "Wer schnell tippt, sendet pro Tastendruck einen Request, und alte Antworten kommen nach neuen an."
               },
               "why": {
                 "en": "Debounce by about 150 ms, cancel in-flight requests and ignore responses for an outdated prefix.",
@@ -996,7 +996,7 @@
       },
       "modelAnswer": {
         "en": "I ask about the latency budget, ranking, freshness and blocked terms first. At 100 million searches per day with 5 prefix requests each, the average is about 5,800 and the peak about 17,400 requests per second. An edge cache with a 90 percent hit rate leaves about 1,740 per second for the store. I precompute the top 5 per prefix in a key-value store, so a lookup is one key read, and a builder reads query logs, counts submitted searches with time decay, applies the blocklist and publishes new lists. An in-memory trie with top 5 at each node is the alternative when the index fits in memory (the corpus is 10 million queries x 100 bytes = 1 GB, the top-5 index roughly 5 to 30 GB). The client debounces by 150 ms and drops stale responses, trending queries get a short streaming path, and the last good snapshot keeps serving if a build fails.",
-        "de": "Ich frage zuerst nach dem Latenzbudget, Ranking, Aktualität und gesperrten Begriffen. Bei 100 Millionen Suchen pro Tag mit je 5 Präfix-Anfragen liegt der Durchschnitt bei etwa 5.800 und die Spitze bei etwa 17.400 Anfragen pro Sekunde. Ein Edge-Cache mit 90 Prozent Trefferquote lässt etwa 1.740 pro Sekunde für den Speicher übrig. Ich berechne die Top 5 pro Präfix in einem Key-Value-Speicher vor, ein Lookup ist also ein Key-Lesezugriff, und ein Builder liest Query-Logs, zählt abgesendete Suchen mit Zeitabklingen, wendet die Blockliste an und veröffentlicht neue Listen. Ein Trie im Speicher mit Top 5 an jedem Knoten ist die Alternative, wenn der Index in den Speicher passt (der Korpus sind 10 Millionen Anfragen x 100 Byte = 1 GB, der Top-5-Index grob 5 bis 30 GB). Der Client entprellt um 150 ms und verwirft veraltete Antworten, Trendanfragen bekommen einen kurzen Streaming-Pfad, und der letzte gute Snapshot liefert weiter, wenn ein Build scheitert."
+        "de": "Ich frage zuerst nach dem Latenzbudget, Ranking, Aktualität und gesperrten Begriffen. Bei 100 Millionen Suchen pro Tag mit je 5 Präfix-Anfragen liegt der Durchschnitt bei etwa 5.800 und die Spitze bei etwa 17.400 Anfragen pro Sekunde. Ein Edge-Cache mit 90 Prozent Trefferquote lässt etwa 1.740 pro Sekunde für den Speicher übrig. Ich berechne die Top 5 pro Präfix in einem Key-Value-Speicher vor, ein Lookup ist also ein Key-Lesezugriff, und ein Builder liest Query-Logs, zählt abgesendete Suchen mit zeitlichem Abklingen, wendet die Blockliste an und veröffentlicht neue Listen. Ein Trie im Speicher mit Top 5 an jedem Knoten ist die Alternative, wenn der Index in den Speicher passt (der Korpus umfasst 10 Millionen Anfragen x 100 Byte = 1 GB, der Top-5-Index grob 5 bis 30 GB). Der Client entprellt um 150 ms und verwirft veraltete Antworten, Trendanfragen bekommen einen kurzen Streaming-Pfad, und der letzte gute Snapshot liefert weiter, wenn ein Build scheitert."
       },
       "diagram": {
         "title": {

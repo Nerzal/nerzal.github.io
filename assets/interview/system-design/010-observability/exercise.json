@@ -133,7 +133,7 @@
           },
           "explanation": {
             "en": "Correct. Series count is the product of the label values, times the series per histogram. With a budget of 5,000 per process, this leaves room for a second metric.",
-            "de": "Stimmt. Die Seriezahl ist das Produkt der Label-Werte mal die Serien pro Histogramm. Bei einem Budget von 5.000 pro Prozess bleibt Platz für eine zweite Metrik."
+            "de": "Stimmt. Die Serienzahl ist das Produkt der Label-Werte und der Serien pro Histogramm. Bei einem Budget von 5.000 pro Prozess bleibt Platz für eine zweite Metrik."
           }
         },
         {
@@ -207,7 +207,7 @@
           },
           "body": {
             "en": "labels: operation, status class, node\nno labels: table, query text, user, trace id\nspan per batch, log per batch only on error or debug",
-            "de": "Labels: operation, Status-Klasse, node\nkeine Labels: Tabelle, Abfragetext, Nutzer, Trace-ID\nSpan pro Batch, Log pro Batch nur bei Fehler oder Debug"
+            "de": "Labels: operation, Statusklasse, node\nkeine Labels: Tabelle, Abfragetext, Nutzer, Trace-ID\nSpan pro Batch, Log pro Batch nur bei Fehler oder Debug"
           },
           "explanation": {
             "en": "Correct. The service owns the registry, the exporter and the log level. The library only reports what happened.",
@@ -389,7 +389,7 @@
           },
           "explanation": {
             "en": "With 500 tables, the series count grows to 6 x 3 x 10 x 500 x 14 = 1,260,000 per process, 252 times the budget of 5,000, before the user label.",
-            "de": "Bei 500 Tabellen wächst die Seriezahl auf 6 x 3 x 10 x 500 x 14 = 1.260.000 pro Prozess, das 252-Fache des Budgets von 5.000, noch vor dem Label user."
+            "de": "Bei 500 Tabellen wächst die Serienzahl auf 6 x 3 x 10 x 500 x 14 = 1.260.000 pro Prozess, das 252-Fache des Budgets von 5.000, noch vor dem Label user."
           },
           "diagram": {
             "title": {
@@ -428,7 +428,7 @@
                 },
                 "note": {
                   "en": "table, query text, user",
-                  "de": "Tabelle, Query-Text, User"
+                  "de": "Tabelle, Abfragetext, Nutzer"
                 },
                 "kind": "service"
               },
@@ -651,7 +651,7 @@
                 },
                 "text": {
                   "en": "The series count is 1,260,000 per process, 252 times the budget of 5,000, and 50 instances multiply it again.",
-                  "de": "Die Seriezahl liegt bei 1.260.000 pro Prozess, dem 252-Fachen des Budgets von 5.000, und 50 Instanzen multiplizieren sie erneut."
+                  "de": "Die Serienzahl liegt bei 1.260.000 pro Prozess, dem 252-Fachen des Budgets von 5.000, und 50 Instanzen multiplizieren sie erneut."
                 },
                 "why": {
                   "en": "Memory and cost of the monitoring system grow with series. A user label is unbounded and can never be budgeted.",
@@ -671,7 +671,7 @@
                 },
                 "why": {
                   "en": "Every distinct text is a new series. Put it into a trace attribute or a log line, which are made for high-cardinality data.",
-                  "de": "Jeder verschiedene Text ist eine neue Serie. Gehört in ein Trace-Attribut oder eine Logzeile, die für Daten mit hoher Kardinalität gemacht sind."
+                  "de": "Jeder verschiedene Text ist eine neue Serie. Das gehört in ein Trace-Attribut oder eine Logzeile, die für hohe Kardinalität ausgelegt sind."
                 }
               }
             ]
@@ -699,7 +699,7 @@
               "correct": true,
               "text": {
                 "en": "Reduce errors to a small status class such as ok, error, canceled and timeout, instead of the raw error text.",
-                "de": "Fehler auf eine kleine Status-Klasse wie ok, error, canceled und timeout reduzieren, statt den rohen Fehlertext zu nutzen."
+                "de": "Fehler auf eine kleine Statusklasse wie ok, error, canceled und timeout reduzieren, statt den rohen Fehlertext zu nutzen."
               },
               "why": {
                 "en": "Error strings contain IDs and addresses. Raw text as a label is unbounded.",
@@ -779,7 +779,7 @@
       },
       "modelAnswer": {
         "en": "\"A library reports, the service decides. So it takes a recorder interface, the tracer from the context and an slog.Logger as options, defaults to no-ops, registers nothing in a global registry and never touches the default logger. Latency goes into a histogram, because 98 requests at 10 ms and 2 at 1,000 ms have a mean of 29.8 ms and a p99 of 1,000 ms, and histograms aggregate across instances. I budget cardinality up front: operation, status class and node give 6 x 3 x 10 x 14 = 2,520 series per process, 126,000 for 50 instances. A table label with 500 values would make it 1,260,000, 252 times my budget of 5,000, so tables, query text and user ids go into trace attributes or logs. I use one span per batch, 10 per second instead of 1,000,000, and one log line per batch, 2 KB/s instead of 200 MB/s. I pass the context everywhere so traces continue, and I return errors instead of logging them.\"",
-        "de": "„Eine Bibliothek meldet, der Service entscheidet. Sie nimmt also ein Recorder-Interface, den Tracer aus dem Context und einen slog.Logger als Optionen, ist standardmäßig ein No-op, registriert nichts in einer globalen Registry und fasst nie den Standard-Logger an. Latenz geht in ein Histogramm, denn 98 Anfragen mit 10 ms und 2 mit 1.000 ms haben einen Mittelwert von 29,8 ms und ein p99 von 1.000 ms, und Histogramme lassen sich über Instanzen aggregieren. Die Kardinalität budgetiere ich vorab: operation, Status-Klasse und node ergeben 6 x 3 x 10 x 14 = 2.520 Serien pro Prozess, 126.000 bei 50 Instanzen. Ein Label table mit 500 Werten machte daraus 1.260.000, das 252-Fache meines Budgets von 5.000, also gehören Tabellen, Abfragetext und Nutzer-IDs in Trace-Attribute oder Logs. Ich nutze einen Span pro Batch, 10 pro Sekunde statt 1.000.000, und eine Logzeile pro Batch, 2 KB/s statt 200 MB/s. Den Context reiche ich überall durch, damit Traces weiterlaufen, und gebe Fehler zurück, statt sie zu loggen.\""
+        "de": "„Eine Bibliothek meldet, der Service entscheidet. Sie nimmt also ein Recorder-Interface, den Tracer aus dem Context und einen slog.Logger als Optionen, ist standardmäßig ein No-op, registriert nichts in einer globalen Registry und fasst nie den Standard-Logger an. Latenz geht in ein Histogramm, denn 98 Anfragen mit 10 ms und 2 mit 1.000 ms haben einen Mittelwert von 29,8 ms und ein p99 von 1.000 ms, und Histogramme lassen sich über Instanzen aggregieren. Die Kardinalität budgetiere ich vorab: operation, Statusklasse und node ergeben 6 x 3 x 10 x 14 = 2.520 Serien pro Prozess, 126.000 bei 50 Instanzen. Ein Label table mit 500 Werten machte daraus 1.260.000, das 252-Fache meines Budgets von 5.000, also gehören Tabellen, Abfragetext und Nutzer-IDs in Trace-Attribute oder Logs. Ich nutze einen Span pro Batch, 10 pro Sekunde statt 1.000.000, und eine Logzeile pro Batch, 2 KB/s statt 200 MB/s. Den Context reiche ich überall durch, damit Traces weiterlaufen, und gebe Fehler zurück, statt sie zu loggen.\""
       },
       "diagram": {
         "title": {

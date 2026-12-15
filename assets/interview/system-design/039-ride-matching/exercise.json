@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "Your team builds the matching backend of a ride-hailing app. 1 million drivers are online, each sends its position every 4 seconds, and about 1,000 ride requests arrive per second at peak. A request should find nearby drivers within a second, and a driver must never be assigned to two riders at once.",
-    "de": "Dein Team baut das Matching-Backend einer Ride-Hailing-App. 1 Million Fahrer sind online, jeder sendet seine Position alle 4 Sekunden, und zur Spitze kommen etwa 1.000 Fahrtanfragen pro Sekunde an. Eine Anfrage soll innerhalb einer Sekunde Fahrer in der Nähe finden, und ein Fahrer darf nie zwei Fahrgästen gleichzeitig zugewiesen werden."
+    "de": "Dein Team baut das Matching-Backend einer Ride-Hailing-App. 1 Million Fahrer sind online, jeder sendet seine Position alle 4 Sekunden, und in der Spitze kommen etwa 1.000 Fahrtanfragen pro Sekunde an. Eine Anfrage soll innerhalb einer Sekunde Fahrer in der Nähe finden, und ein Fahrer darf nie zwei Fahrgästen gleichzeitig zugewiesen werden."
   },
   "steps": [
     {
@@ -211,7 +211,7 @@
           },
           "explanation": {
             "en": "Valid and the usual answer. A city of 2,500 cells with 100,000 drivers has 40 drivers per cell, so a search ranks about 360 candidates.",
-            "de": "Gültig und die übliche Antwort. Eine Stadt mit 2.500 Zellen und 100.000 Fahrern hat 40 Fahrer pro Zelle, eine Suche rankt also etwa 360 Kandidaten."
+            "de": "Gültig und die übliche Antwort. Eine Stadt mit 2.500 Zellen und 100.000 Fahrern hat 40 Fahrer pro Zelle, eine Suche bewertet also etwa 360 Kandidaten."
           },
           "diagram": {
             "title": {
@@ -359,7 +359,7 @@
           },
           "explanation": {
             "en": "Valid. A geohash maps nearby points to shared key prefixes, so a range scan finds them. Every update moves a key, so the store must handle 250,000 writes per second.",
-            "de": "Gültig. Ein Geohash bildet nahe Punkte auf gemeinsame Key-Präfixe ab, ein Range-Scan findet sie also. Jedes Update verschiebt einen Key, der Speicher muss also 250.000 Schreibzugriffe pro Sekunde verkraften."
+            "de": "Gültig. Ein Geohash bildet nahe Punkte auf gemeinsame Key-Präfixe ab, ein Range-Scan findet sie also. Jedes Update verschiebt einen Key, deshalb muss der Speicher 250.000 Schreibzugriffe pro Sekunde verkraften."
           },
           "diagram": {
             "title": {
@@ -533,7 +533,7 @@
                 },
                 "why": {
                   "en": "Shard the index by cell so one machine owns each area.",
-                  "de": "Shardiere den Index nach Zelle, damit jede Maschine ein Gebiet besitzt."
+                  "de": "Shardiere den Index nach Zelle, damit jede Maschine für ein Gebiet zuständig ist."
                 }
               },
               {
@@ -581,7 +581,7 @@
                 },
                 "why": {
                   "en": "A near driver across a river or on the wrong side of a one-way street is far away by road. Rank the 360 candidates by estimated arrival time.",
-                  "de": "Ein naher Fahrer jenseits eines Flusses oder auf der falschen Seite einer Einbahnstraße ist auf der Straße weit weg. Ranke die 360 Kandidaten nach geschätzter Ankunftszeit."
+                  "de": "Ein naher Fahrer jenseits eines Flusses oder auf der falschen Seite einer Einbahnstraße ist auf der Straße weit weg. Bewerte die 360 Kandidaten nach geschätzter Ankunftszeit."
                 }
               }
             ]
@@ -616,7 +616,7 @@
                 },
                 "text": {
                   "en": "Two close points on either side of a cell edge can have very different prefixes, so always scan the neighbouring cells too.",
-                  "de": "Zwei nahe Punkte beiderseits einer Zellgrenze können sehr verschiedene Präfixe haben, scanne also immer auch die Nachbarzellen."
+                  "de": "Zwei nahe Punkte beiderseits einer Zellgrenze können sehr unterschiedliche Präfixe haben, scanne also immer auch die Nachbarzellen."
                 },
                 "why": {
                   "en": "Forgetting the neighbours misses the closest driver.",
@@ -671,7 +671,7 @@
                 },
                 "text": {
                   "en": "It is correct and trivial for a few hundred drivers.",
-                  "de": "Es ist korrekt und trivial für einige hundert Fahrer."
+                  "de": "Es ist korrekt und trivial für einige Hundert Fahrer."
                 },
                 "why": {
                   "en": "Fine for a prototype.",
@@ -703,7 +703,7 @@
                 },
                 "text": {
                   "en": "The table takes 250,000 updates per second, which a transactional database does not sustain.",
-                  "de": "Die Tabelle nimmt 250.000 Updates pro Sekunde auf, was eine transaktionale Datenbank nicht dauerhaft schafft."
+                  "de": "Die Tabelle nimmt 250.000 Updates pro Sekunde auf, was eine transaktionale Datenbank nicht auf Dauer verkraftet."
                 },
                 "why": {
                   "en": "Writes and reads compete for the same rows.",
@@ -740,7 +740,7 @@
       },
       "prompt": {
         "en": "250,000 location updates arrive per second, but only about 1,000 rides are assigned per second. Which component absorbs the updates and may lose them on restart? Tap it.",
-        "de": "250.000 Positions-Updates kommen pro Sekunde an, aber nur etwa 1.000 Fahrten werden pro Sekunde zugewiesen. Welche Komponente nimmt die Updates auf und darf sie bei einem Neustart verlieren? Tipp sie an."
+        "de": "250.000 Positions-Updates kommen pro Sekunde an, aber nur etwa 1.000 Fahrten werden pro Sekunde zugewiesen. Welche Komponente nimmt die Updates auf und darf sie bei einem Neustart verlieren? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -932,7 +932,7 @@
               },
               "why": {
                 "en": "Claim the driver with an atomic compare-and-set from available to offered, owned by one trip. Only the winner proceeds.",
-                "de": "Reserviere den Fahrer mit einem atomaren Compare-and-Set von verfügbar auf angeboten, gehalten von einer Fahrt. Nur der Gewinner fährt fort."
+                "de": "Reserviere den Fahrer mit einem atomaren Compare-and-Set von verfügbar auf angeboten, einer Fahrt zugeordnet. Nur der Gewinner macht weiter."
               }
             },
             {
@@ -952,7 +952,7 @@
               "correct": true,
               "text": {
                 "en": "A driver's phone loses signal and the last position stays in the index.",
-                "de": "Das Handy eines Fahrers verliert das Signal und die letzte Position bleibt im Index."
+                "de": "Das Smartphone eines Fahrers verliert das Signal, und die letzte Position bleibt im Index."
               },
               "why": {
                 "en": "Give each entry a TTL of a few update intervals, for example 30 seconds, and evict it afterwards.",
@@ -964,7 +964,7 @@
               "correct": true,
               "text": {
                 "en": "A concert ends and 5,000 riders request rides in one cell.",
-                "de": "Ein Konzert endet und 5.000 Fahrgäste fordern in einer Zelle Fahrten an."
+                "de": "Ein Konzert endet, und 5.000 Fahrgäste fordern in einer Zelle Fahrten an."
               },
               "why": {
                 "en": "Split the cell, widen the search ring step by step, and queue requests instead of failing them.",
@@ -980,7 +980,7 @@
               },
               "why": {
                 "en": "That is 250,000 writes per second into the wrong store. Log sampled traces during a trip to a stream instead.",
-                "de": "Das sind 250.000 Schreibzugriffe pro Sekunde in den falschen Speicher. Logge stattdessen gesampelte Spuren während einer Fahrt in einen Stream."
+                "de": "Das sind 250.000 Schreibzugriffe pro Sekunde in den falschen Speicher. Schreibe stattdessen während einer Fahrt Stichproben der Spur in einen Stream."
               }
             },
             {
@@ -992,7 +992,7 @@
               },
               "why": {
                 "en": "Positions are approximate and replaced in 4 seconds. Strict consistency belongs to the driver state transition.",
-                "de": "Positionen sind ungefähr und werden in 4 Sekunden ersetzt. Strikte Konsistenz gehört zum Zustandsübergang des Fahrers."
+                "de": "Positionen sind nur Näherungen und werden schon nach 4 Sekunden ersetzt. Strikte Konsistenz gehört zum Zustandsübergang des Fahrers."
               }
             }
           ]
@@ -1008,7 +1008,7 @@
       },
       "modelAnswer": {
         "en": "I ask about the update rate, the matching rule, exclusivity and staleness first. 1 million drivers sending a position every 4 seconds are 250,000 updates per second, which only an in-memory index absorbs. The index keeps the latest position per driver, sharded by grid cell of about 1 km2, and a request searches the rider's cell and its 8 neighbours: with 100,000 drivers in 2,500 cells that is about 40 per cell and 360 candidates. A geohash in a sorted store works too, with the neighbour scan. Candidates are ranked by estimated arrival time, not by straight-line distance. Positions are ephemeral with a TTL of 30 seconds, and only assignments, about 1,000 per second, reach the durable trip store. Driver state moves between available, offered and on trip through an atomic compare-and-set, offers expire after 15 seconds, and hot cells are split.",
-        "de": "Ich frage zuerst nach Update-Rate, Matching-Regel, Exklusivität und Alter der Daten. 1 Million Fahrer, die alle 4 Sekunden eine Position senden, sind 250.000 Updates pro Sekunde, die nur ein Index im Speicher aufnimmt. Der Index hält die letzte Position pro Fahrer, geshardet nach Gitterzelle von etwa 1 km2, und eine Anfrage durchsucht die Zelle des Fahrgasts und ihre 8 Nachbarn: Bei 100.000 Fahrern in 2.500 Zellen sind das etwa 40 pro Zelle und 360 Kandidaten. Ein Geohash in einem sortierten Speicher geht auch, mit dem Nachbar-Scan. Kandidaten werden nach geschätzter Ankunftszeit gerankt, nicht nach Luftlinie. Positionen sind flüchtig mit einer TTL von 30 Sekunden, und nur Zuweisungen, etwa 1.000 pro Sekunde, erreichen den dauerhaften Fahrten-Speicher. Der Fahrerzustand wechselt zwischen verfügbar, angeboten und auf Fahrt über ein atomares Compare-and-Set, Angebote verfallen nach 15 Sekunden, und heiße Zellen werden geteilt."
+        "de": "Ich frage zuerst nach Update-Rate, Matching-Regel, Exklusivität und Alter der Daten. 1 Million Fahrer, die alle 4 Sekunden eine Position senden, sind 250.000 Updates pro Sekunde, die nur ein Index im Speicher aufnimmt. Der Index hält die letzte Position pro Fahrer, geshardet nach Gitterzelle von etwa 1 km2, und eine Anfrage durchsucht die Zelle des Fahrgasts und ihre 8 Nachbarn: Bei 100.000 Fahrern in 2.500 Zellen sind das etwa 40 pro Zelle und 360 Kandidaten. Ein Geohash in einem sortierten Speicher funktioniert ebenfalls, mit Scan der Nachbarn. Kandidaten werden nach geschätzter Ankunftszeit bewertet, nicht nach Luftlinie. Positionen sind flüchtig mit einer TTL von 30 Sekunden, und nur Zuweisungen, etwa 1.000 pro Sekunde, erreichen den dauerhaften Fahrten-Speicher. Der Fahrerzustand wechselt zwischen verfügbar, angeboten und auf Fahrt über ein atomares Compare-and-Set, Angebote verfallen nach 15 Sekunden, und heiße Zellen werden geteilt."
       },
       "diagram": {
         "title": {

@@ -37,7 +37,7 @@
               "correct": true,
               "text": {
                 "en": "What is the crawl for: a search index, archiving, or one vertical, and how fresh must pages be?",
-                "de": "Wofür ist der Crawl: Suchindex, Archivierung oder ein Vertikal, und wie frisch müssen Seiten sein?"
+                "de": "Wofür wird gecrawlt: Suchindex, Archivierung oder ein einzelnes Themengebiet, und wie frisch müssen Seiten sein?"
               },
               "why": {
                 "en": "Freshness decides the recrawl schedule, which is most of the workload.",
@@ -61,11 +61,11 @@
               "correct": true,
               "text": {
                 "en": "Which rules must we follow: robots.txt, per-host rate limits, an identifying user agent?",
-                "de": "Welche Regeln müssen wir einhalten: robots.txt, Ratenlimits pro Host, ein identifizierender User-Agent?"
+                "de": "Welche Regeln müssen wir einhalten: robots.txt, Rate Limits pro Host, ein identifizierender User-Agent?"
               },
               "why": {
                 "en": "Politeness is a design constraint, not an afterthought.",
-                "de": "Höflichkeit ist eine Entwurfsbedingung, kein Nachgedanke."
+                "de": "Höflichkeit ist eine Entwurfsvorgabe und kein nachträglicher Zusatz."
               }
             },
             {
@@ -133,7 +133,7 @@
           },
           "explanation": {
             "en": "Correct, by Little's law: concurrency equals rate times time in the system. 1 billion pages per month is about 400 per second, and at 100 KB per page that is 100 TB per month. Slow hosts raise the latency, so plan for a multiple of 200 and use async I/O.",
-            "de": "Stimmt, nach dem Gesetz von Little: Parallelität ist Rate mal Verweilzeit im System. 1 Milliarde Seiten pro Monat sind etwa 400 pro Sekunde, und bei 100 KB pro Seite sind das 100 TB pro Monat. Langsame Hosts erhöhen die Latenz, plane also ein Vielfaches von 200 ein und nutze asynchrones I/O."
+            "de": "Stimmt, nach dem Gesetz von Little: Parallelität ist Rate mal Verweilzeit im System. 1 Milliarde Seiten pro Monat sind etwa 400 pro Sekunde, und bei 100 KB pro Seite sind das 100 TB pro Monat. Langsame Hosts erhöhen die Latenz, plane also ein Vielfaches von 200 ein und nutze asynchrone I/O."
           }
         },
         {
@@ -349,7 +349,7 @@
           "valid": true,
           "title": {
             "en": "Route every URL by hash of its host to one worker, which owns that host's queue and rate limit.",
-            "de": "Jede URL per Hash ihres Hosts an einen Worker leiten, der Queue und Ratenlimit dieses Hosts besitzt."
+            "de": "Jede URL per Hash ihres Hosts an einen Worker leiten, der für Queue und Rate Limit dieses Hosts zuständig ist."
           },
           "body": {
             "en": "worker = hash(host) mod N",
@@ -357,7 +357,7 @@
           },
           "explanation": {
             "en": "Valid and how the host queues scale out. No two workers can hit the same host, so the limit needs no shared lock.",
-            "de": "Gültig und so skalieren die Host-Queues. Zwei Worker können nie denselben Host treffen, das Limit braucht also keinen gemeinsamen Lock."
+            "de": "Gültig, und so skalieren die Host-Queues horizontal. Zwei Worker können nie denselben Host treffen, das Limit braucht also keinen gemeinsamen Lock."
           },
           "diagram": {
             "title": {
@@ -493,7 +493,7 @@
                 "id": "web",
                 "label": {
                   "en": "One big site",
-                  "de": "Eine große Seite"
+                  "de": "Eine große Website"
                 },
                 "kind": "external",
                 "note": {
@@ -566,7 +566,7 @@
                 },
                 "why": {
                   "en": "This is also where recrawl schedules plug in.",
-                  "de": "Dort hängen auch Recrawl-Pläne ein."
+                  "de": "Dort setzen auch Recrawl-Pläne an."
                 }
               },
               {
@@ -578,7 +578,7 @@
                 },
                 "text": {
                   "en": "Millions of host queues are too big for memory, so keep queue heads in memory and the tails on disk.",
-                  "de": "Millionen Host-Queues sind zu groß für den Speicher, halte also die Queue-Köpfe im Speicher und die Enden auf Platte."
+                  "de": "Millionen Host-Queues passen nicht in den Speicher, halte also die Anfänge der Queues im Speicher und die Enden auf der Platte."
                 },
                 "why": {
                   "en": "Only hosts with pending work need an entry.",
@@ -617,7 +617,7 @@
                 },
                 "text": {
                   "en": "The per-host limit is enforced locally, because one worker owns every request to its hosts.",
-                  "de": "Das Limit pro Host wird lokal durchgesetzt, weil ein Worker jeden Request an seine Hosts besitzt."
+                  "de": "Das Limit pro Host wird lokal durchgesetzt, weil ein Worker für jeden Request an seine Hosts zuständig ist."
                 },
                 "why": {
                   "en": "No distributed lock or shared counter is needed.",
@@ -633,7 +633,7 @@
                 },
                 "text": {
                   "en": "Changing the worker count remaps hosts, so use consistent hashing and hand queues over to the new owner.",
-                  "de": "Eine geänderte Worker-Zahl verschiebt Hosts, nutze also Consistent Hashing und übergib Queues an den neuen Besitzer."
+                  "de": "Eine geänderte Worker-Zahl verschiebt Hosts, nutze also Consistent Hashing und übergib die Queues an den neuen zuständigen Worker."
                 },
                 "why": {
                   "en": "Plain modulo hashing would move almost every host.",
@@ -665,7 +665,7 @@
                 },
                 "text": {
                   "en": "A dead worker loses nothing, because the queues are replicated by default.",
-                  "de": "Ein toter Worker verliert nichts, weil die Queues standardmäßig repliziert sind."
+                  "de": "Ein ausgefallener Worker verliert nichts, weil die Queues standardmäßig repliziert sind."
                 },
                 "why": {
                   "en": "Persist queue state or rebuild it by recrawling, otherwise its frontier is gone.",
@@ -688,7 +688,7 @@
                 },
                 "text": {
                   "en": "It is trivial to implement and fine for a toy crawl of one site you own.",
-                  "de": "Es ist trivial zu implementieren und passt für einen Spiel-Crawl einer eigenen Website."
+                  "de": "Es ist trivial zu implementieren und passt für einen Demo-Crawl einer eigenen Website."
                 },
                 "why": {
                   "en": "Even then, keep a delay between requests.",
@@ -708,7 +708,7 @@
                 },
                 "why": {
                   "en": "Politeness is why large crawlers use per-host queues.",
-                  "de": "Höflichkeit ist der Grund, warum große Crawler Host-Queues nutzen."
+                  "de": "Große Crawler nutzen Host-Queues wegen der Höflichkeit."
                 }
               },
               {
@@ -757,7 +757,7 @@
       },
       "prompt": {
         "en": "Only one request per second may go to any single host. Which component decides when the next URL of a host may be fetched? Tap it.",
-        "de": "An einen einzelnen Host darf nur ein Request pro Sekunde gehen. Welche Komponente entscheidet, wann die nächste URL eines Hosts abgerufen werden darf? Tipp sie an."
+        "de": "An einen einzelnen Host darf nur ein Request pro Sekunde gehen. Welche Komponente entscheidet, wann die nächste URL eines Hosts abgerufen werden darf? Tippe sie an."
       },
       "diagram": {
         "title": {
@@ -917,7 +917,7 @@
           ],
           "text": {
             "en": "Fetchers are stateless workers. Giving them the limit would need shared state.",
-            "de": "Fetcher sind zustandslose Worker. Ihnen das Limit zu geben bräuchte gemeinsamen Zustand."
+            "de": "Fetcher sind zustandslose Worker. Würde man ihnen das Limit übertragen, bräuchte es gemeinsamen Zustand."
           }
         }
       ],
@@ -947,7 +947,7 @@
               },
               "why": {
                 "en": "RFC 9309 says a 4xx lets the crawler access the site, while a 5xx or network error means assume a complete disallow. Cache the file for at most 24 hours.",
-                "de": "RFC 9309 sagt, dass ein 4xx den Zugriff auf die Website erlaubt, ein 5xx oder Netzwerkfehler aber vollständiges Verbot annehmen lässt. Cache die Datei höchstens 24 Stunden."
+                "de": "RFC 9309 legt fest: Bei einem 4xx darf der Crawler auf die Website zugreifen, bei einem 5xx oder Netzwerkfehler muss er ein vollständiges Verbot annehmen. Cache die Datei höchstens 24 Stunden."
               }
             },
             {
@@ -955,7 +955,7 @@
               "correct": true,
               "text": {
                 "en": "A crawler trap generates endless URLs, such as a calendar with infinite next-month links.",
-                "de": "Eine Crawler-Falle erzeugt endlos URLs, etwa ein Kalender mit unendlichen Nächster-Monat-Links."
+                "de": "Eine Crawler-Falle erzeugt endlos viele URLs, etwa ein Kalender mit unendlich vielen Links auf den jeweils nächsten Monat."
               },
               "why": {
                 "en": "Limit depth and URLs per host, and normalize URLs by removing session IDs and sorting query parameters.",
@@ -971,7 +971,7 @@
               },
               "why": {
                 "en": "A Bloom filter for 1 billion URLs at a 1 percent false-positive rate needs about 9.6 bits per URL, 1.2 GB in total, against 8 GB for exact 8-byte hashes. A false positive skips one page and nothing worse.",
-                "de": "Ein Bloom-Filter für 1 Milliarde URLs mit 1 Prozent Falsch-Positiv-Rate braucht etwa 9,6 Bit pro URL, zusammen 1,2 GB, gegen 8 GB für exakte 8-Byte-Hashes. Ein falsch positiver Treffer überspringt eine Seite und nichts Schlimmeres."
+                "de": "Ein Bloom-Filter für 1 Milliarde URLs mit 1 Prozent Falsch-Positiv-Rate braucht etwa 9,6 Bit pro URL, zusammen 1,2 GB, gegenüber 8 GB für exakte 8-Byte-Hashes. Ein falsch positiver Treffer lässt eine Seite aus, mehr passiert nicht."
               }
             },
             {
@@ -995,7 +995,7 @@
               },
               "why": {
                 "en": "Back off per host. Hammering a failing site makes it worse.",
-                "de": "Weiche pro Host mit Backoff aus. Einen fehlschlagenden Host zu bombardieren macht es schlimmer."
+                "de": "Wende Backoff pro Host an. Einen ausfallenden Host mit Anfragen zu überfluten verschlimmert die Lage."
               }
             },
             {
@@ -1003,11 +1003,11 @@
               "correct": false,
               "text": {
                 "en": "An exact in-memory set is the only correct way to track seen URLs.",
-                "de": "Eine exakte Menge im Speicher ist der einzige korrekte Weg, gesehene URLs zu verfolgen."
+                "de": "Eine exakte Menge im Speicher ist der einzige korrekte Weg, gesehene URLs nachzuhalten."
               },
               "why": {
                 "en": "A Bloom filter errs only toward skipping a page, which a crawler tolerates.",
-                "de": "Ein Bloom-Filter irrt nur in Richtung Überspringen einer Seite, was ein Crawler toleriert."
+                "de": "Ein Bloom-Filter irrt sich nur in Richtung einer übersprungenen Seite, was ein Crawler toleriert."
               }
             }
           ]
