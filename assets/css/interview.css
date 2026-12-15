@@ -1078,6 +1078,17 @@ a.iv-level-chip:hover {
     font-size: 0.9375rem;
 }
 
+.iv-answer-pending .iv-options,
+.iv-answer-pending > .iv-actions,
+.iv-answer-pending > .iv-feedback {
+    display: none;
+}
+
+.iv-answer-question {
+    margin: 0;
+    font-weight: 600;
+}
+
 .iv-answer-field {
     width: 100%;
     min-height: 7rem;
@@ -1452,4 +1463,200 @@ a.iv-level-chip:hover {
     .iv-doc-panel {
         transition: none !important;
     }
+}
+
+/* ── Story bank (layouts/interview/stories.html) ─────────── */
+
+.iv-stories-card {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0 0 2rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--iv-line);
+    border-radius: var(--iv-radius);
+    background: var(--iv-surface);
+    color: var(--text-color);
+    text-decoration: none;
+    transition: border-color 0.2s ease;
+}
+
+.iv-stories-card:hover {
+    border-color: var(--highlight-color);
+}
+
+.iv-stories-card-title {
+    color: var(--highlight-color);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.iv-stories-section {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0 0 2.5rem;
+}
+
+.iv-stories-heading {
+    margin: 0;
+    font-size: 1.375rem;
+}
+
+.iv-story-list,
+.iv-deep {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.iv-story {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--iv-line);
+    border-radius: var(--iv-radius);
+    background: var(--iv-surface);
+}
+
+.iv-story[open] {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.iv-story-summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.iv-story-field {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.iv-story-input {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgba(var(--text-rgb), 0.3);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+}
+
+.iv-hint--warn {
+    color: var(--iv-warn);
+}
+
+.iv-story-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0;
+    padding: 0.5rem 0 0;
+    border: 0;
+}
+
+.iv-story-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+}
+
+.iv-cover-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.iv-cover {
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--iv-line);
+    border-left-width: 4px;
+    border-radius: 8px;
+}
+
+.iv-cover--covered {
+    border-left-color: var(--iv-good);
+}
+
+.iv-cover--missing {
+    border-color: var(--iv-warn);
+    background: rgba(var(--text-rgb), 0.04);
+}
+
+.iv-cover-detail {
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+}
+
+.iv-cover--missing .iv-cover-detail {
+    color: var(--iv-warn);
+    font-weight: 600;
+}
+
+.iv-practice-question {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.iv-star {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+}
+
+.iv-star dt {
+    margin-top: 0.5rem;
+    font-weight: 600;
+}
+
+.iv-star dd {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.iv-example {
+    display: grid;
+    gap: 0.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--iv-line);
+}
+
+.iv-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.iv-visually-hidden:focus-visible + label,
+label:has(+ .iv-visually-hidden:focus-visible) {
+    outline: 2px solid var(--highlight-color);
+    outline-offset: 2px;
+}
+
+.iv-story-summary {
+    min-height: 2.75rem;
+}
+
+label.iv-button {
+    display: inline-flex;
+    align-items: center;
+}
+
+@media (min-width: 40em) {
+    .iv-cover {
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+}
+
+.iv-button--ghost {
+    border: 1px solid var(--iv-line);
+    background: transparent;
+    color: var(--text-color);
 }

@@ -1,0 +1,24 @@
+{{- /* Story bank (STAR stories, coverage, practice, project deep-dive). Not an exercise: no exercise.json, driven by assets/ts/interview/stories.ts. */ -}}
+{{ define "head" }}
+{{ partial "head-additions.html" . }}
+{{ partial "interview-style.html" . }}
+{{ end }}
+
+{{ define "main" }}
+<article class="iv">
+  <div class="iv-wrap">
+    <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
+      {{ with .Parent }}<a href="{{ .RelPermalink }}" class="post-breadcrumb-link">← {{ .Title }}</a>{{ end }}
+    </nav>
+    <header class="iv-header">
+      <h1 class="iv-title">{{ .Title }}</h1>
+      {{ with .Content }}<div class="iv-intro">{{ . }}</div>{{ end }}
+    </header>
+    <div id="iv-stories" data-lang="{{ .Language.Lang }}">
+      <noscript><p class="iv-noscript">{{ i18n "interviewNoScript" }}</p></noscript>
+    </div>
+  </div>
+</article>
+{{ $script := resources.Get "ts/interview/stories.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
+<script src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" defer></script>
+{{ end }}

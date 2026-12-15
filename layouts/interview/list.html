@@ -19,6 +19,12 @@
       {{ with .Content }}<div class="iv-intro">{{ . }}</div>{{ end }}
     </header>
     {{ if $isOverview }}
+    {{ with .GetPage "stories" }}
+    <a href="{{ .RelPermalink }}" class="iv-stories-card">
+      <span class="iv-stories-card-title">{{ .Title }}</span>
+      <span class="iv-exercise-meta">{{ .Description }}</span>
+    </a>
+    {{ end }}
     <ul class="iv-tracks">
       {{ range .Sections.ByWeight }}
       {{ $track := . }}
