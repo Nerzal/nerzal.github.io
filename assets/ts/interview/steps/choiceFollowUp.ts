@@ -18,11 +18,19 @@ export const renderChoiceFollowUp: StepRenderer<ChoiceFollowUpStep> = (step, con
     question: step.openPrompt === undefined ? undefined : context.text(step.openPrompt),
     questionsInContent: groups.some((group) => group.title !== undefined || group.codeLine !== undefined),
   }, options, context);
+  const stored = context.results.get(step.id);
   const runner = optionGroupsRunner(groups, `${context.exercise.id}/${step.id}`, context, (result) => {
-    const stepResult = { stepId: step.id, earned: result.correct, possible: result.total, answer: gate.answer() };
+    const stepResult = {
+      stepId: step.id,
+      earned: result.correct,
+      possible: result.total,
+      selectedKeys: result.selectedKeys,
+      answer: gate.answer() ?? stored?.answer,
+      ...(stored?.selfRating === undefined ? {} : { selfRating: stored.selfRating }),
+    };
     context.complete(stepResult);
     options.append(gate.rating(stepResult) ?? '');
-  });
+  }, stored);
   options.append(runner.element);
   return element('div', { class: 'iv-step iv-split' }, [
     element('aside', { class: 'iv-split-code', 'aria-label': context.labels.yourChoice }, [

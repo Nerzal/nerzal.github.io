@@ -63,7 +63,10 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
   const toggle = (id: string): void => {
     if (selected.has(id)) selected.delete(id); else selected.add(id);
     for (const trigger of triggers) {
-      if (trigger.dataset['frame'] === id) trigger.setAttribute('aria-pressed', String(selected.has(id)));
+      if (trigger.dataset['frame'] === id) {
+        trigger.setAttribute('aria-pressed', String(selected.has(id)));
+        trigger.classList.remove('iv-frame--matched', 'iv-frame--extra');
+      }
     }
     updateSelectionStatus();
     feedback.markStale();
@@ -138,7 +141,18 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
       finish(false, true);
       return;
     }
-    const parts = [format(labels.foundCount, { found: evaluation.foundLeverIds.length, total: step.levers.length })];
+    const matchedFrames = new Set(
+      step.levers
+        .filter((lever) => evaluation.foundLeverIds.includes(lever.id))
+        .flatMap((lever) => lever.frames),
+    );
+    const extraSet = new Set(evaluation.extraFrames);
+    for (const trigger of triggers) {
+      const id = trigger.dataset['frame'] ?? '';
+      trigger.classList.toggle('iv-frame--matched', selected.has(id) && matchedFrames.has(id));
+      trigger.classList.toggle('iv-frame--extra', attempts >= 2 && extraSet.has(id));
+    }
+    const parts = [format(labels.foundLevers, { found: evaluation.foundLeverIds.length, total: step.levers.length })];
     if (evaluation.extraFrames.length > 0) parts.push(plural(evaluation.extraFrames.length, labels.extraFrameOne, labels.extraFrames));
     feedback.show(parts.join(' '), 'bad');
     const hints = step.hints.filter((hint) => hint.frames.some((frame) => selected.has(frame)));
@@ -153,10 +167,17 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
       const id = trigger.dataset['frame'] ?? '';
       const isLever = leverFrames.has(id);
       const wasPicked = selected.has(id);
+      trigger.classList.remove('iv-frame--matched', 'iv-frame--extra');
       trigger.disabled = true;
       trigger.setAttribute('aria-pressed', String(isLever));
-      if (isLever) trigger.classList.add('iv-frame--lever');
-      else if (wasPicked) trigger.classList.add('iv-frame--miss');
+      const baseLabel = trigger.getAttribute('aria-label') ?? '';
+      if (isLever) {
+        trigger.classList.add('iv-frame--lever');
+        trigger.setAttribute('aria-label', `${baseLabel}, ${labels.statusCorrect}`);
+      } else if (wasPicked) {
+        trigger.classList.add('iv-frame--miss');
+        trigger.setAttribute('aria-label', `${baseLabel}, ${labels.statusExtra}`);
+      }
     }
     hintList.replaceChildren(...step.levers.map((lever) => element('li', {}, [context.text(lever.note)])));
     hintList.hidden = false;
@@ -165,7 +186,10 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     checkButton.hidden = true;
     revealButton.hidden = true;
     if (record) {
-      feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
+      const doneMessage = revealed
+        ? labels.revealed
+        : attempts > 1 ? format(labels.allFoundAttempts, { attempts }) : labels.allFound;
+      feedback.show(doneMessage, revealed ? 'neutral' : 'good', true);
       context.complete({ stepId: step.id, earned: attemptScore(step.levers.length, attempts, revealed), possible: step.levers.length });
     }
   }

@@ -1,5 +1,6 @@
 import { element, uniqueId } from '../dom';
 import { evaluateGroups, optionKey, seededShuffle } from '../domain/evaluate';
+import type { StepResult } from '../domain/progress';
 import { format, type Labels } from '../labels';
 import type { DataTable, OptionGroup } from '../types';
 import { renderCode } from '../ui/code';
@@ -7,20 +8,21 @@ import type { StepContext } from './context';
 
 export interface Feedback {
   readonly element: HTMLElement;
-  show(message: string, tone: 'neutral' | 'good' | 'bad'): void;
+  show(message: string, tone: 'neutral' | 'good' | 'bad', moveFocus?: boolean): void;
   markStale(): void;
 }
 
 /** Visible feedback that dims instead of vanishing when the answer changes, so the last hint stays readable. */
 export function createFeedback(context: StepContext): Feedback {
-  const paragraph = element('p', { class: 'iv-feedback', hidden: true });
+  const paragraph = element('p', { class: 'iv-feedback', hidden: true, tabindex: '-1' });
   return {
     element: paragraph,
-    show(message, tone): void {
+    show(message, tone, moveFocus = false): void {
       paragraph.hidden = false;
       paragraph.textContent = message;
       paragraph.className = `iv-feedback iv-feedback--${tone}`;
       context.announce(message);
+      if (moveFocus) paragraph.focus({ preventScroll: true });
     },
     markStale(): void {
       paragraph.classList.add('iv-feedback--stale');
@@ -68,17 +70,21 @@ export interface GroupsRunner {
 
 /**
  * Renders option groups with per-group checking when there are multiple groups (keeping working-memory load <= 4-5 items),
- * blocking empty submits, and showing clear non-double-negative verdicts.
+ * blocking empty submits, showing clear non-double-negative verdicts, and restoring read-only results on revisit.
  */
 export function optionGroupsRunner(
   groups: readonly OptionGroup[],
   seed: string,
   context: StepContext,
-  onComplete: (result: { correct: number; total: number }) => void,
+  onComplete: (result: { correct: number; total: number; selectedKeys: readonly string[] }) => void,
+  storedResult?: StepResult,
 ): GroupsRunner {
   const { labels } = context;
+  const revisit = storedResult !== undefined;
+  const storedSelected = new Set(storedResult?.selectedKeys ?? []);
+  const allSelected = new Set<string>();
   const multi = groups.length > 1;
-  const groupProgressEl = multi ? element('p', { class: 'iv-group-progress' }) : null;
+  const groupProgressEl = multi && !revisit ? element('p', { class: 'iv-group-progress' }) : null;
   const stepFeedback = createFeedback(context);
   let activeIndex = 0;
   let totalCorrect = 0;
@@ -102,10 +108,21 @@ export function optionGroupsRunner(
       const key = optionKey(group.id, option.id);
       const id = uniqueId('iv-option');
       const input = element('input', { type: 'checkbox', id, class: 'iv-check' });
-      input.addEventListener('change', () => {
-        if (input.checked) selected.add(key); else selected.delete(key);
-        localFeedback.markStale();
-      });
+      if (revisit) {
+        input.checked = storedResult.selectedKeys !== undefined ? storedSelected.has(key) : option.correct;
+        input.disabled = true;
+      } else {
+        input.addEventListener('change', () => {
+          if (input.checked) {
+            selected.add(key);
+            allSelected.add(key);
+          } else {
+            selected.delete(key);
+            allSelected.delete(key);
+          }
+          localFeedback.markStale();
+        });
+      }
       inputs.push(input);
       const item = element('li', { class: 'iv-option' }, [
         input,
@@ -118,12 +135,8 @@ export function optionGroupsRunner(
       return item;
     });
 
-    const checkBtn = button(multi ? labels.checkGroup : labels.check, 'primary', () => {
-      if (selected.size === 0) {
-        localFeedback.show(labels.nothingSelected, 'neutral');
-        return;
-      }
-      const verdicts = evaluateGroups([group], selected);
+    const revealVerdicts = (chosenKeys: ReadonlySet<string>): { correct: number; total: number } => {
+      const verdicts = evaluateGroups([group], chosenKeys);
       for (const input of inputs) input.disabled = true;
       for (const verdict of verdicts) {
         const entry = whyByKey.get(verdict.optionId);
@@ -136,24 +149,32 @@ export function optionGroupsRunner(
           entry.why,
         ]));
       }
-      const correct = verdicts.filter((verdict) => verdict.judgedCorrectly).length;
-      const total = verdicts.length;
+      return { correct: verdicts.filter((verdict) => verdict.judgedCorrectly).length, total: verdicts.length };
+    };
+
+    const checkBtn = button(multi ? labels.checkGroup : labels.check, 'primary', () => {
+      if (selected.size === 0) {
+        localFeedback.show(labels.nothingSelected, 'neutral');
+        return;
+      }
+      const { correct, total } = revealVerdicts(selected);
       totalCorrect += correct;
       totalOptions += total;
       checkBtn.hidden = true;
       fieldset.classList.add('iv-group--checked');
       if (!multi) {
-        localFeedback.show(format(labels.correctlyJudged, { correct, total }), correct === total ? 'good' : 'neutral');
-        onComplete({ correct: totalCorrect, total: totalOptions });
+        localFeedback.show(format(labels.correctlyJudged, { correct, total }), correct === total ? 'good' : 'neutral', true);
+        onComplete({ correct: totalCorrect, total: totalOptions, selectedKeys: [...allSelected] });
         return;
       }
       localFeedback.show(format(labels.correctlyJudged, { correct, total }), correct === total ? 'good' : 'neutral');
       if (groupIndex + 1 < groups.length) {
         nextGroupBtn.hidden = false;
+        nextGroupBtn.focus();
       } else {
         if (groupProgressEl !== null) groupProgressEl.hidden = true;
-        stepFeedback.show(format(labels.correctlyJudged, { correct: totalCorrect, total: totalOptions }), totalCorrect === totalOptions ? 'good' : 'neutral');
-        onComplete({ correct: totalCorrect, total: totalOptions });
+        stepFeedback.show(format(labels.correctlyJudged, { correct: totalCorrect, total: totalOptions }), totalCorrect === totalOptions ? 'good' : 'neutral', true);
+        onComplete({ correct: totalCorrect, total: totalOptions, selectedKeys: [...allSelected] });
       }
     });
 
@@ -161,6 +182,8 @@ export function optionGroupsRunner(
       nextGroupBtn.hidden = true;
       activeIndex = groupIndex + 1;
       revealActiveGroup();
+      const firstCheck = groupStates[activeIndex]?.fieldset.querySelector<HTMLInputElement>('input.iv-check');
+      firstCheck?.focus();
     });
     nextGroupBtn.hidden = true;
 
@@ -169,14 +192,23 @@ export function optionGroupsRunner(
       code,
       element('ul', { class: 'iv-options' }, items),
       localFeedback.element,
-      actions(checkBtn, nextGroupBtn),
+      revisit ? null : actions(checkBtn, nextGroupBtn),
     ]);
+
+    if (revisit) {
+      const effectiveKeys = storedResult.selectedKeys !== undefined
+        ? storedSelected
+        : new Set(group.options.filter((o) => o.correct).map((o) => optionKey(group.id, o.id)));
+      revealVerdicts(effectiveKeys);
+      fieldset.classList.add('iv-group--checked');
+    }
+
     return { fieldset };
   });
 
   function revealActiveGroup(): void {
     groupStates.forEach((state, idx) => {
-      state.fieldset.classList.toggle('iv-group--upcoming', multi && idx > activeIndex);
+      state.fieldset.classList.toggle('iv-group--upcoming', multi && !revisit && idx > activeIndex);
     });
     if (groupProgressEl !== null) {
       groupProgressEl.textContent = format(labels.groupProgress, { current: Math.min(activeIndex + 1, groups.length), total: groups.length });

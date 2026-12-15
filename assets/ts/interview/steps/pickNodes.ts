@@ -26,7 +26,10 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     if (finished) return;
     if (selected.has(id)) selected.delete(id); else selected.add(id);
     for (const handle of handles) {
-      if (handle.id === id) handle.target.setAttribute('aria-pressed', String(selected.has(id)));
+      if (handle.id === id) {
+        handle.target.setAttribute('aria-pressed', String(selected.has(id)));
+        handle.target.classList.remove('iv-node--matched', 'iv-node--extra');
+      }
     }
     updateSelectionStatus();
     feedback.markStale();
@@ -62,6 +65,16 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
       finish(false, true);
       return;
     }
+    const matchedNodes = new Set(
+      step.targets
+        .filter((target) => evaluation.foundLeverIds.includes(target.id))
+        .flatMap((target) => target.nodes),
+    );
+    const extraSet = new Set(evaluation.extraFrames);
+    for (const handle of handles) {
+      handle.target.classList.toggle('iv-node--matched', selected.has(handle.id) && matchedNodes.has(handle.id));
+      handle.target.classList.toggle('iv-node--extra', attempts >= 2 && extraSet.has(handle.id));
+    }
     const parts = [format(labels.foundNodes, { found: evaluation.foundLeverIds.length, total: step.targets.length })];
     if (evaluation.extraFrames.length > 0) parts.push(plural(evaluation.extraFrames.length, labels.extraNodeOne, labels.extraNodes));
     feedback.show(parts.join(' '), 'bad');
@@ -77,11 +90,18 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     for (const handle of handles) {
       const isTarget = targetNodes.has(handle.id);
       const wasPicked = selected.has(handle.id);
+      handle.target.classList.remove('iv-node--matched', 'iv-node--extra');
       handle.target.removeAttribute('tabindex');
       handle.target.setAttribute('aria-disabled', 'true');
       handle.target.setAttribute('aria-pressed', String(isTarget));
-      if (isTarget) handle.target.classList.add('iv-node--target');
-      else if (wasPicked) handle.target.classList.add('iv-node--miss');
+      const baseLabel = handle.target.getAttribute('aria-label') ?? '';
+      if (isTarget) {
+        handle.target.classList.add('iv-node--target');
+        handle.target.setAttribute('aria-label', `${baseLabel}, ${labels.statusCorrect}`);
+      } else if (wasPicked) {
+        handle.target.classList.add('iv-node--miss');
+        handle.target.setAttribute('aria-label', `${baseLabel}, ${labels.statusExtra}`);
+      }
     }
     hintList.replaceChildren(...step.targets.map((target) => element('li', {}, [context.text(target.note)])));
     hintList.hidden = false;
@@ -89,7 +109,10 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     checkButton.hidden = true;
     revealButton.hidden = true;
     if (record) {
-      feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
+      const doneMessage = revealed
+        ? labels.revealed
+        : attempts > 1 ? format(labels.allFoundAttempts, { attempts }) : labels.allFound;
+      feedback.show(doneMessage, revealed ? 'neutral' : 'good', true);
       context.complete({ stepId: step.id, earned: attemptScore(step.targets.length, attempts, revealed), possible: step.targets.length });
     }
   }

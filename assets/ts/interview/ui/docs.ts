@@ -51,6 +51,10 @@ export function createDocPanel(docs: GoDocs, labels: Labels): DocPanel {
   };
   panel.addEventListener('pointerenter', cancelClose);
   panel.addEventListener('pointerleave', scheduleCloseUnpinned);
+  panel.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget as Node | null;
+    if (!panel.hidden && next !== null && !panel.contains(next) && trigger?.contains(next) !== true) close();
+  });
   const closeAndReturnFocus = (): void => {
     const previous = trigger;
     close();

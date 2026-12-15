@@ -83,7 +83,7 @@
     {{ else }}
     {{ $pages := .RegularPages.ByWeight }}
     <nav class="iv-track-toolbar" aria-label="{{ .Title }}">
-      <div class="iv-filter-bar" role="group" aria-label="{{ i18n "interviewFilterAll" }}">
+      <div class="iv-filter-bar" role="group" aria-label="{{ i18n "interviewFilterGroup" }}">
         <button type="button" class="iv-filter-btn" data-iv-filter="all" aria-pressed="true">{{ i18n "interviewFilterAll" }}</button>
         <button type="button" class="iv-filter-btn" data-iv-filter="open" aria-pressed="false">{{ i18n "interviewFilterOpen" }}</button>
         <button type="button" class="iv-filter-btn" data-iv-filter="done" aria-pressed="false">{{ i18n "interviewFilterDone" }}</button>
@@ -98,7 +98,7 @@
         {{ end }}
       </div>
     </nav>
-    <p class="iv-answer-hint iv-filter-empty" id="iv-filter-empty" hidden>{{ i18n "interviewFilterEmpty" }}</p>
+    <p class="iv-answer-hint iv-filter-empty" id="iv-filter-empty" role="status" hidden>{{ i18n "interviewFilterEmpty" }}</p>
     {{ range $levels }}
     {{ $inLevel := where $pages "Params.level" . }}
     {{ if $inLevel }}

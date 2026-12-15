@@ -83,7 +83,12 @@ function renderStartStrip(root: HTMLElement, catalog: readonly CatalogItem[], lo
       element('span', { class: 'iv-exercise-meta' }, [first.track]),
     ]));
   } else if (reviewItems.length === 0) {
-    const starter = catalog.find((item) => item.level === 'beginner') ?? catalog[0];
+    const unseen = withProgress.filter(({ progress }) => exerciseState(progress) === 'new');
+    const starter = (
+      unseen.find(({ item }) => item.level === 'beginner')
+      ?? unseen.find(({ item }) => item.level === 'intermediate')
+      ?? unseen[0]
+    )?.item;
     if (starter !== undefined) {
       blocks.push(element('div', { class: 'iv-start-card' }, [
         element('span', { class: 'iv-start-label' }, [labels['ivStartHeading'] ?? 'Suggested start']),
@@ -114,10 +119,12 @@ function wireTrackFilters(root: HTMLElement): void {
   if (buttons.length === 0) return;
   const emptyNotice = document.getElementById('iv-filter-empty');
   const sections = [...root.querySelectorAll<HTMLElement>('.iv-level-section')];
+  const jumpLinks = [...root.querySelectorAll<HTMLAnchorElement>('.iv-jump-links a[href^="#"]')];
 
   const apply = (mode: FilterMode): void => {
     for (const btn of buttons) btn.setAttribute('aria-pressed', String(btn.dataset['ivFilter'] === mode));
     let visibleCount = 0;
+    const visibleIds = new Set<string>();
     for (const section of sections) {
       let sectionVisible = 0;
       for (const li of section.querySelectorAll<HTMLElement>('.iv-exercises > li')) {
@@ -132,7 +139,15 @@ function wireTrackFilters(root: HTMLElement): void {
         if (match) sectionVisible += 1;
       }
       section.hidden = sectionVisible === 0;
+      if (sectionVisible > 0) {
+        const headingId = section.getAttribute('aria-labelledby');
+        if (headingId !== null) visibleIds.add(headingId);
+      }
       visibleCount += sectionVisible;
+    }
+    for (const jump of jumpLinks) {
+      const targetId = jump.getAttribute('href')?.slice(1) ?? '';
+      jump.hidden = !visibleIds.has(targetId);
     }
     if (emptyNotice !== null) emptyNotice.hidden = visibleCount > 0;
   };
@@ -153,6 +168,18 @@ function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]):
   if (exportBtn === null || importInput === null || resetBtn === null) return;
   const labels = root.dataset;
   const validKeys = new Set(catalog.map((item) => item.key));
+  const importStatusKey = 'interview:import-status';
+  try {
+    const pendingStatus = window.sessionStorage.getItem(importStatusKey);
+    if (pendingStatus !== null && statusEl !== null) {
+      statusEl.textContent = pendingStatus;
+      const details = statusEl.closest('details');
+      if (details !== null) details.open = true;
+      window.sessionStorage.removeItem(importStatusKey);
+    }
+  } catch {
+    // ignore storage errors
+  }
 
   exportBtn.addEventListener('click', () => {
     const snapshot: Record<string, unknown> = {};
@@ -187,7 +214,12 @@ function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]):
           window.localStorage.setItem(key, JSON.stringify(value));
           count += 1;
         }
-        if (statusEl !== null) statusEl.textContent = fillTemplate(labels['ivImported'] ?? '{count}', { count });
+        const msg = fillTemplate(labels['ivImported'] ?? '{count}', { count });
+        try {
+          window.sessionStorage.setItem(importStatusKey, msg);
+        } catch {
+          // ignore
+        }
         window.location.reload();
       } catch {
         if (statusEl !== null) statusEl.textContent = labels['ivImportFailed'] ?? 'Import failed.';
@@ -202,6 +234,7 @@ function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]):
     if (!armed) {
       armed = true;
       resetBtn.textContent = labels['ivResetConfirm'] ?? 'Really reset?';
+      resetBtn.classList.add('iv-button--armed');
       return;
     }
     for (const key of validKeys) {
@@ -216,6 +249,7 @@ function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]):
   resetBtn.addEventListener('blur', () => {
     armed = false;
     resetBtn.textContent = originalLabel;
+    resetBtn.classList.remove('iv-button--armed');
   });
 }
 

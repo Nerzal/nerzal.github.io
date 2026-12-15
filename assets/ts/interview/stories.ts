@@ -55,6 +55,7 @@ function start(root: HTMLElement): void {
 
   let statusTimer: number | undefined;
   const announceSaved = (): void => {
+    status.textContent = say('saving');
     window.clearTimeout(statusTimer);
     statusTimer = window.setTimeout(() => {
       status.textContent = say('saved');
@@ -65,13 +66,14 @@ function start(root: HTMLElement): void {
 
   const fieldBlock = (story: Story, field: StoryField, hintKey: UiKey): HTMLElement => {
     const id = `iv-story-${story.id}-${field}`;
-    const hint = element('p', { class: 'iv-answer-hint' }, [say(hintKey)]);
+    const initialMissingNumber = field === 'result' && story.result.trim() !== '' && !hasNumber(story.result);
+    const hint = element('p', { class: initialMissingNumber ? 'iv-answer-hint iv-hint--warn' : 'iv-answer-hint' }, [say(initialMissingNumber ? 'hintResultMissing' : hintKey)]);
     const input = element(field === 'title' ? 'input' : 'textarea', { id, class: field === 'title' ? 'iv-story-input' : 'iv-answer-field', ...(field === 'title' ? { type: 'text', maxlength: '120' } : { rows: field === 'evidence' || field === 'different' ? '2' : '3' }) });
     input.value = story[field];
     input.addEventListener('input', () => {
       updateStory(story.id, { [field]: input.value });
       if (field === 'result') {
-        const missing = !hasNumber(input.value);
+        const missing = input.value.trim() !== '' && !hasNumber(input.value);
         hint.textContent = say(missing ? 'hintResultMissing' : 'hintResult');
         hint.classList.toggle('iv-hint--warn', missing);
       }
@@ -108,6 +110,7 @@ function start(root: HTMLElement): void {
       if (!armed) {
         armed = true;
         btn.textContent = say('removeConfirm');
+        btn.classList.add('iv-button--armed');
         return;
       }
       saveStore({ ...store, stories: store.stories.filter((candidate) => candidate.id !== story.id) });
@@ -118,6 +121,7 @@ function start(root: HTMLElement): void {
     btn.addEventListener('blur', () => {
       armed = false;
       btn.textContent = say('remove');
+      btn.classList.remove('iv-button--armed');
     });
     return btn;
   };
@@ -149,25 +153,52 @@ function start(root: HTMLElement): void {
     const detail = !isStory
       ? say('notAStory')
       : matching.length > 0 ? format(say('covered'), { titles: matching.map(storyTitle).join(', ') }) : say('uncovered');
+    const tagsBar = !isStory ? null : element('div', { class: 'iv-cover-tags' }, question.competencies.map((comp) => (
+      element('span', { class: 'iv-cover-tag' }, [competencyNames[comp][language]])
+    )));
+    const quickAdd = state !== 'missing' ? null : (() => {
+      const btn = element('button', { type: 'button', class: 'iv-button iv-button--secondary iv-cover-add' }, [say('addStoryForQuestion')]);
+      btn.addEventListener('click', () => {
+        const story: Story = { ...newStory(newId()), tags: [...question.competencies] };
+        saveStore({ ...store, stories: [...store.stories, story] });
+        selectTab(0);
+        renderStories(story.id);
+        renderCoverage();
+        updateTabCounts();
+      });
+      return btn;
+    })();
     return element('li', { class: `iv-cover iv-cover--${state}` }, [
-      element('span', { class: 'iv-cover-question' }, [question.text[language]]),
-      element('span', { class: 'iv-cover-detail' }, [detail]),
+      element('div', {}, [
+        element('span', { class: 'iv-cover-question' }, [question.text[language]]),
+        tagsBar,
+      ]),
+      element('div', {}, [
+        element('span', { class: 'iv-cover-detail' }, [detail]),
+        quickAdd,
+      ]),
     ]);
   };
 
   const renderCoverage = (): void => {
     coverageHost.replaceChildren(element('ul', { class: 'iv-cover-list' }, questions.map(coverageRow)));
+    updateTabCounts();
   };
 
   const starFields = (source: Readonly<Record<StoryField, string>>): HTMLElement => element('dl', { class: 'iv-star' }, (['situation', 'task', 'action', 'result', 'evidence', 'different'] as const).flatMap((field) => (
     source[field].trim() === '' ? [] : [element('dt', {}, [say(field)]), element('dd', {}, [source[field]])]
   )));
 
-  // Practice: IOSP split into pick (random), run (timer + answer) and compare (all matching stories + rating).
+  // Practice: weighted toward unrated / missed / partial questions so weak spots get drilled more often.
   let lastQuestionId = '';
   const pickQuestion = (): Question => {
     const candidates = questions.filter((question) => question.id !== lastQuestionId);
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    const pool = candidates.flatMap((question) => {
+      const rating = ratings[question.id];
+      const weight = rating === undefined || rating === 'none' ? 3 : rating === 'partial' ? 2 : 1;
+      return Array.from({ length: weight }, () => question);
+    });
+    const picked = pool[Math.floor(Math.random() * pool.length)];
     if (picked === undefined) throw new Error('no practice questions defined');
     return picked;
   };
@@ -242,12 +273,16 @@ function start(root: HTMLElement): void {
       timer.remove();
       revealButton.remove();
       field.readOnly = true;
-      panel.append(compareView(question));
+      const compared = compareView(question);
+      panel.append(compared);
+      const firstBtn = compared.querySelector<HTMLButtonElement>('.iv-rate button');
+      firstBtn?.focus();
     });
     nextButton.addEventListener('click', () => {
       window.clearInterval(tick);
       runPractice();
     });
+    startButton.hidden = true;
     practiceHost.replaceChildren(panel);
     field.focus();
   };
@@ -453,6 +488,10 @@ function start(root: HTMLElement): void {
   function updateTabCounts(): void {
     const storiesCount = countSpans.get('stories');
     if (storiesCount !== undefined) storiesCount.textContent = store.stories.length > 0 ? ` (${String(store.stories.length)})` : '';
+    const storyQuestions = questions.filter((q) => q.competencies.length > 0);
+    const coveredCount = storyQuestions.filter((q) => storiesFor(q.competencies, store.stories).length > 0).length;
+    const coverageCount = countSpans.get('coverage');
+    if (coverageCount !== undefined) coverageCount.textContent = ` (${String(coveredCount)}/${String(storyQuestions.length)})`;
     const deepFilled = deepDiveQuestions.filter((q) => (store.deepDive[q.id] ?? '').trim() !== '').length;
     const deepCount = countSpans.get('deep');
     if (deepCount !== undefined) deepCount.textContent = deepFilled > 0 ? ` (${String(deepFilled)}/${String(deepDiveQuestions.length)})` : '';

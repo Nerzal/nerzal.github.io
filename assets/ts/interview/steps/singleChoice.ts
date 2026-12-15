@@ -55,7 +55,7 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
     chosen.card.classList.add('iv-choice--chosen', chosen.choice.valid ? 'iv-choice--valid' : 'iv-choice--invalid');
     chosen.heading.append(element('span', { class: 'iv-badge' }, [context.labels.yourChoice]));
     checkButton.hidden = true;
-    feedback.show(chosen.choice.valid ? context.labels.correctChoice : context.labels.wrongChoice, chosen.choice.valid ? 'good' : 'bad');
+    feedback.show(chosen.choice.valid ? context.labels.correctChoice : context.labels.wrongChoice, chosen.choice.valid ? 'good' : 'bad', record);
     if (record) {
       const stepResult = { stepId: step.id, earned: chosen.choice.valid ? 1 : 0, possible: 1, choiceId: chosen.choice.id, answer: gate.answer() };
       context.complete(stepResult);

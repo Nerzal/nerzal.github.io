@@ -82,7 +82,12 @@ export function answerFirst(stepId: string, ask: AnswerQuestion, content: HTMLEl
         return;
       }
       const elapsed = Math.floor((Date.now() - started) / 1000);
-      const remaining = Math.max(0, targetSeconds - elapsed);
+      const remaining = targetSeconds - elapsed;
+      if (remaining <= 0) {
+        window.clearInterval(tick);
+        timerStatus.textContent = context.labels.answerTimeUp;
+        return;
+      }
       timerStatus.textContent = format(context.labels.answerTime, { time: formatDuration(remaining) });
     };
     update();
@@ -109,12 +114,16 @@ export function answerFirst(stepId: string, ask: AnswerQuestion, content: HTMLEl
     }
     content.hidden = false;
     content.classList.remove('iv-answer-pending');
+    const firstFocusable = content.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex="0"]');
+    firstFocusable?.focus();
   };
+  const isApple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+  const shortcutText = isApple ? '⌘+Enter' : context.labels.shortcutHint;
   const showButton = element('button', {
     type: 'button',
     class: 'iv-button iv-button--primary',
-    title: context.labels.shortcutHint,
-  }, [context.labels.showOptions, ' ', element('kbd', { class: 'iv-kbd' }, [context.labels.shortcutHint])]);
+    title: shortcutText,
+  }, [context.labels.showOptions, ' ', element('kbd', { class: 'iv-kbd' }, [shortcutText])]);
   showButton.addEventListener('click', () => {
     reveal(true);
   });

@@ -35,7 +35,7 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
     input.addEventListener('change', () => {
       if (input.checked) selected.add(number); else selected.delete(number);
       row.classList.toggle('iv-row--picked', input.checked);
-      row.classList.remove('iv-row--extra');
+      row.classList.remove('iv-row--matched', 'iv-row--extra');
       updateSelectionStatus();
       feedback.markStale();
     });
@@ -105,7 +105,10 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
     checkButton.hidden = true;
     revealButton.hidden = true;
     if (record) {
-      feedback.show(revealed ? labels.revealed : labels.allFound, revealed ? 'neutral' : 'good');
+      const doneMessage = revealed
+        ? labels.revealed
+        : attempts > 1 ? format(labels.allFoundAttempts, { attempts }) : labels.allFound;
+      feedback.show(doneMessage, revealed ? 'neutral' : 'good', true);
       context.complete({
         stepId: step.id,
         earned: attemptScore(step.findings.length, attempts, revealed),

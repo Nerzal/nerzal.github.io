@@ -71,7 +71,9 @@ export function startApp(dependencies: AppDependencies): void {
   const text = (value: Localized): string => value[dependencies.language];
   const liveRegion = element('p', { class: 'iv-sr', role: 'status', 'aria-live': 'polite' });
   const stepper = element('ol', { class: 'iv-stepper' });
-  const compactStepper = element('p', { class: 'iv-stepper-compact' });
+  const compactStepperSummary = element('summary', { class: 'iv-stepper-compact' });
+  const mobileStepperList = element('ol', { class: 'iv-stepper-mobile-list' });
+  const mobileStepper = element('details', { class: 'iv-stepper-mobile' }, [compactStepperSummary, mobileStepperList]);
   const heading = element('h2', { class: 'iv-step-heading', tabindex: '-1' });
   const prompt = element('p', { class: 'iv-prompt' });
   const body = element('div', { class: 'iv-body' });
@@ -86,8 +88,14 @@ export function startApp(dependencies: AppDependencies): void {
   if (progress.stepIndex >= steps.length || !canResume(progress)) progress = restarted(progress);
 
   function canResume(candidate: Progress): boolean {
-    const done = new Set(candidate.results.map((result) => result.stepId));
-    return steps.slice(0, candidate.stepIndex).every((step) => done.has(step.id));
+    const done = new Map(candidate.results.map((result) => [result.stepId, result]));
+    if (!steps.slice(0, candidate.stepIndex).every((step) => done.has(step.id))) return false;
+    for (const step of steps) {
+      if (step.type !== 'choice-followup') continue;
+      const choiceId = done.get(step.choiceStep)?.choiceId;
+      if (choiceId !== undefined && step.groupsByChoice[choiceId] === undefined) return false;
+    }
+    return true;
   }
 
   function isReachable(index: number): boolean {
@@ -107,7 +115,7 @@ export function startApp(dependencies: AppDependencies): void {
 
   function renderStepper(): void {
     const done = new Set(progress.results.map((result) => result.stepId));
-    stepper.replaceChildren(...steps.map((step, index) => {
+    const buildItems = (closeMobile: boolean): HTMLElement[] => steps.map((step, index) => {
       const isCurrent = index === progress.stepIndex;
       const isDone = done.has(step.id);
       const reachable = !isCurrent && isReachable(index);
@@ -115,7 +123,10 @@ export function startApp(dependencies: AppDependencies): void {
       let content: (HTMLElement | string)[];
       if (reachable) {
         const stepBtn = element('button', { type: 'button', class: 'iv-stepper-btn' }, [numberSpan, text(step.title)]);
-        stepBtn.addEventListener('click', () => { goTo(index, true); });
+        stepBtn.addEventListener('click', () => {
+          if (closeMobile) mobileStepper.open = false;
+          goTo(index, true);
+        });
         content = [stepBtn];
       } else {
         content = [numberSpan, text(step.title)];
@@ -124,14 +135,17 @@ export function startApp(dependencies: AppDependencies): void {
         class: isCurrent ? 'iv-stepper-item iv-stepper-item--current' : isDone ? 'iv-stepper-item iv-stepper-item--done' : 'iv-stepper-item',
         'aria-current': isCurrent ? 'step' : undefined,
       }, content);
-    }));
+    });
+    stepper.replaceChildren(...buildItems(false));
+    mobileStepperList.replaceChildren(...buildItems(true));
     const current = steps[progress.stepIndex];
-    compactStepper.textContent = `${format(labels.stepOf, { current: progress.stepIndex + 1, total: steps.length })}${current === undefined ? '' : `: ${text(current.title)}`}`;
+    compactStepperSummary.textContent = `${format(labels.stepOf, { current: progress.stepIndex + 1, total: steps.length })}${current === undefined ? '' : `: ${text(current.title)}`}`;
   }
 
   function goTo(index: number, moveFocus: boolean): void {
     const step = steps[index];
     if (step === undefined) return;
+    const previousBest = progress.bestScore;
     save(step.type === 'summary' ? withBestScore({ ...progress, stepIndex: index }) : { ...progress, stepIndex: index });
     notice.hidden = true;
     renderStepper();
@@ -168,7 +182,7 @@ export function startApp(dependencies: AppDependencies): void {
     };
     dependencies.docs.close();
     body.replaceChildren(renderStep(step, context));
-    if (step.type === 'summary' && progress.bestScore !== undefined) {
+    if (step.type === 'summary' && previousBest !== undefined && progress.bestScore !== undefined) {
       body.prepend(element('p', { class: 'iv-notice' }, [format(labels.bestScore, { score: formatScore(progress.bestScore.earned, progress.bestScore.possible) })]));
     }
     if (moveFocus) heading.focus();
@@ -178,15 +192,15 @@ export function startApp(dependencies: AppDependencies): void {
   // Power-user accelerator: Ctrl/Cmd+Enter triggers the current visible primary action inside the active step panel.
   panel.addEventListener('keydown', (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
-    const primary = [...panel.querySelectorAll<HTMLButtonElement>('button.iv-button--primary')]
-      .find((btn) => !btn.hidden && !btn.disabled && btn.offsetParent !== null);
+    const primary = [...panel.querySelectorAll<HTMLElement>('button.iv-button--primary, a.iv-button--primary')]
+      .find((el) => !el.hidden && !(el instanceof HTMLButtonElement && el.disabled) && el.offsetParent !== null);
     if (primary === undefined) return;
     event.preventDefault();
     primary.click();
   });
 
   root.replaceChildren(
-    element('nav', { class: 'iv-progress', 'aria-label': labels.stepsNav }, [stepper, compactStepper]),
+    element('nav', { class: 'iv-progress', 'aria-label': labels.stepsNav }, [stepper, mobileStepper]),
     notice,
     panel,
     liveRegion,

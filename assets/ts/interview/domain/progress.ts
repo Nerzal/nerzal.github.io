@@ -4,6 +4,8 @@ export interface StepResult {
   readonly possible: number;
   /** Set by single-choice steps; choice-followup steps read it. */
   readonly choiceId?: string;
+  /** Set by multi-select / choice-followup steps so revisiting shows prior selections read-only. */
+  readonly selectedKeys?: readonly string[];
   /** What the learner typed before seeing the options; kept out of earned/possible. */
   readonly answer?: string | undefined;
   readonly selfRating?: SelfRating;
@@ -76,9 +78,12 @@ export function withBestScore(progress: Progress): Progress {
   return isBetter ? { ...progress, bestScore: current } : progress;
 }
 
-/** True when the learner rated any step as partial/none or scored below 100% on a completed run. */
-export function needsReview(progress: Progress): boolean {
+const reviewIntervalMs = 14 * 24 * 60 * 60 * 1000;
+
+/** True when any step was rated partial/none, best score < 100%, or the last completed run is older than 14 days. */
+export function needsReview(progress: Progress, now = Date.now()): boolean {
   if (progress.results.some((result) => result.selfRating === 'partial' || result.selfRating === 'none')) return true;
   if (progress.bestScore !== undefined && progress.bestScore.possible > 0 && progress.bestScore.earned < progress.bestScore.possible) return true;
+  if (progress.bestScore !== undefined && progress.updatedAt !== undefined && now - progress.updatedAt > reviewIntervalMs) return true;
   return false;
 }

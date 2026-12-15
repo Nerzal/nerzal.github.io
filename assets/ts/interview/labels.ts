@@ -16,7 +16,9 @@ export interface Labels {
   readonly choose: string;
   readonly chosen: string;
   readonly allFound: string;
+  readonly allFoundAttempts: string;
   readonly foundCount: string;
+  readonly foundLevers: string;
   readonly extraLineOne: string;
   readonly extraLines: string;
   readonly extraFrameOne: string;
@@ -66,6 +68,7 @@ export interface Labels {
   readonly answerFirstJudge: string;
   readonly answerFirstWeigh: string;
   readonly answerTime: string;
+  readonly answerTimeUp: string;
   readonly timerStart: string;
   readonly timerHint: string;
   readonly showOptions: string;
@@ -77,6 +80,8 @@ export interface Labels {
   readonly rateNone: string;
   readonly rated: string;
   readonly shortcutHint: string;
+  readonly statusCorrect: string;
+  readonly statusExtra: string;
 }
 
 const english: Labels = {
@@ -95,7 +100,9 @@ const english: Labels = {
   choose: 'Select',
   chosen: 'Selected',
   allFound: 'All problems found.',
+  allFoundAttempts: 'All problems found (attempt {attempts}).',
   foundCount: '{found} of {total} problems found.',
+  foundLevers: '{found} of {total} levers found.',
   extraLineOne: '1 marked line is not part of a problem.',
   extraLines: '{count} marked lines are not part of a problem.',
   extraFrameOne: '1 selected frame is not a lever.',
@@ -144,7 +151,8 @@ const english: Labels = {
   answerFirstChoose: 'How would you solve it? Write down your approach before you see the proposals.',
   answerFirstJudge: 'Answer in your own words before you see the statements.',
   answerFirstWeigh: 'Which pros and cons does your choice have? Note them before you see the list.',
-  answerTime: '{time} on this question',
+  answerTime: '{time} left',
+  answerTimeUp: 'Time is up. Wrap up in one sentence.',
   timerStart: 'Start 2:00 timer',
   timerHint: 'Aim for ~1–2 min',
   showOptions: 'Show the options',
@@ -156,6 +164,8 @@ const english: Labels = {
   rateNone: 'Missed it',
   rated: 'Saved: {rating}.',
   shortcutHint: 'Ctrl+Enter',
+  statusCorrect: 'correct',
+  statusExtra: 'not part of solution',
 };
 
 const german: Labels = {
@@ -174,7 +184,9 @@ const german: Labels = {
   choose: 'Auswählen',
   chosen: 'Ausgewählt',
   allFound: 'Alle Probleme gefunden.',
+  allFoundAttempts: 'Alle Probleme gefunden (Versuch {attempts}).',
   foundCount: '{found} von {total} Problemen gefunden.',
+  foundLevers: '{found} von {total} Hebeln gefunden.',
   extraLineOne: '1 markierte Zeile gehört zu keinem Problem.',
   extraLines: '{count} markierte Zeilen gehören zu keinem Problem.',
   extraFrameOne: '1 gewählter Frame ist kein Hebel.',
@@ -223,7 +235,8 @@ const german: Labels = {
   answerFirstChoose: 'Wie würdest du es lösen? Schreib deinen Ansatz auf, bevor du die Vorschläge siehst.',
   answerFirstJudge: 'Antworte in eigenen Worten, bevor du die Aussagen siehst.',
   answerFirstWeigh: 'Welche Vor- und Nachteile hat deine Wahl? Notiere sie, bevor du die Liste siehst.',
-  answerTime: '{time} für diese Frage',
+  answerTime: 'Noch {time}',
+  answerTimeUp: 'Zeit um. Fass es in einem Satz zusammen.',
   timerStart: '2:00-Timer starten',
   timerHint: 'Richtwert: ~1–2 Min.',
   showOptions: 'Optionen zeigen',
@@ -235,6 +248,8 @@ const german: Labels = {
   rateNone: 'Nicht gewusst',
   rated: 'Gespeichert: {rating}.',
   shortcutHint: 'Strg+Enter',
+  statusCorrect: 'richtig',
+  statusExtra: 'nicht Teil der Lösung',
 };
 
 export const labelsByLanguage: Readonly<Record<Language, Labels>> = { en: english, de: german };
