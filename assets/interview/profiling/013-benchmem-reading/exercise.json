@@ -196,8 +196,8 @@
             "de": "Sie ist deterministisch"
           },
           "body": {
-            "en": "The same code makes the same number of allocations on every machine and in every run.",
-            "de": "Derselbe Code macht auf jeder Maschine und in jedem Lauf dieselbe Anzahl Allokationen."
+            "en": "The same single-goroutine code makes the same number of allocations on every machine and in every run. Concurrent or network code can differ by a few.",
+            "de": "Derselbe Single-Goroutine-Code macht auf jeder Maschine und in jedem Lauf dieselbe Anzahl Allokationen. Nebenläufiger oder Netzwerk-Code kann um einige abweichen."
           },
           "explanation": {
             "en": "Right. 283, 92 and 86 stayed identical across our runs while ns/op moved by about 20%. Allocations also drive garbage collection work, so fewer of them usually helps the whole program, not only this function.",

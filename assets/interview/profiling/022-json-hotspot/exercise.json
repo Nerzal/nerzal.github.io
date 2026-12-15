@@ -325,18 +325,18 @@
           "id": "any",
           "frames": [
             "encoding-json-v2-makeinterfacearshaler-func1",
-            "encoding-json-v2-marshalvalueany"
+            "encoding-json-v2-marshalvalueany",
+            "encoding-json-v2-makemaparshaler-func2"
           ],
           "note": {
-            "en": "These frames cost 26.0% and 14.2% and exist because the values are any. You do not edit them, you remove their cause by encoding a struct.",
-            "de": "Diese Frames kosten 26,0 % und 14,2 % und existieren, weil die Werte any sind. Du bearbeitest sie nicht, du beseitigst ihre Ursache, indem du eine Struct kodierst."
+            "en": "These frames cost 26.0% and 14.2% and exist because the values are any, and the map walker above them (makeMapArshaler, 49% cumulative) exists because the event is a map. You do not edit them, you remove their cause by encoding a struct.",
+            "de": "Diese Frames kosten 26,0 % und 14,2 % und existieren, weil die Werte any sind, und der Map-Walker darüber (makeMapArshaler, 49 % kumulativ) existiert, weil das Event eine Map ist. Du bearbeitest sie nicht, du beseitigst ihre Ursache, indem du eine Struct kodierst."
           }
         }
       ],
       "hints": [
         {
           "frames": [
-            "encoding-json-v2-makemaparshaler-func2",
             "reflect-value-mapindex",
             "encoding-json-jsontext-encoder-writetoken",
             "encoding-json-jsontext-encoderstate-writetoken",

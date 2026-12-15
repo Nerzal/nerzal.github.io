@@ -489,12 +489,12 @@
                   "de": "Vorteil"
                 },
                 "text": {
-                  "en": "If the user cancels after 10 s, cancelling the context stops the server within moments. Without it the server keeps sending: 400 s - 10 s of wasted transfer.",
-                  "de": "Bricht der Nutzer nach 10 s ab, stoppt das Abbrechen des Contexts den Server binnen Momenten. Ohne das sendet der Server weiter: 400 s - 10 s verschwendete Übertragung."
+                  "en": "If the user cancels after 10 s, cancelling the context stops the server within moments. Without it the server keeps the query running for the rest of the transfer: 400 s - 10 s at link speed, or 1,000 s - 10 s at the consumer's 50 MB/s.",
+                  "de": "Bricht der Nutzer nach 10 s ab, stoppt das Abbrechen des Contexts den Server binnen Momenten. Ohne das lässt der Server die Abfrage für den Rest der Übertragung weiterlaufen: 400 s - 10 s bei Link-Geschwindigkeit oder 1.000 s - 10 s bei den 50 MB/s des Consumers."
                 },
                 "why": {
-                  "en": "At 125 MB/s the first 10 s already moved 1.25 GB.",
-                  "de": "Bei 125 MB/s haben die ersten 10 s schon 1,25 GB bewegt."
+                  "en": "At the full link speed of 125 MB/s the first 10 s would move 1.25 GB. With backpressure holding the rate at the consumer's 50 MB/s it is 500 MB, and either way the transfer is wasted.",
+                  "de": "Bei der vollen Link-Geschwindigkeit von 125 MB/s würden die ersten 10 s 1,25 GB bewegen. Hält Backpressure die Rate bei den 50 MB/s des Consumers, sind es 500 MB, und in beiden Fällen ist die Übertragung verschwendet."
                 }
               },
               {

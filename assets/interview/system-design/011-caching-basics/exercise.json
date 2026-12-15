@@ -484,8 +484,8 @@
                   "de": "Ein Leser kann einen Wert sehen, der bis zu 60 Sekunden alt ist."
                 },
                 "why": {
-                  "en": "The delete on write shrinks the window, but a read between the database update and the delete can still re-fill the old value.",
-                  "de": "Das Löschen beim Schreiben verkleinert das Fenster, aber ein Lesezugriff zwischen Datenbank-Update und Löschen kann den alten Wert erneut einfügen."
+                  "en": "The delete on write shrinks the window, but a reader that missed and read the old row before the update can still write that old value back into the cache after the delete.",
+                  "de": "Das Löschen beim Schreiben verkleinert das Fenster, aber ein Leser, der vor dem Update danebenlag und die alte Zeile gelesen hat, kann diesen alten Wert nach dem Löschen wieder in den Cache schreiben."
                 }
               },
               {

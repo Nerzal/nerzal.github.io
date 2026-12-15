@@ -1098,8 +1098,8 @@
                 "de": "Ein Client sendet Bytes unter einem Hash, zu dem sie nicht passen."
               },
               "why": {
-                "en": "Verify the SHA-256 on the server before storing, otherwise one user can poison a chunk that others dedupe against.",
-                "de": "Prüfe das SHA-256 auf dem Server vor dem Speichern, sonst kann ein Nutzer einen Chunk vergiften, gegen den andere deduplizieren."
+                "en": "Chunks go to the blob store through presigned URLs, so the API never sees the bytes. Verify the SHA-256 before the manifest commit, with a checksum enforced by the blob store or a verifier that reads the chunk, and reject the manifest if a chunk fails. Otherwise one user can poison a chunk that others dedupe against.",
+                "de": "Chunks gehen über Presigned URLs in den Blob-Speicher, die API sieht die Bytes also nie. Prüfe das SHA-256 vor dem Manifest-Commit, mit einer vom Blob-Speicher durchgesetzten Prüfsumme oder einem Verifier, der den Chunk liest, und weise das Manifest ab, wenn ein Chunk durchfällt. Sonst kann ein Nutzer einen Chunk vergiften, gegen den andere deduplizieren."
               }
             },
             {
@@ -1138,8 +1138,8 @@
         "de": "Musterantwort"
       },
       "modelAnswer": {
-        "en": "I ask about conflicts, file sizes, versions and cross-account dedup first. The client splits files into content-defined chunks, because with fixed 4 MiB chunks one inserted byte changes all 256 chunks of a 1 GiB file and the client re-uploads 1 GiB. It hashes each chunk with SHA-256 and asks the sync API which hashes are missing. The metadata database answers from its chunk index, the client uploads only those chunks to the blob store, and the server verifies each hash. Then the client commits a manifest, 256 hashes x 32 bytes = 8 KiB for a 1 GiB file, together with the version it started from. The metadata database holds the file tree, manifests, versions and chunk reference counts, and the blob store holds immutable chunks, so capacity and transactions scale separately. An interrupted upload resumes by asking again which chunks are missing, unreferenced chunks are garbage-collected, and a commit from a stale base version becomes a conflicted copy instead of an overwrite.",
-        "de": "Ich frage zuerst nach Konflikten, Dateigrößen, Versionen und Dedup über Konten. Der Client teilt Dateien in Content-defined Chunks, denn bei festen 4-MiB-Chunks ändert ein eingefügtes Byte alle 256 Chunks einer 1-GiB-Datei, und der Client lädt 1 GiB erneut hoch. Er hasht jeden Chunk mit SHA-256 und fragt die Sync-API, welche Hashes fehlen. Die Metadaten-Datenbank antwortet aus ihrem Chunk-Index, der Client lädt nur diese Chunks in den Blob-Speicher hoch, und der Server prüft jeden Hash. Dann committet der Client ein Manifest, 256 Hashes x 32 Byte = 8 KiB für eine 1-GiB-Datei, zusammen mit der Version, von der er ausging. Die Metadaten-Datenbank hält Dateibaum, Manifeste, Versionen und Referenzzähler der Chunks, der Blob-Speicher hält unveränderliche Chunks, Kapazität und Transaktionen skalieren also getrennt. Ein unterbrochener Upload setzt fort, indem er erneut fragt, welche Chunks fehlen, unreferenzierte Chunks werden aufgeräumt, und ein Commit von einer veralteten Basisversion wird zur Konfliktkopie statt zu einem Überschreiben."
+        "en": "I ask about conflicts, file sizes, versions and cross-account dedup first. The client splits files into content-defined chunks, because with fixed 4 MiB chunks one inserted byte changes all 256 chunks of a 1 GiB file and the client re-uploads 1 GiB. It hashes each chunk with SHA-256 and asks the sync API which hashes are missing. The metadata database answers from its chunk index, the client uploads only those chunks to the blob store, and a checksum check in the blob store or a verifier confirms each hash before the manifest commit. Then the client commits a manifest, 256 hashes x 32 bytes = 8 KiB for a 1 GiB file, together with the version it started from. The metadata database holds the file tree, manifests, versions and chunk reference counts, and the blob store holds immutable chunks, so capacity and transactions scale separately. An interrupted upload resumes by asking again which chunks are missing, unreferenced chunks are garbage-collected, and a commit from a stale base version becomes a conflicted copy instead of an overwrite.",
+        "de": "Ich frage zuerst nach Konflikten, Dateigrößen, Versionen und Dedup über Konten. Der Client teilt Dateien in Content-defined Chunks, denn bei festen 4-MiB-Chunks ändert ein eingefügtes Byte alle 256 Chunks einer 1-GiB-Datei, und der Client lädt 1 GiB erneut hoch. Er hasht jeden Chunk mit SHA-256 und fragt die Sync-API, welche Hashes fehlen. Die Metadaten-Datenbank antwortet aus ihrem Chunk-Index, der Client lädt nur diese Chunks in den Blob-Speicher hoch, und eine Prüfsummenkontrolle im Blob-Speicher oder ein Verifier bestätigt jeden Hash vor dem Manifest-Commit. Dann committet der Client ein Manifest, 256 Hashes x 32 Byte = 8 KiB für eine 1-GiB-Datei, zusammen mit der Version, von der er ausging. Die Metadaten-Datenbank hält Dateibaum, Manifeste, Versionen und Referenzzähler der Chunks, der Blob-Speicher hält unveränderliche Chunks, Kapazität und Transaktionen skalieren also getrennt. Ein unterbrochener Upload setzt fort, indem er erneut fragt, welche Chunks fehlen, unreferenzierte Chunks werden aufgeräumt, und ein Commit von einer veralteten Basisversion wird zur Konfliktkopie statt zu einem Überschreiben."
       },
       "diagram": {
         "title": {
@@ -1179,8 +1179,8 @@
             },
             "kind": "service",
             "note": {
-              "en": "verifies hashes",
-              "de": "prüft Hashes"
+              "en": "answers lookups",
+              "de": "beantwortet Abfragen"
             }
           },
           {

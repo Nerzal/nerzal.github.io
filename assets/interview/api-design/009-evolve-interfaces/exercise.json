@@ -208,12 +208,12 @@
               "id": "compat",
               "correct": true,
               "text": {
-                "en": "Narrowing a parameter type later is compatible, because every old argument still satisfies it.",
-                "de": "Einen Parametertyp später zu verengen ist kompatibel, weil jedes alte Argument ihn weiter erfüllt."
+                "en": "Narrowing a parameter type later keeps every existing call compiling, because every old argument still satisfies it.",
+                "de": "Einen Parametertyp später zu verengen lässt jeden bestehenden Aufruf kompilieren, weil jedes alte Argument ihn weiter erfüllt."
               },
               "why": {
-                "en": "Widening what a function demands is not: callers' existing arguments stop satisfying it. That is what a Store2 parameter would do.",
-                "de": "Zu erweitern, was eine Funktion verlangt, ist es nicht: Die vorhandenen Argumente der Aufrufer erfüllen es nicht mehr. Genau das würde ein Store2-Parameter tun."
+                "en": "It is call-compatible only: Sync as a function value of the old type no longer matches. Widening what a function demands breaks even calls: callers' existing arguments stop satisfying it. That is what a Store2 parameter would do.",
+                "de": "Es ist nur aufrufkompatibel: Sync als Funktionswert des alten Typs passt nicht mehr. Zu erweitern, was eine Funktion verlangt, bricht sogar Aufrufe: Die vorhandenen Argumente der Aufrufer erfüllen es nicht mehr. Genau das würde ein Store2-Parameter tun."
               }
             },
             {

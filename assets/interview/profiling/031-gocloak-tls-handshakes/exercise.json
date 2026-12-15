@@ -157,8 +157,8 @@
                 "de": "runtime.cgocall hat die höchste Flat-Zeit (27,6 %), also sind cgo-Aufrufe der Engpass."
               },
               "why": {
-                "en": "A high flat value on a runtime frame is a reason to look at who calls it, not a lever. The profile was recorded on Windows, and the cum of the TLS handshake (27.4 %) is the number that explains the extra CPU.",
-                "de": "Ein hoher Flat-Wert auf einem Runtime-Frame ist ein Grund, die Aufrufer anzusehen, kein Hebel. Das Profil entstand unter Windows, und das Cum des TLS-Handshakes (27,4 %) erklärt die zusätzliche CPU."
+                "en": "A high flat value on a runtime frame is a reason to look at who calls it, not a lever. The profile was recorded on Windows, where the profiler also samples threads that wait inside a system call (profileLoop in runtime/os_windows.go skips only threads blocked on a note), so the cgocall share includes waiting time and a Linux profile would look different. The cum of the TLS handshake (27.4 %) is the number that explains the extra CPU.",
+                "de": "Ein hoher Flat-Wert auf einem Runtime-Frame ist ein Grund, die Aufrufer anzusehen, kein Hebel. Das Profil entstand unter Windows, wo der Profiler auch Threads sampelt, die in einem Systemaufruf warten (profileLoop in runtime/os_windows.go überspringt nur Threads, die auf einer Note blockieren), der cgocall-Anteil enthält also Wartezeit, und ein Linux-Profil sähe anders aus. Das Cum des TLS-Handshakes (27,4 %) erklärt die zusätzliche CPU."
               }
             }
           ]
@@ -267,12 +267,12 @@
             "de": "NewClient setzt MaxIdleConns und MaxIdleConnsPerHost auf 100"
           },
           "body": {
-            "en": "Keycloak is one host, so the per-host limit is the one that matters. 100 idle connections cost a few file descriptors and keep every concurrent caller on a warm connection. RestyClient().Transport() can still change the values.",
-            "de": "Keycloak ist ein einzelner Host, also zählt das Limit pro Host. 100 Idle-Verbindungen kosten ein paar Dateideskriptoren und halten jeden gleichzeitigen Aufrufer auf einer warmen Verbindung. RestyClient().Transport() kann die Werte weiterhin ändern."
+            "en": "NewClient sets MaxIdleConns and MaxIdleConnsPerHost to 100 on the transport.",
+            "de": "NewClient setzt MaxIdleConns und MaxIdleConnsPerHost am Transport auf 100."
           },
           "explanation": {
-            "en": "Raise both idle limits to 100 in NewClient.",
-            "de": "Beide Idle-Limits in NewClient auf 100 anheben."
+            "en": "Keycloak is one host, so the per-host limit is the one that matters. 100 idle connections cost a few file descriptors and keep every concurrent caller on a warm connection. RestyClient().Transport() can still change the values.",
+            "de": "Keycloak ist ein einzelner Host, also zählt das Limit pro Host. 100 Idle-Verbindungen kosten ein paar Dateideskriptoren und halten jeden gleichzeitigen Aufrufer auf einer warmen Verbindung. RestyClient().Transport() kann die Werte weiterhin ändern."
           }
         },
         {
@@ -283,12 +283,12 @@
             "de": "GOMAXPROCS über das Container-Limit setzen"
           },
           "body": {
-            "en": "This also raises the idle count, but it changes scheduling for the whole process to tune one HTTP setting. A 1-CPU pod would run more Ps than it has CPU quota, which produces throttling.",
-            "de": "Das hebt zwar auch die Idle-Zahl, ändert aber das Scheduling des ganzen Prozesses, um eine HTTP-Einstellung zu justieren. Ein Pod mit 1 CPU liefe mit mehr Ps, als sein CPU-Kontingent hergibt, und würde gedrosselt."
+            "en": "The process sets GOMAXPROCS above the container CPU limit, which also raises resty's idle-connection default.",
+            "de": "Der Prozess setzt GOMAXPROCS über das CPU-Limit des Containers, womit auch resty's Idle-Connection-Standard steigt."
           },
           "explanation": {
-            "en": "Raise GOMAXPROCS.",
-            "de": "GOMAXPROCS erhöhen."
+            "en": "This also raises the idle count, but it changes scheduling for the whole process to tune one HTTP setting. A 1-CPU pod would run more Ps than it has CPU quota, which produces throttling.",
+            "de": "Das hebt zwar auch die Idle-Zahl, ändert aber das Scheduling des ganzen Prozesses, um eine HTTP-Einstellung zu justieren. Ein Pod mit 1 CPU liefe mit mehr Ps, als sein CPU-Kontingent hergibt, und würde gedrosselt."
           }
         },
         {
@@ -299,12 +299,12 @@
             "de": "Keep-Alives abschalten, damit keine veraltete Verbindung scheitern kann"
           },
           "body": {
-            "en": "That makes every request dial and handshake, which is the behaviour the profile shows at its worst.",
-            "de": "Dann würfelt jeder Request neu und macht einen Handshake. Das ist genau das Verhalten, das das Profil in Reinform zeigt."
+            "en": "The transport sets DisableKeepAlives, so every request opens its own connection.",
+            "de": "Der Transport setzt DisableKeepAlives, jede Anfrage öffnet also ihre eigene Verbindung."
           },
           "explanation": {
-            "en": "Set DisableKeepAlives.",
-            "de": "DisableKeepAlives setzen."
+            "en": "That makes every request dial and handshake, which is the behaviour the profile shows at its worst.",
+            "de": "Dann würfelt jeder Request neu und macht einen Handshake. Das ist genau das Verhalten, das das Profil in Reinform zeigt."
           }
         },
         {
@@ -315,12 +315,12 @@
             "de": "In der Doku ECDSA-Zertifikate empfehlen"
           },
           "body": {
-            "en": "Keycloak's certificate is not gocloak's decision. A cheaper signature makes a handshake cheaper, but the pool still opens a new connection for most concurrent requests.",
-            "de": "Das Zertifikat von Keycloak entscheidet nicht gocloak. Eine billigere Signatur macht einen Handshake billiger, der Pool öffnet aber weiter für die meisten gleichzeitigen Requests eine neue Verbindung."
+            "en": "The documentation recommends ECDSA certificates for Keycloak. The client code stays as it is.",
+            "de": "Die Dokumentation empfiehlt ECDSA-Zertifikate für Keycloak. Der Client-Code bleibt unverändert."
           },
           "explanation": {
-            "en": "Recommend ECDSA keys.",
-            "de": "ECDSA-Schlüssel empfehlen."
+            "en": "Keycloak's certificate is not gocloak's decision. A cheaper signature makes a handshake cheaper, but the pool still opens a new connection for most concurrent requests.",
+            "de": "Das Zertifikat von Keycloak entscheidet nicht gocloak. Eine billigere Signatur macht einen Handshake billiger, der Pool öffnet aber weiter für die meisten gleichzeitigen Requests eine neue Verbindung."
           }
         }
       ]

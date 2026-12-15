@@ -551,8 +551,8 @@
                   "de": "Nachteil"
                 },
                 "text": {
-                  "en": "A burst across the window boundary lets 2 x 100 = 200 requests through within a short time, with a limit of 100 per window.",
-                  "de": "Ein Burst über die Fenstergrenze lässt 2 x 100 = 200 Anfragen in kurzer Zeit durch, bei einem Limit von 100 pro Fenster."
+                  "en": "A burst across the window boundary lets 2 x 20 = 40 requests through within a short time, with a limit of 20 per window.",
+                  "de": "Ein Burst über die Fenstergrenze lässt 2 x 20 = 40 Anfragen in kurzer Zeit durch, bei einem Limit von 20 pro Fenster."
                 },
                 "why": {
                   "en": "Twice the promised rate hits the database, and nothing in the algorithm notices.",
@@ -876,8 +876,8 @@
         "de": "Auswertung"
       },
       "modelAnswer": {
-        "en": "\"Per tenant I use a token bucket: 20 tokens per second, capacity 40, so legitimate bursts pass and the long-run rate is enforced. A fixed window would let 200 requests through across a boundary when the limit is 100, and one global counter lets a single tenant starve the other 49. Token buckets alone do not protect the database, because 50 x 20 = 1,000 queries per second are promised against a capacity of 600, so I add global load shedding at 40 percent overload, low-priority traffic first. Rejections are 429 with Retry-After for tenant limits and 503 for overload. The tenant key comes from authentication, never from a client-controlled header, and I count rejections per tenant and reason.\"",
-        "de": "„Pro Mandant nutze ich einen Token Bucket: 20 Token pro Sekunde, Kapazität 40, damit legitime Bursts durchgehen und die Dauerrate erzwungen wird. Ein Fixed Window ließe bei einem Limit von 100 über eine Fenstergrenze 200 Anfragen durch, und ein globaler Zähler lässt einen einzelnen Mandanten die anderen 49 aushungern. Token Buckets allein schützen die Datenbank nicht, weil 50 x 20 = 1.000 Abfragen pro Sekunde zugesichert sind bei einer Kapazität von 600, also ergänze ich globales Load Shedding bei 40 Prozent Überlast, niedrig priorisierter Verkehr zuerst. Abgelehnt wird mit 429 und Retry-After bei Mandanten-Limits und mit 503 bei Überlast. Der Mandanten-Schlüssel kommt aus der Authentifizierung, nie aus einem vom Client kontrollierten Header, und ich zähle Ablehnungen pro Mandant und Grund.\""
+        "en": "\"Per tenant I use a token bucket: 20 tokens per second, capacity 40, so legitimate bursts pass and the long-run rate is enforced. A fixed window would let 40 requests through across a boundary when the limit is 20, and one global counter lets a single tenant starve the other 49. Token buckets alone do not protect the database, because 50 x 20 = 1,000 queries per second are promised against a capacity of 600, so I add global load shedding at 40 percent overload, low-priority traffic first. Rejections are 429 with Retry-After for tenant limits and 503 for overload. The tenant key comes from authentication, never from a client-controlled header, and I count rejections per tenant and reason.\"",
+        "de": "„Pro Mandant nutze ich einen Token Bucket: 20 Token pro Sekunde, Kapazität 40, damit legitime Bursts durchgehen und die Dauerrate erzwungen wird. Ein Fixed Window ließe bei einem Limit von 20 über eine Fenstergrenze 40 Anfragen durch, und ein globaler Zähler lässt einen einzelnen Mandanten die anderen 49 aushungern. Token Buckets allein schützen die Datenbank nicht, weil 50 x 20 = 1.000 Abfragen pro Sekunde zugesichert sind bei einer Kapazität von 600, also ergänze ich globales Load Shedding bei 40 Prozent Überlast, niedrig priorisierter Verkehr zuerst. Abgelehnt wird mit 429 und Retry-After bei Mandanten-Limits und mit 503 bei Überlast. Der Mandanten-Schlüssel kommt aus der Authentifizierung, nie aus einem vom Client kontrollierten Header, und ich zähle Ablehnungen pro Mandant und Grund.\""
       },
       "diagram": {
         "title": {

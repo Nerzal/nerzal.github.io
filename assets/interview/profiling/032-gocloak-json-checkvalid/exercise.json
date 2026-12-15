@@ -260,12 +260,12 @@
             "de": "Go 1.27 verlangen und weiter encoding/json aufrufen"
           },
           "body": {
-            "en": "Decoding is the hot path for large lists, the regression sits in small request bodies, and callers keep the option to build with GOEXPERIMENT=nojsonv2. gocloak raised its minimum Go version to 1.27 and documents the numbers.",
-            "de": "Dekodieren ist der heiße Pfad bei großen Listen, die Regression liegt in kleinen Request-Bodies, und Aufrufer können weiter mit GOEXPERIMENT=nojsonv2 bauen. gocloak hob die minimale Go-Version auf 1.27 und dokumentiert die Zahlen."
+            "en": "gocloak keeps calling encoding/json, raises its minimum Go version to 1.27 and documents the benchmark numbers.",
+            "de": "gocloak ruft weiter encoding/json auf, hebt die minimale Go-Version auf 1.27 und dokumentiert die Benchmark-Zahlen."
           },
           "explanation": {
-            "en": "Keep the encoding/json API, require Go 1.27, document the trade-off.",
-            "de": "Die encoding/json-API behalten, Go 1.27 verlangen, den Kompromiss dokumentieren."
+            "en": "Decoding is the hot path for large lists, the regression sits in small request bodies, and callers keep the option to build with GOEXPERIMENT=nojsonv2. gocloak raised its minimum Go version to 1.27 and documents the numbers.",
+            "de": "Dekodieren ist der heiße Pfad bei großen Listen, die Regression liegt in kleinen Request-Bodies, und Aufrufer können weiter mit GOEXPERIMENT=nojsonv2 bauen. gocloak hob die minimale Go-Version auf 1.27 und dokumentiert die Zahlen."
           }
         },
         {
@@ -276,12 +276,12 @@
             "de": "Die v1-Engine in der Bibliothek festnageln"
           },
           "body": {
-            "en": "A library cannot set the build flags of its callers. Vendoring a v1 copy would also freeze it at today's bugs and give up the 28 to 70 % decoding gain.",
-            "de": "Eine Bibliothek kann die Build-Flags ihrer Aufrufer nicht setzen. Eine vendorte v1-Kopie friert außerdem die heutigen Fehler ein und gibt den Dekodier-Gewinn von 28 bis 70 % auf."
+            "en": "The library ships its own copy of the v1 JSON code and calls that.",
+            "de": "Die Bibliothek bringt eine eigene Kopie des v1-JSON-Codes mit und ruft diese auf."
           },
           "explanation": {
-            "en": "Copy the v1 decoder into the repository.",
-            "de": "Den v1-Decoder ins Repository kopieren."
+            "en": "A library cannot set the build flags of its callers. Vendoring a v1 copy would also freeze it at today's bugs and give up the 28 to 70 % decoding gain.",
+            "de": "Eine Bibliothek kann die Build-Flags ihrer Aufrufer nicht setzen. Eine vendorte v1-Kopie friert außerdem die heutigen Fehler ein und gibt den Dekodier-Gewinn von 28 bis 70 % auf."
           }
         },
         {
@@ -292,12 +292,12 @@
             "de": "encoding/json/v2 direkt für die schnellen Pfade aufrufen"
           },
           "body": {
-            "en": "That changes encoding behaviour, not only speed: nil slices, omitempty and field name matching differ, and Keycloak treats missing fields as keep on PUT. The api-design exercise on this topic walks through it.",
-            "de": "Das ändert das Encoding-Verhalten, nicht nur die Geschwindigkeit: nil-Slices, omitempty und Feldnamen-Abgleich unterscheiden sich, und Keycloak behandelt fehlende Felder bei PUT als beibehalten. Die api-design-Übung zu diesem Thema geht das durch."
+            "en": "gocloak calls encoding/json/v2 directly on its fast paths.",
+            "de": "gocloak ruft auf den schnellen Pfaden encoding/json/v2 direkt auf."
           },
           "explanation": {
-            "en": "Switch to the v2 API.",
-            "de": "Zur v2-API wechseln."
+            "en": "That changes encoding behaviour, not only speed: nil slices, omitempty and field name matching differ, and Keycloak treats missing fields as keep on PUT. The api-design exercise on this topic walks through it.",
+            "de": "Das ändert das Encoding-Verhalten, nicht nur die Geschwindigkeit: nil-Slices, omitempty und Feldnamen-Abgleich unterscheiden sich, und Keycloak behandelt fehlende Felder bei PUT als beibehalten. Die api-design-Übung zu diesem Thema geht das durch."
           }
         },
         {
@@ -308,12 +308,12 @@
             "de": "Nichts tun, bis ein Benchmark 1000 User gegen echtes Keycloak schneller zeigt"
           },
           "body": {
-            "en": "Live Keycloak hides the effect inside 40 ms of server time. The change still cuts CPU and allocations per call by about 27 %, and that matters under concurrent load.",
-            "de": "Ein echtes Keycloak versteckt den Effekt in 40 ms Serverzeit. Die Änderung senkt CPU und Allokationen pro Aufruf trotzdem um rund 27 % und das zählt bei gleichzeitiger Last."
+            "en": "The change waits until a benchmark against a live Keycloak shows 1000 users getting faster.",
+            "de": "Die Änderung wartet, bis ein Benchmark gegen ein Live-Keycloak zeigt, dass 1000 Nutzer schneller werden."
           },
           "explanation": {
-            "en": "Wait for a live win.",
-            "de": "Auf einen Live-Gewinn warten."
+            "en": "Live Keycloak hides the effect inside 40 ms of server time. The change still cuts CPU and allocations per call by about 27 %, and that matters under concurrent load.",
+            "de": "Ein echtes Keycloak versteckt den Effekt in 40 ms Serverzeit. Die Änderung senkt CPU und Allokationen pro Aufruf trotzdem um rund 27 % und das zählt bei gleichzeitiger Last."
           }
         }
       ]

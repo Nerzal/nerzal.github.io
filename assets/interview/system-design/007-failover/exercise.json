@@ -116,8 +116,8 @@
         "de": "Schätzen"
       },
       "prompt": {
-        "en": "Without any detection, how many connections of the pool does the dead node hold on average?",
-        "de": "Wie viele Verbindungen des Pools hält der tote Knoten ohne jede Erkennung im Mittel?"
+        "en": "Without any detection, how many connections does the traffic to the dead node demand on average?",
+        "de": "Wie viele Verbindungen verlangt der Verkehr zum toten Knoten ohne jede Erkennung im Mittel?"
       },
       "choices": [
         {
@@ -132,8 +132,8 @@
             "de": "300 Anfragen/s x 0,8 s = 240 gewünschte Verbindungen\nPool: 120, der Pool ist also nach 0,4 s voll"
           },
           "explanation": {
-            "en": "Correct, by Little's law. The dead node consumes the whole pool, and the two healthy nodes are starved although they are fine. One dead node takes down 100 percent of the traffic.",
-            "de": "Stimmt, nach dem Gesetz von Little. Der tote Knoten verbraucht den ganzen Pool, und die zwei gesunden Knoten verhungern, obwohl sie in Ordnung sind. Ein toter Knoten reißt 100 Prozent des Verkehrs mit."
+            "en": "Correct, by Little's law. The dead node's requests fill the whole pool, and requests to the two healthy nodes queue behind them although those nodes are fine. One dead node can stall far more than its third of the traffic.",
+            "de": "Stimmt, nach dem Gesetz von Little. Die Anfragen an den toten Knoten füllen den ganzen Pool, und Anfragen an die zwei gesunden Knoten stauen sich dahinter, obwohl sie in Ordnung sind. Ein toter Knoten kann weit mehr als sein Drittel des Verkehrs lahmlegen."
           }
         },
         {
@@ -210,8 +210,8 @@
             "de": "Breaker pro Knoten: closed, open, half-open\nVersuchs-Timeout = min(800 ms, Restzeit der Deadline)\nHedge nach p95 = 120 ms, nur an einen anderen Knoten"
           },
           "explanation": {
-            "en": "Correct. The breaker removes the dead node within milliseconds, the deadline bounds the total wait and hedging cuts the tail for about 5 percent extra load.",
-            "de": "Stimmt. Der Breaker nimmt den toten Knoten binnen Millisekunden heraus, die Deadline begrenzt die Gesamtwartezeit, und Hedging kappt den Tail für etwa 5 Prozent Zusatzlast."
+            "en": "Correct. The breaker removes the dead node after about a second (the first failures show up only after the 800 ms timeout), the deadline bounds the total wait and hedging cuts the tail for about 5 percent extra load.",
+            "de": "Stimmt. Der Breaker nimmt den toten Knoten nach etwa einer Sekunde heraus (die ersten Fehler zeigen sich erst nach dem 800-ms-Timeout), die Deadline begrenzt die Gesamtwartezeit, und Hedging kappt den Tail für etwa 5 Prozent Zusatzlast."
           },
           "diagram": {
             "title": {
@@ -670,8 +670,8 @@
                   "de": "Vorteil"
                 },
                 "text": {
-                  "en": "A breaker that opens at 50 percent errors over 20 requests reacts after about 66 ms at 300 requests per second, versus 6 s for health checks every 2 s with 3 failures.",
-                  "de": "Ein Breaker, der bei 50 Prozent Fehlern über 20 Anfragen öffnet, reagiert bei 300 Anfragen pro Sekunde nach etwa 66 ms, gegenüber 6 s bei Health-Checks alle 2 s mit 3 Fehlschlägen."
+                  "en": "A breaker that opens at 50 percent errors over 20 requests collects its 20 results within about 66 ms at 300 requests per second, but a request to a dead node fails only after the 800 ms attempt timeout, so it opens after roughly 0.8 to 1 s, versus 6 s for health checks every 2 s with 3 failures.",
+                  "de": "Ein Breaker, der bei 50 Prozent Fehlern über 20 Anfragen öffnet, sammelt seine 20 Ergebnisse bei 300 Anfragen pro Sekunde in etwa 66 ms, aber eine Anfrage an einen toten Knoten scheitert erst nach dem 800-ms-Timeout, er öffnet also nach etwa 0,8 bis 1 s, gegenüber 6 s bei Health-Checks alle 2 s mit 3 Fehlschlägen."
                 },
                 "why": {
                   "en": "Passive detection from real traffic is faster. Active health checks find a node that comes back while the breaker is open.",
@@ -828,12 +828,12 @@
                   "de": "Nachteil"
                 },
                 "text": {
-                  "en": "The steady-state load doubles from 900 to 1,800 requests per second.",
-                  "de": "Die Dauerlast verdoppelt sich von 900 auf 1.800 Anfragen pro Sekunde."
+                  "en": "The steady-state load doubles from 900 to 1,800 requests per second, so after one node dies each survivor gets 900 instead of 450.",
+                  "de": "Die Dauerlast verdoppelt sich von 900 auf 1.800 Anfragen pro Sekunde, nach dem Ausfall eines Knotens bekommt jeder Überlebende also 900 statt 450."
                 },
                 "why": {
-                  "en": "After one node dies, each of the two survivors gets 900 per second, which is 3 times its original 300.",
-                  "de": "Nach dem Ausfall eines Knotens bekommt jeder der zwei Überlebenden 900 pro Sekunde, das Dreifache der ursprünglichen 300."
+                  "en": "After one node dies, each of the two survivors gets 900 per second, which is 3 times its original 300, against 450 (1.5 times) without hedging.",
+                  "de": "Nach dem Ausfall eines Knotens bekommt jeder der zwei Überlebenden 900 pro Sekunde, das Dreifache der ursprünglichen 300, gegenüber 450 (1,5-fach) ohne Hedging."
                 }
               },
               {
@@ -1166,8 +1166,8 @@
         "de": "Auswertung"
       },
       "modelAnswer": {
-        "en": "\"A dead node that swallows packets holds its share of connections until the client timeout: 300 requests per second times 0.8 s is 240 connections, twice my pool of 120, so one dead node would stall all traffic. I use a circuit breaker per node, which opens after about 66 ms at 300 requests per second, and fails over to another node. Active health checks with a real query find the node again. The caller's deadline of 2,000 ms is passed down, so attempts get 800 ms, 800 ms and the 400 ms that remain. For idempotent reads I hedge after the p95 latency, which costs about 5 percent extra load, 45 requests per second. Hedging is never used for non-idempotent writes without tokens. Half-open lets only one probe through, with jitter on the pause, and I verify all of it with a fault-injection test.\"",
-        "de": "„Ein toter Knoten, der Pakete verschluckt, hält seinen Anteil an Verbindungen bis zum Client-Timeout: 300 Anfragen pro Sekunde mal 0,8 s sind 240 Verbindungen, das Doppelte meines Pools von 120, ein toter Knoten würde also den gesamten Verkehr lahmlegen. Ich nutze einen Circuit Breaker pro Knoten, der bei 300 Anfragen pro Sekunde nach etwa 66 ms öffnet, und weiche auf einen anderen Knoten aus. Aktive Health-Checks mit einer echten Abfrage finden den Knoten wieder. Die Deadline des Aufrufers von 2.000 ms reiche ich durch, die Versuche bekommen also 800 ms, 800 ms und die verbleibenden 400 ms. Bei idempotenten Lesezugriffen hedge ich nach der p95-Latenz, was etwa 5 Prozent Zusatzlast kostet, 45 Anfragen pro Sekunde. Hedging nutze ich nie für nicht-idempotente Schreibvorgänge ohne Token. Half-Open lässt nur eine Probe durch, mit Jitter auf der Pause, und ich prüfe das Ganze mit einem Fault-Injection-Test.\""
+        "en": "\"A dead node that swallows packets holds its share of connections until the client timeout: 300 requests per second times 0.8 s is 240 connections, twice my pool of 120, so one dead node would stall all traffic. I use a circuit breaker per node, which opens after roughly a second (20 results arrive within about 66 ms at 300 requests per second, but a failure shows only after the 800 ms timeout), and fails over to another node. Active health checks with a real query find the node again. The caller's deadline of 2,000 ms is passed down, so attempts get 800 ms, 800 ms and the 400 ms that remain. For idempotent reads I hedge after the p95 latency, which costs about 5 percent extra load, 45 requests per second. Hedging is never used for non-idempotent writes without tokens. Half-open lets only one probe through, with jitter on the pause, and I verify all of it with a fault-injection test.\"",
+        "de": "„Ein toter Knoten, der Pakete verschluckt, hält seinen Anteil an Verbindungen bis zum Client-Timeout: 300 Anfragen pro Sekunde mal 0,8 s sind 240 Verbindungen, das Doppelte meines Pools von 120, ein toter Knoten würde also den gesamten Verkehr lahmlegen. Ich nutze einen Circuit Breaker pro Knoten, der nach etwa einer Sekunde öffnet (20 Ergebnisse treffen bei 300 Anfragen pro Sekunde in etwa 66 ms ein, ein Fehler zeigt sich aber erst nach dem 800-ms-Timeout), und weiche auf einen anderen Knoten aus. Aktive Health-Checks mit einer echten Abfrage finden den Knoten wieder. Die Deadline des Aufrufers von 2.000 ms reiche ich durch, die Versuche bekommen also 800 ms, 800 ms und die verbleibenden 400 ms. Bei idempotenten Lesezugriffen hedge ich nach der p95-Latenz, was etwa 5 Prozent Zusatzlast kostet, 45 Anfragen pro Sekunde. Hedging nutze ich nie für nicht-idempotente Schreibvorgänge ohne Token. Half-Open lässt nur eine Probe durch, mit Jitter auf der Pause, und ich prüfe das Ganze mit einem Fault-Injection-Test.\""
       },
       "diagram": {
         "title": {

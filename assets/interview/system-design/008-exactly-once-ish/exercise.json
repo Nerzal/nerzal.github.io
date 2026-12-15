@@ -602,8 +602,8 @@
                   "de": "Das Dedup-Fenster ist klein: 1 Stunde sind 36.000 Token zu 16 Byte, 576 KB."
                 },
                 "why": {
-                  "en": "The window must be longer than the longest possible retry or replay. After it, a duplicate is accepted.",
-                  "de": "Das Fenster muss länger sein als der längste mögliche Retry oder Replay. Danach wird ein Duplikat akzeptiert."
+                  "en": "The window must be longer than the longest possible retry or replay. After it, a duplicate is accepted. ClickHouse limits it by block count (replicated_deduplication_window, default 10,000 since 25.9) and by time (replicated_deduplication_window_seconds, default 3,600), and whichever limit is hit first drops the hash. At 10 inserts per second 10,000 blocks last only about 1,000 seconds, so a one-hour window needs the count raised to at least 36,000. A plain MergeTree table deduplicates nothing until non_replicated_deduplication_window is set.",
+                  "de": "Das Fenster muss länger sein als der längste mögliche Retry oder Replay. Danach wird ein Duplikat akzeptiert. ClickHouse begrenzt es nach Blockanzahl (replicated_deduplication_window, Standard 10.000 seit 25.9) und nach Zeit (replicated_deduplication_window_seconds, Standard 3.600), und die Grenze, die zuerst greift, verwirft den Hash. Bei 10 Inserts pro Sekunde reichen 10.000 Blöcke nur für etwa 1.000 Sekunden, ein Fenster von einer Stunde braucht also eine auf mindestens 36.000 erhöhte Anzahl. Eine einfache MergeTree-Tabelle dedupliziert nichts, bis non_replicated_deduplication_window gesetzt ist."
                 }
               },
               {

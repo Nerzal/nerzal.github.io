@@ -150,8 +150,8 @@
               "id": "amplify",
               "correct": true,
               "text": {
-                "en": "Stacked retries multiply: three layers with three attempts each can send nine requests to a struggling server.",
-                "de": "Gestapelte Retries multiplizieren sich: drei Schichten mit je drei Versuchen können neun Requests an einen überlasteten Server senden."
+                "en": "Stacked retries multiply: two layers with three attempts each can send nine requests to a struggling server, and three layers send 27.",
+                "de": "Gestapelte Retries multiplizieren sich: zwei Schichten mit je drei Versuchen können neun Requests an einen überlasteten Server senden, bei drei Schichten sind es 27."
               },
               "why": {
                 "en": "Callers need to see and control the setting to avoid retry storms.",
@@ -240,8 +240,8 @@
           },
           "file": "solution_policy/client.go",
           "explanation": {
-            "en": "New(server, options...) keeps v1 calls compiling. Query retries by the policy (three attempts by default, WithRetry changes it, MaxAttempts 1 turns it off). Exec runs once. ExecIdempotent is the caller's explicit statement that a repeat is safe. The test sees one INSERT run and two SELECT runs, and the v1 consumer still compiles.",
-            "de": "New(server, options...) lässt v1-Aufrufe kompilieren. Query wiederholt nach Policy (standardmäßig drei Versuche, WithRetry ändert das, MaxAttempts 1 schaltet ab). Exec läuft einmal. ExecIdempotent ist die ausdrückliche Aussage des Aufrufers, dass eine Wiederholung sicher ist. Der Test sieht einen INSERT-Lauf und zwei SELECT-Läufe, und der v1-Consumer kompiliert weiter."
+            "en": "New(server, options...) keeps v1 call sites compiling (a stored function value of the old type would not). Query retries by the policy (three attempts by default, WithRetry changes it, MaxAttempts 1 turns it off). Exec runs once. ExecIdempotent is the caller's explicit statement that a repeat is safe. The test sees one INSERT run and two SELECT runs, and the v1 consumer still compiles.",
+            "de": "New(server, options...) lässt v1-Aufrufstellen kompilieren (ein abgelegter Funktionswert des alten Typs nicht). Query wiederholt nach Policy (standardmäßig drei Versuche, WithRetry ändert das, MaxAttempts 1 schaltet ab). Exec läuft einmal. ExecIdempotent ist die ausdrückliche Aussage des Aufrufers, dass eine Wiederholung sicher ist. Der Test sieht einen INSERT-Lauf und zwei SELECT-Läufe, und der v1-Consumer kompiliert weiter."
           }
         },
         {

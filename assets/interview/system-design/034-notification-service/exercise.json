@@ -64,8 +64,8 @@
                 "de": "Ist ein Duplikat akzeptabel, oder muss jede Benachrichtigung höchstens einmal ankommen?"
               },
               "why": {
-                "en": "Retries give at-least-once delivery. At-most-once needs a dedupe key.",
-                "de": "Retries ergeben at-least-once-Zustellung. At-most-once braucht einen Dedupe-Key."
+                "en": "Retries give at-least-once delivery. Avoiding duplicates needs a provider that honours an idempotency key, because a check, send, record sequence on your side still duplicates or loses a message when it crashes between the steps.",
+                "de": "Retries ergeben at-least-once-Zustellung. Duplikate vermeiden braucht einen Anbieter, der einen Idempotenz-Schlüssel beachtet, denn eine Abfolge aus Prüfen, Senden und Speichern auf deiner Seite dupliziert oder verliert bei einem Absturz zwischen den Schritten eine Nachricht."
               }
             },
             {
@@ -598,8 +598,8 @@
                   "de": "Die Zustellung ist at-least-once, ein Worker, der nach dem Senden und vor der Bestätigung abstürzt, sendet also doppelt, sofern der Job keinen Idempotenz-Schlüssel trägt."
                 },
                 "why": {
-                  "en": "Use user ID plus event ID as the key and check it before sending.",
-                  "de": "Nutze Nutzer-ID plus Event-ID als Schlüssel und prüfe ihn vor dem Senden."
+                  "en": "Use user ID plus event ID as the key and pass it to a provider that deduplicates on it. Checking your own table before sending still duplicates (crash after send) or loses (crash after the record) a message.",
+                  "de": "Nutze Nutzer-ID plus Event-ID als Schlüssel und gib ihn an einen Anbieter weiter, der darüber dedupliziert. Eine eigene Tabelle vor dem Senden zu prüfen dupliziert (Absturz nach dem Senden) oder verliert (Absturz nach dem Eintrag) trotzdem eine Nachricht."
                 }
               },
               {

@@ -553,12 +553,12 @@
                   "de": "Vorteil"
                 },
                 "text": {
-                  "en": "A 4 GB limit per query means 64 running queries use at most 64 x 4 = 256 GB, exactly the cluster memory.",
-                  "de": "Ein Limit von 4 GB pro Abfrage heißt, 64 laufende Abfragen brauchen höchstens 64 x 4 = 256 GB, genau den Clusterspeicher."
+                  "en": "A 4 GB limit per query means 64 running queries use at most 64 x 4 = 256 GB. That is all of the cluster memory, so leave headroom for the OS, caches and merges by lowering the limit or the slot count.",
+                  "de": "Ein Limit von 4 GB pro Abfrage heißt, 64 laufende Abfragen brauchen höchstens 64 x 4 = 256 GB. Das ist der gesamte Clusterspeicher, lass also Reserve für Betriebssystem, Caches und Merges, indem du das Limit oder die Slot-Zahl senkst."
                 },
                 "why": {
-                  "en": "No single report can push the nodes out of memory.",
-                  "de": "Kein einzelner Report kann die Knoten aus dem Speicher drängen."
+                  "en": "No single report can push the nodes out of memory. In ClickHouse, max_memory_usage limits one query on one server, so check the sum against each node as well as the cluster total.",
+                  "de": "Kein einzelner Report kann die Knoten aus dem Speicher drängen. In ClickHouse begrenzt max_memory_usage eine Abfrage auf einem Server, prüfe die Summe also pro Knoten und zusätzlich über den gesamten Cluster."
                 }
               },
               {

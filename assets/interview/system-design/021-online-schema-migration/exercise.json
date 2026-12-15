@@ -500,12 +500,12 @@
                   "de": "Vorteil"
                 },
                 "text": {
-                  "en": "You can roll back each release without data loss, because the old column stays complete until the drop.",
-                  "de": "Du kannst jedes Release ohne Datenverlust zurückrollen, weil die alte Spalte bis zum Löschen vollständig bleibt."
+                  "en": "You can roll back each release without data loss as long as the old column stays complete, which holds while the new code still writes it (dual write) and until the drop.",
+                  "de": "Du kannst jedes Release ohne Datenverlust zurückrollen, solange die alte Spalte vollständig bleibt, also solange der neue Code sie weiter mitschreibt (Dual Write) und bis zum Löschen."
                 },
                 "why": {
-                  "en": "Only the final drop is irreversible, so it comes last and waits until nobody reads the column.",
-                  "de": "Nur das endgültige Löschen ist unumkehrbar, deshalb kommt es zuletzt und wartet, bis niemand die Spalte mehr liest."
+                  "en": "Once the old column stops receiving writes, rolling back loses the newer data. Only the final drop is irreversible, so it comes last and waits until nobody reads the column.",
+                  "de": "Sobald die alte Spalte keine Writes mehr bekommt, verliert ein Rollback die neueren Daten. Nur das endgültige Löschen ist unumkehrbar, deshalb kommt es zuletzt und wartet, bis niemand die Spalte mehr liest."
                 }
               },
               {

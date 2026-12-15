@@ -461,8 +461,8 @@
             "de": "Semaphor(8) um jede Abfrage"
           },
           "explanation": {
-            "en": "The burst of heavy queries fills all 8 slots for 2.5 seconds, and the 300 dashboard queries per second queue behind them, about 750 queries per burst.",
-            "de": "Die Welle schwerer Abfragen füllt alle 8 Plätze für 2,5 Sekunden, und die 300 Dashboard-Abfragen pro Sekunde stauen sich dahinter, etwa 750 Abfragen pro Welle."
+            "en": "The burst of heavy queries fills all 8 slots for 2.5 seconds, and the 300 dashboard queries per second queue behind them, about 750 queries in the first 2.5 seconds alone.",
+            "de": "Die Welle schwerer Abfragen füllt alle 8 Plätze für 2,5 Sekunden, und die 300 Dashboard-Abfragen pro Sekunde stauen sich dahinter, allein in den ersten 2,5 Sekunden etwa 750 Abfragen."
           },
           "diagram": {
             "title": {
@@ -559,8 +559,8 @@
             "de": "ctx, cancel := context.WithTimeout(ctx, 30*time.Second)"
           },
           "explanation": {
-            "en": "Even under contention a heavy query takes about 12 seconds, so a timeout of 30 seconds never fires and does not protect anything.",
-            "de": "Selbst unter Konkurrenz braucht eine schwere Abfrage etwa 12 Sekunden, ein Timeout von 30 Sekunden löst also nie aus und schützt nichts."
+            "en": "Even under contention a heavy query takes several seconds (about 7 when all 10 run at once and share 32 cores by demand), so a timeout of 30 seconds never fires and does not protect anything.",
+            "de": "Selbst unter Konkurrenz braucht eine schwere Abfrage mehrere Sekunden (etwa 7, wenn alle 10 gleichzeitig laufen und sich 32 Kerne nach Bedarf teilen), ein Timeout von 30 Sekunden löst also nie aus und schützt nichts."
           },
           "diagram": {
             "title": {
@@ -596,8 +596,8 @@
                   "de": "Analysten"
                 },
                 "note": {
-                  "en": "heavy query takes about 12 s",
-                  "de": "schwere Query braucht etwa 12 s"
+                  "en": "heavy query takes several seconds",
+                  "de": "schwere Query braucht mehrere Sekunden"
                 },
                 "kind": "client"
               },
@@ -819,8 +819,8 @@
                   "de": "Problem"
                 },
                 "text": {
-                  "en": "Heavy queries hold all 8 slots for 2.5 seconds, and in that time 300 x 2.5 = 750 dashboard queries wait.",
-                  "de": "Schwere Abfragen halten alle 8 Plätze 2,5 Sekunden lang, und in dieser Zeit warten 300 x 2,5 = 750 Dashboard-Abfragen."
+                  "en": "Heavy queries hold all 8 slots for the first 2.5 seconds, and in that time 300 x 2.5 = 750 dashboard queries wait.",
+                  "de": "Schwere Abfragen halten alle 8 Plätze die ersten 2,5 Sekunden lang, und in dieser Zeit warten 300 x 2,5 = 750 Dashboard-Abfragen."
                 },
                 "why": {
                   "en": "The limit needs classes to protect the light queries.",
@@ -874,8 +874,8 @@
                   "de": "Problem"
                 },
                 "text": {
-                  "en": "Under contention a heavy query takes about 12 seconds. A timeout of 30 seconds kills nothing, and a timeout of 5 seconds kills the work after it has already used CPU.",
-                  "de": "Unter Konkurrenz braucht eine schwere Abfrage etwa 12 Sekunden. Ein Timeout von 30 Sekunden bricht nichts ab, und ein Timeout von 5 Sekunden bricht die Arbeit ab, nachdem sie schon CPU verbraucht hat."
+                  "en": "Under contention a heavy query takes several seconds (about 7 with all 10 running). A timeout of 30 seconds kills nothing, and a timeout of 5 seconds kills the work after it has already used CPU.",
+                  "de": "Unter Konkurrenz braucht eine schwere Abfrage mehrere Sekunden (etwa 7, wenn alle 10 laufen). Ein Timeout von 30 Sekunden bricht nichts ab, und ein Timeout von 5 Sekunden bricht die Arbeit ab, nachdem sie schon CPU verbraucht hat."
                 },
                 "why": {
                   "en": "A timeout limits the damage per query, not the number of concurrent queries.",

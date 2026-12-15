@@ -253,12 +253,12 @@
             "de": "Den Body in einen Puffer lesen, dessen Größe aus Content-Length kommt und am Limit gedeckelt ist"
           },
           "body": {
-            "en": "The buffer is allocated once at the right size. Content-Length is trusted only up to the limit, so a server cannot make the client allocate more than the 100 MiB. gocloak keeps the same limit, gzip handling and error decoding as resty and has a unit test comparing both paths.",
-            "de": "Der Puffer wird einmal in der richtigen Größe allokiert. Content-Length wird nur bis zum Limit vertraut, ein Server kann den Client also nicht mehr als die 100 MiB allokieren lassen. gocloak behält dasselbe Limit, Gzip-Handling und Error-Decoding wie resty und prüft beide Wege in einem Unit-Test."
+            "en": "gocloak reads the body into a buffer sized from Content-Length and capped at the 100 MiB limit.",
+            "de": "gocloak liest den Body in einen Puffer, der nach Content-Length dimensioniert und auf das 100-MiB-Limit begrenzt ist."
           },
           "explanation": {
-            "en": "Read the body directly with a capped, pre-sized buffer.",
-            "de": "Den Body direkt mit gedeckeltem, vorab dimensioniertem Puffer lesen."
+            "en": "The buffer is allocated once at the right size. Content-Length is trusted only up to the limit, so a server cannot make the client allocate more than the 100 MiB. gocloak keeps the same limit, gzip handling and error decoding as resty and has a unit test comparing both paths.",
+            "de": "Der Puffer wird einmal in der richtigen Größe allokiert. Content-Length wird nur bis zum Limit vertraut, ein Server kann den Client also nicht mehr als die 100 MiB allokieren lassen. gocloak behält dasselbe Limit, Gzip-Handling und Error-Decoding wie resty und prüft beide Wege in einem Unit-Test."
           }
         },
         {
@@ -269,12 +269,12 @@
             "de": "Das Body-Limit entfernen, damit resty mit io.ReadAll liest"
           },
           "body": {
-            "en": "It removes the 512-byte path but also the protection against a response that never ends. A client library for a network service needs a limit.",
-            "de": "Das entfernt den 512-Byte-Pfad, aber auch den Schutz vor einer Antwort, die nie endet. Eine Client-Bibliothek für einen Netzwerkdienst braucht ein Limit."
+            "en": "gocloak sets no body limit, so resty reads the response with io.ReadAll.",
+            "de": "gocloak setzt kein Body-Limit, resty liest die Antwort also mit io.ReadAll."
           },
           "explanation": {
-            "en": "Drop the limit.",
-            "de": "Das Limit streichen."
+            "en": "It removes the 512-byte path but also the protection against a response that never ends. A client library for a network service needs a limit.",
+            "de": "Das entfernt den 512-Byte-Pfad, aber auch den Schutz vor einer Antwort, die nie endet. Eine Client-Bibliothek für einen Netzwerkdienst braucht ein Limit."
           }
         },
         {
@@ -285,12 +285,12 @@
             "de": "make([]byte, ContentLength) ohne Deckel allokieren"
           },
           "body": {
-            "en": "Content-Length comes from the server. A wrong or hostile value would let the client allocate that much before reading a byte.",
-            "de": "Content-Length kommt vom Server. Ein falscher oder feindlicher Wert ließe den Client so viel allokieren, bevor er ein Byte liest."
+            "en": "gocloak allocates make([]byte, ContentLength) with no cap.",
+            "de": "gocloak allokiert make([]byte, ContentLength) ohne Obergrenze."
           },
           "explanation": {
-            "en": "Trust Content-Length fully.",
-            "de": "Content-Length voll vertrauen."
+            "en": "Content-Length comes from the server. A wrong or hostile value would let the client allocate that much before reading a byte.",
+            "de": "Content-Length kommt vom Server. Ein falscher oder feindlicher Wert ließe den Client so viel allokieren, bevor er ein Byte liest."
           }
         },
         {
@@ -301,12 +301,12 @@
             "de": "Den Reader von resty in einen sync.Pool aus Puffern wrappen"
           },
           "body": {
-            "en": "gocloak cannot reach resty's internal read loop, it is unexported. A pool also keeps large buffers alive after rare big responses.",
-            "de": "gocloak kommt an die Leseschleife von resty nicht heran, sie ist unexportiert. Ein Pool hält außerdem große Puffer nach seltenen großen Antworten am Leben."
+            "en": "gocloak wraps resty's reader in a sync.Pool of buffers.",
+            "de": "gocloak umhüllt den Reader von resty mit einem sync.Pool aus Puffern."
           },
           "explanation": {
-            "en": "Pool the buffers.",
-            "de": "Die Puffer poolen."
+            "en": "gocloak cannot reach resty's internal read loop, it is unexported. A pool also keeps large buffers alive after rare big responses.",
+            "de": "gocloak kommt an die Leseschleife von resty nicht heran, sie ist unexportiert. Ein Pool hält außerdem große Puffer nach seltenen großen Antworten am Leben."
           }
         }
       ]

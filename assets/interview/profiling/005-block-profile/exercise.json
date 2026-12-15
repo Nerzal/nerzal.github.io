@@ -278,8 +278,8 @@
                 "de": "Latenz bei untätiger CPU, Goroutinen warten auf Channels, selects, WaitGroups oder Locks: Block-Profil."
               },
               "why": {
-                "en": "It lists every kind of waiting that Go can attribute to a stack, so it is the wide net. Filter out the benign waits, such as the main goroutine in Wait.",
-                "de": "Es listet jede Art von Warten, die Go einem Stack zuordnen kann, ist also das weite Netz. Filtere harmloses Warten heraus, etwa die Haupt-Goroutine in Wait."
+                "en": "It lists every kind of waiting that Go can attribute to a stack, so it is the wide net. It does not cover time.Sleep, blocking I/O or system calls, which need the execution trace or a CPU and wall-clock comparison. Filter out the benign waits, such as the main goroutine in Wait.",
+                "de": "Es listet jede Art von Warten, die Go einem Stack zuordnen kann, ist also das weite Netz. Es deckt weder time.Sleep noch blockierende I/O oder Systemaufrufe ab, dafür brauchst du den Execution Trace oder einen Vergleich von CPU- und Wall-Clock-Zeit. Filtere harmloses Warten heraus, etwa die Haupt-Goroutine in Wait."
               }
             },
             {

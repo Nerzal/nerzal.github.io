@@ -148,8 +148,8 @@
                 "de": "Für jeden Wert vergleicht der Code den Laufzeit-Typ und folgt einem Pointer, der Speicher wird also nicht sequentiell gelesen."
               },
               "why": {
-                "en": "Measured: summing takes 101 µs, against 31 µs for a []uint64.",
-                "de": "Gemessen: Das Summieren braucht 101 µs, gegen 31 µs bei einem []uint64."
+                "en": "Measured: summing takes 101 µs, against 32 µs for a []uint64.",
+                "de": "Gemessen: Das Summieren braucht 101 µs, gegen 32 µs bei einem []uint64."
               }
             },
             {
@@ -184,8 +184,8 @@
                 "de": "Nur das Lesen ist langsam. Das Aufbauen ist billig, weil append amortisiert ist."
               },
               "why": {
-                "en": "Building is where it hurts most: 5.6 ms against 0.9 ms, mostly from 100,000 boxes.",
-                "de": "Das Aufbauen tut am meisten weh: 5,6 ms gegen 0,9 ms, größtenteils durch 100.000 Boxen."
+                "en": "Building is where it hurts most: 6.4 ms against 0.8 ms, mostly from 100,000 boxes.",
+                "de": "Das Aufbauen tut am meisten weh: 6,4 ms gegen 0,8 ms, größtenteils durch 100.000 Boxen."
               }
             }
           ]
@@ -274,8 +274,8 @@
                   "de": "Das Aufbauen braucht 28 Allokationen statt 100.028."
                 },
                 "why": {
-                  "en": "Measured: 0.93 ms against 5.61 ms, about 6 times faster. The remaining allocations are the growth steps of append.",
-                  "de": "Gemessen: 0,93 ms gegen 5,61 ms, etwa 6 mal schneller. Die übrigen Allokationen sind die Wachstumsschritte von append."
+                  "en": "Measured: 0.84 ms against 6.43 ms, about 8 times faster. The remaining allocations are the growth steps of append.",
+                  "de": "Gemessen: 0,84 ms gegen 6,43 ms, etwa 8 mal schneller. Die übrigen Allokationen sind die Wachstumsschritte von append."
                 }
               },
               {
@@ -290,8 +290,8 @@
                   "de": "Das Summieren läuft etwa 3 mal schneller."
                 },
                 "why": {
-                  "en": "Measured: 31 µs against 101 µs. The loop reads one contiguous array.",
-                  "de": "Gemessen: 31 µs gegen 101 µs. Die Schleife liest ein zusammenhängendes Array."
+                  "en": "Measured: 32 µs against 101 µs. The loop reads one contiguous array.",
+                  "de": "Gemessen: 32 µs gegen 101 µs. Die Schleife liest ein zusammenhängendes Array."
                 }
               },
               {
@@ -389,12 +389,12 @@
                   "de": "Vorteil"
                 },
                 "text": {
-                  "en": "It is as fast as the hand-written typed column.",
-                  "de": "Es ist so schnell wie die handgeschriebene typisierte Spalte."
+                  "en": "It matches the hand-written typed column when reading, but it builds somewhat slower.",
+                  "de": "Beim Lesen ist es so schnell wie die handgeschriebene typisierte Spalte, beim Aufbauen aber etwas langsamer."
                 },
                 "why": {
-                  "en": "Measured: build 1.09 ms against 0.93 ms, sum 31.2 µs against 31.2 µs.",
-                  "de": "Gemessen: Aufbau 1,09 ms gegen 0,93 ms, Summe 31,2 µs gegen 31,2 µs."
+                  "en": "Measured: build 1.42 ms against 0.84 ms (1.2 to 1.7 times slower across two sets of runs), sum 33.0 µs against 32.3 µs.",
+                  "de": "Gemessen: Aufbau 1,42 ms gegen 0,84 ms (in zwei Messreihen das 1,2- bis 1,7-Fache), Summe 33,0 µs gegen 32,3 µs."
                 }
               },
               {
@@ -512,8 +512,8 @@
                   "de": "Es hilft ein wenig: weniger Speicher und ein schnellerer Aufbau."
                 },
                 "why": {
-                  "en": "Measured: 2.4 MB against 9.7 MB, and 3.57 ms against 5.61 ms. Worth doing, but not the fix.",
-                  "de": "Gemessen: 2,4 MB gegen 9,7 MB und 3,57 ms gegen 5,61 ms. Sinnvoll, aber nicht die Lösung."
+                  "en": "Measured: 2.4 MB against 9.7 MB, and 3.22 ms against 6.43 ms. Worth doing, but not the fix.",
+                  "de": "Gemessen: 2,4 MB gegen 9,7 MB und 3,22 ms gegen 6,43 ms. Sinnvoll, aber nicht die Lösung."
                 }
               },
               {
@@ -560,8 +560,8 @@
                   "de": "Es schlägt die typisierte Spalte, weil es nie wachsen muss."
                 },
                 "why": {
-                  "en": "Measured: 3.57 ms against 0.93 ms for the typed column.",
-                  "de": "Gemessen: 3,57 ms gegen 0,93 ms bei der typisierten Spalte."
+                  "en": "Measured: 3.22 ms against 0.84 ms for the typed column.",
+                  "de": "Gemessen: 3,22 ms gegen 0,84 ms bei der typisierten Spalte."
                 }
               }
             ]
@@ -582,8 +582,8 @@
       },
       "chart": {
         "title": {
-          "en": "Time to build a column of 100,000 values (median of 3 runs)",
-          "de": "Zeit zum Aufbau einer Spalte mit 100.000 Werten (Median aus 3 Läufen)"
+          "en": "Time to build a column of 100,000 values (median of 6 runs)",
+          "de": "Zeit zum Aufbau einer Spalte mit 100.000 Werten (Median aus 6 Läufen)"
         },
         "rows": [
           {
@@ -591,8 +591,8 @@
               "en": "Original []any",
               "de": "Original []any"
             },
-            "value": 5.61,
-            "display": "5.61 ms, 100,028 allocs, sum 101 µs",
+            "value": 6.43,
+            "display": "6.43 ms, 100,028 allocs, sum 101 µs",
             "good": false
           },
           {
@@ -600,8 +600,8 @@
               "en": "Invalid: []any with capacity",
               "de": "Nicht tragfähig: []any mit Kapazität"
             },
-            "value": 3.57,
-            "display": "3.57 ms, 100,001 allocs, sum 117 µs",
+            "value": 3.22,
+            "display": "3.22 ms, 100,001 allocs, sum 117 µs",
             "good": false
           },
           {
@@ -609,8 +609,8 @@
               "en": "Fix: generic Column[T]",
               "de": "Lösung: generische Column[T]"
             },
-            "value": 1.09,
-            "display": "1.09 ms (5.1x), 28 allocs, sum 31 µs",
+            "value": 1.42,
+            "display": "1.42 ms (4.5x), 28 allocs, sum 33 µs",
             "good": true
           },
           {
@@ -618,14 +618,14 @@
               "en": "Fix: typed []uint64",
               "de": "Lösung: typisiertes []uint64"
             },
-            "value": 0.93,
-            "display": "0.93 ms (6.0x), 28 allocs, sum 31 µs",
+            "value": 0.84,
+            "display": "0.84 ms (7.7x), 28 allocs, sum 32 µs",
             "good": true
           }
         ],
         "source": {
-          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, 100,000 uint64 values per column, Go 1.27.4, windows/amd64, 24 threads. Build = 100,000 Append calls, sum = one SumUint64 pass. Absolute times change with machine load.",
-          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 100.000 uint64-Werte pro Spalte, Go 1.27.4, windows/amd64, 24 Threads. Build = 100.000 Append-Aufrufe, Summe = ein SumUint64-Durchlauf. Absolute Zeiten schwanken mit der Last."
+          "en": "go test -run '^$' -bench . -benchmem -count 6 (median of the six samples) in this exercise's folder, 100,000 uint64 values per column, Go 1.27.4, windows/amd64, 24 threads. Build = 100,000 Append calls, sum = one SumUint64 pass. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 6 (Median der sechs Messungen) im Ordner dieser Übung, 100.000 uint64-Werte pro Spalte, Go 1.27.4, windows/amd64, 24 Threads. Build = 100.000 Append-Aufrufe, Summe = ein SumUint64-Durchlauf. Absolute Zeiten schwanken mit der Last."
         }
       }
     }

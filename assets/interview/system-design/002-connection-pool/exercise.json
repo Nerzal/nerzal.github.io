@@ -13,8 +13,8 @@
     "de": "Go-System-Design-Übung: Dimensioniere den Connection-Pool eines Clients für eine analytische Datenbank mit dem Gesetz von Little und entscheide, wie sich der Pool bei Erschöpfung verhält."
   },
   "intro": {
-    "en": "Your Go service sends 2,500 requests per second to an analytical database. A request holds a connection for about 40 ms. The database accepts at most 1,000 connections in total, and the service runs as several identical instances. Your client must never be the bottleneck, and it must not take the database down either.",
-    "de": "Dein Go-Service schickt 2.500 Anfragen pro Sekunde an eine analytische Datenbank. Eine Anfrage hält eine Verbindung etwa 40 ms. Die Datenbank akzeptiert insgesamt höchstens 1.000 Verbindungen, und der Service läuft als mehrere identische Instanzen. Dein Client darf nie der Engpass sein, aber auch die Datenbank nicht umwerfen."
+    "en": "Each instance of your Go service sends 2,500 requests per second to an analytical database. A request holds a connection for about 40 ms. The database accepts at most 1,000 connections in total, and the service runs as several identical instances. Your client must never be the bottleneck, and it must not take the database down either.",
+    "de": "Jede Instanz deines Go-Service schickt 2.500 Anfragen pro Sekunde an eine analytische Datenbank. Eine Anfrage hält eine Verbindung etwa 40 ms. Die Datenbank akzeptiert insgesamt höchstens 1.000 Verbindungen, und der Service läuft als mehrere identische Instanzen. Dein Client darf nie der Engpass sein, aber auch die Datenbank nicht umwerfen."
   },
   "steps": [
     {
@@ -116,8 +116,8 @@
         "de": "Schätzen"
       },
       "prompt": {
-        "en": "2,500 requests per second, 40 ms each. How many connections are busy on average?",
-        "de": "2.500 Anfragen pro Sekunde, je 40 ms. Wie viele Verbindungen sind im Mittel belegt?"
+        "en": "Per instance: 2,500 requests per second, 40 ms each. How many connections are busy on average?",
+        "de": "Pro Instanz: 2.500 Anfragen pro Sekunde, je 40 ms. Wie viele Verbindungen sind im Mittel belegt?"
       },
       "choices": [
         {
@@ -210,8 +210,8 @@
             "de": "maxOpen = 100 x 1,2 = 120\nServer-Limit 1.000 / 120 = 8 Instanzen (960 Verbindungen, 40 Reserve)\nwartender Aufrufer: Context-Deadline, danach ErrPoolExhausted"
           },
           "explanation": {
-            "en": "Correct. The pool is sized from the load and the server limit, and a full pool turns into a bounded wait.",
-            "de": "Stimmt. Der Pool ist aus Last und Server-Limit abgeleitet, und ein voller Pool wird zu einer begrenzten Wartezeit."
+            "en": "Correct. The pool is sized from the load and the server limit, and a full pool turns into a bounded wait. Eight instances with about 100 busy connections each use about 800 of the 1,000 server connections on average.",
+            "de": "Stimmt. Der Pool ist aus Last und Server-Limit abgeleitet, und ein voller Pool wird zu einer begrenzten Wartezeit. Acht Instanzen mit je etwa 100 belegten Verbindungen nutzen im Mittel etwa 800 der 1.000 Server-Verbindungen."
           },
           "diagram": {
             "title": {

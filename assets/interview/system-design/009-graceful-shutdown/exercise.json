@@ -787,12 +787,12 @@
               "id": "ack-first",
               "correct": false,
               "text": {
-                "en": "Acknowledge rows to the client as soon as they are in the queue.",
-                "de": "Zeilen dem Client bestätigen, sobald sie in der Queue sind."
+                "en": "Acknowledge rows to the client as soon as they are in the queue, and do not drain the queue on shutdown.",
+                "de": "Zeilen dem Client bestätigen, sobald sie in der Queue sind, und die Queue beim Shutdown nicht leeren."
               },
               "why": {
-                "en": "The ack then promises durability that the process cannot give. After a kill, acknowledged rows are gone.",
-                "de": "Das Ack verspricht dann eine Dauerhaftigkeit, die der Prozess nicht geben kann. Nach einem Kill sind bestätigte Zeilen weg."
+                "en": "The base design also acknowledges on enqueue, which holds only because shutdown drains the queue before exit. Without the drain the ack promises durability that the process cannot give, and after a kill the acknowledged rows are gone.",
+                "de": "Das Basisdesign bestätigt ebenfalls beim Einreihen, das gilt aber nur, weil der Shutdown die Queue vor dem Beenden leert. Ohne das Leeren verspricht das Ack eine Dauerhaftigkeit, die der Prozess nicht geben kann, und nach einem Kill sind bestätigte Zeilen weg."
               }
             },
             {

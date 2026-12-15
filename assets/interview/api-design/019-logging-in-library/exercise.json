@@ -252,8 +252,8 @@
           },
           "file": "solution_slog/client.go",
           "explanation": {
-            "en": "New(options ...Option) keeps old calls compiling. Without WithLogger a discarding logger is used, so nothing is printed. With a logger, queries log at Debug without the SQL text, retries at Warn, and errors are returned, not logged. Verified with a capturing slog.Handler.",
-            "de": "New(options ...Option) lässt alte Aufrufe kompilieren. Ohne WithLogger wird ein verwerfender Logger genutzt, es wird nichts ausgegeben. Mit Logger loggen Queries auf Debug ohne SQL-Text, Retries auf Warn, und Fehler werden zurückgegeben statt geloggt. Mit einem aufzeichnenden slog.Handler geprüft."
+            "en": "New(options ...Option) keeps old call sites compiling (a stored function value of the old type would not). Without WithLogger a discarding logger is used, so nothing is printed. With a logger, queries log at Debug without the SQL text, retries at Warn, and errors are returned, not logged. Verified with a capturing slog.Handler.",
+            "de": "New(options ...Option) lässt alte Aufrufstellen kompilieren (ein abgelegter Funktionswert des alten Typs nicht). Ohne WithLogger wird ein verwerfender Logger genutzt, es wird nichts ausgegeben. Mit Logger loggen Queries auf Debug ohne SQL-Text, Retries auf Warn, und Fehler werden zurückgegeben statt geloggt. Mit einem aufzeichnenden slog.Handler geprüft."
           }
         },
         {

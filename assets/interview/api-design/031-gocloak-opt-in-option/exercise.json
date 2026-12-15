@@ -147,8 +147,8 @@
                 "de": "Pro"
               },
               "text": {
-                "en": "A variadic options parameter keeps old calls compiling: New() and New(WithDirectBodyRead()) use the same function.",
-                "de": "Ein variadischer Options-Parameter hält alte Aufrufe kompilierbar: New() und New(WithDirectBodyRead()) nutzen dieselbe Funktion."
+                "en": "A variadic options parameter keeps old call sites compiling (a stored function value of the old type would not): New() and New(WithDirectBodyRead()) use the same function.",
+                "de": "Ein variadischer Options-Parameter hält alte Aufrufstellen kompilierbar (ein abgelegter Funktionswert des alten Typs nicht): New() und New(WithDirectBodyRead()) nutzen dieselbe Funktion."
               },
               "why": {
                 "en": "The test type-checks the old call site against the solution.",

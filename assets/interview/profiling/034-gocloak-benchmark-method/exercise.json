@@ -138,8 +138,8 @@
                 "de": "Die Allokationszahlen sind ebenfalls falsch, weil Allokationen um 30 bis 40 % streuen."
               },
               "why": {
-                "en": "Allocations are deterministic (±0 %). Only timings scatter by 30 to 40 % on that machine.",
-                "de": "Allokationen sind deterministisch (±0 %). Nur die Zeiten streuen auf dieser Maschine um 30 bis 40 %."
+                "en": "Allocations are deterministic in this single-goroutine benchmark (±0 %). Code with goroutines or HTTP can still vary by a few allocations. Only timings scatter by 30 to 40 % on that machine.",
+                "de": "Allokationen sind in diesem Single-Goroutine-Benchmark deterministisch (±0 %). Code mit Goroutinen oder HTTP kann um einige Allokationen abweichen. Nur die Zeiten streuen auf dieser Maschine um 30 bis 40 %."
               }
             }
           ]
@@ -166,12 +166,12 @@
             "de": "Beide einmal bauen, abwechselnd laufen lassen, die Reihenfolge in jeder Runde drehen"
           },
           "body": {
-            "en": "go test -c -o old.test builds each variant once. A loop runs one sample of old and one of new per round, with the first one swapped every second round, ten rounds in total. benchstat old=old.txt new=new.txt then compares medians with a significance test. Load that changes over time hits both variants alike. This is what gocloak's benchmarks/ab.sh does (n=10).",
-            "de": "go test -c -o old.test baut jede Variante einmal. Eine Schleife lässt pro Runde ein Sample von alt und eines von neu laufen, wobei die erste Variante jede zweite Runde wechselt, insgesamt zehn Runden. benchstat old=old.txt new=new.txt vergleicht dann Mediane mit einem Signifikanztest. Last, die sich über die Zeit ändert, trifft beide Varianten gleich. Das macht gocloaks benchmarks/ab.sh (n=10)."
+            "en": "Build both variants once with go test -c -o. In a loop, run one sample of old and one of new per round, swap which goes first every second round, and run ten rounds. Compare the two result files with benchstat.",
+            "de": "Baue beide Varianten einmal mit go test -c -o. Lass in einer Schleife pro Runde eine Probe von alt und eine von neu laufen, tausche jede zweite Runde die Reihenfolge und fahre zehn Runden. Vergleiche die beiden Ergebnisdateien mit benchstat."
           },
           "explanation": {
-            "en": "Alternate old and new per round.",
-            "de": "Pro Runde zwischen alt und neu wechseln."
+            "en": "go test -c -o old.test builds each variant once. A loop runs one sample of old and one of new per round, with the first one swapped every second round, ten rounds in total. benchstat old=old.txt new=new.txt then compares medians with a significance test. Load that changes over time hits both variants alike. This is what gocloak's benchmarks/ab.sh does (n=10).",
+            "de": "go test -c -o old.test baut jede Variante einmal. Eine Schleife lässt pro Runde ein Sample von alt und eines von neu laufen, wobei die erste Variante jede zweite Runde wechselt, insgesamt zehn Runden. benchstat old=old.txt new=new.txt vergleicht dann Mediane mit einem Signifikanztest. Last, die sich über die Zeit ändert, trifft beide Varianten gleich. Das macht gocloaks benchmarks/ab.sh (n=10)."
           }
         },
         {
@@ -182,12 +182,12 @@
             "de": "go test -count=10 auf alt, dann -count=10 auf neu"
           },
           "body": {
-            "en": "Ten samples per variant look rigorous, yet all ten of one variant sit in the same time window. A load change between the two runs is a systematic error that no sample size removes.",
-            "de": "Zehn Samples pro Variante wirken gründlich, aber alle zehn einer Variante liegen im selben Zeitfenster. Eine Laständerung zwischen den zwei Läufen ist ein systematischer Fehler, den keine Stichprobengröße entfernt."
+            "en": "Run go test -count=10 on the old code, then go test -count=10 on the new code, and compare the two result files.",
+            "de": "Führe go test -count=10 auf dem alten Code aus, dann go test -count=10 auf dem neuen, und vergleiche die beiden Ergebnisdateien."
           },
           "explanation": {
-            "en": "Sequential runs with many samples.",
-            "de": "Hintereinander laufen mit vielen Samples."
+            "en": "Ten samples per variant look rigorous, yet all ten of one variant sit in the same time window. A load change between the two runs is a systematic error that no sample size removes.",
+            "de": "Zehn Samples pro Variante wirken gründlich, aber alle zehn einer Variante liegen im selben Zeitfenster. Eine Laständerung zwischen den zwei Läufen ist ein systematischer Fehler, den keine Stichprobengröße entfernt."
           }
         },
         {
@@ -198,12 +198,12 @@
             "de": "Je einmal laufen lassen und das Minimum nehmen"
           },
           "body": {
-            "en": "The minimum is the best case of one run. It throws away exactly the scatter you need to see to say whether a difference is real.",
-            "de": "Das Minimum ist der beste Fall eines Laufs. Es wirft genau die Streuung weg, die du brauchst, um zu sagen, ob ein Unterschied echt ist."
+            "en": "Run each variant once and compare the fastest result of each.",
+            "de": "Führe jede Variante einmal aus und vergleiche jeweils das schnellste Ergebnis."
           },
           "explanation": {
-            "en": "Compare best runs.",
-            "de": "Beste Läufe vergleichen."
+            "en": "The minimum is the best case of one run. It throws away exactly the scatter you need to see to say whether a difference is real.",
+            "de": "Das Minimum ist der beste Fall eines Laufs. Es wirft genau die Streuung weg, die du brauchst, um zu sagen, ob ein Unterschied echt ist."
           }
         },
         {
@@ -214,12 +214,12 @@
             "de": "Alles andere schließen und je einem Lauf vertrauen"
           },
           "body": {
-            "en": "It helps, but background load never reaches zero, and one sample has no variance estimate. Interleaving also protects you from drift you cannot see.",
-            "de": "Das hilft, aber Hintergrundlast wird nie null, und ein Sample hat keine Varianzschätzung. Abwechseln schützt dich außerdem vor Drift, die du nicht siehst."
+            "en": "Close all other programs and run each variant once.",
+            "de": "Schließe alle anderen Programme und führe jede Variante einmal aus."
           },
           "explanation": {
-            "en": "One run on a quiet machine.",
-            "de": "Ein Lauf auf ruhiger Maschine."
+            "en": "It helps, but background load never reaches zero, and one sample has no variance estimate. Interleaving also protects you from drift you cannot see.",
+            "de": "Das hilft, aber Hintergrundlast wird nie null, und ein Sample hat keine Varianzschätzung. Abwechseln schützt dich außerdem vor Drift, die du nicht siehst."
           }
         }
       ]
@@ -305,8 +305,8 @@
                 "de": "Die Allokationssenkung von 27 % ist selbst mit wenigen Runden belastbar."
               },
               "why": {
-                "en": "Allocation counts do not depend on machine load, so they scatter by ±0 %. One run already proves them; time needs the repeated samples.",
-                "de": "Allokationszahlen hängen nicht von der Maschinenlast ab, sie streuen mit ±0 %. Ein Lauf beweist sie schon; Zeit braucht die wiederholten Samples."
+                "en": "Allocation counts do not depend on machine load, so they scatter by ±0 % in this benchmark (concurrent or HTTP code can vary by a few). One run already proves them; time needs the repeated samples.",
+                "de": "Allokationszahlen hängen nicht von der Maschinenlast ab, sie streuen in diesem Benchmark mit ±0 % (nebenläufiger oder HTTP-Code kann um einige abweichen). Ein Lauf beweist sie schon; Zeit braucht die wiederholten Samples."
               }
             },
             {

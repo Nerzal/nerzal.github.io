@@ -736,12 +736,12 @@
               "id": "unavailable",
               "correct": true,
               "text": {
-                "en": "HTTP 503 or a connection reset.",
-                "de": "HTTP 503 oder ein Connection-Reset."
+                "en": "HTTP 503, or a connection reset on an idempotent request.",
+                "de": "HTTP 503 oder ein Connection-Reset bei einer idempotenten Anfrage."
               },
               "why": {
-                "en": "Transient by nature. Honour a Retry-After header if the server sends one (RFC 9110, section 10.2.3).",
-                "de": "Von Natur aus vorübergehend. Beachte einen Retry-After-Header, falls der Server ihn sendet (RFC 9110, Abschnitt 10.2.3)."
+                "en": "Transient by nature, but a reset can arrive after the server applied the request, so a non-idempotent POST needs an idempotency token first (RFC 9110, section 9.2.2). Honour a Retry-After header if the server sends one (RFC 9110, section 10.2.3).",
+                "de": "Von Natur aus vorübergehend, aber ein Reset kann eintreffen, nachdem der Server die Anfrage angewendet hat, ein nicht-idempotenter POST braucht also zuerst einen Idempotenz-Token (RFC 9110, Abschnitt 9.2.2). Beachte einen Retry-After-Header, falls der Server ihn sendet (RFC 9110, Abschnitt 10.2.3)."
               }
             },
             {

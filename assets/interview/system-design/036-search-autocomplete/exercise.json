@@ -132,8 +132,8 @@
             "de": "17.400 x (1 - 0,90) = 1.740"
           },
           "explanation": {
-            "en": "Correct. The average is 100,000,000 x 5 / 86,400, about 5,800 per second. The store sees the 10 percent misses, so a modest cluster serves it. The data is small too: 10 million queries x 100 bytes = 1 GB.",
-            "de": "Stimmt. Der Durchschnitt ist 100.000.000 x 5 / 86.400, etwa 5.800 pro Sekunde. Der Speicher sieht die 10 Prozent Misses, ein bescheidener Cluster bedient das. Die Daten sind ebenfalls klein: 10 Millionen Anfragen x 100 Byte = 1 GB."
+            "en": "Correct. The average is 100,000,000 x 5 / 86,400, about 5,800 per second. The store sees the 10 percent misses, so a modest cluster serves it. The corpus is small too: 10 million queries x 100 bytes = 1 GB, although a prefix store with the top 5 per prefix is larger (a rough estimate is 5 to 30 GB).",
+            "de": "Stimmt. Der Durchschnitt ist 100.000.000 x 5 / 86.400, etwa 5.800 pro Sekunde. Der Speicher sieht die 10 Prozent Misses, ein bescheidener Cluster bedient das. Der Korpus ist ebenfalls klein: 10 Millionen Anfragen x 100 Byte = 1 GB, ein Präfix-Speicher mit den Top 5 pro Präfix ist aber größer (grob geschätzt 5 bis 30 GB)."
           }
         },
         {
@@ -621,8 +621,8 @@
                   "de": "Nachteil"
                 },
                 "text": {
-                  "en": "The trie must fit in memory on each replica, and 10 million queries x 100 bytes = 1 GB does, but a much larger corpus needs sharding by prefix.",
-                  "de": "Der Trie muss in den Speicher jedes Replikas passen, 10 Millionen Anfragen x 100 Byte = 1 GB passen, ein viel größerer Korpus braucht aber Sharding nach Präfix."
+                  "en": "The trie must fit in memory on each replica. The corpus is 10 million queries x 100 bytes = 1 GB, but a trie with the top 5 stored at every node is several times larger (a rough estimate is 5 to 30 GB), so plan for sharding by prefix.",
+                  "de": "Der Trie muss in den Speicher jedes Replikas passen. Der Korpus sind 10 Millionen Anfragen x 100 Byte = 1 GB, ein Trie mit den Top 5 an jedem Knoten ist aber um ein Vielfaches größer (grob geschätzt 5 bis 30 GB), plane also Sharding nach Präfix ein."
                 },
                 "why": {
                   "en": "Shard by the first one or two letters, and watch the hot letters.",
@@ -995,8 +995,8 @@
         "de": "Musterantwort"
       },
       "modelAnswer": {
-        "en": "I ask about the latency budget, ranking, freshness and blocked terms first. At 100 million searches per day with 5 prefix requests each, the average is about 5,800 and the peak about 17,400 requests per second. An edge cache with a 90 percent hit rate leaves about 1,740 per second for the store. I precompute the top 5 per prefix in a key-value store, so a lookup is one key read, and a builder reads query logs, counts submitted searches with time decay, applies the blocklist and publishes new lists. An in-memory trie with top 5 at each node is the alternative when the corpus fits (10 million queries x 100 bytes = 1 GB). The client debounces by 150 ms and drops stale responses, trending queries get a short streaming path, and the last good snapshot keeps serving if a build fails.",
-        "de": "Ich frage zuerst nach dem Latenzbudget, Ranking, Aktualität und gesperrten Begriffen. Bei 100 Millionen Suchen pro Tag mit je 5 Präfix-Anfragen liegt der Durchschnitt bei etwa 5.800 und die Spitze bei etwa 17.400 Anfragen pro Sekunde. Ein Edge-Cache mit 90 Prozent Trefferquote lässt etwa 1.740 pro Sekunde für den Speicher übrig. Ich berechne die Top 5 pro Präfix in einem Key-Value-Speicher vor, ein Lookup ist also ein Key-Lesezugriff, und ein Builder liest Query-Logs, zählt abgesendete Suchen mit Zeitabklingen, wendet die Blockliste an und veröffentlicht neue Listen. Ein Trie im Speicher mit Top 5 an jedem Knoten ist die Alternative, wenn der Korpus passt (10 Millionen Anfragen x 100 Byte = 1 GB). Der Client entprellt um 150 ms und verwirft veraltete Antworten, Trendanfragen bekommen einen kurzen Streaming-Pfad, und der letzte gute Snapshot liefert weiter, wenn ein Build scheitert."
+        "en": "I ask about the latency budget, ranking, freshness and blocked terms first. At 100 million searches per day with 5 prefix requests each, the average is about 5,800 and the peak about 17,400 requests per second. An edge cache with a 90 percent hit rate leaves about 1,740 per second for the store. I precompute the top 5 per prefix in a key-value store, so a lookup is one key read, and a builder reads query logs, counts submitted searches with time decay, applies the blocklist and publishes new lists. An in-memory trie with top 5 at each node is the alternative when the index fits in memory (the corpus is 10 million queries x 100 bytes = 1 GB, the top-5 index roughly 5 to 30 GB). The client debounces by 150 ms and drops stale responses, trending queries get a short streaming path, and the last good snapshot keeps serving if a build fails.",
+        "de": "Ich frage zuerst nach dem Latenzbudget, Ranking, Aktualität und gesperrten Begriffen. Bei 100 Millionen Suchen pro Tag mit je 5 Präfix-Anfragen liegt der Durchschnitt bei etwa 5.800 und die Spitze bei etwa 17.400 Anfragen pro Sekunde. Ein Edge-Cache mit 90 Prozent Trefferquote lässt etwa 1.740 pro Sekunde für den Speicher übrig. Ich berechne die Top 5 pro Präfix in einem Key-Value-Speicher vor, ein Lookup ist also ein Key-Lesezugriff, und ein Builder liest Query-Logs, zählt abgesendete Suchen mit Zeitabklingen, wendet die Blockliste an und veröffentlicht neue Listen. Ein Trie im Speicher mit Top 5 an jedem Knoten ist die Alternative, wenn der Index in den Speicher passt (der Korpus sind 10 Millionen Anfragen x 100 Byte = 1 GB, der Top-5-Index grob 5 bis 30 GB). Der Client entprellt um 150 ms und verwirft veraltete Antworten, Trendanfragen bekommen einen kurzen Streaming-Pfad, und der letzte gute Snapshot liefert weiter, wenn ein Build scheitert."
       },
       "diagram": {
         "title": {

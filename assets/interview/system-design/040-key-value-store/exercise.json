@@ -615,12 +615,12 @@
                   "de": "Vorteil"
                 },
                 "text": {
-                  "en": "All writes go through one ordered log, so reads from the leader are linearizable and conflicts cannot occur.",
-                  "de": "Alle Writes laufen durch ein geordnetes Log, Reads vom Leader sind also linearisierbar, und Konflikte können nicht entstehen."
+                  "en": "All writes go through one ordered log, so reads from the leader are linearizable once it has confirmed it is still the leader (ReadIndex or a leader lease), and write conflicts cannot occur.",
+                  "de": "Alle Writes laufen durch ein geordnetes Log, Reads vom Leader sind also linearisierbar, sobald er bestätigt hat, dass er noch Leader ist (ReadIndex oder Leader Lease), und Write-Konflikte können nicht entstehen."
                 },
                 "why": {
-                  "en": "Followers can serve reads only when stale reads are acceptable.",
-                  "de": "Follower dürfen Reads nur bedienen, wenn veraltete Reads akzeptabel sind."
+                  "en": "A leader that has been deposed but does not know it would serve stale reads without that check (Raft paper, section 8). Followers can serve reads only when stale reads are acceptable.",
+                  "de": "Ein abgesetzter Leader, der das nicht weiß, würde ohne diese Prüfung veraltete Reads liefern (Raft-Paper, Abschnitt 8). Follower dürfen Reads nur bedienen, wenn veraltete Reads akzeptabel sind."
                 }
               },
               {

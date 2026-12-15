@@ -273,8 +273,8 @@
                   "de": "Der kritische Abschnitt schrumpft auf ein Map-Update, die Kodierung läuft parallel auf allen Kernen."
                 },
                 "why": {
-                  "en": "Measured: 525 ns/op instead of 613 ns/op.",
-                  "de": "Gemessen: 525 ns/op statt 613 ns/op."
+                  "en": "Measured: 575 ns/op instead of 1,205 ns/op, about 2.1 times faster.",
+                  "de": "Gemessen: 575 ns/op statt 1.205 ns/op, etwa 2,1 mal schneller."
                 }
               },
               {
@@ -301,12 +301,12 @@
                   "de": "Nachteil"
                 },
                 "text": {
-                  "en": "The gain is small because all callers still queue on one mutex.",
-                  "de": "Der Gewinn ist klein, weil alle Aufrufer weiter an einem Mutex anstehen."
+                  "en": "The gain is capped because all callers still queue on one mutex.",
+                  "de": "Der Gewinn ist begrenzt, weil alle Aufrufer weiter an einem Mutex anstehen."
                 },
                 "why": {
-                  "en": "Only 14% in this benchmark. The contention now sits on the one remaining lock.",
-                  "de": "In diesem Benchmark nur 14 %. Die Contention sitzt jetzt am einen verbleibenden Lock."
+                  "en": "About 2.1 times in this benchmark, against 3.6 times for sharding (334 ns/op). The contention now sits on the one remaining lock.",
+                  "de": "In diesem Benchmark etwa das 2,1-Fache, gegen das 3,6-Fache beim Sharding (334 ns/op). Die Contention sitzt jetzt am einen verbleibenden Lock."
                 }
               },
               {
@@ -353,8 +353,8 @@
                   "de": "Es skaliert jetzt linear mit der Zahl der Kerne."
                 },
                 "why": {
-                  "en": "Measured: sharding reaches 235 ns/op, this variant stays at 525 ns/op.",
-                  "de": "Gemessen: Sharding erreicht 235 ns/op, diese Variante bleibt bei 525 ns/op."
+                  "en": "Measured: sharding reaches 334 ns/op, this variant stays at 575 ns/op.",
+                  "de": "Gemessen: Sharding erreicht 334 ns/op, diese Variante bleibt bei 575 ns/op."
                 }
               }
             ]
@@ -376,8 +376,8 @@
                   "de": "Verschiedene Schlüssel konkurrieren kaum noch um denselben Lock."
                 },
                 "why": {
-                  "en": "Measured: 235 ns/op instead of 613 ns/op, 2.6 times faster.",
-                  "de": "Gemessen: 235 ns/op statt 613 ns/op, 2,6 mal schneller."
+                  "en": "Measured: 334 ns/op instead of 1,205 ns/op, 3.6 times faster.",
+                  "de": "Gemessen: 334 ns/op statt 1.205 ns/op, 3,6 mal schneller."
                 }
               },
               {
@@ -456,8 +456,8 @@
                   "de": "Der Hash kostet mehr als die Contention, die er beseitigt."
                 },
                 "why": {
-                  "en": "The benchmark says otherwise: 235 ns/op against 525 ns/op for the single narrow lock.",
-                  "de": "Der Benchmark sagt etwas anderes: 235 ns/op gegen 525 ns/op beim einzelnen engen Lock."
+                  "en": "The benchmark says otherwise: 334 ns/op against 575 ns/op for the single narrow lock.",
+                  "de": "Der Benchmark sagt etwas anderes: 334 ns/op gegen 575 ns/op beim einzelnen engen Lock."
                 }
               }
             ]
@@ -495,8 +495,8 @@
                   "de": "Er ist nicht schneller als der einfache Mutex."
                 },
                 "why": {
-                  "en": "Measured: 660 ns/op against 613 ns/op for the original.",
-                  "de": "Gemessen: 660 ns/op gegen 613 ns/op beim Original."
+                  "en": "Measured: 1,275 ns/op against 1,205 ns/op for the original.",
+                  "de": "Gemessen: 1.275 ns/op gegen 1.205 ns/op beim Original."
                 }
               },
               {
@@ -560,13 +560,13 @@
         "de": "Auswertung"
       },
       "modelAnswer": {
-        "en": "The mutex is held across json.Marshal and one lock guards all keys. Shorten the critical section first, but measure: here it only gains 14%, because all callers still queue on one lock. Sharding by key removes most of the contention (2.6x). sync.RWMutex does not help when every call writes. Check such changes with b.RunParallel, because a sequential benchmark hides contention.",
-        "de": "Der Mutex wird über json.Marshal gehalten, und ein Lock schützt alle Schlüssel. Zuerst den kritischen Abschnitt verkürzen, aber messen: Hier bringt das nur 14 %, weil alle Aufrufer weiter an einem Lock anstehen. Sharding nach Schlüssel beseitigt den Großteil der Contention (2,6x). sync.RWMutex hilft nicht, wenn jeder Aufruf schreibt. Solche Änderungen mit b.RunParallel prüfen, denn ein sequenzieller Benchmark versteckt Contention."
+        "en": "The mutex is held across json.Marshal and one lock guards all keys. Shorten the critical section first, but measure: here it gains about 2.1 times, but all callers still queue on one lock. Sharding by key removes most of the remaining contention (3.6x). sync.RWMutex does not help when every call writes. Check such changes with b.RunParallel, because a sequential benchmark hides contention.",
+        "de": "Der Mutex wird über json.Marshal gehalten, und ein Lock schützt alle Schlüssel. Zuerst den kritischen Abschnitt verkürzen, aber messen: Hier bringt das etwa das 2,1-Fache, aber alle Aufrufer stehen weiter an einem Lock an. Sharding nach Schlüssel beseitigt den Großteil der verbleibenden Contention (3,6x). sync.RWMutex hilft nicht, wenn jeder Aufruf schreibt. Solche Änderungen mit b.RunParallel prüfen, denn ein sequenzieller Benchmark versteckt Contention."
       },
       "chart": {
         "title": {
-          "en": "Time per Record call under contention (median of 3 runs, 24 threads)",
-          "de": "Laufzeit pro Record-Aufruf unter Contention (Median aus 3 Läufen, 24 Threads)"
+          "en": "Time per Record call under contention (median of 6 runs, 24 threads)",
+          "de": "Laufzeit pro Record-Aufruf unter Contention (Median aus 6 Läufen, 24 Threads)"
         },
         "rows": [
           {
@@ -574,8 +574,8 @@
               "en": "Invalid: RWMutex",
               "de": "Nicht tragfähig: RWMutex"
             },
-            "value": 660,
-            "display": "660 ns",
+            "value": 1275,
+            "display": "1,275 ns",
             "good": false
           },
           {
@@ -583,8 +583,8 @@
               "en": "Original",
               "de": "Original"
             },
-            "value": 613,
-            "display": "613 ns, 384 B, 4 allocs",
+            "value": 1205,
+            "display": "1,205 ns, 384 B, 4 allocs",
             "good": false
           },
           {
@@ -592,8 +592,8 @@
               "en": "Fix: narrow lock",
               "de": "Lösung: enger Lock"
             },
-            "value": 525,
-            "display": "525 ns (1.2x)",
+            "value": 575,
+            "display": "575 ns (2.1x)",
             "good": true
           },
           {
@@ -601,14 +601,14 @@
               "en": "Fix: 16 shards",
               "de": "Lösung: 16 Shards"
             },
-            "value": 235,
-            "display": "235 ns (2.6x)",
+            "value": 334,
+            "display": "334 ns (3.6x)",
             "good": true
           }
         ],
         "source": {
-          "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, b.RunParallel with 64 metric names, Go 1.27.4, windows/amd64, 24 threads. ns/op is wall time per Record call across all goroutines. Absolute times change with machine load.",
-          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, b.RunParallel mit 64 Metriknamen, Go 1.27.4, windows/amd64, 24 Threads. ns/op ist die Wandzeit pro Record-Aufruf über alle Goroutinen. Absolute Zeiten schwanken mit der Last."
+          "en": "go test -run '^$' -bench . -benchmem -count 6 (median of the six samples) in this exercise's folder, b.RunParallel with 64 metric names, Go 1.27.4, windows/amd64, 24 threads. ns/op is wall time per Record call across all goroutines. Absolute times change with machine load.",
+          "de": "go test -run '^$' -bench . -benchmem -count 6 (Median der sechs Messungen) im Ordner dieser Übung, b.RunParallel mit 64 Metriknamen, Go 1.27.4, windows/amd64, 24 Threads. ns/op ist die Wandzeit pro Record-Aufruf über alle Goroutinen. Absolute Zeiten schwanken mit der Last."
         }
       }
     }
