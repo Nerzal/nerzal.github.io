@@ -271,11 +271,14 @@ p.iv-intro {
 
 .iv-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
+    min-width: 0;
 }
 
 .iv-step {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
     min-width: 0;
 }
@@ -291,6 +294,7 @@ p.iv-intro {
     font-size: 0.875rem;
     line-height: 1.7;
     min-width: 0;
+    max-width: 100%;
     scrollbar-color: rgba(var(--text-rgb), 0.25) transparent;
 }
 
@@ -585,6 +589,7 @@ p.iv-intro {
     border: 1px solid var(--iv-line);
     border-radius: var(--iv-radius);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     align-content: start;
 }
@@ -677,11 +682,17 @@ p.iv-intro {
 
 .iv-choice {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     min-width: 0;
     padding: 1rem;
     border: 1px solid var(--iv-line);
     border-radius: var(--iv-radius);
+}
+
+.iv-choice-body {
+    min-width: 0;
+    max-width: 100%;
 }
 
 .iv-choice-title {
@@ -730,13 +741,16 @@ p.iv-intro {
     position: sticky;
     top: calc(var(--iv-sticky-top) + 3.5rem);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
+    min-width: 0;
     max-height: calc(100vh - var(--iv-sticky-top) - 4.5rem);
     overflow-y: auto;
 }
 
 .iv-split-main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
     min-width: 0;
 }
