@@ -110,12 +110,12 @@ export const renderMarkLines: StepRenderer<MarkLinesStep> = (step, context) => {
     const extraSet = new Set(evaluation.extraLines);
     for (const [number, entry] of rows) {
       entry.row.classList.toggle('iv-row--matched', selected.has(number) && matchedLines.has(number));
-      entry.row.classList.toggle('iv-row--extra', attempts >= 2 && extraSet.has(number));
+      entry.row.classList.toggle('iv-row--extra', extraSet.has(number));
     }
     const parts = [format(labels.foundCount, { found: evaluation.foundFindingIds.length, total: step.findings.length })];
     if (evaluation.extraLines.length > 0) parts.push(plural(evaluation.extraLines.length, labels.extraLineOne, labels.extraLines));
     feedback.show(parts.join(' '), 'bad');
-    revealButton.hidden = attempts < step.revealAfterAttempts;
+    revealButton.hidden = false;
   }
 
   function finish(revealed: boolean, record: boolean): void {

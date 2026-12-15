@@ -21,6 +21,7 @@ export interface StepContext {
   /** Published URL of an exercise file, if the layout published it. */
   assetUrl(path: string): string | undefined;
   readonly results: ReadonlyMap<string, StepResult>;
+  readonly interviewMode: boolean;
   text(value: Localized): string;
   diagram(value: Diagram | undefined): HTMLElement | null;
   announce(message: string): void;

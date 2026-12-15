@@ -22,13 +22,16 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
   // Authoring order puts the valid choice first in almost every step, so the shown order is shuffled per exercise and step.
   const cards = seededShuffle(step.choices, `${context.exercise.id}/${step.id}`).map((choice, index) => {
     const explanation = element('p', { class: 'iv-explanation', hidden: true }, [context.text(choice.explanation)]);
-    const heading = element('h3', { class: 'iv-choice-title' }, [`${String.fromCharCode(65 + index)}. ${context.text(choice.title)}`]);
+    const heading = element('h3', { class: 'iv-choice-title iv-choice-title--selectable' }, [`${String.fromCharCode(65 + index)}. ${context.text(choice.title)}`]);
     const card = element('section', { class: 'iv-choice' }, [heading, choiceContent(choice, context), explanation]);
     const chooseButton = button(context.labels.choose, 'secondary', () => {
       select(entry);
     });
     chooseButton.setAttribute('aria-pressed', 'false');
     chooseButton.setAttribute('aria-label', `${context.labels.choose}: ${context.text(choice.title)}`);
+    heading.addEventListener('click', () => {
+      if (!chooseButton.disabled) select(entry);
+    });
     card.append(element('div', { class: 'iv-actions' }, [chooseButton]));
     const entry = { choice, card, heading, chooseButton, explanation };
     entries.push(entry);
@@ -49,6 +52,7 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
   function revealChoice(chosen: (typeof entries)[number], record: boolean): void {
     for (const entry of entries) {
       entry.chooseButton.disabled = true;
+      entry.heading.classList.remove('iv-choice-title--selectable');
       entry.card.classList.remove('iv-choice--selected');
       entry.explanation.hidden = false;
     }

@@ -74,6 +74,40 @@ export function startApp(dependencies: AppDependencies): void {
   const compactStepperSummary = element('summary', { class: 'iv-stepper-compact' });
   const mobileStepperList = element('ol', { class: 'iv-stepper-mobile-list' });
   const mobileStepper = element('details', { class: 'iv-stepper-mobile' }, [compactStepperSummary, mobileStepperList]);
+  const modeKey = 'interview:mode';
+  let interviewMode = false;
+  try {
+    interviewMode = window.localStorage.getItem(modeKey) === 'interview';
+  } catch {
+    // private mode or storage disabled
+  }
+  const directModeBtn = element('button', {
+    type: 'button',
+    class: 'iv-mode-btn',
+    title: labels.modeDirectHint,
+    'aria-pressed': String(!interviewMode),
+  }, [labels.modeDirect]);
+  const interviewModeBtn = element('button', {
+    type: 'button',
+    class: 'iv-mode-btn',
+    title: labels.modeInterviewHint,
+    'aria-pressed': String(interviewMode),
+  }, [labels.modeInterview]);
+  const setMode = (nextInterview: boolean): void => {
+    if (nextInterview === interviewMode) return;
+    interviewMode = nextInterview;
+    directModeBtn.setAttribute('aria-pressed', String(!interviewMode));
+    interviewModeBtn.setAttribute('aria-pressed', String(interviewMode));
+    try {
+      window.localStorage.setItem(modeKey, interviewMode ? 'interview' : 'direct');
+    } catch {
+      // private mode or storage disabled
+    }
+    goTo(progress.stepIndex, false);
+  };
+  directModeBtn.addEventListener('click', () => { setMode(false); });
+  interviewModeBtn.addEventListener('click', () => { setMode(true); });
+  const modeSwitch = element('div', { class: 'iv-mode-switch', role: 'group', 'aria-label': labels.modeLabel }, [directModeBtn, interviewModeBtn]);
   const heading = element('h2', { class: 'iv-step-heading', tabindex: '-1' });
   const prompt = element('p', { class: 'iv-prompt' });
   const body = element('div', { class: 'iv-body' });
@@ -155,6 +189,8 @@ export function startApp(dependencies: AppDependencies): void {
     backButton.hidden = index === 0;
     // A step answered before a reload renders fresh; its stored result still counts, so the learner can move on.
     nextButton.hidden = !progress.results.some((result) => result.stepId === step.id) || index + 1 >= steps.length;
+    navigation.hidden = backButton.hidden && nextButton.hidden;
+    root.closest('.iv')?.classList.toggle('iv--active-step', index > 0);
     nextButton.replaceChildren(steps[index + 1]?.type === 'summary' ? labels.finish : labels.next, ' ', shortcutKbd(labels.shortcutHint));
     const context: StepContext = {
       labels,
@@ -168,12 +204,14 @@ export function startApp(dependencies: AppDependencies): void {
       track: dependencies.track,
       assetUrl: (path) => dependencies.assets.get(path),
       results: new Map(progress.results.map((result) => [result.stepId, result])),
+      interviewMode,
       text,
       announce,
       complete(result: StepResult): void {
         save(withResult(progress, result));
         renderStepper();
         nextButton.hidden = index + 1 >= steps.length;
+        navigation.hidden = backButton.hidden && nextButton.hidden;
       },
       restart(): void {
         save(restarted(progress));
@@ -214,7 +252,7 @@ export function startApp(dependencies: AppDependencies): void {
   });
 
   root.replaceChildren(
-    element('nav', { class: 'iv-progress', 'aria-label': labels.stepsNav }, [stepper, mobileStepper]),
+    element('nav', { class: 'iv-progress', 'aria-label': labels.stepsNav }, [stepper, mobileStepper, modeSwitch]),
     notice,
     panel,
     liveRegion,

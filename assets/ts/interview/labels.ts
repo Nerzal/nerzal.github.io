@@ -83,6 +83,11 @@ export interface Labels {
   readonly shortcutHint: string;
   readonly statusCorrect: string;
   readonly statusExtra: string;
+  readonly modeLabel: string;
+  readonly modeDirect: string;
+  readonly modeInterview: string;
+  readonly modeDirectHint: string;
+  readonly modeInterviewHint: string;
 }
 
 const english: Labels = {
@@ -168,6 +173,11 @@ const english: Labels = {
   shortcutHint: 'Ctrl+Enter',
   statusCorrect: 'correct',
   statusExtra: 'not part of solution',
+  modeLabel: 'Practice mode',
+  modeDirect: 'Direct',
+  modeInterview: 'Interview',
+  modeDirectHint: 'Show options immediately without typing first',
+  modeInterviewHint: 'Write your own answer first, then compare with the options',
 };
 
 const german: Labels = {
@@ -253,6 +263,11 @@ const german: Labels = {
   shortcutHint: 'Strg+Enter',
   statusCorrect: 'richtig',
   statusExtra: 'nicht Teil der Lösung',
+  modeLabel: 'Übungsmodus',
+  modeDirect: 'Direkt',
+  modeInterview: 'Interview',
+  modeDirectHint: 'Optionen sofort zeigen ohne Freitext-Hürde',
+  modeInterviewHint: 'Erst frei formulieren, dann mit den Optionen vergleichen',
 };
 
 export const labelsByLanguage: Readonly<Record<Language, Labels>> = { en: english, de: german };

@@ -53,6 +53,7 @@ export function answerFirst(stepId: string, ask: AnswerQuestion, content: HTMLEl
   // Prompts like "Which statements hold?" refer to the options; without them there is nothing to answer.
   if (kind !== 'choose' && question === undefined && !questionsInContent) return { element: content, answer: () => undefined, rating: () => null };
   const stored = context.results.get(stepId);
+  if (!context.interviewMode && stored === undefined) return { element: content, answer: () => undefined, rating: () => null };
   const draftKey = `interview:draft:${context.exercise.id}:${stepId}`;
   const fieldId = `iv-answer-${stepId}`;
   const field = element('textarea', { id: fieldId, class: 'iv-answer-field', rows: '5' });

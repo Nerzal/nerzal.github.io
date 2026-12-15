@@ -103,10 +103,12 @@ export function optionGroupsRunner(
 
     const legendText = group.title !== undefined
       ? context.text(group.title)
-      : group.codeLine !== undefined ? format(labels.lineLabel, { line: group.codeLine.line }) : String(groupIndex + 1);
+      : group.codeLine !== undefined
+        ? format(labels.lineLabel, { line: group.codeLine.line })
+        : multi ? String(groupIndex + 1) : null;
     const code = group.codeLine === undefined ? null : renderCode(
       context.files.lines(group.codeLine.file),
-      { label: legendText, onlyLines: [group.codeLine.line], docs: context.docs },
+      { label: legendText ?? String(groupIndex + 1), onlyLines: [group.codeLine.line], docs: context.docs },
       labels,
     );
     const items = seededShuffle(group.options, `${seed}/${group.id}`).map((option) => {
@@ -195,7 +197,7 @@ export function optionGroupsRunner(
     nextGroupBtn.hidden = true;
 
     const fieldset = element('fieldset', { class: 'iv-group' }, [
-      element('legend', {}, [legendText]),
+      legendText === null ? null : element('legend', {}, [legendText]),
       code,
       element('ul', { class: 'iv-options' }, items),
       localFeedback.element,
