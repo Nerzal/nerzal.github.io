@@ -186,7 +186,7 @@
               "correct": false,
               "text": {
                 "en": "FormatUint is only a type cast and costs nothing.",
-                "de": "FormatUint ist nur ein Typecast und kostet nichts."
+                "de": "FormatUint ist nur ein Typumwandlung und kostet nichts."
               },
               "why": {
                 "en": "It converts digit by digit and allocates the result string.",
@@ -245,7 +245,7 @@
           "file": "solution_nopreset/encoder.go",
           "explanation": {
             "en": "Pools the buffer and forgets to clear it before each row.",
-            "de": "Poolt den Buffer und vergisst, ihn vor jeder Zeile zu leeren."
+            "de": "Legt den Buffer in den Pool und vergisst, ihn vor jeder Zeile zu leeren."
           }
         }
       ]
@@ -292,7 +292,7 @@
                 },
                 "text": {
                   "en": "It is about 2.6 times faster than the original.",
-                  "de": "Es ist etwa 2,6 mal schneller als das Original."
+                  "de": "Es ist etwa 2,6-mal schneller als das Original."
                 },
                 "why": {
                   "en": "Measured: 0.43 ms against 1.14 ms.",
@@ -395,7 +395,7 @@
                 },
                 "text": {
                   "en": "In this single-threaded benchmark it is slower than a plain local buffer.",
-                  "de": "In diesem Benchmark ist er langsamer als ein einfacher lokaler Puffer."
+                  "de": "In diesem Single-Thread-Benchmark ist er langsamer als ein einfacher lokaler Puffer."
                 },
                 "why": {
                   "en": "Measured: 0.61 ms against 0.43 ms. Pool access and the extra copy into bytes.Buffer cost something.",
@@ -530,7 +530,7 @@
                 },
                 "text": {
                   "en": "The benchmark time looks fine, so the bug is easy to miss.",
-                  "de": "Die Benchmark-Zeit sieht gut aus, der Fehler fällt leicht nicht auf."
+                  "de": "Die Benchmark-Zeit sieht gut aus, der Fehler wird leicht übersehen."
                 },
                 "why": {
                   "en": "Measured: 0.96 ms, even below the original. Only the output test catches it.",

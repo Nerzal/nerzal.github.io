@@ -108,7 +108,7 @@
               "correct": true,
               "text": {
                 "en": "func New(config Config) *Client has no error result, so it can only panic or stay silent.",
-                "de": "func New(config Config) *Client hat kein Fehlerergebnis, es kann also nur panicken oder schweigen."
+                "de": "func New(config Config) *Client hat kein Fehlerergebnis, es kann also nur eine Panic auslösen oder schweigen."
               },
               "why": {
                 "en": "Adding a result changes the signature and breaks every caller, so a second constructor is needed.",
@@ -120,11 +120,11 @@
               "correct": false,
               "text": {
                 "en": "Lazy validation is better because it keeps construction cheap.",
-                "de": "Lazy Validierung ist besser, weil sie die Konstruktion billig hält."
+                "de": "Späte Validierung ist besser, weil sie die Konstruktion billig hält."
               },
               "why": {
                 "en": "Checking three fields costs nanoseconds. The cost of a late failure is an outage.",
-                "de": "Drei Felder zu prüfen kostet Nanosekunden. Die Kosten eines späten Fehlers ist ein Ausfall."
+                "de": "Drei Felder zu prüfen kostet Nanosekunden. Die Kosten eines späten Fehlers sind ein Ausfall."
               }
             }
           ]
@@ -198,11 +198,11 @@
               "correct": true,
               "text": {
                 "en": "Callers keep matching with errors.Is(err, db.ErrNoAddr) on a joined error.",
-                "de": "Aufrufer matchen weiter mit errors.Is(err, db.ErrNoAddr) auf einem zusammengesetzten Fehler."
+                "de": "Aufrufer prüfen weiter mit errors.Is(err, db.ErrNoAddr) auch einen zusammengesetzten Fehler."
               },
               "why": {
                 "en": "Package errors, Join: the error wraps all non-nil arguments, and the message is their messages separated by newlines.",
-                "de": "Package errors, Join: Der Fehler wickelt alle Argumente ungleich nil ein, und die Meldung sind ihre Meldungen, durch Zeilenumbrüche getrennt."
+                "de": "Package errors, Join: Der Fehler wrappt alle Argumente ungleich nil, und seine Meldung besteht aus ihren Meldungen, durch Zeilenumbrüche getrennt."
               }
             },
             {
@@ -238,7 +238,7 @@
           "valid": true,
           "title": {
             "en": "Add Open(config) (*Client, error) that returns all problems; deprecate New",
-            "de": "Open(config) (*Client, error) ergänzen, das alle Probleme zurückgibt; New deprecaten"
+            "de": "Open(config) (*Client, error) ergänzen, das alle Probleme zurückgibt; New als deprecated markieren"
           },
           "file": "solution_open/client.go",
           "explanation": {
@@ -316,7 +316,7 @@
                 },
                 "text": {
                   "en": "errors.Join reports every mistake in one error, and errors.Is finds each sentinel.",
-                  "de": "errors.Join meldet jeden Fehler in einem Fehler, und errors.Is findet jedes Sentinel."
+                  "de": "errors.Join meldet jeden Fehler in einem Fehler, und errors.Is findet jeden Sentinel."
                 },
                 "why": {
                   "en": "TestJoinedErrorUnwrapsToEveryProblem checks that Unwrap() []error returns three errors. errors.Join exists since Go 1.20.",
@@ -439,7 +439,7 @@
                 },
                 "why": {
                   "en": "It sees one sentinel and assumes the rest is fine.",
-                  "de": "Er sieht ein Sentinel und nimmt an, der Rest sei in Ordnung."
+                  "de": "Er sieht einen Sentinel und nimmt an, der Rest sei in Ordnung."
                 }
               },
               {
@@ -455,7 +455,7 @@
                 },
                 "why": {
                   "en": "errors.Is traverses all wrapped errors of a joined error.",
-                  "de": "errors.Is durchsucht alle eingewickelten Fehler eines zusammengesetzten Fehlers."
+                  "de": "errors.Is durchsucht alle gewrappten Fehler eines zusammengesetzten Fehlers."
                 }
               }
             ]
@@ -559,7 +559,7 @@
       },
       "modelAnswer": {
         "en": "Configuration errors should surface when the program starts, and all at once. I would add Open(config) (*Client, error) that validates in the constructor and returns every problem joined with errors.Join, so errors.Is still matches each sentinel and the operator fixes everything in one rollout. The old New stays unchanged and is marked Deprecated, because changing its signature would break every caller. Optional fields use their zero value as the default, required fields such as Addr must be set, and negative values are errors. I would not return only the first problem and I would not replace invalid values silently with defaults.",
-        "de": "Konfigurationsfehler sollten beim Start und gesammelt auffallen. Ich würde Open(config) (*Client, error) ergänzen, das im Konstruktor validiert und jedes Problem mit errors.Join zusammengesetzt zurückgibt, sodass errors.Is weiter jedes Sentinel findet und der Betreiber alles in einem Rollout korrigiert. Das alte New bleibt unverändert und wird als Deprecated markiert, weil eine geänderte Signatur jeden Aufrufer bräche. Optionale Felder nutzen ihren Zero Value als Default, Pflichtfelder wie Addr müssen gesetzt sein, und negative Werte sind Fehler. Ich würde weder nur das erste Problem zurückgeben noch ungültige Werte still durch Defaults ersetzen."
+        "de": "Konfigurationsfehler sollten beim Start und gesammelt auffallen. Ich würde Open(config) (*Client, error) ergänzen, das im Konstruktor validiert und jedes Problem mit errors.Join zusammengesetzt zurückgibt, sodass errors.Is weiter jeden Sentinel findet und der Betreiber alles in einem Rollout korrigiert. Das alte New bleibt unverändert und wird als Deprecated markiert, weil eine geänderte Signatur jeden Aufrufer bräche. Optionale Felder nutzen ihren Zero Value als Default, Pflichtfelder wie Addr müssen gesetzt sein, und negative Werte sind Fehler. Ich würde weder nur das erste Problem zurückgeben noch ungültige Werte still durch Defaults ersetzen."
       }
     }
   ]

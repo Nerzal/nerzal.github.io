@@ -398,7 +398,7 @@
                 },
                 "text": {
                   "en": "Nothing compiles the snippet, so it silently drifts from the API.",
-                  "de": "Nichts kompiliert das Snippet, es driftet unbemerkt von der API weg."
+                  "de": "Nichts kompiliert das Snippet, es weicht unbemerkt von der API ab."
                 },
                 "why": {
                   "en": "TestStaleSnippetDoesNotCompileAndOutputlessExampleNeverRuns type-checks it with go/types: Connect returns one value, not two.",
@@ -414,7 +414,7 @@
                 },
                 "text": {
                   "en": "It teaches users to call the deprecated function.",
-                  "de": "Es bringt Nutzern bei, die deprecatete Funktion aufzurufen."
+                  "de": "Es bringt Nutzern bei, die als deprecated markierte Funktion aufzurufen."
                 },
                 "why": {
                   "en": "The package comment promotes Connect while the Connect comment says to use Open.",
@@ -450,7 +450,7 @@
                 },
                 "why": {
                   "en": "Once it is meant as working code, a test should own it.",
-                  "de": "Sobald es als lauffähiger Code gemeint ist, sollte ein Test dafür zuständig sein."
+                  "de": "Sobald es als lauffähiger Code gemeint ist, sollte ein Test es abdecken."
                 }
               },
               {
@@ -570,7 +570,7 @@
       },
       "modelAnswer": {
         "en": "I check three things. Every package has a comment starting with \"Package name\", every exported identifier has a comment starting with its name, and deprecation uses a real Deprecated: paragraph with the replacement, so tools can warn. For usage, I write Example functions with an // Output: comment instead of pasting snippets into prose, because go test compiles and runs them. A snippet in a comment drifts silently, and an example without Output only compiles. The conventions come from go.dev/doc/comment.",
-        "de": "Ich prüfe drei Dinge. Jedes Package hat einen Kommentar, der mit \"Package name\" beginnt, jeder exportierte Bezeichner hat einen Kommentar, der mit seinem Namen beginnt, und Deprecation nutzt einen echten Deprecated:-Absatz mit dem Ersatz, damit Tools warnen können. Für die Nutzung schreibe ich Example-Funktionen mit // Output:-Kommentar, statt Snippets in Fließtext einzufügen, denn go test kompiliert und führt sie aus. Ein Snippet im Kommentar driftet unbemerkt, und ein Beispiel ohne Output wird nur kompiliert. Die Konventionen stehen auf go.dev/doc/comment."
+        "de": "Ich prüfe drei Dinge. Jedes Package hat einen Kommentar, der mit \"Package name\" beginnt, jeder exportierte Bezeichner hat einen Kommentar, der mit seinem Namen beginnt, und Deprecation nutzt einen echten Deprecated:-Absatz mit dem Ersatz, damit Tools warnen können. Für die Nutzung schreibe ich Example-Funktionen mit // Output:-Kommentar, statt Snippets in Fließtext einzufügen, denn go test kompiliert und führt sie aus. Ein Snippet im Kommentar weicht unbemerkt von der API ab, und ein Beispiel ohne Output wird nur kompiliert. Die Konventionen stehen auf go.dev/doc/comment."
       }
     }
   ]

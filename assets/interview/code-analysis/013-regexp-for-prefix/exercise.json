@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: replace a regexp that only checks a prefix and a suffix with strings functions and measure the difference in Go 1.27.4.",
-    "de": "Go-Interviewübung: ein Regexp, das nur Präfix und Suffix prüft, durch strings-Funktionen ersetzen und den Unterschied in Go 1.27.4 messen."
+    "de": "Go-Interviewübung: eine Regex, die nur Präfix und Suffix prüft, durch strings-Funktionen ersetzen und den Unterschied in Go 1.27.4 messen."
   },
   "intro": {
     "en": "The function counts table names that are not system tables (prefix system.) and not temporary (suffix _tmp). Find the line that uses far more machinery than the check needs.",
@@ -47,7 +47,7 @@
           ],
           "note": {
             "en": "Finding: a regexp runs a matching engine for a fixed prefix and suffix that strings.HasPrefix and strings.HasSuffix check directly.",
-            "de": "Fund: Ein Regexp startet eine Matching-Engine für ein festes Präfix und Suffix, das strings.HasPrefix und strings.HasSuffix direkt prüfen."
+            "de": "Fund: Eine Regex startet eine Matching-Engine für ein festes Präfix und Suffix, die strings.HasPrefix und strings.HasSuffix direkt prüfen."
           }
         }
       ]
@@ -76,11 +76,11 @@
               "correct": true,
               "text": {
                 "en": "MatchString runs the regexp engine over the name. A literal prefix or suffix check compares a few bytes.",
-                "de": "MatchString lässt die Regexp-Engine über den Namen laufen. Eine Prüfung auf ein festes Präfix oder Suffix vergleicht ein paar Bytes."
+                "de": "MatchString lässt die Regex-Engine über den Namen laufen. Eine Prüfung auf ein festes Präfix oder Suffix vergleicht ein paar Bytes."
               },
               "why": {
                 "en": "Measured: 3.64 ms against 0.012 ms for 10,000 names, about 300 times faster with strings.",
-                "de": "Gemessen: 3,64 ms gegen 0,012 ms für 10.000 Namen, mit strings etwa 300 mal schneller."
+                "de": "Gemessen: 3,64 ms gegen 0,012 ms für 10.000 Namen, mit strings etwa 300-mal schneller."
               }
             },
             {
@@ -104,7 +104,7 @@
               },
               "why": {
                 "en": "The pattern is compiled once in a package variable. The benchmark shows 128 B per call in total, not per name.",
-                "de": "Das Muster wird einmal in einer Package-Variable kompiliert. Der Benchmark zeigt insgesamt 128 B pro Aufruf, nicht pro Name."
+                "de": "Das Muster wird einmal in einer Paketvariable kompiliert. Der Benchmark zeigt insgesamt 128 B pro Aufruf, nicht pro Name."
               }
             },
             {
@@ -112,7 +112,7 @@
               "correct": false,
               "text": {
                 "en": "The regexp is compiled again on every call of CountVisible.",
-                "de": "Das Regexp wird bei jedem Aufruf von CountVisible neu kompiliert."
+                "de": "Die Regex wird bei jedem Aufruf von CountVisible neu kompiliert."
               },
               "why": {
                 "en": "MustCompile runs once at package initialization. The cost is the matching, not the compiling.",
@@ -202,7 +202,7 @@
                 },
                 "text": {
                   "en": "No regexp engine and no allocation.",
-                  "de": "Keine Regexp-Engine und keine Allokation."
+                  "de": "Keine Regex-Engine und keine Allokation."
                 },
                 "why": {
                   "en": "Measured: 0.012 ms against 3.64 ms, 0 B per call.",
@@ -222,7 +222,7 @@
                 },
                 "why": {
                   "en": "HasPrefix and HasSuffix say what is checked. The regexp needs a pattern reader.",
-                  "de": "HasPrefix und HasSuffix sagen, was geprüft wird. Das Regexp braucht jemanden, der das Muster liest."
+                  "de": "HasPrefix und HasSuffix sagen, was geprüft wird. Die Regex braucht jemanden, der das Muster liest."
                 }
               },
               {
@@ -234,11 +234,11 @@
                 },
                 "text": {
                   "en": "If the rule becomes a real pattern later, you will need the regexp again.",
-                  "de": "Wird die Regel später ein echtes Muster, brauchst du das Regexp wieder."
+                  "de": "Wird die Regel später ein echtes Muster, brauchst du die Regex wieder."
                 },
                 "why": {
                   "en": "Wildcards, alternatives of unknown length or character classes are what regexps are for. Do not stretch strings functions to imitate them.",
-                  "de": "Wildcards, Alternativen unbekannter Länge oder Zeichenklassen sind der Zweck von Regexps. Bilde sie nicht mit strings-Funktionen nach."
+                  "de": "Wildcards, Alternativen unbekannter Länge oder Zeichenklassen sind das Einsatzgebiet regulärer Ausdrücke. Bilde sie nicht mit strings-Funktionen nach."
                 }
               },
               {
@@ -282,11 +282,11 @@
                 },
                 "text": {
                   "en": "It is case-insensitive like the regexp.",
-                  "de": "Es ignoriert wie das Regexp die Groß- und Kleinschreibung."
+                  "de": "Es ignoriert wie die Regex die Groß- und Kleinschreibung."
                 },
                 "why": {
                   "en": "Neither does. The pattern has no (?i) flag. For case-insensitive checks use strings.EqualFold on the parts.",
-                  "de": "Keins von beiden. Das Muster hat kein (?i). Für Vergleiche ohne Beachtung der Schreibung nimmst du strings.EqualFold auf den Teilen."
+                  "de": "Keins von beiden. Das Muster hat kein (?i). Für Vergleiche ohne Beachtung der Groß- und Kleinschreibung nimmst du strings.EqualFold auf den Teilen."
                 }
               }
             ]
@@ -369,7 +369,7 @@
                 },
                 "text": {
                   "en": "The remainder is only valid if the boolean is true.",
-                  "de": "Der Rest ist nur gültig, wenn das Boolean true ist."
+                  "de": "Der Rest ist nur gültig, wenn der Rückgabewert true ist."
                 },
                 "why": {
                   "en": "On false, CutPrefix returns the original string unchanged. Here the remainder is ignored anyway.",
@@ -396,7 +396,7 @@
                 },
                 "why": {
                   "en": "The test shows it: analytics.system.logs and analytics.my_tmp_data stay visible with the regexp, but are hidden with Contains.",
-                  "de": "Der Test zeigt es: analytics.system.logs und analytics.my_tmp_data bleiben mit dem Regexp sichtbar, werden mit Contains aber ausgeblendet."
+                  "de": "Der Test zeigt es: analytics.system.logs und analytics.my_tmp_data bleiben mit der Regex sichtbar, werden mit Contains aber ausgeblendet."
                 }
               },
               {
@@ -408,7 +408,7 @@
                 },
                 "text": {
                   "en": "The regexp is anchored with ^ and $, Contains is not.",
-                  "de": "Das Regexp ist mit ^ und $ verankert, Contains nicht."
+                  "de": "Die Regex ist mit ^ und $ verankert, Contains nicht."
                 },
                 "why": {
                   "en": "An anchor ties the match to the start or the end. Contains searches the whole string.",
@@ -424,7 +424,7 @@
                 },
                 "text": {
                   "en": "It is about ten times slower than HasPrefix and HasSuffix.",
-                  "de": "Es ist etwa zehn mal langsamer als HasPrefix und HasSuffix."
+                  "de": "Es ist etwa zehnmal langsamer als HasPrefix und HasSuffix."
                 },
                 "why": {
                   "en": "Measured: 0.119 ms against 0.012 ms, because it scans each name.",
@@ -440,7 +440,7 @@
                 },
                 "text": {
                   "en": "It is still faster than the regexp.",
-                  "de": "Es ist trotzdem schneller als das Regexp."
+                  "de": "Es ist trotzdem schneller als die Regex."
                 },
                 "why": {
                   "en": "Measured: 0.119 ms against 3.64 ms. Speed does not make a wrong rule right.",
@@ -477,7 +477,7 @@
       },
       "modelAnswer": {
         "en": "Use strings.HasPrefix, strings.HasSuffix or strings.Contains for fixed text, and keep regexp for real patterns. Choose the function that matches the semantics: anchored checks are Has*, Contains matches anywhere and changes the rule. Compile the regexp once either way, the cost here is the matching.",
-        "de": "Nimm strings.HasPrefix, strings.HasSuffix oder strings.Contains für festen Text und halte Regexp für echte Muster zurück. Wähle die Funktion, die zur Semantik passt: Verankerte Prüfungen sind Has*, Contains trifft überall und ändert die Regel. Kompiliere das Regexp in jedem Fall einmal, die Kosten liegen hier im Matching."
+        "de": "Nimm strings.HasPrefix, strings.HasSuffix oder strings.Contains für festen Text und heb dir Regex für echte Muster auf. Wähle die Funktion, die zur Semantik passt: Verankerte Prüfungen sind Has*, Contains trifft überall und ändert die Regel. Kompiliere die Regex in jedem Fall einmal, die Kosten liegen hier im Matching."
       },
       "chart": {
         "title": {
@@ -488,7 +488,7 @@
           {
             "label": {
               "en": "Original: regexp",
-              "de": "Original: Regexp"
+              "de": "Original: Regex"
             },
             "value": 3.64,
             "display": "3.64 ms, 128 B, 0 allocs",

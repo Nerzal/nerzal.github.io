@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: replace a vendor-shaped global tracer in a database client with hooks, comparing a struct of optional funcs, a callback interface and optional interfaces by whether v1 implementers still compile after the next hook is added.",
-    "de": "Go-Interviewübung: einen am Vendor orientierten globalen Tracer in einem Datenbank-Client durch Hooks ersetzen und ein Struct mit optionalen Funktionen, ein Callback-Interface und optionale Interfaces danach vergleichen, ob v1-Implementierungen nach dem nächsten Hook noch kompilieren."
+    "de": "Go-Interviewübung: einen dem Anbieter-SDK nachgebildeten globalen Tracer in einem Datenbank-Client durch Hooks ersetzen und ein Struct mit optionalen Funktionen, ein Callback-Interface und optionale Interfaces danach vergleichen, ob v1-Implementierungen nach dem nächsten Hook noch kompilieren."
   },
   "intro": {
     "en": "The client calls a package-level Tracer shaped like one vendor's span API and puts the SQL text into a span attribute. Teams that only want metrics must implement spans, and the next hook would break every implementation.",
@@ -43,7 +43,7 @@
           ],
           "note": {
             "en": "Finding 1: DefaultTracer is a package variable shared by every client in the process. Two clients cannot trace differently, and tests that set it race.",
-            "de": "Fund 1: DefaultTracer ist eine Paketvariable, die jeder Client im Prozess teilt. Zwei Clients können nicht verschieden tracen, und Tests, die sie setzen, geraten in einen Race."
+            "de": "Fund 1: DefaultTracer ist eine Paketvariable, die jeder Client im Prozess teilt. Zwei Clients können nicht verschieden tracen, und Tests, die sie setzen, geraten in ein Race."
           }
         },
         {
@@ -288,7 +288,7 @@
       },
       "prompt": {
         "en": "Replace the global vendor-shaped tracer with hooks that need no vendor SDK. In the next release the client will report one more event, and v1 users must not have to change code. Which designs meet that?",
-        "de": "Ersetze den globalen, am Vendor orientierten Tracer durch Hooks, die kein Vendor-SDK brauchen. Im nächsten Release meldet der Client ein weiteres Ereignis, und v1-Nutzer dürfen ihren Code nicht ändern müssen. Welche Designs erfüllen das?"
+        "de": "Ersetze den globalen, einem Anbieter-SDK nachgebildeten Tracer durch Hooks, die kein Vendor-SDK brauchen. Im nächsten Release meldet der Client ein weiteres Ereignis, und v1-Nutzer dürfen ihren Code nicht ändern müssen. Welche Designs erfüllen das?"
       },
       "choices": [
         {

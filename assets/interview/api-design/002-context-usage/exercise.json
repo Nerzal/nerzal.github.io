@@ -43,7 +43,7 @@
           ],
           "note": {
             "en": "Finding 1: a Context is stored in a struct. Its lifetime is now hidden from every caller.",
-            "de": "Fund 1: Ein Context steckt in einer Struct. Seine Lebensdauer ist für alle Aufrufer unsichtbar."
+            "de": "Fund 1: Ein Context steckt in einem Struct. Seine Lebensdauer ist für alle Aufrufer unsichtbar."
           }
         },
         {
@@ -273,7 +273,7 @@
           "valid": true,
           "title": {
             "en": "Add GetContext and RefreshContext, deprecate the old methods",
-            "de": "GetContext und RefreshContext ergänzen, alte Methoden deprecaten"
+            "de": "GetContext und RefreshContext ergänzen, alte Methoden als deprecated markieren"
           },
           "file": "solution_methods/store.go",
           "explanation": {
@@ -339,7 +339,7 @@
                 },
                 "why": {
                   "en": "The Go blog post \"Contexts and structs\" prefers this duplicate-method approach over the context in the struct when backward compatibility matters.",
-                  "de": "Der Go-Blogpost \"Contexts and structs\" bevorzugt diesen Ansatz mit doppelten Methoden gegenüber dem Context in der Struct, wenn Abwärtskompatibilität zählt."
+                  "de": "Der Go-Blogpost \"Contexts and structs\" bevorzugt diesen Ansatz mit doppelten Methoden gegenüber dem Context im Struct, wenn Abwärtskompatibilität zählt."
                 }
               },
               {
@@ -399,7 +399,7 @@
                 },
                 "text": {
                   "en": "Dropping the stored field is safe: the deprecated Get can simply use context.Background().",
-                  "de": "Das gespeicherte Feld zu streichen ist sicher: Das deprecatete Get kann einfach context.Background() nehmen."
+                  "de": "Das gespeicherte Feld zu streichen ist sicher: Das als deprecated markierte Get kann einfach context.Background() nehmen."
                 },
                 "why": {
                   "en": "Dropping the check would change behaviour for callers who cancel the constructor context to shut the store down (see TestDeprecatedMethodsKeepWorking).",
@@ -426,7 +426,7 @@
                 },
                 "why": {
                   "en": "No context lives in the struct and every blocking method accepts ctx first.",
-                  "de": "Kein Context steckt in der Struct, und jede blockierende Methode nimmt ctx zuerst."
+                  "de": "Kein Context steckt im Struct, und jede blockierende Methode nimmt ctx zuerst."
                 }
               },
               {
@@ -594,7 +594,7 @@
       },
       "modelAnswer": {
         "en": "I look for context misuse with three questions. Is a Context stored in a struct? Is it the first parameter of every blocking call? Does the work actually stop when it is cancelled? Here all three fail: Store keeps a context, Get takes ctx last and ignores it with time.Sleep, and Refresh starts from context.Background(). Go Code Review Comments and the Go blog post \"Contexts and structs\" both say to pass the context to each call. Because v1 users call Get(key, ctx), I would not change that signature. I would add GetContext(ctx, key) and RefreshContext(ctx, key), the way database/sql pairs Query and QueryContext, and keep the old methods as thin \"Deprecated:\" wrappers. The wait becomes a select on a timer and ctx.Done(), and the error is ctx.Err(), so callers use errors.Is with context.Canceled. A test that cancels a long call and measures the elapsed time proves it, and a compile check of the old consumer proves compatibility. Moving ctx first in place is the right final shape, but it needs a /v2 module.",
-        "de": "Ich prüfe Context-Missbrauch mit drei Fragen. Steckt ein Context in einer Struct? Ist er erster Parameter jedes blockierenden Aufrufs? Stoppt die Arbeit wirklich bei Abbruch? Hier scheitern alle drei: Store hält einen Context, Get nimmt ctx zuletzt und ignoriert ihn mit time.Sleep, und Refresh startet bei context.Background(). Go Code Review Comments und der Go-Blogpost \"Contexts and structs\" sagen beide, der Context gehört an jeden Aufruf. Weil v1-Nutzer Get(key, ctx) aufrufen, würde ich diese Signatur nicht ändern. Ich würde GetContext(ctx, key) und RefreshContext(ctx, key) ergänzen, so wie database/sql Query und QueryContext paart, und die alten Methoden als dünne \"Deprecated:\"-Wrapper behalten. Das Warten wird ein select auf Timer und ctx.Done(), der Fehler ist ctx.Err(), und Aufrufer prüfen mit errors.Is auf context.Canceled. Ein Test, der einen langen Aufruf abbricht und die Dauer misst, beweist es, und ein Compile-Check des alten Consumers beweist die Kompatibilität. ctx direkt nach vorn zu ziehen ist die richtige Endform, braucht aber ein /v2-Modul."
+        "de": "Ich prüfe Context-Missbrauch mit drei Fragen. Steckt ein Context in einem Struct? Ist er erster Parameter jedes blockierenden Aufrufs? Stoppt die Arbeit wirklich bei Abbruch? Hier scheitern alle drei: Store hält einen Context, Get nimmt ctx zuletzt und ignoriert ihn mit time.Sleep, und Refresh startet bei context.Background(). Go Code Review Comments und der Go-Blogpost \"Contexts and structs\" sagen beide, der Context gehört an jeden Aufruf. Weil v1-Nutzer Get(key, ctx) aufrufen, würde ich diese Signatur nicht ändern. Ich würde GetContext(ctx, key) und RefreshContext(ctx, key) ergänzen, so wie database/sql Query und QueryContext paart, und die alten Methoden als dünne \"Deprecated:\"-Wrapper behalten. Das Warten wird ein select auf Timer und ctx.Done(), der Fehler ist ctx.Err(), und Aufrufer prüfen mit errors.Is auf context.Canceled. Ein Test, der einen langen Aufruf abbricht und die Dauer misst, beweist es, und ein Compile-Check des alten Consumers beweist die Kompatibilität. ctx direkt nach vorn zu ziehen ist die richtige Endform, braucht aber ein /v2-Modul."
       }
     }
   ]

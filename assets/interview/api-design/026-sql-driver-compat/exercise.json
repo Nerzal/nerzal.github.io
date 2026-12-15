@@ -326,7 +326,7 @@
           "file": "solution_native/client.go",
           "explanation": {
             "en": "The native client is the best on every measure the test takes: one round trip, a real Ping and any argument type. But it cannot be handed to anything that wants an *sql.DB, and it gives up the pool, so the compat check that opens it through sql.OpenDB does not compile.",
-            "de": "Der native Client ist bei allem, was der Test misst, am besten: ein Round Trip, ein echtes Ping und jeder Argumenttyp. Aber man kann ihn nichts übergeben, das einen *sql.DB will, und er gibt den Pool auf, der Kompatibilitäts-Check, der ihn über sql.OpenDB öffnet, kompiliert also nicht."
+            "de": "Der native Client ist bei allem, was der Test misst, am besten: ein Round Trip, ein echtes Ping und jeder Argumenttyp. Aber man kann ihn nicht an Code übergeben, der einen *sql.DB will, und er gibt den Pool auf, der Kompatibilitäts-Check, der ihn über sql.OpenDB öffnet, kompiliert also nicht."
           }
         }
       ]
@@ -377,7 +377,7 @@
                 },
                 "why": {
                   "en": "Health endpoints become truthful.",
-                  "de": "Health-Endpunkte werden wahrheitsgemäß."
+                  "de": "Health-Endpunkte melden jetzt den wahren Zustand."
                 }
               },
               {

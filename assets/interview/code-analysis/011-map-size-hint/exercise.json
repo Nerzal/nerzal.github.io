@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: find the missing size hint when a map is filled with a known number of entries, and fix it with measured numbers from Go 1.27.4.",
-    "de": "Go-Interviewübung: den fehlenden Größen-Hinweis finden, wenn eine Map mit bekannter Eintragszahl gefüllt wird, und mit gemessenen Zahlen aus Go 1.27.4 beheben."
+    "de": "Go-Interviewübung: den fehlenden Größenhinweis finden, wenn eine Map mit bekannter Eintragszahl gefüllt wird, und mit gemessenen Zahlen aus Go 1.27.4 beheben."
   },
   "intro": {
     "en": "The function indexes 10,000 rows by ID. The number of entries is known before the first insert. Find the line that wastes work.",
@@ -44,7 +44,7 @@
           ],
           "note": {
             "en": "Finding: the map starts without a size hint, so it grows and rehashes its buckets while it fills.",
-            "de": "Fund: Die Map startet ohne Größen-Hinweis und wächst samt Rehash ihrer Buckets, während sie sich füllt."
+            "de": "Fund: Die Map startet ohne Größenhinweis und wächst samt Rehash ihrer Buckets, während sie sich füllt."
           }
         }
       ]
@@ -113,7 +113,7 @@
               },
               "why": {
                 "en": "The hint is used at creation. The runtime sizes the first table for it.",
-                "de": "Der Hinweis wird bei der Erzeugung genutzt. Die Laufzeit dimensioniert die erste Tabelle danach."
+                "de": "Der Hinweis wird bei der Erzeugung genutzt. Die Laufzeit legt die erste Tabelle danach an."
               }
             }
           ]
@@ -137,7 +137,7 @@
           "valid": true,
           "title": {
             "en": "make with len(rows) as size hint",
-            "de": "make mit len(rows) als Größen-Hinweis"
+            "de": "make mit len(rows) als Größenhinweis"
           },
           "file": "solution_hint/index.go",
           "explanation": {
@@ -186,11 +186,11 @@
                 },
                 "text": {
                   "en": "The map is sized once, so growth steps disappear.",
-                  "de": "Die Map wird einmal dimensioniert, die Wachstumsschritte entfallen."
+                  "de": "Die Map wird einmal in der passenden Größe angelegt, die Wachstumsschritte entfallen."
                 },
                 "why": {
                   "en": "Measured: 0.35 ms against 0.82 ms, about 2.3 times faster.",
-                  "de": "Gemessen: 0,35 ms gegen 0,82 ms, etwa 2,3 mal schneller."
+                  "de": "Gemessen: 0,35 ms gegen 0,82 ms, etwa 2,3-mal schneller."
                 }
               },
               {
@@ -234,7 +234,7 @@
                 },
                 "text": {
                   "en": "It needs a known or estimated count. For a stream of unknown length there is nothing to pass.",
-                  "de": "Es braucht eine bekannte oder geschätzte Zahl. Bei einem Strom unbekannter Länge gibt es nichts zu übergeben."
+                  "de": "Es braucht eine bekannte oder geschätzte Zahl. Bei einem Datenstrom unbekannter Länge gibt es nichts zu übergeben."
                 },
                 "why": {
                   "en": "An estimate is fine, since the map still grows if the guess is too small.",
@@ -403,7 +403,7 @@
           {
             "label": {
               "en": "Fix: size hint",
-              "de": "Lösung: Größen-Hinweis"
+              "de": "Lösung: Größenhinweis"
             },
             "value": 0.35,
             "display": "0.35 ms (2.3x), 0.66 MB, 33 allocs",

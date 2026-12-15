@@ -217,7 +217,7 @@
           "valid": true,
           "title": {
             "en": "Package variable + strings.Builder with Grow",
-            "de": "Paket-Variable + strings.Builder mit Grow"
+            "de": "Paketvariable + strings.Builder mit Grow"
           },
           "file": "solution_grow/report.go",
           "explanation": {
@@ -299,7 +299,7 @@
                 },
                 "why": {
                   "en": "MustCompile in a package variable panics while the package initialises.",
-                  "de": "MustCompile in einer Paket-Variable panict beim Initialisieren des Pakets."
+                  "de": "MustCompile in einer Paketvariable löst beim Initialisieren des Pakets eine Panic aus."
                 }
               },
               {
@@ -331,7 +331,7 @@
                 },
                 "why": {
                   "en": "Package initialisation always runs and costs start-up time.",
-                  "de": "Paket-Initialisierung läuft immer und kostet Startzeit."
+                  "de": "Paketinitialisierung läuft immer und kostet Startzeit."
                 }
               },
               {
@@ -434,7 +434,7 @@
                 },
                 "why": {
                   "en": "The panic happens inside emailPattern().",
-                  "de": "Der panic passiert erst innerhalb von emailPattern()."
+                  "de": "Die Panic passiert erst innerhalb von emailPattern()."
                 }
               },
               {
@@ -565,7 +565,7 @@
                 },
                 "text": {
                   "en": "There is a data race on report.",
-                  "de": "Auf report gibt es einen Data Race."
+                  "de": "Auf report gibt es ein Data Race."
                 },
                 "why": {
                   "en": "The mutex guards every access. go test -race reports nothing.",

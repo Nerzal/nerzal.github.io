@@ -115,7 +115,7 @@
               },
               "why": {
                 "en": "They are cheap, not free. Each one needs a stack, a scheduler entry and a wake-up.",
-                "de": "Sie sind billig, nicht gratis. Jede braucht einen Stack, einen Scheduler-Eintrag und ein Aufwecken."
+                "de": "Sie sind günstig, nicht gratis. Jede braucht einen Stack, einen Scheduler-Eintrag und ein Aufwecken."
               }
             },
             {
@@ -127,7 +127,7 @@
               },
               "why": {
                 "en": "The useful work per item is tiny. The hand-over between goroutines dominates and makes it 55 times slower.",
-                "de": "Die nützliche Arbeit pro Item ist winzig. Die Übergabe zwischen Goroutinen dominiert und macht es 55 mal langsamer."
+                "de": "Die nützliche Arbeit pro Item ist winzig. Die Übergabe zwischen Goroutinen dominiert und macht es 55-mal langsamer."
               }
             }
           ]
@@ -180,11 +180,11 @@
               "correct": false,
               "text": {
                 "en": "A channel is the cheapest way to get results back, so this part is fine.",
-                "de": "Ein Channel ist der billigste Weg, Ergebnisse zurückzubekommen, dieser Teil ist also in Ordnung."
+                "de": "Ein Channel ist der günstigste Weg, Ergebnisse zurückzubekommen, dieser Teil ist also in Ordnung."
               },
               "why": {
                 "en": "Per item it costs a synchronisation. Writing straight into a pre-sized slice costs none.",
-                "de": "Pro Item kostet er eine Synchronisation. Direkt in einen vordimensionierten Slice zu schreiben kostet keine."
+                "de": "Pro Item kostet er eine Synchronisation. Direkt in einen vorab angelegten Slice zu schreiben kostet keine."
               }
             }
           ]
@@ -270,7 +270,7 @@
                 },
                 "text": {
                   "en": "It is about 55 times faster than the original.",
-                  "de": "Es ist etwa 55 mal schneller als das Original."
+                  "de": "Es ist etwa 55-mal schneller als das Original."
                 },
                 "why": {
                   "en": "Measured: 161 µs against 8.8 ms.",
@@ -354,7 +354,7 @@
                 },
                 "why": {
                   "en": "Measured: 55 times faster. The original spends its time on scheduling.",
-                  "de": "Gemessen: 55 mal schneller. Das Original verbringt seine Zeit mit Scheduling."
+                  "de": "Gemessen: 55-mal schneller. Das Original verbringt seine Zeit mit Scheduling."
                 }
               }
             ]
@@ -492,7 +492,7 @@
                 },
                 "text": {
                   "en": "It is still about 24 times slower than the plain loop.",
-                  "de": "Es ist weiterhin etwa 24 mal langsamer als die einfache Schleife."
+                  "de": "Es ist weiterhin etwa 24-mal langsamer als die einfache Schleife."
                 },
                 "why": {
                   "en": "Measured: 3.86 ms against 0.16 ms.",
@@ -540,7 +540,7 @@
                 },
                 "text": {
                   "en": "A buffer as large as the input makes the channel lock-free.",
-                  "de": "Ein Puffer so groß wie die Eingabe macht den Channel lock-frei."
+                  "de": "Ein Puffer so groß wie die Eingabe macht den Channel lockfrei."
                 },
                 "why": {
                   "en": "Channels use an internal lock, buffered or not.",
@@ -560,7 +560,7 @@
                 },
                 "why": {
                   "en": "The goroutines are still started, scheduled and woken. Measured: 24 times slower.",
-                  "de": "Die Goroutinen werden weiterhin gestartet, eingeplant und aufgeweckt. Gemessen: 24 mal langsamer."
+                  "de": "Die Goroutinen werden weiterhin gestartet, eingeplant und aufgeweckt. Gemessen: 24-mal langsamer."
                 }
               }
             ]
@@ -577,7 +577,7 @@
       },
       "modelAnswer": {
         "en": "Parallelism has a price per goroutine and per channel hand-over. For tiny items like a 64-byte CRC the plain loop is 55 times faster than a goroutine per item. A bounded pool that writes disjoint ranges of a pre-sized slice is another 2x faster. A bigger channel buffer only reduces the waiting. Before parallelising, compare against the plain loop and measure with realistic item sizes.",
-        "de": "Parallelität hat einen Preis pro Goroutine und pro Channel-Übergabe. Bei winzigen Items wie einer 64-Byte-CRC ist die einfache Schleife 55 mal schneller als eine Goroutine pro Item. Ein begrenzter Pool, der disjunkte Bereiche eines vordimensionierten Slices schreibt, ist nochmal 2x schneller. Ein größerer Channel-Puffer reduziert nur das Warten. Vor dem Parallelisieren gegen die einfache Schleife vergleichen und mit realistischen Item-Größen messen."
+        "de": "Parallelität hat einen Preis pro Goroutine und pro Channel-Übergabe. Bei winzigen Items wie einer 64-Byte-CRC ist die einfache Schleife 55-mal schneller als eine Goroutine pro Item. Ein begrenzter Pool, der disjunkte Bereiche eines vorab angelegten Slices schreibt, ist noch einmal 2x schneller. Ein größerer Channel-Puffer reduziert nur das Warten. Vor dem Parallelisieren gegen die einfache Schleife vergleichen und mit realistischen Item-Größen messen."
       },
       "chart": {
         "title": {

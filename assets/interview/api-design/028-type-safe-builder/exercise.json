@@ -76,7 +76,7 @@
           ],
           "note": {
             "en": "Finding 4: The clauses are joined verbatim, so one unbalanced quote in a clause changes the meaning of the whole statement.",
-            "de": "Fund 4: Die Klauseln werden unverändert verbunden, ein einziges unbalanciertes Anführungszeichen in einer Klausel ändert die Bedeutung des ganzen Statements."
+            "de": "Fund 4: Die Klauseln werden unverändert verbunden, ein einziges ungepaartes Anführungszeichen in einer Klausel ändert die Bedeutung des ganzen Statements."
           }
         }
       ]
@@ -121,7 +121,7 @@
               },
               "why": {
                 "en": "A named type that only constants convert to makes it visible and enforced.",
-                "de": "Ein benannter Typ, in den nur Konstanten implizit konvertieren, macht es sichtbar und erzwungen."
+                "de": "Ein benannter Typ, in den nur Konstanten implizit konvertieren, macht es sichtbar und erzwingt es."
               }
             },
             {
@@ -256,7 +256,7 @@
               },
               "why": {
                 "en": "Parenthesising does not fix untrusted text.",
-                "de": "Klammern beheben nicht-vertrauenswürdigen Text nicht."
+                "de": "Klammern machen nicht vertrauenswürdigen Text nicht sicher."
               }
             },
             {
@@ -310,7 +310,7 @@
           "file": "solution_typed/query.go",
           "explanation": {
             "en": "Column[T] ties a column to a value type. Eq is a method because it only uses T. Gt needs an ordered T, which a method cannot demand of a receiver declared with any, so it is a generic function. Identifiers are constant-only and values are bound. A string for an int column does not compile. Most type safety, most ceremony.",
-            "de": "Column[T] bindet eine Spalte an einen Werttyp. Eq ist eine Methode, weil sie nur T benutzt. Gt braucht ein ordenbares T, was eine Methode von einem mit any deklarierten Empfänger nicht verlangen kann, also ist es eine generische Funktion. Bezeichner sind nur als Konstanten möglich und Werte werden gebunden. Ein String für eine int-Spalte kompiliert nicht. Die meiste Typsicherheit, das meiste Zeremoniell."
+            "de": "Column[T] bindet eine Spalte an einen Werttyp. Eq ist eine Methode, weil sie nur T benutzt. Gt braucht ein T mit Ordnung (cmp.Ordered), was eine Methode von einem mit any deklarierten Empfänger nicht verlangen kann, also ist es eine generische Funktion. Bezeichner sind nur als Konstanten möglich und Werte werden gebunden. Ein String für eine int-Spalte kompiliert nicht. Die meiste Typsicherheit, das meiste Zeremoniell."
           }
         },
         {
@@ -323,7 +323,7 @@
           "file": "solution_fluent/query.go",
           "explanation": {
             "en": "Values are bound, so the classic value injection is gone. But column and operator are free strings, so Where(sortColumnFromRequest, \">\", 1) compiles and carries the attack. The consumer test with a string variable compiles, which is the failure.",
-            "de": "Werte werden gebunden, die klassische Wert-Injection ist weg. Aber Spalte und Operator sind freie Strings, Where(sortColumnFromRequest, \">\", 1) kompiliert und trägt den Angriff. Der Consumer-Test mit einer String-Variable kompiliert, das ist der Fehler."
+            "de": "Werte werden gebunden, die klassische Wert-Injection ist weg. Aber Spalte und Operator sind freie Strings, Where(sortColumnFromRequest, \">\", 1) kompiliert und lässt den Angriff durch. Der Consumer-Test mit einer String-Variable kompiliert, das ist der Fehler."
           }
         }
       ]
@@ -457,7 +457,7 @@
                 },
                 "text": {
                   "en": "The API is split: col.Eq(v) is a method, but Gt(col, v) is a function, because a method cannot require T to be ordered when the type was declared with any.",
-                  "de": "Die API ist geteilt: col.Eq(v) ist eine Methode, aber Gt(col, v) ist eine Funktion, weil eine Methode nicht verlangen kann, dass T ordenbar ist, wenn der Typ mit any deklariert wurde."
+                  "de": "Die API ist geteilt: col.Eq(v) ist eine Methode, aber Gt(col, v) ist eine Funktion, weil eine Methode nicht verlangen kann, dass T geordnet ist, wenn der Typ mit any deklariert wurde."
                 },
                 "why": {
                   "en": "The test shows the type checker rejecting > on such a T. Go 1.27 generic methods add type parameters of their own and do not change this.",
@@ -592,7 +592,7 @@
                 },
                 "text": {
                   "en": "Binding values makes the whole statement injection-safe.",
-                  "de": "Das Binden von Werten macht das ganze Statement injection-sicher."
+                  "de": "Das Binden von Werten macht das ganze Statement sicher gegen Injection."
                 },
                 "why": {
                   "en": "Only the values. Identifiers and operators cannot be bound and stay open.",

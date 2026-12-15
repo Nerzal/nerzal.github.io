@@ -10,11 +10,11 @@
   },
   "description": {
     "en": "Go interview exercise: plan a v2 of a database client with a /v2 module path and compare a v1 shim over v2 with type aliases and //go:fix inline, a frozen v1 and an in-place breaking change, checked by type-checking old and migrating consumers.",
-    "de": "Go-Interviewübung: ein v2 eines Datenbank-Clients mit /v2-Modulpfad planen und einen v1-Shim über v2 mit Type Aliases und //go:fix inline, ein eingefrorenes v1 und eine Breaking Change an Ort und Stelle vergleichen, geprüft durch Typprüfung alter und migrierender Consumer."
+    "de": "Go-Interviewübung: ein v2 eines Datenbank-Clients mit /v2-Modulpfad planen und einen v1-Shim über v2 mit Type Aliases und //go:fix inline, ein eingefrorenes v1 und ein Breaking Change an Ort und Stelle vergleichen, geprüft durch Typprüfung alter und migrierender Consumer."
   },
   "intro": {
     "en": "The v1 API has an exported connection field, positional timeout seconds, a Query that hides errors and an untyped Row. Fixing these is a breaking change, and thousands of programs import the module.",
-    "de": "Die v1-API hat ein exportiertes Verbindungsfeld, positionale Timeout-Sekunden, eine Query, die Fehler versteckt, und ein untypisiertes Row. Das zu beheben ist eine Breaking Change, und tausende Programme importieren das Modul."
+    "de": "Die v1-API hat ein exportiertes Verbindungsfeld, positionale Timeout-Sekunden, eine Query, die Fehler versteckt, und ein untypisiertes Row. Das zu beheben ist ein Breaking Change, und tausende Programme importieren das Modul."
   },
   "godoc": [
     "context.Background",
@@ -43,7 +43,7 @@
           ],
           "note": {
             "en": "Finding 1: The exported Conn field is part of the v1 API. Callers may use it, so changing the transport is a breaking change.",
-            "de": "Fund 1: Das exportierte Feld Conn gehört zur v1-API. Aufrufer nutzen es womöglich, die Transportschicht zu ändern ist eine Breaking Change."
+            "de": "Fund 1: Das exportierte Feld Conn gehört zur v1-API. Aufrufer nutzen es womöglich, die Transportschicht zu ändern ist ein Breaking Change."
           }
         },
         {
@@ -76,7 +76,7 @@
           ],
           "note": {
             "en": "Finding 4: Row is a map of interface{}. A typed Row would also be a breaking change, so batch it with the others.",
-            "de": "Fund 4: Row ist eine Map von interface{}. Ein typisiertes Row wäre ebenfalls eine Breaking Change, bündle es mit den anderen."
+            "de": "Fund 4: Row ist eine Map von interface{}. Ein typisiertes Row wäre ebenfalls ein Breaking Change, bündle es mit den anderen."
           }
         }
       ]
@@ -617,7 +617,7 @@
       },
       "modelAnswer": {
         "en": "Bundle every break into one major release and publish it under a /v2 module path, as the Go modules reference requires, so both majors can coexist in one build. Make the last 1.x release a deprecated shim over v2: alias method-free types and constants, keep a v1 type where methods differ and give it a bridge accessor, and mark forwarding declarations with //go:fix inline so go fix and gopls (Go 1.26, go.dev/blog/inliner) can rewrite call sites. Say how long v1 is supported. Verify the plan with consumers: old code compiles against 1.x, and a v1 value passes into v2 code. Never break the API in place on the v1 path.",
-        "de": "Bündle jeden Bruch in ein Major-Release und veröffentliche es unter einem /v2-Modulpfad, wie es die Go-Modules-Referenz verlangt, damit beide Majors in einem Build koexistieren können. Mache das letzte 1.x-Release zu einem veralteten Shim über v2: aliase Typen ohne Methoden und Konstanten, behalte einen v1-Typ dort, wo Methoden abweichen, und gib ihm einen Brücken-Accessor, und markiere weiterleitende Deklarationen mit //go:fix inline, damit go fix und gopls (Go 1.26, go.dev/blog/inliner) Aufrufstellen umschreiben können. Sage, wie lange v1 unterstützt wird. Prüfe den Plan mit Consumern: alter Code kompiliert gegen 1.x, und ein v1-Wert lässt sich an v2-Code übergeben. Brich die API nie an Ort und Stelle auf dem v1-Pfad."
+        "de": "Bündle jeden Bruch in ein Major-Release und veröffentliche es unter einem /v2-Modulpfad, wie es die Go-Modules-Referenz verlangt, damit beide Majors in einem Build koexistieren können. Mache das letzte 1.x-Release zu einem veralteten Shim über v2: lege für Typen ohne Methoden und für Konstanten Aliase an, behalte einen v1-Typ dort, wo Methoden abweichen, und gib ihm einen Brücken-Accessor, und markiere weiterleitende Deklarationen mit //go:fix inline, damit go fix und gopls (Go 1.26, go.dev/blog/inliner) Aufrufstellen umschreiben können. Sage, wie lange v1 unterstützt wird. Prüfe den Plan mit Consumern: alter Code kompiliert gegen 1.x, und ein v1-Wert lässt sich an v2-Code übergeben. Brich die API nie an Ort und Stelle auf dem v1-Pfad."
       }
     }
   ]

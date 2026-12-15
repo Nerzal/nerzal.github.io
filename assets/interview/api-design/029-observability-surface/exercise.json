@@ -173,7 +173,7 @@
               },
               "why": {
                 "en": "Approximate is a property of timing, not of correctness. Racy counters can also tear or be optimised in surprising ways.",
-                "de": "Ungefähr ist eine Eigenschaft des Timings, nicht der Korrektheit. Racy Zähler können außerdem reißen oder überraschend optimiert werden."
+                "de": "Ungefähr ist eine Eigenschaft des Timings, nicht der Korrektheit. Zähler mit Race können außerdem zerreißen (Tearing) oder auf überraschende Weise optimiert werden."
               }
             }
           ]
@@ -439,7 +439,7 @@
                 },
                 "text": {
                   "en": "Every user must aggregate and be concurrency-safe, so simple counting needs more code than reading a struct.",
-                  "de": "Jeder Nutzer muss aggregieren und nebenläufig sicher sein, einfaches Zählen braucht mehr Code als das Lesen eines Structs."
+                  "de": "Jeder Nutzer muss aggregieren und nebenläufig sicher sein, einfaches Zählen braucht mehr Code als das Lesen einer Struct."
                 },
                 "why": {
                   "en": "Ship an optional aggregator in a separate package or module.",
@@ -494,7 +494,7 @@
                 },
                 "text": {
                   "en": "Two clients that use the same name make the second constructor panic, which the test provokes.",
-                  "de": "Zwei Clients mit demselben Namen lassen den zweiten Konstruktor panicen, was der Test auslöst."
+                  "de": "Zwei Clients mit demselben Namen lösen im zweiten Konstruktor eine Panic aus, was der Test auslöst."
                 },
                 "why": {
                   "en": "Libraries must not claim names in a process-wide namespace.",
@@ -563,7 +563,7 @@
       },
       "modelAnswer": {
         "en": "Expose a neutral surface and keep vendor integration out of the core module. A Stats() method that returns a plain struct of int64 values, backed by atomic counters, is the stdlib pattern from sql.DB.Stats and is trivial to poll. Add an observer callback only where per-request detail such as latency is needed, and document that it runs inline and concurrently. Treat the stats fields as API: start small, add fields later, tell users not to compare whole structs, because a slice or map field breaks == in a minor release. Never register global names in expvar or a default Prometheus registry from a library, and ship adapters for specific backends as separate modules so users do not inherit their dependencies.",
-        "de": "Biete eine neutrale Oberfläche an und halte Anbieter-Integration aus dem Kernmodul heraus. Eine Methode Stats(), die ein einfaches Struct aus int64-Werten liefert, gestützt von atomaren Zählern, ist das Stdlib-Muster von sql.DB.Stats und lässt sich leicht pollen. Ergänze einen Observer-Callback nur dort, wo Details pro Anfrage wie Latenz gebraucht werden, und dokumentiere, dass er inline und nebenläufig läuft. Behandle die Stats-Felder als API: fange klein an, ergänze Felder später und sage Nutzern, dass sie ganze Structs nicht vergleichen sollen, weil ein Slice- oder Map-Feld == in einem Minor-Release bricht. Registriere aus einer Library nie globale Namen in expvar oder einer Standard-Prometheus-Registry und liefere Adapter für bestimmte Backends als eigene Module, damit Nutzer deren Abhängigkeiten nicht erben."
+        "de": "Biete eine neutrale Oberfläche an und halte Anbieter-Integration aus dem Kernmodul heraus. Eine Methode Stats(), die eine einfache Struct aus int64-Werten liefert, gestützt von atomaren Zählern, ist das Stdlib-Muster von sql.DB.Stats und lässt sich leicht pollen. Ergänze einen Observer-Callback nur dort, wo Details pro Anfrage wie Latenz gebraucht werden, und dokumentiere, dass er inline und nebenläufig läuft. Behandle die Stats-Felder als API: fange klein an, ergänze Felder später und sage Nutzern, dass sie ganze Structs nicht vergleichen sollen, weil ein Slice- oder Map-Feld == in einem Minor-Release bricht. Registriere aus einer Library nie globale Namen in expvar oder einer Standard-Prometheus-Registry und liefere Adapter für bestimmte Backends als eigene Module, damit Nutzer deren Abhängigkeiten nicht erben."
       }
     }
   ]

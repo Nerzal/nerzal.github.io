@@ -145,7 +145,7 @@
               "correct": true,
               "text": {
                 "en": "Converting the string to []byte copies the whole line again.",
-                "de": "Den String in []byte zu konvertieren kopiert die ganze Zeile nochmal."
+                "de": "Den String in []byte zu konvertieren kopiert die ganze Zeile noch einmal."
               },
               "why": {
                 "en": "Strings are immutable, so the conversion cannot share their memory.",
@@ -223,7 +223,7 @@
           "valid": false,
           "title": {
             "en": "Cache the formatted timestamps in a map",
-            "de": "Formatierte Zeitstempel in einer Map cachen"
+            "de": "Formatierte Zeitstempel in einer Map zwischenspeichern"
           },
           "file": "solution_cache/lines.go",
           "explanation": {
@@ -275,7 +275,7 @@
                 },
                 "text": {
                   "en": "It is about 2.4 times faster than the original.",
-                  "de": "Es ist etwa 2,4 mal schneller als das Original."
+                  "de": "Es ist etwa 2,4-mal schneller als das Original."
                 },
                 "why": {
                   "en": "Measured: 0.88 ms against 2.10 ms.",
@@ -366,7 +366,7 @@
                 },
                 "why": {
                   "en": "That removes the retention rule of the shared buffer.",
-                  "de": "Das beseitigt die Aufbewahrungs-Regel des geteilten Puffers."
+                  "de": "Das beseitigt die Aufbewahrungsregel des geteilten Puffers."
                 }
               },
               {
@@ -394,7 +394,7 @@
                 },
                 "text": {
                   "en": "It is about 1.6 times slower than the reused buffer.",
-                  "de": "Es ist etwa 1,6 mal langsamer als der wiederverwendete Puffer."
+                  "de": "Es ist etwa 1,6-mal langsamer als der wiederverwendete Puffer."
                 },
                 "why": {
                   "en": "Measured: 1.39 ms against 0.88 ms. The remaining allocation per row costs that much.",
@@ -469,7 +469,7 @@
                 },
                 "why": {
                   "en": "In a long-running client this is a memory leak.",
-                  "de": "In einem langlaufenden Client ist das ein Speicherleck."
+                  "de": "In einem lang laufenden Client ist das ein Speicherleck."
                 }
               },
               {
@@ -485,7 +485,7 @@
                 },
                 "why": {
                   "en": "Measured: 5.13 ms against 2.10 ms, because every row pays for the format and the map insert.",
-                  "de": "Gemessen: 5,13 ms gegen 2,10 ms, weil jede Zeile Format und Map-Einfügen bezahlt."
+                  "de": "Gemessen: 5,13 ms gegen 2,10 ms, weil jede Zeile das Formatieren und das Einfügen in die Map bezahlt."
                 }
               },
               {
@@ -517,7 +517,7 @@
                 },
                 "why": {
                   "en": "In a first run with replayed input it was faster than the original. A real stream never repeats.",
-                  "de": "In einem ersten Lauf mit wiederholter Eingabe war es schneller als das Original. Ein echter Strom wiederholt sich nie."
+                  "de": "In einem ersten Lauf mit wiederholter Eingabe war es schneller als das Original. Ein echter Datenstrom wiederholt sich nie."
                 }
               },
               {
@@ -533,7 +533,7 @@
                 },
                 "why": {
                   "en": "It compiles, but == also compares location and monotonic reading. The same instant in two zones is two keys.",
-                  "de": "Es kompiliert, aber == vergleicht auch Location und Monotonic-Wert. Derselbe Zeitpunkt in zwei Zonen sind zwei Schlüssel."
+                  "de": "Es kompiliert, aber == vergleicht auch Location und Monotonic-Wert. Derselbe Zeitpunkt in zwei Zonen ergibt zwei Schlüssel."
                 }
               },
               {
@@ -566,7 +566,7 @@
       },
       "modelAnswer": {
         "en": "Two allocations come from formatting (Format, FormatFloat), one from the + chain and one from []byte(line). Writing into a byte slice with AppendFormat and AppendFloat removes all four: 2.4 times faster and one allocation per call. A fresh slice per row is a safe middle path (1.5x). A timestamp cache fails because timestamps do not repeat, it leaks and it is not concurrency-safe. Measure with realistic input, not a replay.",
-        "de": "Zwei Allokationen kommen vom Formatieren (Format, FormatFloat), eine von der +-Kette und eine von []byte(line). In einen Byte-Slice mit AppendFormat und AppendFloat zu schreiben beseitigt alle vier: 2,4 mal schneller und eine Allokation pro Aufruf. Ein frischer Slice pro Zeile ist der sichere Mittelweg (1,5x). Ein Zeitstempel-Cache scheitert, weil sich Zeitstempel nicht wiederholen, er leckt und ist nicht nebenläufigkeitssicher. Mit realistischer Eingabe messen, nicht mit einer Wiederholung."
+        "de": "Zwei Allokationen kommen vom Formatieren (Format, FormatFloat), eine von der +-Kette und eine von []byte(line). In einen Byte-Slice mit AppendFormat und AppendFloat zu schreiben beseitigt alle vier: 2,4-mal schneller und eine Allokation pro Aufruf. Ein frischer Slice pro Zeile ist der sichere Mittelweg (1,5x). Ein Zeitstempel-Cache scheitert, weil sich Zeitstempel nicht wiederholen, er verursacht ein Speicherleck und ist nicht nebenläufigkeitssicher. Mit realistischer Eingabe messen, nicht mit einer Wiederholung."
       },
       "chart": {
         "title": {
@@ -613,7 +613,7 @@
         ],
         "source": {
           "en": "go test -run '^$' -bench . -benchmem -count 3 (three separate invocations, median) in this exercise's folder, 10,000 samples with RFC 3339 nanosecond timestamps; the cache variant gets unseen timestamps in every iteration, like a real stream. Go 1.27.4, windows/amd64, 24 threads. Absolute times change with machine load.",
-          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 10.000 Samples mit RFC-3339-Zeitstempeln im Nanosekundenformat; die Cache-Variante bekommt in jedem Durchlauf ungesehene Zeitstempel, wie ein echter Datenstrom. Go 1.27.4, windows/amd64, 24 Threads. Absolute Zeiten schwanken mit der Last."
+          "de": "go test -run '^$' -bench . -benchmem -count 3 (drei getrennte Aufrufe, Median) im Ordner dieser Übung, 10.000 Samples mit RFC-3339-Zeitstempeln im Nanosekundenformat; die Cache-Variante bekommt in jedem Durchlauf noch nie gesehene Zeitstempel, wie ein echter Datenstrom. Go 1.27.4, windows/amd64, 24 Threads. Absolute Zeiten schwanken mit der Last."
         }
       }
     }

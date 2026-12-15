@@ -6,7 +6,7 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Should a library panic or exit on bad input?",
-    "de": "Darf eine Library bei falscher Eingabe panicken oder beenden?"
+    "de": "Darf eine Library bei falscher Eingabe eine Panic auslösen oder den Prozess beenden?"
   },
   "description": {
     "en": "Go interview exercise: replace a panic and a log.Fatal in a connection-string parser with returned errors, and keep a Must variant only for package-level constants.",
@@ -129,11 +129,11 @@
               "correct": true,
               "text": {
                 "en": "log.Fatalf calls os.Exit(1). Deferred functions do not run, so connections and files are not closed.",
-                "de": "log.Fatalf ruft os.Exit(1) auf. Deferred Funktionen laufen nicht, Verbindungen und Dateien werden nicht geschlossen."
+                "de": "log.Fatalf ruft os.Exit(1) auf. Per defer registrierte Funktionen laufen nicht, Verbindungen und Dateien werden nicht geschlossen."
               },
               "why": {
                 "en": "log docs: Fatalf is equivalent to Printf followed by a call to os.Exit(1). os docs: Exit terminates the program immediately and deferred functions are not run.",
-                "de": "log-Doku: Fatalf entspricht Printf gefolgt von os.Exit(1). os-Doku: Exit beendet das Programm sofort, deferred Funktionen laufen nicht."
+                "de": "log-Doku: Fatalf entspricht Printf gefolgt von os.Exit(1). os-Doku: Exit beendet das Programm sofort, per defer registrierte Funktionen laufen nicht."
               }
             },
             {
@@ -186,7 +186,7 @@
           "file": "solution_error/dsn.go",
           "explanation": {
             "en": "Parse(dsn) (Config, error) wraps the sentinel ErrInvalidDSN. MustParse exists for package-level constants. The old ParseDSN keeps its signature and forwards to MustParse. Tests: no panic on bad input, errors.Is works, old call sites compile.",
-            "de": "Parse(dsn) (Config, error) wickelt den Sentinel ErrInvalidDSN ein. MustParse gibt es für Konstanten auf Package-Ebene. Das alte ParseDSN behält seine Signatur und leitet an MustParse weiter. Tests: kein panic bei falscher Eingabe, errors.Is funktioniert, alte Aufrufstellen kompilieren."
+            "de": "Parse(dsn) (Config, error) wrappt den Sentinel ErrInvalidDSN. MustParse gibt es für Konstanten auf Package-Ebene. Das alte ParseDSN behält seine Signatur und leitet an MustParse weiter. Tests: kein panic bei falscher Eingabe, errors.Is funktioniert, alte Aufrufstellen kompilieren."
           }
         },
         {
@@ -199,7 +199,7 @@
           "file": "solution_recover/dsn.go",
           "explanation": {
             "en": "The signature stays the same and nothing panics, but the caller cannot tell a failure from a valid result. The test shows that bad input and an empty DSN both come back as Config{} without any error.",
-            "de": "Die Signatur bleibt gleich und nichts panict, aber der Aufrufer kann einen Fehler nicht von einem gültigen Ergebnis unterscheiden. Der Test zeigt, dass falsche Eingabe und leerer DSN beide als Config{} ohne Fehler zurückkommen."
+            "de": "Die Signatur bleibt gleich und es entsteht keine Panic, aber der Aufrufer kann einen Fehler nicht von einem gültigen Ergebnis unterscheiden. Der Test zeigt, dass falsche Eingabe und leerer DSN beide als Config{} ohne Fehler zurückkommen."
           }
         },
         {
@@ -212,7 +212,7 @@
           "file": "solution_doc/dsn.go",
           "explanation": {
             "en": "The log.Fatalf is gone and the doc comment states the panic. A bad environment variable still ends the process, because the only way to report bad input is still a panic.",
-            "de": "Das log.Fatalf ist weg und der Doc-Kommentar nennt das panic. Eine falsche Umgebungsvariable beendet den Prozess weiterhin, denn bad input wird weiter nur per panic gemeldet."
+            "de": "Das log.Fatalf ist weg und der Doc-Kommentar nennt das panic. Eine falsche Umgebungsvariable beendet den Prozess weiterhin, denn falsche Eingaben werden weiter nur per Panic gemeldet."
           }
         }
       ]
@@ -263,7 +263,7 @@
                 },
                 "why": {
                   "en": "go.dev/blog/go1.13-errors: wrap with %w and compare with errors.Is. Since Go 1.20 fmt.Errorf accepts several %w verbs, as Parse uses.",
-                  "de": "go.dev/blog/go1.13-errors: mit %w einwickeln und mit errors.Is vergleichen. Seit Go 1.20 akzeptiert fmt.Errorf mehrere %w, wie Parse es nutzt."
+                  "de": "go.dev/blog/go1.13-errors: mit %w wrappen und mit errors.Is vergleichen. Seit Go 1.20 akzeptiert fmt.Errorf mehrere %w, wie Parse es nutzt."
                 }
               },
               {
@@ -291,7 +291,7 @@
                 },
                 "text": {
                   "en": "The deprecated ParseDSN still panics, so old callers stay exposed until they migrate.",
-                  "de": "Das deprecated ParseDSN panict weiter, alte Aufrufer bleiben exponiert, bis sie migrieren."
+                  "de": "Das als deprecated markierte ParseDSN löst weiter eine Panic aus, alte Aufrufer bleiben exponiert, bis sie migrieren."
                 },
                 "why": {
                   "en": "Changing it would break their call sites, which is why the old signature stays.",
@@ -502,7 +502,7 @@
       },
       "modelAnswer": {
         "en": "A library must not decide to crash the process. A malformed DSN is ordinary runtime input, so Parse returns an error that wraps a sentinel such as ErrInvalidDSN, and callers use errors.Is. log.Fatal and panic leave nothing to the caller, and recover that hides the failure is worse. I keep a Must variant only for constants in package-level variables, as regexp.MustCompile does, and keep the old ParseDSN as a Deprecated wrapper so no v1 caller breaks.",
-        "de": "Eine Library darf nicht entscheiden, den Prozess abstürzen zu lassen. Ein fehlerhafter DSN ist normale Laufzeit-Eingabe, deshalb gibt Parse einen Fehler zurück, der einen Sentinel wie ErrInvalidDSN einwickelt, und Aufrufer nutzen errors.Is. log.Fatal und panic lassen dem Aufrufer nichts übrig, und ein recover, das den Fehler versteckt, ist schlimmer. Eine Must-Variante behalte ich nur für Konstanten in Package-Variablen, wie regexp.MustCompile, und das alte ParseDSN bleibt als Deprecated-Wrapper, damit kein v1-Aufrufer bricht."
+        "de": "Eine Library darf nicht entscheiden, den Prozess abstürzen zu lassen. Ein fehlerhafter DSN ist normale Laufzeit-Eingabe, deshalb gibt Parse einen Fehler zurück, der einen Sentinel wie ErrInvalidDSN wrappt, und Aufrufer nutzen errors.Is. log.Fatal und panic lassen dem Aufrufer nichts übrig, und ein recover, das den Fehler versteckt, ist schlimmer. Eine Must-Variante behalte ich nur für Konstanten in Package-Variablen, wie regexp.MustCompile, und das alte ParseDSN bleibt als Deprecated-Wrapper, damit kein v1-Aufrufer bricht."
       }
     }
   ]

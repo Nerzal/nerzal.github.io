@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "A client keeps 500,000 events in memory and sums some of them. Find what the allocator and the garbage collector have to deal with.",
-    "de": "Ein Client hält 500.000 Events im Speicher und summiert einen Teil davon. Finde, womit sich Allocator und Garbage Collector herumschlagen müssen."
+    "de": "Ein Client hält 500.000 Events im Speicher und summiert einen Teil davon. Finde, was Allocator und Garbage Collector hier belastet."
   },
   "godoc": [
     "builtin.make",
@@ -103,7 +103,7 @@
               },
               "why": {
                 "en": "A local variable would not change that. See the stack-variable fix below.",
-                "de": "Eine lokale Variable ändert daran nichts. Siehe die Stack-Variable-Lösung unten."
+                "de": "Eine lokale Variable ändert daran nichts. Siehe unten die Lösung mit der Stack-Variable."
               }
             },
             {
@@ -123,11 +123,11 @@
               "correct": false,
               "text": {
                 "en": "Small objects are practically free, because the allocator is a bump pointer.",
-                "de": "Kleine Objekte sind praktisch gratis, weil der Allocator nur einen Zeiger hochzählt."
+                "de": "Kleine Objekte sind praktisch gratis, weil der Allocator nur einen Pointer hochzählt."
               },
               "why": {
                 "en": "Go's allocator is fast, but 500,000 calls still cost 7 ms here, and each object has to be swept and scanned later.",
-                "de": "Der Go-Allocator ist schnell, aber 500.000 Aufrufe kosten hier trotzdem 7 ms, und jedes Objekt muss später gesweept und gescannt werden."
+                "de": "Der Go-Allocator ist schnell, aber 500.000 Aufrufe kosten hier trotzdem 7 ms, und jedes Objekt muss später im Sweep bereinigt und gescannt werden."
               }
             }
           ]
@@ -286,7 +286,7 @@
                 },
                 "text": {
                   "en": "A GC cycle with live events gets about 14 times cheaper.",
-                  "de": "Ein GC-Zyklus mit lebenden Events wird etwa 14 mal billiger."
+                  "de": "Ein GC-Zyklus mit lebenden Events wird etwa 14-mal günstiger."
                 },
                 "why": {
                   "en": "Measured: 0.21 ms against 2.9 ms, because the slice contains no pointers.",
@@ -334,7 +334,7 @@
                 },
                 "text": {
                   "en": "Pointers into the slice go stale when append reallocates it.",
-                  "de": "Pointer in den Slice werden ungültig, wenn append ihn neu alloziert."
+                  "de": "Pointer in den Slice veralten, wenn append ihn neu alloziert."
                 },
                 "why": {
                   "en": "They keep pointing into the old array, which stays alive. Take addresses only of a fixed-size slice.",
@@ -389,7 +389,7 @@
                 },
                 "text": {
                   "en": "Loading drops to two allocations and is about 3.8 times faster.",
-                  "de": "Das Laden sinkt auf zwei Allokationen und ist etwa 3,8 mal schneller."
+                  "de": "Das Laden sinkt auf zwei Allokationen und ist etwa 3,8-mal schneller."
                 },
                 "why": {
                   "en": "Measured: 1.87 ms against 7.03 ms.",
@@ -528,7 +528,7 @@
                 },
                 "why": {
                   "en": "event is declared inside the loop body, so each iteration has its own variable. The result is correct, only not cheaper.",
-                  "de": "event ist im Schleifenkörper deklariert, jeder Durchlauf hat also eine eigene Variable. Das Ergebnis stimmt, es wird nur nicht billiger."
+                  "de": "event ist im Schleifenkörper deklariert, jeder Durchlauf hat also eine eigene Variable. Das Ergebnis stimmt, es wird nur nicht günstiger."
                 }
               },
               {

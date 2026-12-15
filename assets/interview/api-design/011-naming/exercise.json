@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: fix getter prefixes, ALL_CAPS constants, wrong initialisms and package-name stutter in a published client, with compile tests that old callers keep working.",
-    "de": "Go-Interviewübung: Getter-Präfixe, ALL_CAPS-Konstanten, falsche Initialismen und Package-Stutter in einem veröffentlichten Client beheben, mit Compile-Tests, dass alte Aufrufer weiter funktionieren."
+    "de": "Go-Interviewübung: Getter-Präfixe, ALL_CAPS-Konstanten, falsche Initialismen und Package-Stottern in einem veröffentlichten Client beheben, mit Compile-Tests, dass alte Aufrufer weiter funktionieren."
   },
   "intro": {
     "en": "A small database client is already imported by many teams. Review its names against Effective Go and the Code Review Comments, then fix them without breaking anyone.",
@@ -241,7 +241,7 @@
           "file": "solution_deprecate/db.go",
           "explanation": {
             "en": "NewClient, URL, Timeout and MaxRetries are new. The old names stay and forward to them with a Deprecated paragraph. compat tests: the old consumer and the idiomatic consumer both compile, and no non-deprecated name breaks the rules.",
-            "de": "NewClient, URL, Timeout und MaxRetries sind neu. Die alten Namen bleiben und leiten mit einem Deprecated-Absatz weiter. Compat-Tests: Der alte und der idiomatische Aufrufer kompilieren beide, und kein nicht-deprecated Name verletzt die Regeln."
+            "de": "NewClient, URL, Timeout und MaxRetries sind neu. Die alten Namen bleiben und leiten mit einem Deprecated-Absatz weiter. Compat-Tests: Der alte und der idiomatische Aufrufer kompilieren beide, und kein Name ohne Deprecated-Markierung verletzt die Regeln."
           }
         },
         {
@@ -362,7 +362,7 @@
                 },
                 "text": {
                   "en": "Deprecated names may be deleted in the next minor release.",
-                  "de": "Deprecated Namen dürfen im nächsten Minor-Release gelöscht werden."
+                  "de": "Als deprecated markierte Namen dürfen im nächsten Minor-Release gelöscht werden."
                 },
                 "why": {
                   "en": "Removing exported identifiers breaks importers and needs a new major version. See \"Keeping your modules compatible\" on go.dev/blog/module-compatibility.",
@@ -401,11 +401,11 @@
                 },
                 "text": {
                   "en": "Shipping this as v1.x breaks the module compatibility rule, which expects a v1 release to stay compatible.",
-                  "de": "Das als v1.x auszuliefern verletzt die Kompatibilitätsregel für Module, die von einem v1-Release Kompatibilität erwartet."
+                  "de": "Das als v1.x auszuliefern verletzt die Kompatibilitätsregel für Module: Ein v1-Release soll kompatibel bleiben."
                 },
                 "why": {
                   "en": "go.dev/blog/module-compatibility describes removing exported names as a breaking change that needs a new major version.",
-                  "de": "go.dev/blog/module-compatibility beschreibt das Entfernen exportierter Namen als Breaking Change, die eine neue Major-Version braucht."
+                  "de": "go.dev/blog/module-compatibility beschreibt das Entfernen exportierter Namen als Breaking Change, das eine neue Major-Version braucht."
                 }
               },
               {
@@ -437,7 +437,7 @@
                 },
                 "why": {
                   "en": "A library cannot refactor code it cannot see.",
-                  "de": "Eine Library kann keinen Code refactorn, den sie nicht sieht."
+                  "de": "Eine Library kann keinen Code umbauen, den sie nicht sieht."
                 }
               },
               {
@@ -524,7 +524,7 @@
                 },
                 "why": {
                   "en": "Every user has to touch every import, so spend a major version once and make it count.",
-                  "de": "Jeder Nutzer muss jeden Import anfassen, also gib eine Major-Version nur einmal aus und nutze sie voll."
+                  "de": "Jeder Nutzer muss jeden Import anfassen, also verbrauche eine Major-Version nur einmal und nutze sie voll."
                 }
               },
               {

@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: replace a one-slice InsertMany in a database client with a bounded Append and Send batch or a streaming writer, and report the first failed row with a wrapped error.",
-    "de": "Go-Interviewübung: ein InsertMany mit einem einzigen Slice in einem Datenbank-Client durch einen begrenzten Append-und-Send-Batch oder einen Streaming-Writer ersetzen und die erste fehlgeschlagene Zeile mit einem eingewickelten Fehler melden."
+    "de": "Go-Interviewübung: ein InsertMany mit einem einzigen Slice in einem Datenbank-Client durch einen begrenzten Append-und-Send-Batch oder einen Streaming-Writer ersetzen und die erste fehlgeschlagene Zeile mit einem gewrappten Fehler melden."
   },
   "intro": {
     "en": "InsertMany takes one slice, sends it in one request and returns a single opaque error. Users load millions of rows from files and cannot tell which row failed.",
@@ -151,7 +151,7 @@
               "correct": true,
               "text": {
                 "en": "After a failed giant request the caller does not know which prefix was stored.",
-                "de": "Nach einem gescheiterten Riesen-Request weiß der Aufrufer nicht, welcher Präfix gespeichert wurde."
+                "de": "Nach einem gescheiterten Riesen-Request weiß der Aufrufer nicht, welches Präfix der Zeilen gespeichert wurde."
               },
               "why": {
                 "en": "Server.Insert returns the stored count, and the client drops it.",
@@ -188,7 +188,7 @@
               },
               "why": {
                 "en": "Wrap with %w or return a typed error that has an Unwrap method.",
-                "de": "Wickle mit %w ein oder gib einen typisierten Fehler mit Unwrap-Methode zurück."
+                "de": "Wrappe mit %w oder gib einen typisierten Fehler mit Unwrap-Methode zurück."
               }
             },
             {

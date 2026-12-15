@@ -6,15 +6,15 @@
   "goVersion": "1.27.4",
   "title": {
     "en": "Pointer fields, value fields or your own struct: what saves allocations?",
-    "de": "Pointer-Felder, Wert-Felder oder eigene Struct: Was spart Allokationen?"
+    "de": "Pointer-Felder, Wert-Felder oder ein eigenes Struct: Was spart Allokationen?"
   },
   "description": {
     "en": "Decoding 1000 Keycloak users costs about 25,000 allocations with pointer fields; value fields allocate 49 % more bytes and break PUT semantics, and an own 8-field struct cuts bytes by 72 %.",
-    "de": "Das Dekodieren von 1000 Keycloak-Usern kostet mit Pointer-Feldern rund 25.000 Allokationen; Wert-Felder allokieren 49 % mehr Bytes und brechen die PUT-Semantik, und eine eigene Struct mit 8 Feldern senkt die Bytes um 72 %."
+    "de": "Das Dekodieren von 1000 Keycloak-Usern kostet mit Pointer-Feldern rund 25.000 Allokationen; Wert-Felder allokieren 49 % mehr Bytes und brechen die PUT-Semantik, und ein eigenes Struct mit 8 Feldern senkt die Bytes um 72 %."
   },
   "intro": {
     "en": "gocloak.User uses pointers for its scalar fields, and a 1000-user list allocates a lot. You find the costs, weigh the obvious fixes against Keycloak's update semantics and choose the one that works. The code in this folder is a stdlib-only model of gocloak.User, written to reproduce the numbers.",
-    "de": "gocloak.User nutzt Pointer für seine Skalarfelder, und eine Liste mit 1000 Usern allokiert viel. Du findest die Kosten, wägst die naheliegenden Fixes gegen Keycloaks Update-Semantik ab und wählst den, der funktioniert. Der Code in diesem Ordner ist ein Modell von gocloak.User nur mit der Standardbibliothek, geschrieben um die Zahlen zu reproduzieren."
+    "de": "gocloak.User nutzt Pointer für seine Skalarfelder, und eine Liste mit 1000 Usern allokiert viel. Du findest die Kosten, wägst die naheliegenden Fixes gegen Keycloaks Update-Semantik ab und wählst den, der funktioniert. Der Code in diesem Ordner ist ein Modell von gocloak.User nur mit der Standardbibliothek, geschrieben, um die Zahlen zu reproduzieren."
   },
   "godoc": [
     "encoding/json.Unmarshal",
@@ -184,7 +184,7 @@
               },
               "why": {
                 "en": "It is a major-version change of a public struct for a gain the benchmark does not show in time.",
-                "de": "Es ist eine Major-Änderung einer öffentlichen Struct für einen Gewinn, den der Benchmark in der Zeit nicht zeigt."
+                "de": "Es ist eine Änderung an einem öffentlichen Struct, die eine neue Major-Version erfordert, für einen Gewinn, den der Benchmark in der Zeit nicht zeigt."
               }
             },
             {
@@ -232,7 +232,7 @@
       },
       "prompt": {
         "en": "A service lists 1000 users per request and shows id, username, name, email and two flags. Which change cuts the decoding cost without breaking anyone?",
-        "de": "Ein Service listet pro Request 1000 User und zeigt ID, Username, Namen, E-Mail und zwei Flags. Welche Änderung senkt die Dekodierkosten, ohne jemanden zu brechen?"
+        "de": "Ein Dienst listet pro Request 1000 User und zeigt ID, Username, Namen, E-Mail und zwei Flags. Welche Änderung senkt die Dekodierkosten, ohne jemanden zu brechen?"
       },
       "choices": [
         {
@@ -240,12 +240,12 @@
           "valid": true,
           "title": {
             "en": "Decode into an own 8-field struct, keep User for updates",
-            "de": "In eine eigene Struct mit 8 Feldern dekodieren, User für Updates behalten"
+            "de": "In ein eigenes Struct mit 8 Feldern dekodieren, User für Updates behalten"
           },
           "file": "solution_own/user.go",
           "explanation": {
             "en": "The decoder skips every field the struct does not declare. In this reproduction that is 72 % fewer bytes and 84 % fewer allocations than the pointer type. The public User type stays as it is, so updates keep working. gocloak's README shows the same idea with GetRequestWithBearerAuth.",
-            "de": "Der Decoder überspringt jedes Feld, das die Struct nicht deklariert. In dieser Reproduktion sind das 72 % weniger Bytes und 84 % weniger Allokationen als beim Pointer-Typ. Der öffentliche Typ User bleibt wie er ist, Updates funktionieren also weiter. gocloaks README zeigt dieselbe Idee mit GetRequestWithBearerAuth."
+            "de": "Der Decoder überspringt jedes Feld, das im Struct nicht deklariert ist. In dieser Reproduktion sind das 72 % weniger Bytes und 84 % weniger Allokationen als beim Pointer-Typ. Der öffentliche Typ User bleibt wie er ist, Updates funktionieren also weiter. das README von gocloak zeigt dieselbe Idee mit GetRequestWithBearerAuth."
           }
         },
         {
@@ -271,7 +271,7 @@
           "file": "solution_stream/user.go",
           "explanation": {
             "en": "Streaming sounds cheaper for a big response. Here the body is already a byte slice, so the decoder copies it into its own buffer: 82 % more bytes in gocloak's run, 86 % in this one, with the same number of allocations.",
-            "de": "Streaming klingt für eine große Antwort billiger. Hier ist der Body schon ein Byte-Slice, der Decoder kopiert ihn also in einen eigenen Puffer: 82 % mehr Bytes in gocloaks Lauf, 86 % in diesem, bei gleicher Allokationszahl."
+            "de": "Streaming klingt für eine große Antwort günstiger. Hier ist der Body schon ein Byte-Slice, der Decoder kopiert ihn also in einen eigenen Puffer: 82 % mehr Bytes in gocloaks Lauf, 86 % in diesem, bei gleicher Allokationszahl."
           }
         }
       ]
@@ -298,7 +298,7 @@
                 "correct": true,
                 "text": {
                   "en": "The own struct is for reading only. A PUT needs the full pointer type, so keep both.",
-                  "de": "Die eigene Struct ist nur zum Lesen. Ein PUT braucht den vollen Pointer-Typ, behalte also beide."
+                  "de": "Das eigene Struct ist nur zum Lesen. Ein PUT braucht den vollen Pointer-Typ, behalte also beide."
                 },
                 "why": {
                   "en": "The bodies of both types decode the same fields; the test compares user 0 and user 999.",
@@ -310,7 +310,7 @@
                 "correct": false,
                 "text": {
                   "en": "Add fields to the own struct that the service never reads, to be safe.",
-                  "de": "Felder in die eigene Struct aufnehmen, die der Service nie liest, sicherheitshalber."
+                  "de": "Felder in das eigene Struct aufnehmen, die der Service nie liest, sicherheitshalber."
                 },
                 "why": {
                   "en": "Every extra field costs allocations again. Declare only what you map.",
@@ -360,7 +360,7 @@
                 "correct": true,
                 "text": {
                   "en": "json.Unmarshal on a byte slice is cheaper than NewDecoder on the same bytes.",
-                  "de": "json.Unmarshal auf einem Byte-Slice ist billiger als NewDecoder auf denselben Bytes."
+                  "de": "json.Unmarshal auf einem Byte-Slice ist günstiger als NewDecoder auf denselben Bytes."
                 },
                 "why": {
                   "en": "The decoder buffers the reader before it parses, so a body that is already in memory is copied once more.",
@@ -371,7 +371,7 @@
                 "id": "stream-bad",
                 "correct": false,
                 "text": {
-                  "en": "Streaming helps when the response is read from the network while decoding.",
+                  "en": "Streaming always helps, even when the body is already in memory.",
                   "de": "Streaming hilft immer, auch wenn der Body schon im Speicher liegt."
                 },
                 "why": {
@@ -389,11 +389,11 @@
       "id": "summary",
       "title": {
         "en": "Summary",
-        "de": "Zusammenfassung"
+        "de": "Auswertung"
       },
       "modelAnswer": {
         "en": "The pointer fields of gocloak.User cost about 10 allocations per user, and they exist so that a PUT can send false, 0 and an empty string while Keycloak keeps every missing field. Replacing them with values is not significantly faster in gocloak's benchmark (49 % more bytes, 40 % fewer allocations), breaks callers and loses that ability. Streaming with json.NewDecoder is slower and allocates more than Unmarshal on a byte slice. The saving is a small struct of your own for read-only callers. A stdlib-only reproduction in this folder (Go 1.27.4, 1000 users, bytes and allocations per decode, deterministic) gives: values 1.81 MB and 15.1k allocations, own struct 0.34 MB and 4.0k, streaming 2.27 MB and 25.2k, against 1.22 MB and 25.1k for the pointer type. Those are the numbers of this reproduction; gocloak's own table is in PERFORMANCE.md. More in /blog/gocloak-performance-final-benchmarks/.",
-        "de": "Die Pointer-Felder von gocloak.User kosten rund 10 Allokationen pro User, und sie existieren, damit ein PUT false, 0 und einen leeren String senden kann, während Keycloak jedes fehlende Feld beibehält. Sie durch Werte zu ersetzen ist in gocloaks Benchmark nicht signifikant schneller (49 % mehr Bytes, 40 % weniger Allokationen), bricht Aufrufer und verliert diese Fähigkeit. Streamen mit json.NewDecoder ist langsamer und allokiert mehr als Unmarshal auf einem Byte-Slice. Die Ersparnis liegt in einer kleinen eigenen Struct für lesende Aufrufer. Eine Reproduktion nur mit der Standardbibliothek in diesem Ordner (Go 1.27.4, 1000 User, Bytes und Allokationen pro Dekodierung, deterministisch) ergibt: Werte 1,81 MB und 15,1k Allokationen, eigene Struct 0,34 MB und 4,0k, Streaming 2,27 MB und 25,2k, gegen 1,22 MB und 25,1k beim Pointer-Typ. Das sind die Zahlen dieser Reproduktion; gocloaks eigene Tabelle steht in PERFORMANCE.md. Mehr in /de/blog/gocloak-performance-final-benchmarks/."
+        "de": "Die Pointer-Felder von gocloak.User kosten rund 10 Allokationen pro User, und sie existieren, damit ein PUT false, 0 und einen leeren String senden kann, während Keycloak jedes fehlende Feld beibehält. Sie durch Werte zu ersetzen ist in gocloaks Benchmark nicht signifikant schneller (49 % mehr Bytes, 40 % weniger Allokationen), bricht Aufrufer und verliert diese Fähigkeit. Streamen mit json.NewDecoder ist langsamer und allokiert mehr als Unmarshal auf einem Byte-Slice. Die Ersparnis liegt in einem kleinen eigenen Struct für lesende Aufrufer. Eine Reproduktion nur mit der Standardbibliothek in diesem Ordner (Go 1.27.4, 1000 User, Bytes und Allokationen pro Dekodierung, deterministisch) ergibt: Werte 1,81 MB und 15,1k Allokationen, eigenes Struct 0,34 MB und 4,0k, Streaming 2,27 MB und 25,2k, gegen 1,22 MB und 25,1k beim Pointer-Typ. Das sind die Zahlen dieser Reproduktion; gocloaks eigene Tabelle steht in PERFORMANCE.md. Mehr in /de/blog/gocloak-performance-final-benchmarks/."
       },
       "chart": {
         "title": {
@@ -404,7 +404,7 @@
           {
             "label": {
               "en": "Pointer fields (problem)",
-              "de": "Pointer-Felder (problem)"
+              "de": "Pointer-Felder (Problem)"
             },
             "value": 1.22,
             "display": "1.22 MB",
@@ -431,7 +431,7 @@
           {
             "label": {
               "en": "Own 8-field struct",
-              "de": "Eigene Struct mit 8 Feldern"
+              "de": "Eigenes Struct mit 8 Feldern"
             },
             "value": 0.34,
             "display": "0.34 MB",

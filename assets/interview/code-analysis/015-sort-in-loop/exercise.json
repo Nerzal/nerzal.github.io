@@ -45,7 +45,7 @@
           ],
           "note": {
             "en": "Finding: slices.Sort runs after every append, so the slice is sorted 5,000 times although only the final order matters.",
-            "de": "Fund: slices.Sort läuft nach jedem append, der Slice wird also 5.000 mal sortiert, obwohl nur die Endreihenfolge zählt."
+            "de": "Fund: slices.Sort läuft nach jedem append, der Slice wird also 5.000-mal sortiert, obwohl nur die Endreihenfolge zählt."
           }
         }
       ]
@@ -78,7 +78,7 @@
               },
               "why": {
                 "en": "Measured: 7.65 ms against 0.16 ms for one sort at the end, about 49 times slower.",
-                "de": "Gemessen: 7,65 ms gegen 0,16 ms für ein Sortieren am Ende, etwa 49 mal langsamer."
+                "de": "Gemessen: 7,65 ms gegen 0,16 ms für ein Sortieren am Ende, etwa 49-mal langsamer."
               }
             },
             {
@@ -86,7 +86,7 @@
               "correct": true,
               "text": {
                 "en": "The slice is already sorted except for the last value, so each sort is far cheaper than a random sort would be.",
-                "de": "Der Slice ist bis auf den letzten Wert schon sortiert, jedes Sortieren ist also weit billiger als ein Sortieren zufälliger Daten."
+                "de": "Der Slice ist bis auf den letzten Wert schon sortiert, jedes Sortieren ist also weit günstiger als ein Sortieren zufälliger Daten."
               },
               "why": {
                 "en": "So each sort has little to reorder, but it still passes over all elements every time.",
@@ -204,7 +204,7 @@
                 },
                 "why": {
                   "en": "Measured: 0.16 ms against 7.65 ms, about 49 times faster.",
-                  "de": "Gemessen: 0,16 ms gegen 7,65 ms, etwa 49 mal schneller."
+                  "de": "Gemessen: 0,16 ms gegen 7,65 ms, etwa 49-mal schneller."
                 }
               },
               {
@@ -236,7 +236,7 @@
                 },
                 "why": {
                   "en": "If another goroutine or step reads the partial result and expects order, this variant breaks that expectation.",
-                  "de": "Liest eine andere Goroutine oder ein Schritt das Zwischenergebnis und erwartet Ordnung, bricht diese Variante die Erwartung."
+                  "de": "Liest eine andere Goroutine oder ein anderer Schritt das Zwischenergebnis und erwartet Ordnung, bricht diese Variante die Erwartung."
                 }
               },
               {
@@ -248,7 +248,7 @@
                 },
                 "text": {
                   "en": "It copies the input once instead of aliasing it.",
-                  "de": "Es kopiert die Eingabe einmal, statt sie zu verwenden."
+                  "de": "Es kopiert die Eingabe einmal, statt auf demselben Slice zu arbeiten."
                 },
                 "why": {
                   "en": "append(sorted, values...) fills a fresh slice, so the caller's order is untouched.",
@@ -307,7 +307,7 @@
                 },
                 "why": {
                   "en": "That is the property you pay for. If nobody reads in between, sorting once is cheaper.",
-                  "de": "Diese Eigenschaft bezahlst du. Liest zwischendurch niemand, ist einmaliges Sortieren billiger."
+                  "de": "Diese Eigenschaft bezahlst du. Liest zwischendurch niemand, ist einmaliges Sortieren günstiger."
                 }
               },
               {
@@ -319,7 +319,7 @@
                 },
                 "text": {
                   "en": "It is about 14 times faster than sorting in the loop.",
-                  "de": "Es ist etwa 14 mal schneller als Sortieren in der Schleife."
+                  "de": "Es ist etwa 14-mal schneller als Sortieren in der Schleife."
                 },
                 "why": {
                   "en": "Measured: 0.53 ms against 7.65 ms.",
@@ -335,7 +335,7 @@
                 },
                 "text": {
                   "en": "It is about 3 times slower than a single sort at the end.",
-                  "de": "Es ist etwa 3 mal langsamer als ein einziges Sortieren am Ende."
+                  "de": "Es ist etwa 3-mal langsamer als ein einziges Sortieren am Ende."
                 },
                 "why": {
                   "en": "Measured: 0.53 ms against 0.16 ms. Every Insert shifts the tail of the slice.",
@@ -454,7 +454,7 @@
                 },
                 "text": {
                   "en": "A test with only unique inputs does not catch it.",
-                  "de": "Ein Test mit nur eindeutigen Eingaben fängt es nicht."
+                  "de": "Ein Test mit nur eindeutigen Eingaben deckt den Fehler nicht auf."
                 },
                 "why": {
                   "en": "Include duplicates in test data whenever a function sorts or deduplicates.",

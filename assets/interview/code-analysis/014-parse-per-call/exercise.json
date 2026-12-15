@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: parse a constant JSON config once instead of on every call, and compare a package variable, sync.OnceValue and a decoder with measured numbers from Go 1.27.4.",
-    "de": "Go-Interviewübung: eine konstante JSON-Konfiguration einmal statt bei jedem Aufruf parsen und Package-Variable, sync.OnceValue und Decoder mit gemessenen Zahlen aus Go 1.27.4 vergleichen."
+    "de": "Go-Interviewübung: eine konstante JSON-Konfiguration einmal statt bei jedem Aufruf parsen und Paketvariable, sync.OnceValue und Decoder mit gemessenen Zahlen aus Go 1.27.4 vergleichen."
   },
   "intro": {
     "en": "Limit looks up one value in a JSON config that is a compile-time constant. Every call parses the text again. Find the line that repeats work.",
@@ -111,7 +111,7 @@
               "correct": false,
               "text": {
                 "en": "Because defaultLimits is a const, the compiler parses it at build time.",
-                "de": "Weil defaultLimits eine const ist, parst der Compiler es zur Build-Zeit."
+                "de": "Weil defaultLimits eine const ist, parst der Compiler es zur Compile-Zeit."
               },
               "why": {
                 "en": "A const is just a string. JSON is decoded at run time only.",
@@ -139,12 +139,12 @@
           "valid": true,
           "title": {
             "en": "Package variable initialized once",
-            "de": "Package-Variable, einmal initialisiert"
+            "de": "Paketvariable, einmal initialisiert"
           },
           "file": "solution_var/limits.go",
           "explanation": {
             "en": "The map is built at program start. Reads are plain map lookups and an invalid constant fails immediately by panic.",
-            "de": "Die Map entsteht beim Programmstart. Lesen sind einfache Map-Lookups, und eine ungültige Konstante schlägt sofort per Panic fehl."
+            "de": "Die Map entsteht beim Programmstart. Lesezugriffe sind einfache Map-Lookups, und eine ungültige Konstante schlägt sofort per Panic fehl."
           }
         },
         {
@@ -157,7 +157,7 @@
           "file": "solution_once/limits.go",
           "explanation": {
             "en": "Parses lazily and exactly once, also under concurrent calls. The error is kept and returned.",
-            "de": "Parst lazy und genau einmal, auch bei gleichzeitigen Aufrufen. Der Fehler wird gespeichert und zurückgegeben."
+            "de": "Parst erst bei Bedarf und genau einmal, auch bei gleichzeitigen Aufrufen. Der Fehler wird gespeichert und zurückgegeben."
           }
         },
         {
@@ -221,7 +221,7 @@
                 },
                 "why": {
                   "en": "The panic in mustParseLimits happens during package initialization, so every test and every start shows it.",
-                  "de": "Der Panic in mustParseLimits passiert bei der Paket-Initialisierung, jeder Test und jeder Start zeigt ihn."
+                  "de": "Die Panic in mustParseLimits passiert bei der Paketinitialisierung, jeder Test und jeder Start zeigt ihn."
                 }
               },
               {
@@ -237,7 +237,7 @@
                 },
                 "why": {
                   "en": "For a tiny config this is negligible. For expensive setup prefer a lazy variant.",
-                  "de": "Bei einer winzigen Konfiguration ist das vernachlässigbar. Bei teurem Setup nimmst du besser eine lazy Variante."
+                  "de": "Bei einer winzigen Konfiguration ist das vernachlässigbar. Bei teurer Initialisierung nimmst du besser eine Variante mit verzögertem Aufbau."
                 }
               },
               {
@@ -265,11 +265,11 @@
                 },
                 "text": {
                   "en": "Concurrent calls of Limit race on the map.",
-                  "de": "Gleichzeitige Aufrufe von Limit haben einen Race auf der Map."
+                  "de": "Gleichzeitige Aufrufe von Limit führen zu einem Data Race auf der Map."
                 },
                 "why": {
                   "en": "Only concurrent writes with reads race. After initialization nobody writes.",
-                  "de": "Nur gleichzeitiges Schreiben mit Lesen ist ein Race. Nach der Initialisierung schreibt niemand."
+                  "de": "Nur gleichzeitiges Schreiben mit Lesen ist ein Data Race. Nach der Initialisierung schreibt niemand."
                 }
               },
               {
@@ -281,11 +281,11 @@
                 },
                 "text": {
                   "en": "Package variables are initialized in the order of the files, not of dependencies.",
-                  "de": "Package-Variablen werden in Dateireihenfolge initialisiert, nicht nach Abhängigkeiten."
+                  "de": "Paketvariablen werden in Dateireihenfolge initialisiert, nicht nach Abhängigkeiten."
                 },
                 "why": {
                   "en": "Go sorts package-level initialization by dependency. limits depends on the function and the const, both ready.",
-                  "de": "Go sortiert die Initialisierung auf Package-Ebene nach Abhängigkeiten. limits hängt von Funktion und Konstante ab, beide sind bereit."
+                  "de": "Go sortiert die Initialisierung auf Paketebene nach Abhängigkeiten. limits hängt von Funktion und Konstante ab, beide sind bereit."
                 }
               }
             ]
@@ -455,11 +455,11 @@
                 },
                 "text": {
                   "en": "Decode reads lazily, so it only parses the one key that is needed.",
-                  "de": "Decode liest lazy und parst nur den einen benötigten Schlüssel."
+                  "de": "Decode liest bei Bedarf und parst nur den einen benötigten Schlüssel."
                 },
                 "why": {
                   "en": "Decoding into a map reads the whole value. Lazy key access would need a different API.",
-                  "de": "Das Dekodieren in eine Map liest den ganzen Wert. Lazy-Zugriff auf einen Schlüssel bräuchte eine andere API."
+                  "de": "Das Dekodieren in eine Map liest den ganzen Wert. Ein Zugriff nur auf einen Schlüssel bräuchte eine andere API."
                 }
               }
             ]
@@ -476,7 +476,7 @@
       },
       "modelAnswer": {
         "en": "Constant input needs one parse. Move it to a package variable (fail fast at startup) or to sync.OnceValue (lazy, concurrency-safe, caches the error too). Swapping json.Unmarshal for a Decoder does not help, because the work still happens on every call. Keep the parsed data private so callers cannot mutate it.",
-        "de": "Konstante Eingabe braucht genau einen Parse. Lege ihn in eine Package-Variable (schlägt beim Start fehl) oder in sync.OnceValue (lazy, nebenläufigkeitssicher, merkt sich auch den Fehler). Ein Decoder statt json.Unmarshal hilft nicht, die Arbeit fällt weiter bei jedem Aufruf an. Halte die geparsten Daten privat, damit Aufrufer sie nicht verändern."
+        "de": "Konstante Eingabe braucht genau einen Parse. Lege ihn in eine Paketvariable (schlägt beim Start fehl) oder in sync.OnceValue (erst bei Bedarf, nebenläufigkeitssicher, merkt sich auch den Fehler). Ein Decoder statt json.Unmarshal hilft nicht, die Arbeit fällt weiter bei jedem Aufruf an. Halte die geparsten Daten privat, damit Aufrufer sie nicht verändern."
       },
       "chart": {
         "title": {
@@ -514,7 +514,7 @@
           {
             "label": {
               "en": "Fix: package variable",
-              "de": "Lösung: Package-Variable"
+              "de": "Lösung: Paketvariable"
             },
             "value": 9,
             "display": "9 ns (83x), 0 B, 0 allocs",

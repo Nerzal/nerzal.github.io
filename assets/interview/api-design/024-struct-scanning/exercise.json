@@ -44,7 +44,7 @@
           ],
           "note": {
             "en": "Finding 1: Scan maps by position. Reordering the SELECT list silently changes which variable receives which column.",
-            "de": "Fund 1: Scan mappt nach Position. Wird die SELECT-Liste umsortiert, bekommt still eine andere Variable eine andere Spalte."
+            "de": "Fund 1: Scan mappt nach Position. Wird die SELECT-Liste umsortiert, bekommt eine Variable still eine andere Spalte."
           }
         },
         {
@@ -141,7 +141,7 @@
               "correct": true,
               "text": {
                 "en": "A library reachable from request handlers should return an error for caller mistakes, not panic.",
-                "de": "Eine Library, die aus Request-Handlern erreichbar ist, sollte für Aufrufer-Fehler einen Fehler zurückgeben, nicht panicen."
+                "de": "Eine Library, die aus Request-Handlern erreichbar ist, sollte für Aufrufer-Fehler einen Fehler zurückgeben und keine Panic auslösen."
               },
               "why": {
                 "en": "The message should include both counts.",
@@ -243,7 +243,7 @@
           "file": "solution_tags/rows.go",
           "explanation": {
             "en": "ScanStruct is added next to Scan, so v1 callers compile unchanged. It maps by tag, so a reordered SELECT list still fills the right fields, an unknown column returns an error that names it, a non-pointer destination returns an error instead of panicking, and a db tag on an unexported field is reported instead of ignored. Scan itself now returns errors instead of panicking.",
-            "de": "ScanStruct kommt neben Scan hinzu, v1-Aufrufer kompilieren unverändert. Es mappt nach Tag, eine umsortierte SELECT-Liste füllt also weiter die richtigen Felder, eine unbekannte Spalte liefert einen Fehler, der sie nennt, ein Ziel ohne Pointer liefert einen Fehler statt einer Panic, und ein db-Tag auf einem unexportierten Feld wird gemeldet statt ignoriert. Scan selbst gibt jetzt Fehler zurück statt zu paniken."
+            "de": "ScanStruct kommt neben Scan hinzu, v1-Aufrufer kompilieren unverändert. Es mappt nach Tag, eine umsortierte SELECT-Liste füllt also weiter die richtigen Felder, eine unbekannte Spalte liefert einen Fehler, der sie nennt, ein Ziel ohne Pointer liefert einen Fehler statt einer Panic, und ein db-Tag auf einem unexportierten Feld wird gemeldet statt ignoriert. Scan selbst gibt jetzt Fehler zurück, statt eine Panic auszulösen."
           }
         },
         {
@@ -256,7 +256,7 @@
           "file": "solution_generic/rows.go",
           "explanation": {
             "en": "Go 1.27 allows methods with their own type parameters. The caller gets a T and never passes a pointer, which removes the non-pointer mistake. Inside it is still reflection and tags, so the same behaviour tests pass. T that is not a struct is a runtime error. The price is a minimum Go version of 1.27 and a method that cannot be part of an interface.",
-            "de": "Go 1.27 erlaubt Methoden mit eigenen Typparametern. Der Aufrufer bekommt ein T und übergibt nie einen Pointer, was den Fehler 'kein Pointer' beseitigt. Intern ist es weiter Reflection mit Tags, dieselben Verhaltenstests bestehen. Ein T, das kein Struct ist, ist ein Laufzeitfehler. Der Preis ist eine Mindestversion Go 1.27 und eine Methode, die nicht Teil eines Interfaces sein kann."
+            "de": "Go 1.27 erlaubt Methoden mit eigenen Typparametern. Der Aufrufer bekommt ein T und übergibt nie einen Pointer, was den Fehler 'kein Pointer' beseitigt. Intern ist es weiter Reflection mit Tags, dieselben Verhaltenstests bestehen. Ein T, das keine Struct ist, ist ein Laufzeitfehler. Der Preis ist eine Mindestversion Go 1.27 und eine Methode, die nicht Teil eines Interfaces sein kann."
           }
         },
         {
@@ -336,7 +336,7 @@
                 },
                 "why": {
                   "en": "The function therefore validates and returns an error instead of panicking.",
-                  "de": "Die Funktion validiert deshalb und gibt einen Fehler zurück, statt zu paniken."
+                  "de": "Die Funktion validiert deshalb und gibt einen Fehler zurück, statt eine Panic auszulösen."
                 }
               },
               {
@@ -368,7 +368,7 @@
                 },
                 "why": {
                   "en": "reflect cannot set unexported fields, and Set would panic. The library reports it instead.",
-                  "de": "reflect kann unexportierte Felder nicht setzen, und Set würde panicen. Die Library meldet es stattdessen."
+                  "de": "reflect kann unexportierte Felder nicht setzen, und Set würde eine Panic auslösen. Die Library meldet es stattdessen."
                 }
               }
             ]
@@ -467,7 +467,7 @@
                 },
                 "text": {
                   "en": "Generics remove reflection, so it is faster than the tag method.",
-                  "de": "Generics entfernen Reflection, es ist schneller als die Tag-Methode."
+                  "de": "Generics entfernen Reflection, die generische Variante ist also schneller als die Tag-Methode."
                 },
                 "why": {
                   "en": "Type parameters do not give access to field names or tags. The implementation still uses reflect.",
@@ -575,7 +575,7 @@
       },
       "modelAnswer": {
         "en": "Keep Scan(dest ...any) as the stable, fastest path and make it return errors instead of panicking. Add struct scanning that maps by name through db tags, either as a method that takes a pointer or as a generic ScanStruct[T], remembering that generic methods need Go 1.27 and cannot be part of interfaces, so a package-level function is the portable form. Never map by field order. Validate at the boundary: non-pointer destination, unknown column, tagged unexported field, type mismatch, each with a message that names the column and says what to change. Cache reflection results per type, benchmark before claiming speed, and keep the old API for v1 so the addition is a minor release.",
-        "de": "Behalte Scan(dest ...any) als stabilen, schnellsten Weg und lass es Fehler zurückgeben statt zu paniken. Ergänze Struct-Scanning, das per db-Tag nach Namen mappt, entweder als Methode mit Pointer oder als generisches ScanStruct[T], und denke daran, dass generische Methoden Go 1.27 brauchen und nicht Teil von Interfaces sein können, die portable Form ist also eine Paketfunktion. Mappe nie nach Feldreihenfolge. Validiere an der Grenze: Ziel ohne Pointer, unbekannte Spalte, getaggtes unexportiertes Feld, Typkonflikt, jeweils mit einer Meldung, die die Spalte nennt und sagt, was zu ändern ist. Cache Reflection-Ergebnisse pro Typ, benchmarke, bevor du Geschwindigkeit behauptest, und behalte die alte API für v1, damit die Ergänzung ein Minor-Release bleibt."
+        "de": "Behalte Scan(dest ...any) als stabilen, schnellsten Weg und lass es Fehler zurückgeben, statt eine Panic auszulösen. Ergänze Struct-Scanning, das per db-Tag nach Namen mappt, entweder als Methode mit Pointer oder als generisches ScanStruct[T], und denke daran, dass generische Methoden Go 1.27 brauchen und nicht Teil von Interfaces sein können, die portable Form ist also eine Paketfunktion. Mappe nie nach Feldreihenfolge. Validiere an der Grenze: Ziel ohne Pointer, unbekannte Spalte, getaggtes unexportiertes Feld, Typkonflikt, jeweils mit einer Meldung, die die Spalte nennt und sagt, was zu ändern ist. Cache Reflection-Ergebnisse pro Typ, benchmarke, bevor du Geschwindigkeit behauptest, und behalte die alte API für v1, damit die Ergänzung ein Minor-Release bleibt."
       }
     }
   ]

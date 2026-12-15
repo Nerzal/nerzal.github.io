@@ -117,7 +117,7 @@
               },
               "why": {
                 "en": "Go's fmt package is not locale aware. The cost comes from boxing, allocation and generic formatting.",
-                "de": "Go's fmt-Paket kennt keine Locale. Die Kosten kommen von Boxing, Allokation und generischer Formatierung."
+                "de": "Das fmt-Paket von Go kennt keine Locale. Die Kosten kommen von Boxing, Allokation und generischer Formatierung."
               }
             },
             {
@@ -125,7 +125,7 @@
               "correct": false,
               "text": {
                 "en": "The compiler rewrites fmt.Sprint(int) into strconv.Itoa on its own.",
-                "de": "Der Compiler schreibt fmt.Sprint(int) selbständig in strconv.Itoa um."
+                "de": "Der Compiler schreibt fmt.Sprint(int) von selbst in strconv.Itoa um."
               },
               "why": {
                 "en": "It does not. The allocation counts of the benchmark show the difference.",
@@ -162,7 +162,7 @@
               },
               "why": {
                 "en": "Measured: 1.87 MB allocated per call, while the finished row array needs 10,000 x 32 bytes = 0.32 MB.",
-                "de": "Gemessen: 1,87 MB pro Aufruf, obwohl das fertige Row-Array nur 10.000 x 32 Byte = 0,32 MB braucht."
+                "de": "Gemessen: 1,87 MB alloziert pro Aufruf, obwohl das fertige Row-Array nur 10.000 x 32 Byte = 0,32 MB braucht."
               }
             },
             {
@@ -320,7 +320,7 @@
                 },
                 "text": {
                   "en": "It still panics if values is shorter than ids.",
-                  "de": "Es gibt weiterhin einen panic, wenn values kürzer ist als ids."
+                  "de": "Es gibt weiterhin eine Panic, wenn values kürzer ist als ids."
                 },
                 "why": {
                   "en": "values[index] is not checked in the original either. The fix changes performance, not validation.",
@@ -455,7 +455,7 @@
                 },
                 "text": {
                   "en": "Zeroing the 10,000 rows costs as much as the number formatting.",
-                  "de": "Das Nullen der 10.000 Zeilen kostet so viel wie die Zahlenformatierung."
+                  "de": "Das Nullsetzen der 10.000 Zeilen kostet so viel wie die Zahlenformatierung."
                 },
                 "why": {
                   "en": "Clearing memory is one fast pass. Both variants are equally fast, so it does not show.",
@@ -563,7 +563,7 @@
       },
       "modelAnswer": {
         "en": "Two fixes: size the slice once with make, and use strconv instead of fmt.Sprint. Either make(…, 0, n) with append or make(…, n) with index assignment works. Never combine make with a length and append. For hot code, check the allocation count with -benchmem before and after.",
-        "de": "Zwei Fixes: den Slice einmal mit make dimensionieren und strconv statt fmt.Sprint nutzen. Entweder make(…, 0, n) mit append oder make(…, n) mit Zuweisung per Index. Nie make mit Länge und append kombinieren. Bei heißem Code vorher und nachher die Allokationen mit -benchmem prüfen."
+        "de": "Zwei Fixes: den Slice einmal mit make in der benötigten Größe anlegen und strconv statt fmt.Sprint nutzen. Entweder make(…, 0, n) mit append oder make(…, n) mit Zuweisung per Index. Nie make mit Länge und append kombinieren. Bei heißem Code vorher und nachher die Allokationen mit -benchmem prüfen."
       },
       "chart": {
         "title": {

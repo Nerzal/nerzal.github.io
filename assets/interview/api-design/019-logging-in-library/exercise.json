@@ -65,7 +65,7 @@
           ],
           "note": {
             "en": "Finding 3: The retry line is useful to an operator, but the library has no way to be told to stay silent or to log elsewhere.",
-            "de": "Fund 3: Die Retry-Zeile hilft Betreibern, aber die Library kann weder still gestellt werden noch woanders loggen."
+            "de": "Fund 3: Die Retry-Zeile hilft Betreibern, aber die Library kann weder stummgeschaltet werden noch woanders loggen."
           }
         }
       ]
@@ -110,7 +110,7 @@
               },
               "why": {
                 "en": "Log lengths or statement names instead, and let the caller opt in to more.",
-                "de": "Logge Längen oder Statement-Namen und lass den Aufrufer für mehr bewusst zustimmen."
+                "de": "Logge stattdessen Längen oder Statement-Namen und lass den Aufrufer mehr nur per Opt-in freischalten."
               }
             },
             {
@@ -274,12 +274,12 @@
           "valid": true,
           "title": {
             "en": "Remove all logging and return richer errors",
-            "de": "Das gesamte Logging entfernen und reichhaltigere Fehler zurückgeben"
+            "de": "Das gesamte Logging entfernen und aussagekräftigere Fehler zurückgeben"
           },
           "file": "solution_return/client.go",
           "explanation": {
             "en": "The library never logs. A failed retry is returned as a wrapped error with both causes. Silent and compatible, but a retry that succeeds leaves no trace, so operators lose that signal.",
-            "de": "Die Library loggt nie. Ein fehlgeschlagener Retry wird als eingewickelter Fehler mit beiden Ursachen zurückgegeben. Still und kompatibel, aber ein erfolgreicher Retry hinterlässt keine Spur, Betreiber verlieren dieses Signal."
+            "de": "Die Library loggt nie. Ein fehlgeschlagener Retry wird als gewrappter Fehler mit beiden Ursachen zurückgegeben. Still und kompatibel, aber ein erfolgreicher Retry hinterlässt keine Spur, Betreiber verlieren dieses Signal."
           }
         }
       ]
@@ -374,7 +374,7 @@
                 },
                 "text": {
                   "en": "Silencing the output is not a behaviour change, so no release note is needed.",
-                  "de": "Die Ausgabe still zu stellen ist keine Verhaltensänderung, eine Release-Notiz ist nicht nötig."
+                  "de": "Die Ausgabe stummzuschalten ist keine Verhaltensänderung, eine Release-Notiz ist nicht nötig."
                 },
                 "why": {
                   "en": "Anyone who scraped those lines loses them. Mention it in the release notes.",
@@ -532,7 +532,7 @@
                 },
                 "text": {
                   "en": "Packing both causes into one error makes messages long, and callers must use errors.Is on a multi-wrapped error.",
-                  "de": "Beide Ursachen in einen Fehler zu packen macht Meldungen lang, und Aufrufer müssen errors.Is auf einem mehrfach eingewickelten Fehler nutzen."
+                  "de": "Beide Ursachen in einen Fehler zu packen macht Meldungen lang, und Aufrufer müssen errors.Is auf einem mehrfach gewrappten Fehler nutzen."
                 },
                 "why": {
                   "en": "fmt.Errorf accepts several %w verbs since Go 1.20.",

@@ -131,7 +131,7 @@
               },
               "why": {
                 "en": "Code review happens in a diff, where an IDE hint is not shown. Names at the call site make a review possible.",
-                "de": "Code-Review passiert im Diff, wo kein IDE-Hinweis erscheint. Namen an der Aufrufstelle machen das Review möglich."
+                "de": "Reviews passieren im Diff, wo kein IDE-Hinweis erscheint. Namen an der Aufrufstelle machen das Review möglich."
               }
             },
             {
@@ -289,7 +289,7 @@
                 },
                 "text": {
                   "en": "Each call allocates a slice of closures for its options.",
-                  "de": "Jeder Aufruf alloziert einen Slice von Closures für seine Options."
+                  "de": "Jeder Aufruf legt einen Slice von Closures für seine Options an."
                 },
                 "why": {
                   "en": "Irrelevant next to a network round trip, but visible in a micro-benchmark of an in-memory call.",
@@ -360,7 +360,7 @@
                 },
                 "text": {
                   "en": "A third setting still means a third parameter and another breaking change.",
-                  "de": "Eine dritte Einstellung bedeutet weiterhin einen dritten Parameter und noch einen Breaking Change."
+                  "de": "Eine dritte Einstellung bedeutet weiterhin einen dritten Parameter und noch ein Breaking Change."
                 },
                 "why": {
                   "en": "Typed constants fix readability but not growth.",

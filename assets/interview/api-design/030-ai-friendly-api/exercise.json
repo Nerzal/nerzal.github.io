@@ -202,7 +202,7 @@
               },
               "why": {
                 "en": "Reject unknown keys, or better, avoid keys.",
-                "de": "Weise unbekannte Schlüssel zurück oder vermeide besser Schlüssel."
+                "de": "Weise unbekannte Schlüssel mit einem Fehler zurück oder verzichte besser ganz auf Schlüssel."
               }
             },
             {
@@ -226,7 +226,7 @@
               },
               "why": {
                 "en": "Removing an option is a breaking change in any case. Deprecate the function instead and keep it working.",
-                "de": "Eine Option zu entfernen ist in jedem Fall eine Breaking Change. Veralte stattdessen die Funktion und halte sie lauffähig."
+                "de": "Eine Option zu entfernen ist in jedem Fall ein Breaking Change. Markiere stattdessen die Funktion als deprecated und halte sie lauffähig."
               }
             }
           ]

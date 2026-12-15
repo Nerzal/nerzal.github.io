@@ -44,7 +44,7 @@
           ],
           "note": {
             "en": "Finding 1: the element type is a string (\"int64\"), so the compiler knows nothing about it, and an unknown kind is silently accepted.",
-            "de": "Fund 1: Der Elementtyp ist ein String (\"int64\"), der Compiler weiß also nichts davon, und eine unbekannte Kind wird still akzeptiert."
+            "de": "Fund 1: Der Elementtyp ist ein String (\"int64\"), der Compiler weiß also nichts davon, und eine unbekannte Kind-Angabe wird still akzeptiert."
           }
         },
         {
@@ -66,7 +66,7 @@
           ],
           "note": {
             "en": "Finding 3: Row returns any, so every reader needs a type assertion that can panic.",
-            "de": "Fund 3: Row gibt any zurück, jeder Leser braucht eine Type Assertion, die paniken kann."
+            "de": "Fund 3: Row gibt any zurück, jeder Leser braucht eine Type Assertion, die eine Panic auslösen kann."
           }
         }
       ]
@@ -95,11 +95,11 @@
               "correct": true,
               "text": {
                 "en": "A misspelt kind such as \"int32\" or \"strng\" falls through the switch and disables all checks without any error.",
-                "de": "Eine falsch geschriebene Kind wie \"int32\" oder \"strng\" fällt durch den switch und schaltet alle Prüfungen ohne Fehler ab."
+                "de": "Eine falsch geschriebene Kind-Angabe wie \"int32\" oder \"strng\" fällt durch den switch und schaltet alle Prüfungen ohne Fehler ab."
               },
               "why": {
                 "en": "TestLegacyColumnStillChecksAtRuntimeOnly shows an unknown kind accepts a struct{}.",
-                "de": "TestLegacyColumnStillChecksAtRuntimeOnly zeigt, dass eine unbekannte Kind ein struct{} akzeptiert."
+                "de": "TestLegacyColumnStillChecksAtRuntimeOnly zeigt, dass eine unbekannte Kind-Angabe ein struct{} akzeptiert."
               }
             },
             {
@@ -107,7 +107,7 @@
               "correct": true,
               "text": {
                 "en": "Neither godoc nor an AI coding agent can tell which kinds exist, because the set lives only in a comment and a switch.",
-                "de": "Weder godoc noch ein KI-Coding-Agent erkennen, welche Kinds es gibt, weil die Menge nur in einem Kommentar und einem switch steht."
+                "de": "Weder godoc noch ein KI-Coding-Agent erkennen, welche Kind-Werte es gibt, weil die Menge nur in einem Kommentar und einem switch steht."
               },
               "why": {
                 "en": "A constraint such as ~int64 | ~float64 | ~string is part of the signature and appears in completion.",
@@ -221,11 +221,11 @@
               "correct": false,
               "text": {
                 "en": "Row also needs a bounds check to be safe, which is the same problem as the type.",
-                "de": "Row braucht außerdem eine Bounds-Prüfung, um sicher zu sein, das ist dasselbe Problem wie der Typ."
+                "de": "Row braucht außerdem eine Indexprüfung, um sicher zu sein, das ist dasselbe Problem wie der Typ."
               },
               "why": {
                 "en": "Bounds are a separate question. An index out of range is an ordinary programming error, as with any slice.",
-                "de": "Bounds sind eine getrennte Frage. Ein Index außerhalb des Bereichs ist ein gewöhnlicher Programmierfehler, wie bei jedem Slice."
+                "de": "Die Indexgrenzen sind eine getrennte Frage. Ein Index außerhalb des Bereichs ist ein gewöhnlicher Programmierfehler, wie bei jedem Slice."
               }
             }
           ]
@@ -254,7 +254,7 @@
           "file": "solution_generic/column.go",
           "explanation": {
             "en": "A new generic type with a constraint sits beside the deprecated Column, and a small Described interface lets tables hold mixed column types. compat_test.go checks that old code compiles and chan int is rejected.",
-            "de": "Ein neuer generischer Typ mit Constraint steht neben dem deprecateten Column, und ein kleines Described-Interface lässt Tabellen gemischte Spaltentypen halten. compat_test.go prüft, dass alter Code kompiliert und chan int abgelehnt wird."
+            "de": "Ein neuer generischer Typ mit Constraint steht neben dem als deprecated markierten Column, und ein kleines Described-Interface lässt Tabellen gemischte Spaltentypen halten. compat_test.go prüft, dass alter Code kompiliert und chan int abgelehnt wird."
           }
         },
         {
@@ -398,7 +398,7 @@
                 },
                 "text": {
                   "en": "There is one column type, fully typed, and no deprecated leftovers.",
-                  "de": "Es gibt einen Spaltentyp, voll typisiert, und keine deprecateten Reste."
+                  "de": "Es gibt einen Spaltentyp, voll typisiert, und keine als deprecated markierten Reste."
                 },
                 "why": {
                   "en": "It is the shape you would give a v2.",
@@ -501,7 +501,7 @@
                 },
                 "text": {
                   "en": "TypedColumn[func()] or [chan int] compiles. The encoder can only return an error or panic when it meets them.",
-                  "de": "TypedColumn[func()] oder [chan int] kompiliert. Der Encoder kann bei ihnen nur einen Fehler zurückgeben oder paniken."
+                  "de": "TypedColumn[func()] oder [chan int] kompiliert. Der Encoder kann bei ihnen nur einen Fehler zurückgeben oder eine Panic auslösen."
                 },
                 "why": {
                   "en": "This moves the unsupported-type check back to run time, which is what generics were supposed to avoid.",

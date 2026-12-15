@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: stop a registry from sharing its internal slice and map with callers, and compare cloning, an iterator and a documented read-only contract with tests that prove the corruption.",
-    "de": "Go-Interviewübung: verhindern, dass eine Registry ihren internen Slice und ihre Map mit Aufrufern teilt, und Clonen, Iterator und dokumentierten Nur-Lese-Vertrag mit Tests vergleichen, die die Beschädigung belegen."
+    "de": "Go-Interviewübung: verhindern, dass eine Registry ihren internen Slice und ihre Map mit Aufrufern teilt, und Klonen, Iterator und dokumentierten Nur-Lese-Vertrag mit Tests vergleichen, die die Beschädigung belegen."
   },
   "intro": {
     "en": "A registry hands out the list of database hosts and their labels. Review who can change what, then fix it for callers that already exist.",
@@ -330,11 +330,11 @@
                 },
                 "text": {
                   "en": "Every call allocates and copies. A hot loop that calls Hosts() per request pays for it.",
-                  "de": "Jeder Aufruf alloziert und kopiert. Eine Hot-Loop, die pro Request Hosts() ruft, zahlt dafür."
+                  "de": "Jeder Aufruf legt Speicher an und kopiert. Eine Hot-Loop, die pro Request Hosts() ruft, zahlt dafür."
                 },
                 "why": {
                   "en": "Callers who only read can cache the result, or you add an iterator next to the clone for them.",
-                  "de": "Aufrufer, die nur lesen, können das Ergebnis cachen, oder du ergänzt neben dem Clone einen Iterator."
+                  "de": "Aufrufer, die nur lesen, können das Ergebnis cachen, oder du ergänzt neben dem Klon einen Iterator."
                 }
               },
               {
@@ -346,7 +346,7 @@
                 },
                 "text": {
                   "en": "The clone is shallow. For []*Host or []Host with slice fields, callers still reach shared inner data.",
-                  "de": "Der Clone ist flach. Bei []*Host oder []Host mit Slice-Feldern erreichen Aufrufer weiter geteilte innere Daten."
+                  "de": "Der Klon ist flach. Bei []*Host oder []Host mit Slice-Feldern erreichen Aufrufer weiter geteilte innere Daten."
                 },
                 "why": {
                   "en": "slices.Clone documents that the elements are copied by assignment, not deep-copied.",
@@ -557,7 +557,7 @@
       },
       "modelAnswer": {
         "en": "A returned slice or map is a reference to the owner's storage. I would clone at both boundaries with slices.Clone and maps.Clone: in the constructor so the caller's later writes do not leak in, and in the getters so callers cannot write into the registry. That keeps the signatures and old callers compile. An iterator over a snapshot is the better API for a new major version, and a documented read-only result is only acceptable for measured hot paths. My test writes through every returned value and every original argument and checks that the registry is unchanged. Cloning is shallow, so I check the element type for inner references.",
-        "de": "Ein zurückgegebener Slice oder eine Map ist eine Referenz auf den Speicher des Besitzers. Ich würde an beiden Grenzen mit slices.Clone und maps.Clone klonen: im Konstruktor, damit spätere Schreibzugriffe des Aufrufers nicht hineinwirken, und in den Gettern, damit Aufrufer nicht in die Registry schreiben können. So bleiben die Signaturen erhalten und alte Aufrufer kompilieren. Ein Iterator über einen Snapshot ist die bessere API für eine neue Major-Version, und ein dokumentiertes Nur-Lese-Ergebnis ist nur für gemessene Hot Paths akzeptabel. Mein Test schreibt über jeden zurückgegebenen Wert und jedes Originalargument und prüft, dass die Registry unverändert bleibt. Clonen ist flach, deshalb prüfe ich den Elementtyp auf innere Referenzen."
+        "de": "Ein zurückgegebener Slice oder eine Map ist eine Referenz auf den Speicher des Besitzers. Ich würde an beiden Grenzen mit slices.Clone und maps.Clone klonen: im Konstruktor, damit spätere Schreibzugriffe des Aufrufers nicht hineinwirken, und in den Gettern, damit Aufrufer nicht in die Registry schreiben können. So bleiben die Signaturen erhalten und alte Aufrufer kompilieren. Ein Iterator über einen Snapshot ist die bessere API für eine neue Major-Version, und ein dokumentiertes Nur-Lese-Ergebnis ist nur für gemessene Hot Paths akzeptabel. Mein Test schreibt über jeden zurückgegebenen Wert und jedes Originalargument und prüft, dass die Registry unverändert bleibt. Klonen ist flach, deshalb prüfe ich den Elementtyp auf innere Referenzen."
       }
     }
   ]

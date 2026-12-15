@@ -141,7 +141,7 @@
               "correct": true,
               "text": {
                 "en": "Forgetting rows.Err() turns a broken connection into a result that looks complete but is truncated.",
-                "de": "Err zu vergessen macht aus einer abgebrochenen Verbindung ein Ergebnis, das vollständig aussieht, aber abgeschnitten ist."
+                "de": "rows.Err() zu vergessen macht aus einer abgebrochenen Verbindung ein Ergebnis, das vollständig aussieht, aber abgeschnitten ist."
               },
               "why": {
                 "en": "The compiler does not force the call, and linters only catch it for known types.",
@@ -165,7 +165,7 @@
               "correct": false,
               "text": {
                 "en": "Next should panic on an error so nobody can ignore it.",
-                "de": "Next sollte bei einem Fehler paniken, damit ihn niemand ignorieren kann."
+                "de": "Next sollte bei einem Fehler eine Panic auslösen, damit ihn niemand ignorieren kann."
               },
               "why": {
                 "en": "A network failure is a normal runtime outcome and belongs in the error flow, not in a panic.",
@@ -269,7 +269,7 @@
           "file": "solution_seq/client.go",
           "explanation": {
             "en": "The iterator opens the cursor, defers Close and stops when yield returns false. A caller can break freely and the error arrives as the last pair. The tests in iterators_test.go check early break, a mid-stream error and Pull2.",
-            "de": "Der Iterator öffnet den Cursor, deferred Close und stoppt, sobald yield false liefert. Ein Aufrufer kann frei breaken, und der Fehler kommt als letztes Paar. Die Tests in iterators_test.go prüfen frühen Abbruch, einen Fehler mitten im Strom und Pull2."
+            "de": "Der Iterator öffnet den Cursor, schließt ihn per defer und stoppt, sobald yield false liefert. Ein Aufrufer kann die Schleife jederzeit mit break verlassen, und der Fehler kommt als letztes Paar. Die Tests in iterators_test.go prüfen frühen Abbruch, einen Fehler mitten im Strom und Pull2."
           }
         },
         {
@@ -282,7 +282,7 @@
           "file": "solution_seqbug/client.go",
           "explanation": {
             "en": "It looks like the previous choice, but the loop keeps calling yield after the caller broke out, which panics, and the Close at the end never runs. The test shows the panic and one leaked cursor.",
-            "de": "Es sieht aus wie die vorige Wahl, aber die Schleife ruft yield weiter auf, nachdem der Aufrufer gebreakt hat. Das löst eine Panic aus, und das Close am Ende läuft nie. Der Test zeigt die Panic und einen geleakten Cursor."
+            "de": "Es sieht aus wie die vorige Wahl, aber die Schleife ruft yield weiter auf, nachdem der Aufrufer die Schleife mit break verlassen hat. Das löst eine Panic aus, und das Close am Ende läuft nie. Der Test zeigt die Panic und einen geleakten Cursor."
           }
         }
       ]
@@ -345,7 +345,7 @@
                 },
                 "text": {
                   "en": "Callers who skip defer rows.Close() and break early still leak.",
-                  "de": "Aufrufer, die defer rows.Close() weglassen und früh breaken, leaken weiter."
+                  "de": "Aufrufer, die defer rows.Close() weglassen und die Schleife früh mit break verlassen, leaken weiter."
                 },
                 "why": {
                   "en": "TestRowsStyleStillLeaksWhenCallerBreaksWithoutClose proves it. The design relies on convention, not on the compiler.",
@@ -487,7 +487,7 @@
                 },
                 "text": {
                   "en": "break, return and panics in the loop body all make yield return false or unwind, and the deferred Close runs.",
-                  "de": "break, return und Panics im Schleifenrumpf lassen yield false liefern oder abrollen, und das deferte Close läuft."
+                  "de": "break, return und Panics im Schleifenrumpf lassen yield false liefern oder abrollen, und das per defer registrierte Close läuft."
                 },
                 "why": {
                   "en": "The Go blog: \"If the yield function returns false, no more values are needed\", and the iterator \"can just return, doing any cleanup that may be required.\"",
@@ -675,7 +675,7 @@
       },
       "modelAnswer": {
         "en": "I judge a result API by what happens when the caller stops early and when the connection fails. The current Rows never closes its cursor and only stores the error. The database/sql shape fixes the first half with auto-close at the end and an idempotent Close, but callers still need defer Close and an Err call. A callback owns the lifetime completely, but inverts control, so break and return no longer work. A range-over-func iter.Seq2[Row, error] gives both: the iterator opens the cursor lazily, defers Close and returns as soon as yield returns false, and the error is the last pair, so the loop variable has to be handled. The rule is on the iterator author: never call yield after it returned false, and always defer cleanup. I would add the iterator next to Query as a compatible addition, take a context, and test every iterator with an early break, a mid-stream error and a leak counter, plus iter.Pull2 with stop for pull-style users.",
-        "de": "Ich beurteile eine Ergebnis-API danach, was passiert, wenn der Aufrufer früher aufhört und wenn die Verbindung ausfällt. Das heutige Rows schließt seinen Cursor nie und speichert den Fehler nur. Die database/sql-Form behebt die erste Hälfte mit Auto-Close am Ende und einem idempotenten Close, aber Aufrufer brauchen weiter defer Close und einen Err-Aufruf. Ein Callback besitzt die Lebensdauer komplett, kehrt aber den Kontrollfluss um, break und return funktionieren dann nicht mehr. Ein Range-over-func iter.Seq2[Row, error] liefert beides: Der Iterator öffnet den Cursor lazy, deferred Close und kehrt zurück, sobald yield false liefert, und der Fehler ist das letzte Paar, die Schleifenvariable muss also behandelt werden. Die Regel liegt beim Autor des Iterators: yield nie aufrufen, nachdem es false geliefert hat, und Aufräumen immer per defer. Ich würde den Iterator als kompatible Ergänzung neben Query anbieten, einen Context aufnehmen und jeden Iterator mit frühem break, Fehler mitten im Strom und einem Leak-Zähler testen, dazu iter.Pull2 mit stop für Pull-Nutzer."
+        "de": "Ich beurteile eine Ergebnis-API danach, was passiert, wenn der Aufrufer früher aufhört und wenn die Verbindung ausfällt. Das heutige Rows schließt seinen Cursor nie und speichert den Fehler nur. Die database/sql-Form behebt die erste Hälfte mit Auto-Close am Ende und einem idempotenten Close, aber Aufrufer brauchen weiter defer Close und einen Err-Aufruf. Ein Callback besitzt die Lebensdauer komplett, kehrt aber den Kontrollfluss um, break und return funktionieren dann nicht mehr. Ein Range-over-func iter.Seq2[Row, error] liefert beides: Der Iterator öffnet den Cursor lazy, schließt ihn per defer und kehrt zurück, sobald yield false liefert, und der Fehler ist das letzte Paar, die Schleifenvariable muss also behandelt werden. Die Regel liegt beim Autor des Iterators: yield nie aufrufen, nachdem es false geliefert hat, und Aufräumen immer per defer. Ich würde den Iterator als kompatible Ergänzung neben Query anbieten, einen Context aufnehmen und jeden Iterator mit frühem break, Fehler mitten im Strom und einem Leak-Zähler testen, dazu iter.Pull2 mit stop für Pull-Nutzer."
       }
     }
   ]

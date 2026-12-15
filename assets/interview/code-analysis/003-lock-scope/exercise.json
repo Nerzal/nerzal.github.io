@@ -127,7 +127,7 @@
               },
               "why": {
                 "en": "Since Go 1.14 most defers are open-coded and cheap. What hurts is how late the unlock happens.",
-                "de": "Seit Go 1.14 sind die meisten defers open-coded und billig. Weh tut, wie spät entsperrt wird."
+                "de": "Seit Go 1.14 sind die meisten defers open-coded und günstig. Das Problem ist, wie spät entsperrt wird."
               }
             }
           ]
@@ -156,7 +156,7 @@
               "correct": true,
               "text": {
                 "en": "Under contention waiting goroutines spin briefly and then park, and waking them adds latency on top.",
-                "de": "Unter Contention drehen wartende Goroutinen kurz und werden dann geparkt, das Aufwecken kostet zusätzlich Latenz."
+                "de": "Unter Contention spinnen wartende Goroutinen kurz und werden dann geparkt, das Aufwecken kostet zusätzlich Latenz."
               },
               "why": {
                 "en": "That is why a contended mutex can cost more than the work it protects.",
@@ -184,7 +184,7 @@
               },
               "why": {
                 "en": "It spins only a few rounds, then the goroutine parks. That is exactly where the wake-up latency comes from.",
-                "de": "Er dreht nur wenige Runden, dann wird die Goroutine geparkt. Genau daher kommt die Aufweck-Latenz."
+                "de": "Er spinnt nur wenige Runden, dann wird die Goroutine geparkt. Genau daher kommt die Aufweck-Latenz."
               }
             }
           ]
@@ -274,7 +274,7 @@
                 },
                 "why": {
                   "en": "Measured: 575 ns/op instead of 1,205 ns/op, about 2.1 times faster.",
-                  "de": "Gemessen: 575 ns/op statt 1.205 ns/op, etwa 2,1 mal schneller."
+                  "de": "Gemessen: 575 ns/op statt 1.205 ns/op, etwa 2,1-mal schneller."
                 }
               },
               {
@@ -318,11 +318,11 @@
                 },
                 "text": {
                   "en": "Without defer, a panic between Lock and Unlock leaves the mutex locked.",
-                  "de": "Ohne defer bleibt der Mutex bei einem panic zwischen Lock und Unlock gesperrt."
+                  "de": "Ohne defer bleibt der Mutex bei einer Panic zwischen Lock und Unlock gesperrt."
                 },
                 "why": {
                   "en": "Nothing here can panic, but the pattern needs care when the locked block grows.",
-                  "de": "Hier kann nichts panicken, aber das Muster braucht Sorgfalt, wenn der gesperrte Block wächst."
+                  "de": "Hier kann nichts eine Panic auslösen, aber das Muster braucht Sorgfalt, wenn der gesperrte Block wächst."
                 }
               },
               {
@@ -377,7 +377,7 @@
                 },
                 "why": {
                   "en": "Measured: 334 ns/op instead of 1,205 ns/op, 3.6 times faster.",
-                  "de": "Gemessen: 334 ns/op statt 1.205 ns/op, 3,6 mal schneller."
+                  "de": "Gemessen: 334 ns/op statt 1.205 ns/op, 3,6-mal schneller."
                 }
               },
               {
@@ -561,7 +561,7 @@
       },
       "modelAnswer": {
         "en": "The mutex is held across json.Marshal and one lock guards all keys. Shorten the critical section first, but measure: here it gains about 2.1 times, but all callers still queue on one lock. Sharding by key removes most of the remaining contention (3.6x). sync.RWMutex does not help when every call writes. Check such changes with b.RunParallel, because a sequential benchmark hides contention.",
-        "de": "Der Mutex wird über json.Marshal gehalten, und ein Lock schützt alle Schlüssel. Zuerst den kritischen Abschnitt verkürzen, aber messen: Hier bringt das etwa das 2,1-Fache, aber alle Aufrufer stehen weiter an einem Lock an. Sharding nach Schlüssel beseitigt den Großteil der verbleibenden Contention (3,6x). sync.RWMutex hilft nicht, wenn jeder Aufruf schreibt. Solche Änderungen mit b.RunParallel prüfen, denn ein sequenzieller Benchmark versteckt Contention."
+        "de": "Der Mutex wird über json.Marshal gehalten, und ein Lock schützt alle Schlüssel. Zuerst den kritischen Abschnitt verkürzen, aber messen: Hier bringt das etwa das 2,1-Fache, aber alle Aufrufer stehen weiter an einem Lock an. Sharding nach Schlüssel beseitigt den Großteil der verbleibenden Contention (3,6x). sync.RWMutex hilft nicht, wenn jeder Aufruf schreibt. Solche Änderungen mit b.RunParallel prüfen, denn ein sequenzieller Benchmark verdeckt Contention."
       },
       "chart": {
         "title": {

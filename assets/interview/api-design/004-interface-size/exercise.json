@@ -435,7 +435,7 @@
                 },
                 "text": {
                   "en": "Tests need a real DB. There is nothing to substitute, so unit tests become integration tests.",
-                  "de": "Tests brauchen einen echten DB. Es gibt nichts zu ersetzen, Unit-Tests werden zu Integrationstests."
+                  "de": "Tests brauchen einen echten DB-Wert. Es gibt nichts zu ersetzen, Unit-Tests werden zu Integrationstests."
                 },
                 "why": {
                   "en": "A parameter of concrete type cannot be faked in Go without a build-tag or function-variable workaround.",
@@ -471,7 +471,7 @@
                 },
                 "why": {
                   "en": "It does the opposite for the parameter: it accepts a struct. The guidance asks for interfaces on the input side.",
-                  "de": "Es macht beim Parameter das Gegenteil: Es akzeptiert eine Struct. Die Regel verlangt Interfaces auf der Eingabeseite."
+                  "de": "Es macht beim Parameter das Gegenteil: Es akzeptiert ein Struct. Die Regel verlangt Interfaces auf der Eingabeseite."
                 }
               },
               {

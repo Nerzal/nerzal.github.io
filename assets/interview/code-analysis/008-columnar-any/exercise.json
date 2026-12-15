@@ -169,7 +169,7 @@
               "correct": false,
               "text": {
                 "en": "The compiler resolves the type switch at build time, so it costs nothing.",
-                "de": "Der Compiler löst den Type Switch beim Bauen auf, er kostet also nichts."
+                "de": "Der Compiler löst den Type Switch zur Compile-Zeit auf, er kostet also nichts."
               },
               "why": {
                 "en": "The element type is only known at run time. Each case is a type comparison.",
@@ -181,11 +181,11 @@
               "correct": false,
               "text": {
                 "en": "Only reading is slow. Building is cheap, because append is amortised.",
-                "de": "Nur das Lesen ist langsam. Das Aufbauen ist billig, weil append amortisiert ist."
+                "de": "Nur das Lesen ist langsam. Das Aufbauen ist günstig, weil append amortisiert ist."
               },
               "why": {
                 "en": "Building is where it hurts most: 6.4 ms against 0.8 ms, mostly from 100,000 boxes.",
-                "de": "Das Aufbauen tut am meisten weh: 6,4 ms gegen 0,8 ms, größtenteils durch 100.000 Boxen."
+                "de": "Beim Aufbauen ist es am teuersten: 6,4 ms gegen 0,8 ms, größtenteils durch 100.000 Boxen."
               }
             }
           ]
@@ -275,7 +275,7 @@
                 },
                 "why": {
                   "en": "Measured: 0.84 ms against 6.43 ms, about 8 times faster. The remaining allocations are the growth steps of append.",
-                  "de": "Gemessen: 0,84 ms gegen 6,43 ms, etwa 8 mal schneller. Die übrigen Allokationen sind die Wachstumsschritte von append."
+                  "de": "Gemessen: 0,84 ms gegen 6,43 ms, etwa 8-mal schneller. Die übrigen Allokationen sind die Wachstumsschritte von append."
                 }
               },
               {
@@ -287,7 +287,7 @@
                 },
                 "text": {
                   "en": "Summing runs about 3 times faster.",
-                  "de": "Das Summieren läuft etwa 3 mal schneller."
+                  "de": "Das Summieren läuft etwa 3-mal schneller."
                 },
                 "why": {
                   "en": "Measured: 32 µs against 101 µs. The loop reads one contiguous array.",
@@ -339,7 +339,7 @@
                 },
                 "why": {
                   "en": "They can: store a validity bitmap or a []bool next to the values, as Arrow does.",
-                  "de": "Doch: ein Validity-Bitmap oder ein []bool neben den Werten, wie es Arrow macht."
+                  "de": "Doch: eine Validity-Bitmap oder ein []bool neben den Werten, wie es Arrow macht."
                 }
               },
               {
@@ -578,7 +578,7 @@
       },
       "modelAnswer": {
         "en": "A column of any pays three times: a heap box per value, 16 bytes per element plus pointers for the collector, and a type switch with pointer chasing on every read. For a columnar client, keep one typed slice per column and hold the type decision at column level, not value level. Generics give that without repeated code. Preallocating the []any helps a little, but boxing stays. Check -benchmem: allocations per value are the tell.",
-        "de": "Eine Spalte aus any zahlt dreifach: eine Heap-Box pro Wert, 16 Byte pro Element plus Pointer für den Collector, und bei jedem Lesen einen Type Switch mit Pointer-Chasing. Ein spaltenorientierter Client hält pro Spalte einen typisierten Slice und trifft die Typentscheidung auf Spaltenebene, nicht pro Wert. Generics liefern das ohne wiederholten Code. Den []any vorab zu dimensionieren hilft etwas, das Boxing bleibt. -benchmem prüfen: Allokationen pro Wert sind das Warnsignal."
+        "de": "Eine Spalte aus any zahlt dreifach: eine Heap-Box pro Wert, 16 Byte pro Element plus Pointer für den Collector, und bei jedem Lesen einen Type Switch mit Pointer-Chasing. Ein spaltenorientierter Client hält pro Spalte einen typisierten Slice und trifft die Typentscheidung auf Spaltenebene, nicht pro Wert. Generics liefern das ohne wiederholten Code. Den []any vorab mit Kapazität anzulegen hilft etwas, das Boxing bleibt. -benchmem prüfen: Allokationen pro Wert sind das Warnsignal."
       },
       "chart": {
         "title": {

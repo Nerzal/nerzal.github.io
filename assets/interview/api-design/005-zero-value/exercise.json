@@ -53,7 +53,7 @@
           ],
           "note": {
             "en": "Finding 2: the value receiver copies the struct, and with it the mutex. go vet reports \"passes lock by value\".",
-            "de": "Fund 2: Der Value Receiver kopiert die Struct und damit den Mutex. go vet meldet \"passes lock by value\"."
+            "de": "Fund 2: Der Value Receiver kopiert das Struct und damit den Mutex. go vet meldet \"passes lock by value\"."
           }
         },
         {
@@ -97,7 +97,7 @@
               },
               "why": {
                 "en": "It names bytes.Buffer and sync.Mutex as examples and notes the property \"works transitively\": a struct of zero-value-ready fields is ready too.",
-                "de": "Es nennt bytes.Buffer und sync.Mutex als Beispiele und stellt fest, die Eigenschaft \"works transitively\": Eine Struct aus sofort nutzbaren Feldern ist es auch."
+                "de": "Es nennt bytes.Buffer und sync.Mutex als Beispiele und stellt fest, die Eigenschaft \"works transitively\": Ein Struct aus sofort nutzbaren Feldern ist es auch."
               }
             },
             {
@@ -162,7 +162,7 @@
               "correct": true,
               "text": {
                 "en": "go vet's copylocks check finds it statically, which the test runs as go vet -tags exercise.",
-                "de": "Der copylocks-Check von go vet findet es statisch, was der Test als go vet -tags exercise ausführt."
+                "de": "Der copylocks-Check von go vet findet es statisch, und der Test führt ihn als go vet -tags exercise aus."
               },
               "why": {
                 "en": "Run go vet in CI. The message is: Total passes lock by value.",
@@ -211,7 +211,7 @@
               },
               "why": {
                 "en": "TestZeroValueAndNilPanic shows Handle(Options{}) panics.",
-                "de": "TestZeroValueAndNilPanic zeigt, dass Handle(Options{}) panict."
+                "de": "TestZeroValueAndNilPanic zeigt, dass Handle(Options{}) eine Panic auslöst."
               }
             },
             {
@@ -452,7 +452,7 @@
                 },
                 "text": {
                   "en": "var c Counter still panics, and so does a Counter inside a struct that the caller declares with var.",
-                  "de": "var c Counter löst weiter eine Panic aus, ebenso ein Counter in einer Struct, die der Aufrufer mit var deklariert."
+                  "de": "var c Counter löst weiter eine Panic aus, ebenso ein Counter in einem Struct, das der Aufrufer mit var deklariert."
                 },
                 "why": {
                   "en": "Nothing here has changed for the person who forgets the constructor.",
@@ -488,7 +488,7 @@
                 },
                 "why": {
                   "en": "go vet checks one class of mistakes. It does not know that your zero value panics.",
-                  "de": "go vet prüft eine Klasse von Fehlern. Es weiß nicht, dass dein Zero Value panict."
+                  "de": "go vet prüft eine Klasse von Fehlern. Es weiß nicht, dass dein Zero Value eine Panic auslöst."
                 }
               }
             ]

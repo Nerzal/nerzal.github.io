@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "Drain processes events from a channel and returns when none arrives for the idle duration. A burst of 10,000 events is waiting in the channel. Find what allocates per event.",
-    "de": "Drain verarbeitet Events aus einem Channel und kehrt zurück, wenn für die Idle-Dauer keins mehr ankommt. Ein Schwung von 10.000 Events wartet im Channel. Finde, was pro Event alloziert."
+    "de": "Drain verarbeitet Events aus einem Channel und kehrt zurück, wenn für die Idle-Dauer keins mehr ankommt. Ein Burst von 10.000 Events wartet im Channel. Finde, was pro Event alloziert."
   },
   "godoc": [
     "time.After",
@@ -91,7 +91,7 @@
               },
               "why": {
                 "en": "The pkg.go.dev doc of time.After says so. The cost is the allocation and the timer setup per iteration, not a leak.",
-                "de": "Die Doku von time.After auf pkg.go.dev sagt das. Die Kosten sind Allokation und Timer-Setup pro Iteration, kein Leak."
+                "de": "Die Doku von time.After auf pkg.go.dev sagt das. Die Kosten sind Allokation und Timer-Setup pro Iteration, kein Speicherleck."
               }
             },
             {
@@ -99,7 +99,7 @@
               "correct": false,
               "text": {
                 "en": "Every timer from time.After stays alive until it fires and leaks memory for the idle duration.",
-                "de": "Jeder Timer aus time.After bleibt bis zum Feuern am Leben und leakt für die Idle-Dauer Speicher."
+                "de": "Jeder Timer aus time.After bleibt bis zum Feuern am Leben und belegt für die Idle-Dauer Speicher."
               },
               "why": {
                 "en": "That was the advice before Go 1.23. With Go 1.23 or later the garbage collector can recover unreferenced, unstopped timers.",
@@ -144,7 +144,7 @@
           "file": "solution_timer/drain.go",
           "explanation": {
             "en": "One timer for the whole call. With Go 1.23 semantics Reset needs no draining of the channel.",
-            "de": "Ein Timer für den ganzen Aufruf. Mit den Semantiken ab Go 1.23 braucht Reset kein Leeren des Channels."
+            "de": "Ein Timer für den ganzen Aufruf. Mit der Semantik ab Go 1.23 braucht Reset kein Leeren des Channels."
           }
         },
         {
@@ -204,7 +204,7 @@
                 },
                 "text": {
                   "en": "About 1.5 times faster on this burst, and the time includes the final 1 ms idle wait.",
-                  "de": "Etwa 1,5 mal schneller bei diesem Schwung, wobei die Zeit das abschließende 1 ms Warten einschließt."
+                  "de": "Etwa 1,5-mal schneller bei diesem Burst, wobei die Zeit das abschließende 1 ms Warten einschließt."
                 },
                 "why": {
                   "en": "Measured: 2.45 ms against 3.58 ms. Without the fixed 1 ms wait the per-event difference is larger.",
@@ -220,7 +220,7 @@
                 },
                 "text": {
                   "en": "In Go 1.23 and later you do not need the old Stop-and-drain dance before Reset.",
-                  "de": "Ab Go 1.23 brauchst du den alten Tanz aus Stop und Leeren vor Reset nicht mehr."
+                  "de": "Ab Go 1.23 brauchst du das alte Muster aus Stop und Leeren vor Reset nicht mehr."
                 },
                 "why": {
                   "en": "The time.Timer.Reset doc: after Reset has returned, no receive from t.C yields a value of the previous timer settings.",
@@ -256,7 +256,7 @@
                 },
                 "why": {
                   "en": "Since Go 1.23 it is no longer required for garbage collection, but it keeps the intent explicit.",
-                  "de": "Seit Go 1.23 ist es für die Garbage Collection nicht mehr nötig, hält die Absicht aber explizit."
+                  "de": "Seit Go 1.23 ist es für die Garbage Collection nicht mehr nötig, macht die Absicht aber deutlich."
                 }
               },
               {
@@ -323,7 +323,7 @@
                 },
                 "text": {
                   "en": "The benchmark with a ready burst would not show the bug.",
-                  "de": "Der Benchmark mit fertig bereitliegendem Schwung würde den Fehler nicht zeigen."
+                  "de": "Der Benchmark mit fertig bereitliegendem Burst würde den Fehler nicht zeigen."
                 },
                 "why": {
                   "en": "All 10,000 events arrive within the first millisecond. Only a test with spaced events does.",
@@ -376,7 +376,7 @@
       },
       "modelAnswer": {
         "en": "Do not call time.After in a hot loop: it creates a timer and a channel per iteration. Create one time.NewTimer before the loop and call Reset after each event; from Go 1.23 on (go.mod at 1.23 or newer) Reset needs no prior Stop and drain. The old claim that time.After leaks until it fires no longer holds, the cost is the per-iteration allocation. Never skip the Reset, or the idle timeout turns into a deadline.",
-        "de": "Rufe time.After nicht in einer heißen Schleife auf: Es erzeugt pro Iteration einen Timer und einen Channel. Lege vor der Schleife einen time.NewTimer an und rufe nach jedem Event Reset auf; ab Go 1.23 (go.mod mit 1.23 oder neuer) braucht Reset kein Stop und Leeren davor. Die alte Behauptung, time.After leake bis zum Feuern, gilt nicht mehr, die Kosten sind die Allokation pro Iteration. Lass das Reset nie weg, sonst wird aus dem Idle-Timeout eine Deadline."
+        "de": "Rufe time.After nicht in einer heißen Schleife auf: Es erzeugt pro Iteration einen Timer und einen Channel. Lege vor der Schleife einen time.NewTimer an und rufe nach jedem Event Reset auf; ab Go 1.23 (go.mod mit 1.23 oder neuer) braucht Reset kein Stop und Leeren davor. Die alte Behauptung, time.After verursache bis zum Feuern ein Speicherleck, gilt nicht mehr, die Kosten sind die Allokation pro Iteration. Lass das Reset nie weg, sonst wird aus dem Idle-Timeout eine Deadline."
       },
       "chart": {
         "title": {

@@ -108,11 +108,11 @@
               "correct": false,
               "text": {
                 "en": "The compiler caches the concatenated key between loop iterations.",
-                "de": "Der Compiler cached den zusammengesetzten Schlüssel zwischen Schleifendurchläufen."
+                "de": "Der Compiler merkt sich den zusammengesetzten Schlüssel zwischen Schleifendurchläufen."
               },
               "why": {
                 "en": "Tenant and metric change per iteration, so there is nothing to cache.",
-                "de": "Tenant und Metrik ändern sich pro Durchlauf, es gibt nichts zu cachen."
+                "de": "Tenant und Metrik ändern sich pro Durchlauf, es gibt nichts, was sich zwischenspeichern ließe."
               }
             }
           ]
@@ -271,7 +271,7 @@
                 },
                 "text": {
                   "en": "It is about 2.9 times faster than the original.",
-                  "de": "Es ist etwa 2,9 mal schneller als das Original."
+                  "de": "Es ist etwa 2,9-mal schneller als das Original."
                 },
                 "why": {
                   "en": "Measured: 75.6 µs against 220 µs per Total call.",
@@ -358,7 +358,7 @@
                 },
                 "text": {
                   "en": "It is the fastest variant here, about 6 times faster than the original.",
-                  "de": "Es ist hier die schnellste Variante, rund 6 mal schneller als das Original."
+                  "de": "Es ist hier die schnellste Variante, rund 6-mal schneller als das Original."
                 },
                 "why": {
                   "en": "Measured: 35.6 µs against 220 µs, 0 allocations.",
@@ -390,7 +390,7 @@
                 },
                 "text": {
                   "en": "Writing into the inner map of an unknown tenant panics until you create it.",
-                  "de": "In die innere Map eines unbekannten Tenants zu schreiben panict, bis man sie anlegt."
+                  "de": "In die innere Map eines unbekannten Tenants zu schreiben löst eine Panic aus, bis man sie anlegt."
                 },
                 "why": {
                   "en": "NewRegistry creates the inner map before it writes. Reading from a nil map is fine.",
@@ -438,7 +438,7 @@
                 },
                 "text": {
                   "en": "Reading from a missing inner map panics.",
-                  "de": "Lesen aus einer fehlenden inneren Map panict."
+                  "de": "Lesen aus einer fehlenden inneren Map löst eine Panic aus."
                 },
                 "why": {
                   "en": "Reading from a nil map returns the zero value.",
@@ -562,7 +562,7 @@
       },
       "modelAnswer": {
         "en": "Concatenating a key per lookup allocates, hashes a long string, and the separator can make different pairs equal. A struct key fixes allocations and ambiguity in one line. Nested maps are even faster when the inner loop can reuse the outer lookup. A hand-made hash as key saves nothing and risks silent collisions.",
-        "de": "Einen Schlüssel pro Lookup zusammenzusetzen alloziert, hasht einen langen String, und das Trennzeichen kann verschiedene Paare gleich machen. Ein Struct-Key behebt Allokationen und Mehrdeutigkeit in einer Zeile. Verschachtelte Maps sind noch schneller, wenn die innere Schleife den äußeren Lookup wiederverwenden kann. Ein selbstgebauter Hash als Schlüssel spart nichts und riskiert stille Kollisionen."
+        "de": "Einen Schlüssel pro Lookup zusammenzusetzen alloziert, hasht einen langen String, und das Trennzeichen kann verschiedene Paare gleich machen. Ein Struct-Key behebt Allokationen und Mehrdeutigkeit in einer Zeile. Verschachtelte Maps sind noch schneller, wenn die innere Schleife den äußeren Lookup wiederverwenden kann. Ein selbst gebauter Hash als Schlüssel spart nichts und riskiert stille Kollisionen."
       },
       "chart": {
         "title": {

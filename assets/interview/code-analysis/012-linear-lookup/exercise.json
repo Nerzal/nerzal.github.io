@@ -14,7 +14,7 @@
   },
   "intro": {
     "en": "The function keeps those of 2,000 candidate table names that appear in a list of 2,000 known names. Find the line that makes the work grow with both lists.",
-    "de": "Die Funktion behält von 2.000 Kandidaten-Tabellennamen die, die in einer Liste von 2.000 bekannten Namen vorkommen. Finde die Zeile, durch die die Arbeit mit beiden Listen wächst."
+    "de": "Die Funktion behält von 2.000 Kandidaten-Tabellennamen diejenigen, die in einer Liste von 2.000 bekannten Namen vorkommen. Finde die Zeile, durch die die Arbeit mit beiden Listen wächst."
   },
   "godoc": [
     "slices.Contains",
@@ -46,7 +46,7 @@
           ],
           "note": {
             "en": "Finding: slices.Contains walks the known list from the start for every candidate, so the work is candidates times known.",
-            "de": "Fund: slices.Contains läuft für jeden Kandidaten die Liste der bekannten Namen von vorn durch, die Arbeit ist also Kandidaten mal Bekannte."
+            "de": "Fund: slices.Contains läuft für jeden Kandidaten die Liste der bekannten Namen von vorn durch, die Arbeit ist also Zahl der Kandidaten mal Zahl der bekannten Namen."
           }
         }
       ]
@@ -170,7 +170,7 @@
           "file": "solution_rebuild/known.go",
           "explanation": {
             "en": "Uses a map, but rebuilds it 2,000 times. The lookup is fast, the construction is far worse than the scan.",
-            "de": "Nutzt eine Map, baut sie aber 2.000 mal neu. Der Lookup ist schnell, der Aufbau ist weit schlimmer als der Scan."
+            "de": "Nutzt eine Map, baut sie aber 2.000-mal neu. Der Lookup ist schnell, der Aufbau ist weit schlimmer als der Scan."
           }
         }
       ]
@@ -205,7 +205,7 @@
                 },
                 "why": {
                   "en": "Measured: 0.07 ms against 4.51 ms, about 62 times faster.",
-                  "de": "Gemessen: 0,07 ms gegen 4,51 ms, etwa 62 mal schneller."
+                  "de": "Gemessen: 0,07 ms gegen 4,51 ms, etwa 62-mal schneller."
                 }
               },
               {
@@ -340,7 +340,7 @@
                 },
                 "why": {
                   "en": "slices.Sorted collects the values into a new slice. Sorting known in place would reorder the caller's data.",
-                  "de": "slices.Sorted sammelt die Werte in einen neuen Slice. In-place-Sortieren von known würde die Daten des Aufrufers umordnen."
+                  "de": "slices.Sorted sammelt die Werte in einen neuen Slice. Das Sortieren von known selbst würde die Daten des Aufrufers umordnen."
                 }
               },
               {
@@ -352,7 +352,7 @@
                 },
                 "text": {
                   "en": "It is still about 15 times faster than the original scan.",
-                  "de": "Es ist immer noch etwa 15 mal schneller als der ursprüngliche Scan."
+                  "de": "Es ist immer noch etwa 15-mal schneller als der ursprüngliche Scan."
                 },
                 "why": {
                   "en": "Measured: 0.30 ms against 4.51 ms.",
@@ -395,7 +395,7 @@
                 },
                 "why": {
                   "en": "Measured: 112 ms against 4.51 ms for the original, about 25 times slower.",
-                  "de": "Gemessen: 112 ms gegen 4,51 ms beim Original, etwa 25 mal langsamer."
+                  "de": "Gemessen: 112 ms gegen 4,51 ms beim Original, etwa 25-mal langsamer."
                 }
               },
               {
@@ -459,7 +459,7 @@
                 },
                 "why": {
                   "en": "It cannot, since building a map has side effects on the heap. The numbers show the repeated cost.",
-                  "de": "Er kann es nicht, denn der Map-Aufbau hat Effekte auf dem Heap. Die Zahlen zeigen die wiederholten Kosten."
+                  "de": "Er kann es nicht, denn der Map-Aufbau hat Seiteneffekte auf dem Heap. Die Zahlen zeigen die wiederholten Kosten."
                 }
               }
             ]

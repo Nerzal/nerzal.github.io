@@ -10,7 +10,7 @@
   },
   "description": {
     "en": "Go interview exercise: define Open, Ping and Close for a database client, with lazy versus eager connect, an idempotent Close that returns an error for io.Closer, and in-flight Rows that survive Close, proven by a fake link.",
-    "de": "Go-Interviewübung: Open, Ping und Close eines Datenbank-Clients festlegen, mit lazy gegenüber eager Verbinden, einem idempotenten Close mit Fehlerrückgabe für io.Closer und laufenden Rows, die Close überleben, bewiesen mit einem Fake-Link."
+    "de": "Go-Interviewübung: Open, Ping und Close eines Datenbank-Clients festlegen, mit Abwägung zwischen lazy und eager Verbinden, einem idempotenten Close mit Fehlerrückgabe für io.Closer und laufenden Rows, die Close überleben, bewiesen mit einem Fake-Link."
   },
   "intro": {
     "en": "Open dials the server, so an application cannot start while the database restarts. Close has no result, panics when it is called twice, and pulls the connection away from Rows that are still being read.",
@@ -629,7 +629,7 @@
       },
       "modelAnswer": {
         "en": "Make construction cheap and put the network behind explicit calls: Open validates arguments only, Ping(ctx) answers 'is it reachable', and the first Query connects on demand, as database/sql does. Close returns error so the type is an io.Closer, is idempotent, makes later calls fail with a sentinel such as ErrClosed instead of panicking, and lets in-flight Rows finish before the link closes. Say in the docs what Close does to running work, and test the lifecycle with a fake link that counts dials and closes.",
-        "de": "Halte die Konstruktion billig und leg das Netzwerk hinter ausdrückliche Aufrufe: Open prüft nur Argumente, Ping(ctx) beantwortet 'ist er erreichbar', und die erste Query verbindet bei Bedarf, wie database/sql es tut. Close gibt error zurück, damit der Typ ein io.Closer ist, ist idempotent, lässt spätere Aufrufe mit einem Sentinel wie ErrClosed scheitern statt Panic auszulösen und lässt laufende Rows zu Ende laufen, bevor der Link schließt. Sage in der Doku, was Close mit laufender Arbeit macht, und teste den Lebenszyklus mit einem Fake-Link, der Dials und Closes zählt."
+        "de": "Halte die Konstruktion billig und leg das Netzwerk hinter ausdrückliche Aufrufe: Open prüft nur Argumente, Ping(ctx) beantwortet 'ist er erreichbar', und die erste Query verbindet bei Bedarf, wie database/sql es tut. Close gibt error zurück, damit der Typ ein io.Closer ist, ist idempotent, lässt spätere Aufrufe mit einem Sentinel wie ErrClosed scheitern statt eine Panic auszulösen und lässt laufende Rows zu Ende laufen, bevor der Link schließt. Sage in der Doku, was Close mit laufender Arbeit macht, und teste den Lebenszyklus mit einem Fake-Link, der Dials und Closes zählt."
       }
     }
   ]

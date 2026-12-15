@@ -165,7 +165,7 @@
               "correct": false,
               "text": {
                 "en": "The compiler moves the loop-invariant ToLower(level) out of the loop.",
-                "de": "Der Compiler zieht das schleifeninvariante ToLower(level) aus der Schleife."
+                "de": "Der Compiler zieht das schleifeninvariante ToLower(level) vor die Schleife."
               },
               "why": {
                 "en": "The Go compiler does not hoist function calls. The benchmark of the hoisted version shows the difference.",
@@ -271,7 +271,7 @@
                 },
                 "why": {
                   "en": "Measured: 0 allocations, 40.6 µs against 585 µs, about 14 times faster.",
-                  "de": "Gemessen: 0 Allokationen, 40,6 µs gegen 585 µs, etwa 14 mal schneller."
+                  "de": "Gemessen: 0 Allokationen, 40,6 µs gegen 585 µs, etwa 14-mal schneller."
                 }
               },
               {
@@ -303,7 +303,7 @@
                 },
                 "why": {
                   "en": "One small copy outside the loop. Keep a precomputed []byte if the level never changes.",
-                  "de": "Eine kleine Kopie außerhalb der Schleife. Ein vorberechnetes []byte, wenn sich das Level nie ändert."
+                  "de": "Eine kleine Kopie außerhalb der Schleife. Ein vorberechnetes []byte hilft, wenn sich das Level nie ändert."
                 }
               },
               {
@@ -335,7 +335,7 @@
                 },
                 "why": {
                   "en": "It interprets both slices as UTF-8 and folds Unicode case.",
-                  "de": "Es interpretiert beide Slices als UTF-8 und faltet Unicode-Groß-/Kleinschreibung."
+                  "de": "Es interpretiert beide Slices als UTF-8 und wendet Unicode-Case-Folding an."
                 }
               },
               {
@@ -418,7 +418,7 @@
                 },
                 "text": {
                   "en": "It is still about 6 times slower than bytes.EqualFold.",
-                  "de": "Es ist weiterhin etwa 6 mal langsamer als bytes.EqualFold."
+                  "de": "Es ist weiterhin etwa 6-mal langsamer als bytes.EqualFold."
                 },
                 "why": {
                   "en": "Measured: 254 µs against 40.6 µs.",
@@ -450,7 +450,7 @@
                 },
                 "text": {
                   "en": "The compiler evaluates ToLower(level) while building, because level is a parameter.",
-                  "de": "Der Compiler wertet ToLower(level) beim Bauen aus, weil level ein Parameter ist."
+                  "de": "Der Compiler wertet ToLower(level) zur Compile-Zeit aus, weil level ein Parameter ist."
                 },
                 "why": {
                   "en": "The value of the parameter is only known at run time.",
@@ -509,7 +509,7 @@
                 },
                 "why": {
                   "en": "Without a test that compares counts, nobody would notice.",
-                  "de": "Ohne einen Test, der Zahlen vergleicht, würde es keiner merken."
+                  "de": "Ohne einen Test, der Zahlen vergleicht, würde das niemand merken."
                 }
               },
               {
@@ -558,7 +558,7 @@
       },
       "modelAnswer": {
         "en": "Avoid converting between string and []byte in a hot path when a package already works on the type you have. bytes.EqualFold compares []byte case-insensitively with zero allocations and is 14 times faster here. Even hoisting the invariant ToLower out of the loop helps (2.3x). A case-sensitive bytes.Equal is fastest because it answers a different question: always back an optimisation with a test on the output.",
-        "de": "Im heißen Pfad nicht zwischen string und []byte konvertieren, wenn ein Paket schon mit dem vorhandenen Typ arbeitet. bytes.EqualFold vergleicht []byte ohne Beachtung der Groß- und Kleinschreibung mit null Allokationen und ist hier 14 mal schneller. Schon das Herausziehen des unveränderlichen ToLower aus der Schleife hilft (2,3x). Ein groß-/kleinschreibungssensitives bytes.Equal ist am schnellsten, beantwortet aber eine andere Frage: Jede Optimierung mit einem Test auf die Ausgabe absichern."
+        "de": "Im heißen Pfad nicht zwischen string und []byte konvertieren, wenn ein Paket schon mit dem vorhandenen Typ arbeitet. bytes.EqualFold vergleicht []byte ohne Beachtung der Groß- und Kleinschreibung mit null Allokationen und ist hier 14-mal schneller. Schon das Herausziehen des unveränderlichen ToLower aus der Schleife hilft (2,3x). Ein bytes.Equal, das Groß- und Kleinschreibung unterscheidet, ist am schnellsten, beantwortet aber eine andere Frage: Jede Optimierung immer mit einem Test auf die Ausgabe absichern."
       },
       "chart": {
         "title": {

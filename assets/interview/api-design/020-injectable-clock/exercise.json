@@ -151,11 +151,11 @@
               "correct": false,
               "text": {
                 "en": "math/rand/v2 has a global source that tests can seed, so the randomness is not a problem.",
-                "de": "math/rand/v2 hat eine globale Quelle, die Tests seeden können, die Zufälligkeit ist also kein Problem."
+                "de": "math/rand/v2 hat eine globale Quelle, deren Seed Tests setzen können, die Zufälligkeit ist also kein Problem."
               },
               "why": {
                 "en": "The package-level functions of math/rand/v2 use a randomly seeded global source that cannot be seeded. You would need your own rand.Rand.",
-                "de": "Die Package-Funktionen von math/rand/v2 nutzen eine zufällig geseedete globale Quelle, die man nicht seeden kann. Man bräuchte ein eigenes rand.Rand."
+                "de": "Die Package-Funktionen von math/rand/v2 nutzen eine zufällig initialisierte globale Quelle, deren Seed man nicht setzen kann. Man bräuchte ein eigenes rand.Rand."
               }
             },
             {
@@ -453,7 +453,7 @@
                 },
                 "why": {
                   "en": "They must wrap their own test in synctest.Test. Outside a bubble the real clock is used.",
-                  "de": "Sie müssen ihren Test selbst in synctest.Test einwickeln. Außerhalb einer Bubble gilt die echte Uhr."
+                  "de": "Sie müssen ihren Test selbst in synctest.Test packen. Außerhalb einer Bubble gilt die echte Uhr."
                 }
               }
             ]

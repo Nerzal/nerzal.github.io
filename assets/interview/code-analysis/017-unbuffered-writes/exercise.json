@@ -157,7 +157,7 @@
           "valid": false,
           "title": {
             "en": "Build one line per row and call Write once per row",
-            "de": "Pro Zeile eine Zeile bauen und einmal Write pro Zeile aufrufen"
+            "de": "Pro Datensatz eine Zeile bauen und einmal Write pro Datensatz aufrufen"
           },
           "file": "solution_perrow/export.go",
           "explanation": {
@@ -206,7 +206,7 @@
                 },
                 "text": {
                   "en": "About 32 times faster than the original.",
-                  "de": "Etwa 32 mal schneller als das Original."
+                  "de": "Etwa 32-mal schneller als das Original."
                 },
                 "why": {
                   "en": "Measured: 0.56 ms against 18.1 ms, with file creation included in both.",
@@ -258,7 +258,7 @@
                 },
                 "why": {
                   "en": "For data that must survive a crash, flush at defined points and think about File.Sync.",
-                  "de": "Für Daten, die einen Absturz überleben müssen, flusht du an definierten Stellen und denkst an File.Sync."
+                  "de": "Für Daten, die einen Absturz überleben müssen, rufst du Flush an definierten Stellen auf und denkst an File.Sync."
                 }
               },
               {
@@ -309,7 +309,7 @@
                 },
                 "text": {
                   "en": "It is about 4.5 times faster than the original.",
-                  "de": "Es ist etwa 4,5 mal schneller als das Original."
+                  "de": "Es ist etwa 4,5-mal schneller als das Original."
                 },
                 "why": {
                   "en": "Measured: 4.0 ms against 18.1 ms. One call per row instead of five.",
@@ -325,7 +325,7 @@
                 },
                 "text": {
                   "en": "It is still about 7 times slower than the buffered version.",
-                  "de": "Es ist immer noch etwa 7 mal langsamer als die gepufferte Version."
+                  "de": "Es ist immer noch etwa 7-mal langsamer als die gepufferte Version."
                 },
                 "why": {
                   "en": "Measured: 4.0 ms against 0.56 ms. 2,000 system calls remain.",
@@ -412,7 +412,7 @@
                 },
                 "text": {
                   "en": "No error is returned and no panic happens.",
-                  "de": "Es gibt weder einen Fehler noch einen Panic."
+                  "de": "Es gibt weder einen Fehler noch eine Panic."
                 },
                 "why": {
                   "en": "The function returns nil, the file closes fine, and the data is gone without a trace.",
@@ -460,11 +460,11 @@
                 },
                 "text": {
                   "en": "The garbage collector flushes the buffer when the writer is collected.",
-                  "de": "Der Garbage Collector flusht den Puffer, wenn der Writer eingesammelt wird."
+                  "de": "Der Garbage Collector ruft Flush auf, wenn der Writer eingesammelt wird."
                 },
                 "why": {
                   "en": "bufio.Writer has no finalizer. Unflushed bytes are simply dropped.",
-                  "de": "bufio.Writer hat keinen Finalizer. Nicht geflushte Bytes werden einfach verworfen."
+                  "de": "bufio.Writer hat keinen Finalizer. Bytes ohne Flush werden einfach verworfen."
                 }
               }
             ]

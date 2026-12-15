@@ -254,7 +254,7 @@
           "file": "solution_mutex/db.go",
           "explanation": {
             "en": "The data race is gone, but SetDefaultTimeout still changes every client created afterwards. The leak between callers and tests stays, only its timing is now defined.",
-            "de": "Der Data Race ist weg, aber SetDefaultTimeout ändert weiter jeden danach erzeugten Client. Das Leck zwischen Aufrufern und Tests bleibt, nur der Zeitpunkt ist jetzt definiert."
+            "de": "Das Data Race ist weg, aber SetDefaultTimeout ändert weiter jeden danach erzeugten Client. Das Leck zwischen Aufrufern und Tests bleibt, nur der Zeitpunkt ist jetzt definiert."
           }
         },
         {
@@ -385,7 +385,7 @@
                 },
                 "text": {
                   "en": "The data race on the variable is fixed: reads and writes are ordered by the mutex.",
-                  "de": "Der Data Race auf der Variable ist behoben: Lese- und Schreibzugriffe sind durch den Mutex geordnet."
+                  "de": "Das Data Race auf der Variable ist behoben: Lese- und Schreibzugriffe sind durch den Mutex geordnet."
                 },
                 "why": {
                   "en": "That is the only thing it fixes.",
@@ -524,7 +524,7 @@
                 },
                 "why": {
                   "en": "t.Setenv panics in parallel tests for the same reason: shared process state.",
-                  "de": "t.Setenv panict in parallelen Tests aus demselben Grund: geteilter Prozesszustand."
+                  "de": "t.Setenv löst in parallelen Tests aus demselben Grund eine Panic aus: geteilter Prozesszustand."
                 }
               },
               {
@@ -557,7 +557,7 @@
       },
       "modelAnswer": {
         "en": "I do not export mutable package-level variables from a library. DefaultTimeout and Default are shared by every importer and every test in the binary, so one caller's change leaks into all others, and a concurrent write is a data race. I would make the default a constant, put the setting into the client via NewClient(options ...Option), and keep any convenience client unexported. A mutex only fixes the race, and a doc comment fixes nothing. The change makes old assignments fail to compile, which is a loud, one-time break instead of a silent one, so I would ship it with a new major version, or deprecate the variable first. A deterministic test, run in sequence, shows the leak without relying on the race detector.",
-        "de": "Ich exportiere keine veränderbaren Package-Variablen aus einer Library. DefaultTimeout und Default teilen sich alle Importeure und alle Tests im Binary, die Änderung eines Aufrufers sickert also in alle anderen, und ein gleichzeitiges Schreiben ist ein Data Race. Ich würde den Default zur Konstante machen, die Einstellung per NewClient(options ...Option) in den Client legen und jeden Komfort-Client unexportiert lassen. Ein Mutex behebt nur den Race, und ein Doc-Kommentar behebt nichts. Die Änderung lässt alte Zuweisungen nicht mehr kompilieren, das ist ein lauter, einmaliger Bruch statt eines stillen, deshalb liefere ich sie mit einer neuen Major-Version aus oder markiere die Variable zuerst als Deprecated. Ein deterministischer Test in fester Reihenfolge zeigt das Leck, ohne auf den Race Detector angewiesen zu sein."
+        "de": "Ich exportiere keine veränderbaren Package-Variablen aus einer Library. DefaultTimeout und Default teilen sich alle Importeure und alle Tests im Binary, die Änderung eines Aufrufers sickert also in alle anderen, und ein gleichzeitiges Schreiben ist ein Data Race. Ich würde den Default zur Konstante machen, die Einstellung per NewClient(options ...Option) in den Client legen und jeden Komfort-Client unexportiert lassen. Ein Mutex behebt nur das Race, und ein Doc-Kommentar behebt nichts. Die Änderung lässt alte Zuweisungen nicht mehr kompilieren, das ist ein lauter, einmaliger Bruch statt eines stillen, deshalb liefere ich sie mit einer neuen Major-Version aus oder markiere die Variable zuerst als Deprecated. Ein deterministischer Test in fester Reihenfolge zeigt das Leck, ohne auf den Race Detector angewiesen zu sein."
       }
     }
   ]

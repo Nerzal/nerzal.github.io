@@ -173,7 +173,7 @@
               },
               "why": {
                 "en": "It keeps it, which is why the last line is empty. It is harmless for the prefix check, but not a saving.",
-                "de": "Es behält es, darum ist die letzte Zeile leer. Für die Präfix-Prüfung ist das harmlos, aber keine Ersparnis."
+                "de": "Sie behält es, darum ist die letzte Zeile leer. Für die Präfix-Prüfung ist das harmlos, aber keine Ersparnis."
               }
             },
             {
@@ -214,7 +214,7 @@
           "file": "solution_scanner/errors.go",
           "explanation": {
             "en": "Streams line by line, reuses its buffer and reports ErrTooLong instead of hiding it.",
-            "de": "Streamt Zeile für Zeile, nutzt seinen Puffer wieder und meldet ErrTooLong, statt ihn zu verstecken."
+            "de": "Liest Zeile für Zeile als Stream, nutzt seinen Puffer wieder und meldet ErrTooLong, statt ihn zu verstecken."
           }
         },
         {
@@ -287,7 +287,7 @@
                 },
                 "text": {
                   "en": "It is about 2.7 times faster.",
-                  "de": "Es ist etwa 2,7 mal schneller."
+                  "de": "Es ist etwa 2,7-mal schneller."
                 },
                 "why": {
                   "en": "Measured: 1.09 ms against 2.91 ms.",
@@ -374,7 +374,7 @@
                 },
                 "text": {
                   "en": "No maximum line length to choose.",
-                  "de": "Keine maximale Zeilenlänge zu wählen."
+                  "de": "Es gibt keine maximale Zeilenlänge, die du wählen musst."
                 },
                 "why": {
                   "en": "ReadLine returns long lines in fragments. The code tracks that only the first fragment starts a line.",
@@ -422,7 +422,7 @@
                 },
                 "text": {
                   "en": "The fragment handling is easy to get wrong.",
-                  "de": "Die Fragment-Behandlung ist leicht falsch zu machen."
+                  "de": "Die Fragmentbehandlung ist leicht falsch zu machen."
                 },
                 "why": {
                   "en": "Forgetting the atLineStart flag would count the continuation of a long ERROR line twice. The doc of ReadLine recommends Scanner or ReadBytes for most callers.",
@@ -546,7 +546,7 @@
       },
       "modelAnswer": {
         "en": "Stream the input instead of loading it: bufio.Scanner (or bufio.Reader) reads line by line with constant memory. Know the Scanner limit of 64 KiB per line by default, raise it with Scanner.Buffer if needed, and always check Scanner.Err, because Scan returns false for errors as well as for the end. Compare byte slices with bytes.HasPrefix to avoid a string per line.",
-        "de": "Streame die Eingabe, statt sie zu laden: bufio.Scanner (oder bufio.Reader) liest zeilenweise mit konstantem Speicher. Kenne das Standardlimit des Scanners von 64 KiB pro Zeile, hebe es bei Bedarf mit Scanner.Buffer an und prüfe immer Scanner.Err, denn Scan liefert false bei Fehlern genauso wie am Ende. Vergleiche Byte-Slices mit bytes.HasPrefix, um pro Zeile keinen String anzulegen."
+        "de": "Verarbeite die Eingabe als Stream, statt sie zu laden: bufio.Scanner (oder bufio.Reader) liest zeilenweise mit konstantem Speicher. Kenne das Standardlimit des Scanners von 64 KiB pro Zeile, hebe es bei Bedarf mit Scanner.Buffer an und prüfe immer Scanner.Err, denn Scan liefert false bei Fehlern genauso wie am Ende. Vergleiche Byte-Slices mit bytes.HasPrefix, um pro Zeile keinen String anzulegen."
       },
       "chart": {
         "title": {

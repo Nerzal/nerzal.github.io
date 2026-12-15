@@ -53,7 +53,7 @@
           ],
           "note": {
             "en": "Finding 2: Score takes the record by value, so the call passes another 256-byte copy unless the compiler inlines it away.",
-            "de": "Fund 2: Score nimmt den Record per Wert, der Aufruf reicht also eine weitere 256-Byte-Kopie durch, sofern der Compiler es nicht per Inlining wegoptimiert."
+            "de": "Fund 2: Score nimmt den Record per Wert, der Aufruf reicht also eine weitere 256-Byte-Kopie durch, sofern der Compiler sie nicht per Inlining wegoptimiert."
           }
         }
       ]
@@ -151,7 +151,7 @@
               "correct": true,
               "text": {
                 "en": "A pointer parameter changes the API: the callee could now modify the caller's record.",
-                "de": "Ein Pointer-Parameter ändert die API: Der Aufgerufene könnte nun den Record des Aufrufers verändern."
+                "de": "Ein Pointer-Parameter ändert die API: Die aufgerufene Funktion könnte nun den Record des Aufrufers verändern."
               },
               "why": {
                 "en": "For a read-only function that is a risk to document, not a reason to avoid pointers.",
@@ -163,11 +163,11 @@
               "correct": false,
               "text": {
                 "en": "Passing structs by value is always as cheap as passing a pointer.",
-                "de": "Structs per Wert zu übergeben ist immer so billig wie ein Pointer."
+                "de": "Structs per Wert zu übergeben ist immer so günstig wie ein Pointer."
               },
               "why": {
                 "en": "Only for small structs. At 256 bytes the copy is 32 times the size of a pointer.",
-                "de": "Nur bei kleinen Structs. Bei 256 Byte ist die Kopie 32 mal so groß wie ein Pointer."
+                "de": "Nur bei kleinen Structs. Bei 256 Byte ist die Kopie 32-mal so groß wie ein Pointer."
               }
             },
             {
@@ -179,7 +179,7 @@
               },
               "why": {
                 "en": "Only if the callee lets the pointer escape. Score does not, and the records already live in the caller's slice.",
-                "de": "Nur wenn der Aufgerufene den Pointer entweichen lässt. Score tut das nicht, und die Records liegen schon im Slice des Aufrufers."
+                "de": "Nur wenn die aufgerufene Funktion den Pointer entweichen lässt. Score tut das nicht, und die Records liegen schon im Slice des Aufrufers."
               }
             }
           ]
@@ -252,7 +252,7 @@
                 },
                 "text": {
                   "en": "About 1.5 times faster.",
-                  "de": "Etwa 1,5 mal schneller."
+                  "de": "Etwa 1,5-mal schneller."
                 },
                 "why": {
                   "en": "Measured: 87 µs against 132 µs for 10,000 records. A real gain, but small in absolute terms.",
@@ -272,7 +272,7 @@
                 },
                 "why": {
                   "en": "Sequential access over one array is the cheapest memory pattern.",
-                  "de": "Sequenzieller Zugriff über ein Array ist das billigste Speichermuster."
+                  "de": "Sequenzieller Zugriff über ein Array ist das günstigste Speichermuster."
                 }
               },
               {
@@ -300,7 +300,7 @@
                 },
                 "text": {
                   "en": "The callee gets a pointer into the caller's slice and could modify it.",
-                  "de": "Der Aufgerufene bekommt einen Pointer in den Slice des Aufrufers und könnte ihn verändern."
+                  "de": "Die aufgerufene Funktion bekommt einen Pointer in den Slice des Aufrufers und könnte ihn verändern."
                 },
                 "why": {
                   "en": "Here Score only reads. In a public API, document it or keep the by-value signature.",
@@ -336,7 +336,7 @@
                 },
                 "why": {
                   "en": "For small structs of a few words the copy is cheap and the compiler can avoid it. The gain tends to grow with struct size.",
-                  "de": "Bei kleinen Structs von wenigen Wörtern ist die Kopie billig, und der Compiler vermeidet sie oft. Der Gewinn wächst mit der Structgröße."
+                  "de": "Bei kleinen Structs von wenigen Wörtern ist die Kopie günstig, und der Compiler vermeidet sie oft. Der Gewinn wächst mit der Structgröße."
                 }
               }
             ]
@@ -423,7 +423,7 @@
                 },
                 "why": {
                   "en": "It measured equal. That is why the reasons against it are layout and API, not this benchmark.",
-                  "de": "Es maß gleich. Darum sind die Gründe dagegen Layout und API, nicht dieser Benchmark."
+                  "de": "Es war gleich schnell. Darum sind die Gründe dagegen Layout und API, nicht dieser Benchmark."
                 }
               }
             ]
@@ -440,7 +440,7 @@
       },
       "modelAnswer": {
         "en": "Copying a 256-byte struct per iteration is real but modest work: measured 132 µs against 87 µs for 10,000 records, with no allocations either way. Index the slice (for index := range records, &records[index]) and pass a pointer to read-only helpers when a profile shows such a loop is hot. A []*Record gives no extra gain here and changes the data layout and the API. For small structs the copy is cheap, so measure before rewriting.",
-        "de": "Ein 256-Byte-Struct pro Iteration zu kopieren ist echte, aber überschaubare Arbeit: gemessen 132 µs gegen 87 µs für 10.000 Records, in beiden Fällen ohne Allokationen. Indiziere den Slice (for index := range records, &records[index]) und gib lesenden Helfern einen Pointer, wenn ein Profil zeigt, dass so eine Schleife heiß ist. Ein []*Record bringt hier keinen Zusatzgewinn und ändert Datenlayout und API. Bei kleinen Structs ist die Kopie billig, miss also vor dem Umbau."
+        "de": "Ein 256-Byte-Struct pro Iteration zu kopieren ist echte, aber überschaubare Arbeit: gemessen 132 µs gegen 87 µs für 10.000 Records, in beiden Fällen ohne Allokationen. Indiziere den Slice (for index := range records, &records[index]) und gib lesenden Helfern einen Pointer, wenn ein Profil zeigt, dass so eine Schleife heiß ist. Ein []*Record bringt hier keinen Zusatzgewinn und ändert Datenlayout und API. Bei kleinen Structs ist die Kopie günstig, miss also vor dem Umbau."
       },
       "chart": {
         "title": {

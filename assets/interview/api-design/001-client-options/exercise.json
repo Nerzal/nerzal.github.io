@@ -127,7 +127,7 @@
               },
               "why": {
                 "en": "Extra methods on the real type, such as a later Ping, stay invisible unless callers know to assert for them.",
-                "de": "Zusätzliche Methoden am echten Typ, etwa ein späteres Ping, bleiben unsichtbar, solange Aufrufer nicht gezielt danach asserten."
+                "de": "Zusätzliche Methoden am echten Typ, etwa ein späteres Ping, bleiben unsichtbar, solange Aufrufer nicht gezielt eine Type Assertion darauf machen."
               }
             },
             {
@@ -172,7 +172,7 @@
               },
               "why": {
                 "en": "Go has neither default parameter values nor overloading, so the old signature cannot live next to a longer one under the same name.",
-                "de": "Go hat weder Default-Parameterwerte noch Overloading, die alte Signatur kann also nicht unter demselben Namen neben einer längeren existieren."
+                "de": "Go hat weder Default-Parameterwerte noch Funktionsüberladung, die alte Signatur kann also nicht unter demselben Namen neben einer längeren existieren."
               }
             },
             {
@@ -546,7 +546,7 @@
                 },
                 "text": {
                   "en": "Adding a field to an exported struct is always backward compatible.",
-                  "de": "Ein Feld zu einem exportierten Struct hinzuzufügen ist immer abwärtskompatibel."
+                  "de": "Ein Feld zu einer exportierten Struct hinzuzufügen ist immer abwärtskompatibel."
                 },
                 "why": {
                   "en": "Unkeyed literals such as Config{\"a\", \"b\"} break. Comparing structs with == can also break when the new field type is not comparable.",
@@ -670,7 +670,7 @@
       },
       "modelAnswer": {
         "en": "I treat every exported identifier as a promise. The v1 client has three problems. First, NewClient returns an interface the package itself defines, so it can never grow a method without breaking implementers. Go Code Review Comments say to return concrete types and let callers define interfaces. Second, seven positional parameters with a bool flag are unreadable and every new setting breaks all callers, because Go has no default parameters. Third, errors are plain strings, so callers match on text. I would export sentinel errors and have callers use errors.Is. For the new requirement I would add New(addr, ...Option) returning *Client, or an Open(Config) with zero-value defaults, and keep NewClient as a deprecated wrapper with the same signature and return type. I would also add a context.Context to anything that does I/O. I would not rely on review for that: a compat test that compiles old consumer code against the new version proves it, which is how breaking changes get caught before a release. A real break goes into a /v2 module path.",
-        "de": "Ich behandle jeden exportierten Bezeichner als Versprechen. Der v1-Client hat drei Probleme. Erstens gibt NewClient ein Interface zurück, das das Package selbst definiert, es kann also nie eine Methode dazubekommen, ohne Implementierer zu brechen. Go Code Review Comments sagen: konkrete Typen zurückgeben, Interfaces definieren die Aufrufer. Zweitens sind sieben Positionsparameter mit Bool-Flag unlesbar, und jede neue Einstellung bricht alle Aufrufer, weil Go keine Default-Parameter hat. Drittens sind Fehler reine Strings, Aufrufer matchen also auf Text. Ich würde Sentinel-Fehler exportieren, die Aufrufer mit errors.Is prüfen. Für die neue Anforderung würde ich New(addr, ...Option) mit *Client als Rückgabe ergänzen, oder ein Open(Config) mit Zero-Value-Defaults, und NewClient als deprecated Wrapper mit gleicher Signatur und gleichem Rückgabetyp behalten. Alles mit I/O bekommt außerdem einen context.Context. Ich würde mich dafür nicht aufs Review verlassen: Ein Kompatibilitätstest, der alten Consumer-Code gegen die neue Version kompiliert, beweist es, so fallen inkompatible Änderungen vor dem Release auf. Ein echter Bruch kommt in einen /v2-Modulpfad."
+        "de": "Ich behandle jeden exportierten Bezeichner als Versprechen. Der v1-Client hat drei Probleme. Erstens gibt NewClient ein Interface zurück, das das Package selbst definiert, es kann also nie eine Methode hinzubekommen, ohne Implementierer zu brechen. Go Code Review Comments sagen: konkrete Typen zurückgeben, Interfaces definieren die Aufrufer. Zweitens sind sieben Positionsparameter mit Bool-Flag unlesbar, und jede neue Einstellung bricht alle Aufrufer, weil Go keine Default-Parameter hat. Drittens sind Fehler reine Strings, Aufrufer vergleichen also den Text. Ich würde Sentinel-Fehler exportieren, die Aufrufer mit errors.Is prüfen. Für die neue Anforderung würde ich New(addr, ...Option) mit *Client als Rückgabe ergänzen, oder ein Open(Config) mit Zero-Value-Defaults, und NewClient als deprecated Wrapper mit gleicher Signatur und gleichem Rückgabetyp behalten. Alles mit I/O bekommt außerdem einen context.Context. Ich würde mich dafür nicht aufs Review verlassen: Ein Kompatibilitätstest, der alten Consumer-Code gegen die neue Version kompiliert, beweist es, so fallen inkompatible Änderungen vor dem Release auf. Ein echter Bruch kommt in einen /v2-Modulpfad."
       }
     }
   ]

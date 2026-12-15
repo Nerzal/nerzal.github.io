@@ -107,11 +107,11 @@
               "correct": true,
               "text": {
                 "en": "Calling err.Error() on that value reaches a nil *QueryError and panics.",
-                "de": "err.Error() auf diesem Wert erreicht einen nil-*QueryError und panict."
+                "de": "err.Error() auf diesem Wert erreicht einen nil-*QueryError und löst eine Panic aus."
               },
               "why": {
                 "en": "The test recovers the panic. Logging the error would crash a successful request.",
-                "de": "Der Test fängt das panic ab. Den Fehler zu loggen würde einen erfolgreichen Request abstürzen lassen."
+                "de": "Der Test fängt die Panic ab. Den Fehler zu loggen würde einen erfolgreichen Request abstürzen lassen."
               }
             },
             {
@@ -254,7 +254,7 @@
                 },
                 "text": {
                   "en": "Return the literal nil for no error, and return an error type from functions that return error.",
-                  "de": "Gib bei keinem Fehler das Literal nil zurück, und liefere aus Funktionen, die error zurückgeben, nur Fehlerwerte."
+                  "de": "Gib bei Erfolg das Literal nil zurück, und liefere aus Funktionen, die error zurückgeben, nur Fehlerwerte."
                 },
                 "why": {
                   "en": "Never declare a variable of a concrete error type just to return it.",
@@ -373,7 +373,7 @@
                 },
                 "text": {
                   "en": "Exported functions should return error, not a concrete error type, so that nil means no error.",
-                  "de": "Exportierte Funktionen sollten error statt eines konkreten Fehlertyps zurückgeben, damit nil keinen Fehler bedeutet."
+                  "de": "Exportierte Funktionen sollten error statt eines konkreten Fehlertyps zurückgeben, damit nil verlässlich \"kein Fehler\" heißt."
                 },
                 "why": {
                   "en": "The Go FAQ entry \"Why is my nil error value not equal to nil?\" recommends declaring the function result as error for this reason.",
@@ -448,7 +448,7 @@
                 },
                 "why": {
                   "en": "reflect.Value.IsNil panics for kinds that cannot be nil, so the helper has to check the kind first.",
-                  "de": "reflect.Value.IsNil panict bei Kinds, die nicht nil sein können, der Helfer muss also zuerst den Kind prüfen."
+                  "de": "reflect.Value.IsNil löst bei Typen, die nicht nil sein können, eine Panic aus, der Helfer muss also zuerst reflect.Kind prüfen."
                 }
               },
               {
