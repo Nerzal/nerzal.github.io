@@ -3,7 +3,7 @@ import { seededShuffle } from '../domain/evaluate';
 import type { Choice, SingleChoiceStep } from '../types';
 import { renderCode } from '../ui/code';
 import type { StepContext, StepRenderer } from './context';
-import { actions, button, createFeedback, prose } from './shared';
+import { actions, button, createFeedback, prose, shortcutKbd } from './shared';
 import { answerFirst } from '../ui/answerFirst';
 
 export function choiceContent(choice: Choice, context: StepContext): HTMLElement {
@@ -70,6 +70,7 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
     }
     revealChoice(selectedEntry, true);
   });
+  checkButton.append(' ', shortcutKbd(context.labels.shortcutHint));
 
   const options = element('div', {}, [element('div', { class: 'iv-choices' }, cards), feedback.element, actions(checkButton)]);
   const gate = answerFirst(step.id, { kind: 'choose' }, options, context);

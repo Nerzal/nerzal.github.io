@@ -5,7 +5,7 @@
     /* Quieter accent for labels and links; a color, never opacity, so light mode keeps AA */
     --highlight-muted: rgba(var(--highlight-rgb), 0.8);
     --background-color: #222635;
-    --background-color-light: #262833;
+    --background-color-light: #2a3044;
     --text-color: #e4f1fe;
     --text-rgb: 228, 241, 254;
     /* Secondary text: 0.7 keeps WCAG AA (>=4.5:1) on both theme backgrounds */
@@ -42,6 +42,10 @@ html {
 body {
     background-color: var(--background-color);
     color: var(--text-color);
+}
+
+[hidden] {
+    display: none !important;
 }
 
 /* Sticky header is handled by .site-plain-header */

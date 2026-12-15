@@ -7,8 +7,9 @@
 {{ define "main" }}
 <article class="iv">
   <div class="iv-wrap">
-    <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
-      {{ with .Parent }}<a href="{{ .RelPermalink }}" class="post-breadcrumb-link">← {{ .Title }}</a>{{ end }}
+    <nav class="iv-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
+      {{ with .Parent }}<a href="{{ .RelPermalink }}" class="iv-breadcrumb-link">{{ .Title }}</a><span class="iv-breadcrumb-sep" aria-hidden="true">/</span>{{ end }}
+      <span class="iv-breadcrumb-current">{{ .Title }}</span>
     </nav>
     <header class="iv-header">
       <h1 class="iv-title">{{ .Title }}</h1>

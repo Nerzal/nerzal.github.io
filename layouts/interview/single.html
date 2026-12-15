@@ -32,25 +32,32 @@
     {{- $nextPage = index $ordered (add $idx 1) -}}
   {{- end -}}
 {{- end -}}
-<article class="iv" data-lang="{{ $lang }}" data-exercise="{{ .Params.exercise }}"{{ with .Parent }} data-track-url="{{ .RelPermalink }}" data-track-title="{{ .Title }}"{{ end }}{{ with $nextPage }} data-next-url="{{ .RelPermalink }}" data-next-title="{{ .Title }}"{{ end }}>
-  <div class="iv-wrap">
-    <nav class="post-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
-      {{ with .Parent }}<a href="{{ .RelPermalink }}" class="post-breadcrumb-link">← {{ .Title }}</a>{{ end }}
+<article class="iv iv--exercise" data-lang="{{ $lang }}" data-exercise="{{ .Params.exercise }}"{{ with .Parent }} data-track-url="{{ .RelPermalink }}" data-track-title="{{ .Title }}"{{ end }}{{ with $nextPage }} data-next-url="{{ .RelPermalink }}" data-next-title="{{ .Title }}"{{ end }}>
+  <div class="iv-wrap iv-wrap--exercise">
+    <nav class="iv-breadcrumb" aria-label="{{ i18n "breadcrumb" }}">
+      {{ with .Parent }}
+        {{ with .Parent }}<a href="{{ .RelPermalink }}" class="iv-breadcrumb-link">{{ .Title }}</a><span class="iv-breadcrumb-sep" aria-hidden="true">/</span>{{ end }}
+        <a href="{{ .RelPermalink }}" class="iv-breadcrumb-link">{{ .Title }}</a>
+      {{ end }}
+      <span class="iv-level-chip iv-level-chip--inline iv-level--{{ $exercise.level }}">{{ i18n (printf "interviewLevel_%s" $exercise.level) }}</span>
     </nav>
-    <header class="iv-header">
-      <p class="iv-meta"><span class="iv-level-chip iv-level--{{ $exercise.level }}">{{ i18n (printf "interviewLevel_%s" $exercise.level) }}</span></p>
-      <h1 class="iv-title">{{ index $exercise.title $lang }}</h1>
+    <header class="iv-header iv-header--exercise">
+      <h1 class="iv-title iv-title--exercise">{{ index $exercise.title $lang }}</h1>
       <p class="iv-intro">{{ index $exercise.intro $lang }}</p>
     </header>
     <div class="iv-app" id="iv-app">
       <noscript><p class="iv-noscript">{{ i18n "interviewNoScript" }}</p></noscript>
       {{ with index $files 0 }}
-      <div class="iv-static-code">{{ transform.Highlight (resources.Get (printf "%s/%s" $folder .)).Content "go" "" }}</div>
+      {{- $ext := path.Ext . -}}
+      {{- $hlLang := cond (eq $ext ".go") "go" (cond (eq $ext ".py") "python" "plaintext") -}}
+      <div class="iv-static-code">{{ transform.Highlight (resources.Get (printf "%s/%s" $folder .)).Content $hlLang "" }}</div>
       {{ end }}
     </div>
   </div>
   {{ range $files }}
-  <template data-iv-file="{{ . }}">{{ transform.Highlight (resources.Get (printf "%s/%s" $folder .)).Content "go" "" }}</template>
+  {{- $ext := path.Ext . -}}
+  {{- $hlLang := cond (eq $ext ".go") "go" (cond (eq $ext ".py") "python" "plaintext") -}}
+  <template data-iv-file="{{ . }}">{{ transform.Highlight (resources.Get (printf "%s/%s" $folder .)).Content $hlLang "" }}</template>
   {{ end }}
   <script type="application/json" id="iv-exercise">{{ replace $source.Content "</" "<\\/" | safeJS }}</script>
   {{ range $exercise.steps }}{{ with .profile }}

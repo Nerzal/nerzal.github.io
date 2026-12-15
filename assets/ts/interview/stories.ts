@@ -173,7 +173,7 @@ function start(root: HTMLElement): void {
         element('span', { class: 'iv-cover-question' }, [question.text[language]]),
         tagsBar,
       ]),
-      element('div', {}, [
+      element('div', { class: 'iv-cover-status' }, [
         element('span', { class: 'iv-cover-detail' }, [detail]),
         quickAdd,
       ]),
@@ -352,7 +352,7 @@ function start(root: HTMLElement): void {
       fileInput.value = '';
     });
     return element('details', { class: 'iv-stories-backup-menu' }, [
-      element('summary', { class: 'iv-button iv-button--ghost' }, [say('backupTitle')]),
+      element('summary', { class: 'iv-button iv-button--ghost iv-util-btn' }, [`${say('backupTitle')} ▾`]),
       element('div', { class: 'iv-stories-backup-body' }, [
         element('p', { class: 'iv-answer-hint' }, [say('backupHint')]),
         element('div', { class: 'iv-actions' }, [

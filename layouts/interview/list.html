@@ -155,7 +155,7 @@
         {{ range $levels }}
         {{ $count := len (where $pages "Params.level" .) }}
         {{ if $count }}
-        <a href="#{{ . }}" class="iv-level-chip iv-level--{{ . }}">{{ i18n (printf "interviewLevel_%s" .) }} ({{ $count }})</a>
+        <a href="#{{ . }}" class="iv-jump-link">↓ {{ i18n (printf "interviewLevel_%s" .) }} ({{ $count }})</a>
         {{ end }}
         {{ end }}
       </div>
@@ -177,8 +177,8 @@
             <span class="iv-exercise-main">
               <span class="iv-exercise-title">{{ .Title }}</span>
               {{ with .Description }}
-              {{ $cleanDesc := replaceRE `^(Go-Interviewübung|Go interview exercise):\s*` "" . }}
-              <span class="iv-exercise-meta">{{ $cleanDesc }}</span>
+              {{- $cleanDesc := replaceRE `^(Go-Interviewübung|Go interview exercise|Coding-Interview-Übung (zum|zu) [^:]+|Coding interview exercise (on|for) [^:]+):\s*` "" . -}}
+              <span class="iv-exercise-meta">{{ strings.FirstUpper $cleanDesc }}</span>
               {{ end }}
             </span>
             <span class="iv-exercise-arrow" aria-hidden="true">→</span>

@@ -14,9 +14,12 @@
             <ul class="site-nav-menu">
                 {{ range .Site.Menus.main }}
                 {{ $hasSub := eq .Identifier "publications" }}
+                {{ $isCurrent := $.IsMenuCurrent "main" . }}
+                {{ $isAncestor := or ($.HasMenuCurrent "main" .) (and (ne .URL "/") (ne .URL "/de/") (hasPrefix $.RelPermalink .URL)) }}
+                {{ $isActive := or $isCurrent $isAncestor }}
                 <li class="site-nav-item{{ if $hasSub }} site-nav-item--has-sub{{ end }}">
-                    <a class="site-nav-link{{ if $.IsMenuCurrent "main" . }} site-nav-link--active{{ end }}"
-                       href="{{ .URL }}">{{ .Name }}{{ if $hasSub }}<span class="site-nav-caret" aria-hidden="true">▾</span>{{ end }}</a>
+                    <a class="site-nav-link{{ if $isActive }} site-nav-link--active{{ end }}"
+                       {{ if $isCurrent }}aria-current="page" {{ end }}href="{{ .URL }}">{{ .Name }}{{ if $hasSub }}<span class="site-nav-caret" aria-hidden="true">▾</span>{{ end }}</a>
                     {{ if $hasSub }}
                     <ul class="site-nav-sub">
                         {{ range site.Params.publications }}

@@ -36,6 +36,11 @@ export function button(label: string, variant: 'primary' | 'secondary', onClick:
   return created;
 }
 
+export function shortcutKbd(defaultHint: string): HTMLElement {
+  const isApple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+  return element('kbd', { class: 'iv-kbd' }, [isApple ? '⌘+Enter' : defaultHint]);
+}
+
 export function actions(...children: readonly (HTMLElement | null)[]): HTMLElement {
   return element('div', { class: 'iv-actions' }, children);
 }
