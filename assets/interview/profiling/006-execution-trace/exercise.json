@@ -357,7 +357,7 @@
               },
               "why": {
                 "en": "The p99 GC pause is at most 5.2429 ms, far below the 100.6633-134.2177 ms scheduler latency tail. Frequent cycles are a different cost: 4.12-4.75 percent of the CPU time.",
-                "de": "Die p99-GC-Pause liegt bei höchstens 5.2429 ms, zwei Größenordnungen unter dem Scheduler-Latenz-Tail. Häufige Zyklen sind ein anderer Kostenpunkt: 4.12-4.75 Prozent der CPU-Zeit."
+                "de": "Die p99-GC-Pause liegt bei höchstens 5.2429 ms, also etwa um den Faktor 20 unter dem Scheduler-Latenz-Tail. Häufige Zyklen sind ein anderer Kostenpunkt: 4.12-4.75 Prozent der CPU-Zeit."
               }
             },
             {
@@ -421,7 +421,7 @@
               },
               "why": {
                 "en": "The trace profiles sum over all 2,000 goroutines, and the run takes only 148.5-210.3 ms. Use the numbers to rank causes. Also ignore frames like runtime.traceLocker.stack in the sched view: that is the tracer's own cost.",
-                "de": "Die Trace-Profile summieren über alle 2.000 Goroutinen, und der Lauf dauert nur {rng('unbounded', 'wallMilliseconds')} ms. Nutze die Zahlen, um Ursachen zu ordnen. Ignoriere auch Frames wie runtime.traceLocker.stack in der Sched-Ansicht: Das sind die Kosten des Tracers selbst."
+                "de": "Die Trace-Profile summieren über alle 2.000 Goroutinen, und der Lauf dauert nur 148,5-210,3 ms. Nutze die Zahlen, um Ursachen zu ordnen. Ignoriere auch Frames wie runtime.traceLocker.stack in der Sched-Ansicht: Das sind die Kosten des Tracers selbst."
               }
             }
           ]
@@ -515,7 +515,7 @@
       },
       "modelAnswer": {
         "en": "A p99 far above p50 with unremarkable CPU, heap and mutex profiles points at time spent off the CPU, so I take an execution trace of a few seconds, and I look at runtime/metrics first. Here p99 scheduler latency was 100.6633-134.2177 ms against a p50 near zero, while p99 GC pauses were at most 5.2429 ms: the tail is queueing of 2,000 runnable goroutines on 4 processors, plus GC assists in makeslice. go tool trace -pprof=sync showed that the biggest lock wait was the log write, not the cache mutex, and -pprof=syscall showed only 1.11 ms. I would bound the concurrency to the number of processors and reuse buffers with sync.Pool: p99 scheduler latency drops to 0.6554-1.0486 ms and the GC does not run at all. The trade-off is that the waiting moves into a queue that needs a bound and backpressure. I trace short windows, because the trace is an event log and not a sample.",
-        "de": "Ein p99 weit über dem p50 bei unauffälligen CPU-, Heap- und Mutex-Profilen deutet auf Zeit außerhalb der CPU. Also nehme ich einen Execution-Trace von ein paar Sekunden auf und schaue zuerst in runtime/metrics. Hier lag die p99-Scheduler-Latenz bei 100.6633-134.2177 ms gegenüber einem p50 nahe null, während die p99-GC-Pausen unter 5.7 ms blieben: Der Tail ist Queueing von 2.000 lauffähigen Goroutinen auf 4 Prozessoren, dazu GC-Assists in makeslice. go tool trace -pprof=sync zeigte, dass das größte Lock-Warten das Log-Schreiben war und nicht der Cache-Mutex, und -pprof=syscall zeigte nur 1.11 ms. Ich würde die Nebenläufigkeit auf die Zahl der Prozessoren begrenzen und Puffer mit sync.Pool wiederverwenden: Die p99-Scheduler-Latenz sinkt auf 0.6554-1.0486 ms, und der GC läuft gar nicht. Der Preis: Das Warten wandert in eine Queue, die eine Grenze und Backpressure braucht. Ich trace kurze Fenster, weil der Trace ein Event-Log ist und kein Sample."
+        "de": "Ein p99 weit über dem p50 bei unauffälligen CPU-, Heap- und Mutex-Profilen deutet auf Zeit außerhalb der CPU. Also nehme ich einen Execution-Trace von ein paar Sekunden auf und schaue zuerst in runtime/metrics. Hier lag die p99-Scheduler-Latenz bei 100.6633-134.2177 ms gegenüber einem p50 nahe null, während die p99-GC-Pausen bei höchstens 5,2429 ms blieben: Der Tail ist Queueing von 2.000 lauffähigen Goroutinen auf 4 Prozessoren, dazu GC-Assists in makeslice. go tool trace -pprof=sync zeigte, dass das größte Lock-Warten das Log-Schreiben war und nicht der Cache-Mutex, und -pprof=syscall zeigte nur 1.11 ms. Ich würde die Nebenläufigkeit auf die Zahl der Prozessoren begrenzen und Puffer mit sync.Pool wiederverwenden: Die p99-Scheduler-Latenz sinkt auf 0.6554-1.0486 ms, und der GC läuft gar nicht. Der Preis: Das Warten wandert in eine Queue, die eine Grenze und Backpressure braucht. Ich trace kurze Fenster, weil der Trace ein Event-Log ist und kein Sample."
       },
       "chart": {
         "title": {

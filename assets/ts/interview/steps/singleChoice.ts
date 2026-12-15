@@ -1,4 +1,5 @@
 import { element } from '../dom';
+import { seededShuffle } from '../domain/evaluate';
 import type { Choice, SingleChoiceStep } from '../types';
 import { renderCode } from '../ui/code';
 import type { StepContext, StepRenderer } from './context';
@@ -15,7 +16,8 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
   const feedback = createFeedback(context);
   const buttons: HTMLButtonElement[] = [];
   const explanations: HTMLElement[] = [];
-  const cards = step.choices.map((choice, index) => {
+  // Authoring order puts the valid choice first in almost every step, so the shown order is shuffled per exercise and step.
+  const cards = seededShuffle(step.choices, `${context.exercise.id}/${step.id}`).map((choice, index) => {
     const explanation = element('p', { class: 'iv-explanation', hidden: true }, [context.text(choice.explanation)]);
     explanations.push(explanation);
     const heading = element('h3', { class: 'iv-choice-title' }, [`${String.fromCharCode(65 + index)}. ${context.text(choice.title)}`]);
