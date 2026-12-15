@@ -25,7 +25,11 @@
 
 [data-theme="light"] .iv .chroma .kn,
 [data-theme="light"] .iv .chroma .k,
-[data-theme="light"] .iv .chroma .kd {
+[data-theme="light"] .iv .chroma .kd,
+[data-theme="light"] .iv .chroma .kc,
+[data-theme="light"] .iv .chroma .kp,
+[data-theme="light"] .iv .chroma .kr,
+[data-theme="light"] .iv .chroma .kt {
     color: #006e35;
 }
 
@@ -913,7 +917,7 @@ p.iv-intro {
     justify-content: center;
     gap: 0.375rem;
     min-height: 2.75rem;
-    padding: 0 1.25rem;
+    padding: 0.5rem 1.25rem;
     border-radius: 8px;
     font: inherit;
     font-weight: 600;
