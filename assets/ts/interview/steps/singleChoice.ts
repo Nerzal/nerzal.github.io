@@ -4,6 +4,7 @@ import type { Choice, SingleChoiceStep } from '../types';
 import { renderCode } from '../ui/code';
 import type { StepContext, StepRenderer } from './context';
 import { button, createFeedback, prose } from './shared';
+import { answerFirst } from '../ui/answerFirst';
 
 export function choiceContent(choice: Choice, context: StepContext): HTMLElement {
   const content = choice.file !== undefined
@@ -28,12 +29,16 @@ export const renderSingleChoice: StepRenderer<SingleChoiceStep> = (step, context
       heading.append(element('span', { class: 'iv-badge' }, [context.labels.yourChoice]));
       for (const hidden of explanations) hidden.hidden = false;
       feedback.show(choice.valid ? context.labels.correctChoice : context.labels.wrongChoice, choice.valid ? 'good' : 'bad');
-      context.complete({ stepId: step.id, earned: choice.valid ? 1 : 0, possible: 1, choiceId: choice.id });
+      const stepResult = { stepId: step.id, earned: choice.valid ? 1 : 0, possible: 1, choiceId: choice.id, answer: gate.answer() };
+      context.complete(stepResult);
+      options.append(gate.rating(stepResult) ?? '');
     });
     chooseButton.setAttribute('aria-label', `${context.labels.choose}: ${context.text(choice.title)}`);
     buttons.push(chooseButton);
     card.append(element('div', { class: 'iv-actions' }, [chooseButton]));
     return card;
   });
-  return element('div', { class: 'iv-step iv-step--choice' }, [context.diagram(step.diagram), element('div', { class: 'iv-choices' }, cards), feedback.element]);
+  const options = element('div', {}, [element('div', { class: 'iv-choices' }, cards), feedback.element]);
+  const gate = answerFirst(step.id, 'choose', options, context);
+  return element('div', { class: 'iv-step iv-step--choice' }, [context.diagram(step.diagram), gate.element]);
 };

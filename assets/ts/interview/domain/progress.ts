@@ -4,7 +4,12 @@ export interface StepResult {
   readonly possible: number;
   /** Set by single-choice steps; choice-followup steps read it. */
   readonly choiceId?: string;
+  /** What the learner typed before seeing the options; kept out of earned/possible. */
+  readonly answer?: string | undefined;
+  readonly selfRating?: SelfRating;
 }
+
+export type SelfRating = 'full' | 'partial' | 'none';
 
 export interface Progress {
   readonly version: 1;

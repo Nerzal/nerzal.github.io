@@ -41,6 +41,19 @@ export interface Labels {
   readonly runtimeCode: string;
   readonly resumeNotice: string;
   readonly bestScore: string;
+  readonly answerFirstTitle: string;
+  readonly answerFirstChoose: string;
+  readonly answerFirstJudge: string;
+  readonly answerFirstWeigh: string;
+  readonly answerTime: string;
+  readonly showOptions: string;
+  readonly skipAnswer: string;
+  readonly yourAnswer: string;
+  readonly rateTitle: string;
+  readonly rateFull: string;
+  readonly ratePartial: string;
+  readonly rateNone: string;
+  readonly rated: string;
 }
 
 const english: Labels = {
@@ -84,6 +97,19 @@ const english: Labels = {
   runtimeCode: 'Go runtime',
   resumeNotice: 'Continued where you left off.',
   bestScore: 'Best score so far: {score}',
+  answerFirstTitle: 'Your answer first',
+  answerFirstChoose: 'How would you solve it? Write down your approach before you see the proposals.',
+  answerFirstJudge: 'Answer in your own words before you see the statements.',
+  answerFirstWeigh: 'Which pros and cons does your choice have? Note them before you see the list.',
+  answerTime: '{time} on this question',
+  showOptions: 'Show the options',
+  skipAnswer: 'Skip',
+  yourAnswer: 'Your answer',
+  rateTitle: 'Compare with the solution. How close was your own answer?',
+  rateFull: 'I had it',
+  ratePartial: 'Partly',
+  rateNone: 'Missed it',
+  rated: 'Saved: {rating}.',
 };
 
 const german: Labels = {
@@ -127,6 +153,19 @@ const german: Labels = {
   runtimeCode: 'Go-Runtime',
   resumeNotice: 'Du machst dort weiter, wo du aufgehört hast.',
   bestScore: 'Bisher bestes Ergebnis: {score}',
+  answerFirstTitle: 'Erst deine Antwort',
+  answerFirstChoose: 'Wie würdest du es lösen? Schreib deinen Ansatz auf, bevor du die Vorschläge siehst.',
+  answerFirstJudge: 'Antworte in eigenen Worten, bevor du die Aussagen siehst.',
+  answerFirstWeigh: 'Welche Vor- und Nachteile hat deine Wahl? Notiere sie, bevor du die Liste siehst.',
+  answerTime: '{time} für diese Frage',
+  showOptions: 'Optionen zeigen',
+  skipAnswer: 'Überspringen',
+  yourAnswer: 'Deine Antwort',
+  rateTitle: 'Vergleiche mit der Lösung. Wie nah war deine eigene Antwort dran?',
+  rateFull: 'Hatte ich',
+  ratePartial: 'Teilweise',
+  rateNone: 'Nicht gewusst',
+  rated: 'Gespeichert: {rating}.',
 };
 
 export const labelsByLanguage: Readonly<Record<Language, Labels>> = { en: english, de: german };
