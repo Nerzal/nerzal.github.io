@@ -191,7 +191,9 @@ export function startApp(dependencies: AppDependencies): void {
   const panel = element('section', { class: 'iv-panel', 'aria-labelledby': 'iv-step-heading' }, [heading, prompt, body, navigation]);
   // Power-user accelerators: Ctrl/Cmd+Enter triggers primary action; Alt+ArrowLeft/Right steps between reached steps.
   panel.addEventListener('keydown', (event) => {
-    if (event.altKey && !event.ctrlKey && !event.metaKey) {
+    const isEditable = event.target instanceof HTMLElement
+      && (event.target.isContentEditable || event.target.matches('input, textarea, select'));
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !isEditable) {
       if (event.key === 'ArrowLeft' && progress.stepIndex > 0) {
         event.preventDefault();
         goTo(progress.stepIndex - 1, true);
