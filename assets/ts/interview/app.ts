@@ -189,8 +189,20 @@ export function startApp(dependencies: AppDependencies): void {
   }
 
   const panel = element('section', { class: 'iv-panel', 'aria-labelledby': 'iv-step-heading' }, [heading, prompt, body, navigation]);
-  // Power-user accelerator: Ctrl/Cmd+Enter triggers the current visible primary action inside the active step panel.
+  // Power-user accelerators: Ctrl/Cmd+Enter triggers primary action; Alt+ArrowLeft/Right steps between reached steps.
   panel.addEventListener('keydown', (event) => {
+    if (event.altKey && !event.ctrlKey && !event.metaKey) {
+      if (event.key === 'ArrowLeft' && progress.stepIndex > 0) {
+        event.preventDefault();
+        goTo(progress.stepIndex - 1, true);
+        return;
+      }
+      if (event.key === 'ArrowRight' && progress.stepIndex + 1 < steps.length && isReachable(progress.stepIndex + 1)) {
+        event.preventDefault();
+        goTo(progress.stepIndex + 1, true);
+        return;
+      }
+    }
     if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
     const primary = [...panel.querySelectorAll<HTMLElement>('button.iv-button--primary, a.iv-button--primary')]
       .find((el) => !el.hidden && !(el instanceof HTMLButtonElement && el.disabled) && el.offsetParent !== null);

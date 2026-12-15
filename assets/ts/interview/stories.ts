@@ -503,6 +503,12 @@ function start(root: HTMLElement): void {
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
         selectTab((idx - 1 + tabDefs.length) % tabDefs.length, true);
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        selectTab(0, true);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        selectTab(tabDefs.length - 1, true);
       }
     });
     tabButtons.push(btn);
