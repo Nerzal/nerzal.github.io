@@ -67,6 +67,11 @@
     text-wrap: pretty;
 }
 
+/* Algorithm tasks put each example on its own line. */
+p.iv-intro {
+    white-space: pre-line;
+}
+
 .iv-noscript {
     padding: 1rem;
     border: 1px solid var(--iv-line);

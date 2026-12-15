@@ -1,0 +1,13 @@
+[
+  {"name": "first pair", "amounts": [2, 7, 11, 15], "target": 9, "want": [0, 1]},
+  {"name": "pair at the end", "amounts": [4, 1, 8, 3, 6], "target": 9, "want": [1, 2]},
+  {"name": "same value twice", "amounts": [3, 3], "target": 6, "want": [0, 1]},
+  {"name": "lone half", "amounts": [3, 5], "target": 6, "want": null},
+  {"name": "smallest second index wins", "amounts": [1, 5, 4, 2], "target": 6, "want": [0, 1]},
+  {"name": "earliest first index", "amounts": [5, 5, 1], "target": 6, "want": [0, 2]},
+  {"name": "negative amounts", "amounts": [-4, 10, 3, 14], "target": 10, "want": [0, 3]},
+  {"name": "zero target", "amounts": [0, 7, 0], "target": 0, "want": [0, 2]},
+  {"name": "no pair", "amounts": [1, 2, 4], "target": 10, "want": null},
+  {"name": "single amount", "amounts": [10], "target": 10, "want": null},
+  {"name": "empty", "amounts": [], "target": 0, "want": null}
+]

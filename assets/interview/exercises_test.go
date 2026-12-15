@@ -189,7 +189,7 @@ type flameProfile struct {
 
 var (
 	levels     = map[string]bool{"beginner": true, "intermediate": true, "expert": true}
-	tracks     = map[string]bool{"go-internals": true, "code-analysis": true, "profiling": true, "api-design": true, "system-design": true}
+	tracks     = map[string]bool{"algorithms": true, "go-internals": true, "code-analysis": true, "profiling": true, "api-design": true, "system-design": true}
 	folderName = regexp.MustCompile(`^(\d{3})-([a-z0-9]+(?:-[a-z0-9]+)*)$`)
 )
 

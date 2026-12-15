@@ -1,0 +1,121 @@
+{
+  "id": "pair-with-sum",
+  "track": "algorithms",
+  "order": 1,
+  "level": "beginner",
+  "goVersion": "1.27.4",
+  "title": {"en": "Two amounts that cover a refund", "de": "Zwei Beträge für eine Erstattung"},
+  "description": {
+    "en": "Coding interview exercise on the hash map pattern: find two amounts that add up to a target in one pass, O(n) time, with Go and Python tests.",
+    "de": "Coding-Interview-Übung zum Hashmap-Muster: zwei Beträge mit vorgegebener Summe in einem Durchlauf finden, O(n) Zeit, mit Go- und Python-Tests."
+  },
+  "intro": {
+    "en": "You get a list of invoice amounts and a refund total. Return the indices first < second of two amounts that add up to the total. With several pairs, take the smallest second index, then the smallest first index. Return no result when there is no pair.\nExample: amounts [2, 7, 11, 15], total 9 gives (0, 1).\nExample: amounts [3, 5], total 6 gives no result, because one amount cannot be used twice.\nUp to 100,000 amounts, each between -10^9 and 10^9.",
+    "de": "Du bekommst eine Liste von Rechnungsbeträgen und eine Erstattungssumme. Gib die Indizes first < second von zwei Beträgen zurück, die zusammen die Summe ergeben. Gibt es mehrere Paare, nimm den kleinsten zweiten Index, dann den kleinsten ersten. Gibt es kein Paar, gib kein Ergebnis zurück.\nBeispiel: Beträge [2, 7, 11, 15], Summe 9 ergibt (0, 1).\nBeispiel: Beträge [3, 5], Summe 6 ergibt kein Ergebnis, denn ein Betrag darf nicht doppelt zählen.\nBis zu 100.000 Beträge, jeder zwischen -10^9 und 10^9."
+  },
+  "steps": [
+    {
+      "type": "single-choice",
+      "id": "approach",
+      "title": {"en": "Approach", "de": "Ansatz"},
+      "prompt": {"en": "Which approach do you code in the interview?", "de": "Welchen Ansatz programmierst du im Interview?"},
+      "choices": [
+        {
+          "id": "nested",
+          "valid": false,
+          "title": {"en": "Two nested loops", "de": "Zwei verschachtelte Schleifen"},
+          "body": {"en": "Check every pair i < j. O(n²) time, O(1) extra memory.", "de": "Jedes Paar i < j prüfen. O(n²) Zeit, O(1) zusätzlicher Speicher."},
+          "explanation": {"en": "Say it out loud as the baseline, then move on. With 100,000 amounts that is about 5 billion pairs, far too slow.", "de": "Sprich ihn als Ausgangspunkt laut aus und geh weiter. Bei 100.000 Beträgen sind das rund 5 Milliarden Paare, viel zu langsam."}
+        },
+        {
+          "id": "hashmap",
+          "valid": true,
+          "title": {"en": "One pass with a hash map", "de": "Ein Durchlauf mit Hashmap"},
+          "body": {"en": "Map each amount to the first index where it appeared. For every amount, look up total minus amount before storing it. O(n) time, O(n) memory.", "de": "Jeden Betrag auf den ersten Index abbilden, an dem er vorkam. Für jeden Betrag erst Summe minus Betrag nachschlagen, dann speichern. O(n) Zeit, O(n) Speicher."},
+          "explanation": {"en": "The lookup finds the partner in O(1), and the order of lookup then store keeps an amount from pairing with itself. Scanning left to right also gives the smallest second index for free.", "de": "Das Nachschlagen findet den Partner in O(1), und die Reihenfolge erst nachschlagen, dann speichern verhindert, dass ein Betrag mit sich selbst ein Paar bildet. Der Lauf von links nach rechts liefert den kleinsten zweiten Index nebenbei."}
+        },
+        {
+          "id": "sort",
+          "valid": false,
+          "title": {"en": "Sort, then two pointers", "de": "Sortieren, dann zwei Zeiger"},
+          "body": {"en": "Sort the amounts and move one pointer from each end towards the middle. O(n log n) time.", "de": "Beträge sortieren und von beiden Enden je einen Zeiger zur Mitte bewegen. O(n log n) Zeit."},
+          "explanation": {"en": "Sorting loses the original indices, so you have to carry them along, and the pair you find is not the one with the smallest second index. It is the right tool when the input is already sorted and memory is tight.", "de": "Das Sortieren verliert die ursprünglichen Indizes, du musst sie mitführen, und das gefundene Paar ist nicht das mit dem kleinsten zweiten Index. Passend ist der Ansatz, wenn die Eingabe schon sortiert und Speicher knapp ist."}
+        },
+        {
+          "id": "set",
+          "valid": false,
+          "title": {"en": "One pass with a set", "de": "Ein Durchlauf mit Set"},
+          "body": {"en": "Keep a set of the amounts seen so far and check whether total minus amount is in it. O(n) time.", "de": "Ein Set der bisher gesehenen Beträge führen und prüfen, ob Summe minus Betrag darin liegt. O(n) Zeit."},
+          "explanation": {"en": "The set tells you that a partner exists, but not where. The task asks for indices, so you need a map from amount to index.", "de": "Das Set sagt dir, dass es einen Partner gibt, aber nicht wo. Die Aufgabe will Indizes, du brauchst also eine Map von Betrag auf Index."}
+        }
+      ]
+    },
+    {
+      "type": "mark-lines",
+      "id": "bug",
+      "title": {"en": "Find the bug", "de": "Bug finden"},
+      "prompt": {"en": "This solution fails one test. Mark the line that causes the wrong answer.", "de": "Diese Lösung fällt bei einem Test durch. Markiere die Zeile, die das falsche Ergebnis verursacht."},
+      "file": "candidate/candidate.go",
+      "revealAfterAttempts": 2,
+      "findings": [
+        {
+          "id": "self-pair",
+          "line": 9,
+          "acceptedLines": [8, 9, 11],
+          "note": {"en": "The amount is stored before the lookup. For amounts [3, 5] and total 6, the 3 finds itself and the function returns (0, 0). Swap the two blocks: look up first, then store.", "de": "Der Betrag wird vor dem Nachschlagen gespeichert. Bei Beträgen [3, 5] und Summe 6 findet die 3 sich selbst, und die Funktion gibt (0, 0) zurück. Tausche die beiden Blöcke: erst nachschlagen, dann speichern."}
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "edges",
+      "title": {"en": "Test before you say done", "de": "Testen, bevor du fertig sagst"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "openPrompt": {"en": "You have code that passes the two examples. Which inputs do you try next, and what should each return?", "de": "Dein Code besteht die zwei Beispiele. Welche Eingaben probierst du als Nächstes, und was muss jeweils herauskommen?"},
+      "groups": [
+        {
+          "id": "inputs",
+          "options": [
+            {"id": "twice", "correct": true, "text": {"en": "Amounts [3, 3] with total 6 must return (0, 1): two equal values at different indices are a valid pair.", "de": "Beträge [3, 3] mit Summe 6 müssen (0, 1) liefern: zwei gleiche Werte an verschiedenen Indizes sind ein gültiges Paar."}, "why": {"en": "This case separates a correct lookup-then-store from code that rejects every equal value.", "de": "Dieser Fall trennt ein korrektes Erst-nachschlagen-dann-speichern von Code, der jeden gleichen Wert ablehnt."}},
+            {"id": "empty", "correct": true, "text": {"en": "An empty list and a list with one amount must return no result and must not index out of range.", "de": "Eine leere Liste und eine Liste mit einem Betrag müssen kein Ergebnis liefern und dürfen nicht außerhalb des Bereichs zugreifen."}, "why": {"en": "Interviewers check these first because many solutions access amounts[0] or amounts[1] without a guard.", "de": "Interviewer prüfen das zuerst, weil viele Lösungen ohne Prüfung auf amounts[0] oder amounts[1] zugreifen."}},
+            {"id": "negative", "correct": false, "text": {"en": "Negative amounts need a separate branch, because total minus amount can then be larger than total.", "de": "Negative Beträge brauchen einen eigenen Zweig, weil Summe minus Betrag dann größer als die Summe sein kann."}, "why": {"en": "The hash map does not care about sign or order. A test with negatives is still worth running, but the code needs no extra branch.", "de": "Der Hashmap sind Vorzeichen und Reihenfolge egal. Ein Test mit negativen Beträgen lohnt sich trotzdem, der Code braucht aber keinen eigenen Zweig."}},
+            {"id": "overflow", "correct": true, "text": {"en": "With amounts up to 10^9, total minus amount stays far below the int64 limit, so overflow is no concern in Go or Python.", "de": "Bei Beträgen bis 10^9 bleibt Summe minus Betrag weit unter der int64-Grenze, Überlauf ist in Go und Python also kein Thema."}, "why": {"en": "Saying this shows you checked the bounds. In Go int is 64 bit on all common platforms, and Python integers do not overflow.", "de": "Das zu sagen zeigt, dass du die Grenzen geprüft hast. In Go ist int auf allen üblichen Plattformen 64 Bit groß, und Python-Integer laufen nicht über."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "multi-select",
+      "id": "followup",
+      "title": {"en": "The interviewer follows up", "de": "Der Interviewer hakt nach"},
+      "prompt": {"en": "Select the statements you would stand behind.", "de": "Wähle die Aussagen, hinter denen du stehen würdest."},
+      "groups": [
+        {
+          "id": "sorted",
+          "title": {"en": "The amounts are already sorted and memory is tight. What changes?", "de": "Die Beträge sind schon sortiert, und der Speicher ist knapp. Was ändert sich?"},
+          "options": [
+            {"id": "pointers", "correct": true, "text": {"en": "Two pointers from both ends find a pair in O(n) time with O(1) extra memory.", "de": "Zwei Zeiger von beiden Enden finden ein Paar in O(n) Zeit mit O(1) zusätzlichem Speicher."}, "why": {"en": "If the sum is too small, move the left pointer right; if too large, move the right pointer left. Each step drops one amount for good.", "de": "Ist die Summe zu klein, rückt der linke Zeiger nach rechts, ist sie zu groß, der rechte nach links. Jeder Schritt scheidet einen Betrag endgültig aus."}},
+            {"id": "still-map", "correct": false, "text": {"en": "The hash map stays the better choice, because O(1) lookups always beat moving pointers.", "de": "Die Hashmap bleibt die bessere Wahl, weil O(1)-Zugriffe immer schneller sind als wandernde Zeiger."}, "why": {"en": "Both are O(n) time here, and the map costs O(n) memory that the sorted input makes unnecessary.", "de": "Beide brauchen hier O(n) Zeit, und die Map kostet O(n) Speicher, den die sortierte Eingabe überflüssig macht."}}
+          ]
+        },
+        {
+          "id": "all",
+          "title": {"en": "Now return every pair instead of the first one.", "de": "Gib jetzt alle Paare zurück statt nur das erste."},
+          "options": [
+            {"id": "output", "correct": true, "text": {"en": "The output itself can hold O(n²) pairs, for example when every amount is total / 2, so no algorithm stays O(n) in the worst case.", "de": "Die Ausgabe selbst kann O(n²) Paare enthalten, etwa wenn jeder Betrag die halbe Summe ist, also bleibt kein Algorithmus im schlimmsten Fall bei O(n)."}, "why": {"en": "Name the output size before you optimise. The map then stores a list of indices per amount instead of one index.", "de": "Nenne die Größe der Ausgabe, bevor du optimierst. Die Map speichert dann pro Betrag eine Liste von Indizes statt eines Index."}},
+            {"id": "dedupe", "correct": false, "text": {"en": "Converting the list to a set first removes duplicates and keeps all the pairs.", "de": "Wandelt man die Liste zuerst in ein Set um, verschwinden die Duplikate, und alle Paare bleiben erhalten."}, "why": {"en": "A set drops equal amounts at other indices, so pairs like (0, 1) in [3, 3] disappear.", "de": "Ein Set verwirft gleiche Beträge an anderen Indizes, Paare wie (0, 1) in [3, 3] gehen also verloren."}}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "id": "summary",
+      "title": {"en": "Summary", "de": "Auswertung"},
+      "modelAnswer": {
+        "en": "Start with the brute force: two loops, O(n²), too slow for 100,000 amounts. The faster idea: for each amount, its partner is total minus amount, and a hash map from amount to first index finds it in O(1). Scan left to right, look up first, store second, so an amount never pairs with itself and the first hit has the smallest second index. That gives O(n) time and O(n) memory. Test [3, 3] with 6, [3, 5] with 6, an empty list and negatives. If the input were sorted, two pointers would do it with O(1) extra memory.",
+        "de": "Starte mit Brute Force: zwei Schleifen, O(n²), zu langsam für 100.000 Beträge. Die schnellere Idee: Der Partner jedes Betrags ist Summe minus Betrag, und eine Hashmap von Betrag auf ersten Index findet ihn in O(1). Lauf von links nach rechts, erst nachschlagen, dann speichern, so bildet kein Betrag mit sich selbst ein Paar, und der erste Treffer hat den kleinsten zweiten Index. Das ergibt O(n) Zeit und O(n) Speicher. Teste [3, 3] mit 6, [3, 5] mit 6, eine leere Liste und negative Beträge. Wäre die Eingabe sortiert, reichten zwei Zeiger mit O(1) zusätzlichem Speicher."
+      }
+    }
+  ]
+}

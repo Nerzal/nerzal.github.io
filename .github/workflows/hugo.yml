@@ -67,7 +67,11 @@ jobs:
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
+          go vet -tags practice ./...
           go test ./...
+      - name: Interview algorithms (Python reference tests)
+        working-directory: assets/interview
+        run: python3 algorithms/run_python_tests.py
 
   # Build job
   build:
