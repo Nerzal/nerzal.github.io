@@ -3,7 +3,7 @@
 
 export type Language = 'en' | 'de';
 export type Localized = Readonly<Record<Language, string>>;
-export type Track = 'code-analysis' | 'profiling' | 'api-design' | 'system-design';
+export type Track = 'go-internals' | 'code-analysis' | 'profiling' | 'api-design' | 'system-design';
 export type Level = 'beginner' | 'intermediate' | 'expert';
 
 export interface Option {
