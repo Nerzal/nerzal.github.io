@@ -1572,12 +1572,11 @@ a.iv-level-chip:hover {
     gap: 0.125rem;
     padding: 0.625rem 0.875rem;
     border: 1px solid var(--iv-line);
-    border-left-width: 4px;
     border-radius: 8px;
 }
 
 .iv-cover--covered {
-    border-left-color: var(--iv-good);
+    border-color: var(--iv-good);
 }
 
 .iv-cover--missing {
