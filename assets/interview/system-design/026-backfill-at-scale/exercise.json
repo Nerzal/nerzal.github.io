@@ -327,7 +327,7 @@
         },
         {
           "id": "full",
-          "valid": true,
+          "valid": false,
           "title": {
             "en": "Run at full speed on the live cluster at night and stop at dawn.",
             "de": "Nachts mit voller Geschwindigkeit auf dem Live-Cluster laufen und morgens stoppen."
@@ -337,8 +337,8 @@
             "de": "Nacht: live 20.000 Zeilen/s, Backfill bis 60.000 Zeilen/s"
           },
           "explanation": {
-            "en": "Valid when the load really drops at night. It uses idle capacity without new hardware.",
-            "de": "Gültig, wenn die Last nachts wirklich fällt. Es nutzt ungenutzte Kapazität ohne neue Hardware."
+            "en": "Fails the deadline. With 60,000 spare rows per second for 8 hours a night, the backfill needs about 10.4 nights, and product wants it in a week. Night runs work as an extra on top of a throttled daytime job.",
+            "de": "Verfehlt die Frist. Mit 60.000 freien Zeilen pro Sekunde für 8 Stunden pro Nacht braucht der Backfill etwa 10,4 Nächte, das Produkt will ihn in einer Woche. Nachtläufe taugen als Zusatz zu einem gedrosselten Job tagsüber."
           },
           "diagram": {
             "title": {

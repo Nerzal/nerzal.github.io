@@ -519,7 +519,7 @@
         },
         {
           "id": "sync",
-          "valid": true,
+          "valid": false,
           "title": {
             "en": "Replicate synchronously to all 3 replicas before a write returns.",
             "de": "Vor der Rückgabe eines Schreibvorgangs synchron auf alle 3 Replikas replizieren."
@@ -529,8 +529,8 @@
             "de": "Schreiben kehrt zurück, nachdem alle Replikas es angewendet haben"
           },
           "explanation": {
-            "en": "Valid when write latency and availability can be traded for simplicity. Every replica is then current for every read.",
-            "de": "Gültig, wenn Schreiblatenz und Verfügbarkeit gegen Einfachheit getauscht werden können. Jede Replika ist dann für jeden Lesezugriff aktuell."
+            "en": "Does not hold up here. Replicas stall for 10 and 40 seconds, and a synchronous write to all 3 waits for the slowest one, so every stall blocks all writes. Waiting for a quorum plus a read token is the defensible variant.",
+            "de": "Trägt hier nicht. Replikas hängen für 10 und 40 Sekunden, und ein synchroner Schreibzugriff auf alle 3 wartet auf die langsamste, also blockiert jeder Hänger alle Schreibzugriffe. Haltbar ist die Variante mit Quorum plus Lese-Token."
           },
           "diagram": {
             "title": {
