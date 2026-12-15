@@ -10,7 +10,7 @@ import { renderPickFrames } from './steps/pickFrames';
 import { renderPickNodes } from './steps/pickNodes';
 import { renderSingleChoice } from './steps/singleChoice';
 import { formatScore, renderSummary } from './steps/summary';
-import { button } from './steps/shared';
+import { button, shortcutKbd } from './steps/shared';
 import type { Exercise, FlameProfile, Language, Localized, Step } from './types';
 import type { SourceFiles } from './ui/code';
 import { renderDiagram } from './ui/diagram';
@@ -155,7 +155,7 @@ export function startApp(dependencies: AppDependencies): void {
     backButton.hidden = index === 0;
     // A step answered before a reload renders fresh; its stored result still counts, so the learner can move on.
     nextButton.hidden = !progress.results.some((result) => result.stepId === step.id) || index + 1 >= steps.length;
-    nextButton.textContent = steps[index + 1]?.type === 'summary' ? labels.finish : labels.next;
+    nextButton.replaceChildren(steps[index + 1]?.type === 'summary' ? labels.finish : labels.next, ' ', shortcutKbd(labels.shortcutHint));
     const context: StepContext = {
       labels,
       language: dependencies.language,

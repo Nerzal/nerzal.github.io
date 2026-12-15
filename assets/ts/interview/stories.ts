@@ -19,12 +19,13 @@ function readJsonFromStorage(key: string): unknown {
   }
 }
 
-/** localStorage can be missing or throw (private mode, quota); the page still works for the visit. */
-function writeJsonToStorage(key: string, value: unknown): void {
+/** localStorage can be missing or throw (private mode, quota); returns false when persistence fails. */
+function writeJsonToStorage(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // see function comment
+    return false;
   }
 }
 
@@ -40,13 +41,15 @@ function start(root: HTMLElement): void {
   let store: StoryStore = parseStore(readJsonFromStorage(storiesKey)) ?? emptyStore;
   let ratings: PracticeRatings = parsePractice(readJsonFromStorage(practiceKey));
 
-  const saveStore = (next: StoryStore): void => {
+  let lastSaveOk = true;
+  const saveStore = (next: StoryStore): boolean => {
     store = next;
-    writeJsonToStorage(storiesKey, store);
+    lastSaveOk = writeJsonToStorage(storiesKey, store);
+    return lastSaveOk;
   };
-  const updateStory = (id: string, change: Partial<Story>): void => {
-    saveStore({ ...store, stories: store.stories.map((story) => (story.id === id ? { ...story, ...change } : story)) });
-  };
+  const updateStory = (id: string, change: Partial<Story>): boolean => (
+    saveStore({ ...store, stories: store.stories.map((story) => (story.id === id ? { ...story, ...change } : story)) })
+  );
 
   const storiesHost = element('div', { class: 'iv-story-list' });
   const coverageHost = element('div');
@@ -55,8 +58,14 @@ function start(root: HTMLElement): void {
 
   let statusTimer: number | undefined;
   const announceSaved = (): void => {
-    status.textContent = say('saving');
     window.clearTimeout(statusTimer);
+    if (!lastSaveOk) {
+      status.textContent = say('saveFailed');
+      status.classList.add('iv-hint--warn');
+      return;
+    }
+    status.classList.remove('iv-hint--warn');
+    status.textContent = say('saving');
     statusTimer = window.setTimeout(() => {
       status.textContent = say('saved');
     }, 1000);
@@ -241,16 +250,28 @@ function start(root: HTMLElement): void {
 
   const ratingLabel = (rating: 'full' | 'partial' | 'none'): string => (rating === 'full' ? labels.rateFull : rating === 'partial' ? labels.ratePartial : labels.rateNone);
 
+  let activePracticeTimer: number | undefined;
+  const stopPractice = (clearUi: boolean): void => {
+    window.clearInterval(activePracticeTimer);
+    activePracticeTimer = undefined;
+    if (clearUi) {
+      practiceHost.replaceChildren();
+      startButton.hidden = false;
+      startButton.focus();
+    }
+  };
+
   const runPractice = (): void => {
+    stopPractice(false);
     const question = pickQuestion();
     lastQuestionId = question.id;
     const previous = ratings[question.id];
     const timer = element('p', { class: 'iv-answer-time', 'aria-live': 'off' });
     const field = element('textarea', { id: 'iv-practice-field', class: 'iv-answer-field', rows: '5' });
     const started = Date.now();
-    const tick = window.setInterval(() => {
+    activePracticeTimer = window.setInterval(() => {
       if (!timer.isConnected) {
-        window.clearInterval(tick);
+        stopPractice(false);
         return;
       }
       const left = practiceSeconds - Math.floor((Date.now() - started) / 1000);
@@ -258,8 +279,9 @@ function start(root: HTMLElement): void {
     }, 1000);
     timer.textContent = format(say('timeLeft'), { time: formatDuration(practiceSeconds) });
     const revealButton = element('button', { type: 'button', class: 'iv-button iv-button--primary' }, [say('practiceReveal')]);
-    const nextButton = element('button', { type: 'button', class: 'iv-button iv-button--ghost' }, [say('practiceNext')]);
-    const actionsRow = element('div', { class: 'iv-actions' }, [revealButton, nextButton]);
+    const nextButton = element('button', { type: 'button', class: 'iv-button iv-button--secondary' }, [say('practiceNext')]);
+    const stopButton = element('button', { type: 'button', class: 'iv-button iv-button--ghost' }, [say('practiceStop')]);
+    const actionsRow = element('div', { class: 'iv-actions' }, [revealButton, nextButton, stopButton]);
     const panel = element('div', { class: 'iv-answer' }, [
       element('p', { class: 'iv-practice-question' }, [question.text[language]]),
       previous === undefined ? null : element('p', { class: 'iv-answer-hint' }, [format(say('lastRating'), { rating: ratingLabel(previous) })]),
@@ -269,7 +291,7 @@ function start(root: HTMLElement): void {
       actionsRow,
     ]);
     revealButton.addEventListener('click', () => {
-      window.clearInterval(tick);
+      stopPractice(false);
       timer.remove();
       revealButton.remove();
       field.readOnly = true;
@@ -279,8 +301,11 @@ function start(root: HTMLElement): void {
       firstBtn?.focus();
     });
     nextButton.addEventListener('click', () => {
-      window.clearInterval(tick);
+      stopPractice(false);
       runPractice();
+    });
+    stopButton.addEventListener('click', () => {
+      stopPractice(true);
     });
     startButton.hidden = true;
     practiceHost.replaceChildren(panel);
@@ -319,6 +344,8 @@ function start(root: HTMLElement): void {
       const link = element('a', { href: url, download: 'interview-stories.json' });
       link.click();
       URL.revokeObjectURL(url);
+      status.classList.remove('iv-hint--warn');
+      status.textContent = say('exported');
     });
     const fileInput = element('input', { type: 'file', accept: 'application/json,.json', id: 'iv-import', class: 'iv-visually-hidden' });
     fileInput.addEventListener('change', () => {
@@ -351,7 +378,7 @@ function start(root: HTMLElement): void {
       });
       fileInput.value = '';
     });
-    return element('details', { class: 'iv-stories-backup-menu' }, [
+    const menu = element('details', { class: 'iv-stories-backup-menu' }, [
       element('summary', { class: 'iv-button iv-button--ghost iv-util-btn' }, [`${say('backupTitle')} ▾`]),
       element('div', { class: 'iv-stories-backup-body' }, [
         element('p', { class: 'iv-answer-hint' }, [say('backupHint')]),
@@ -362,6 +389,16 @@ function start(root: HTMLElement): void {
         ]),
       ]),
     ]);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector<HTMLElement>('summary')?.focus();
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+    });
+    return menu;
   };
 
   const exampleStoryCard = (): HTMLElement => element('details', { class: 'iv-story iv-example-inline' }, [
@@ -435,6 +472,7 @@ function start(root: HTMLElement): void {
   const countSpans = new Map<string, HTMLElement>();
 
   const selectTab = (index: number, focus = false): void => {
+    if (tabDefs[index]?.id !== 'practice') stopPractice(false);
     tabButtons.forEach((btn, idx) => {
       const active = idx === index;
       btn.setAttribute('aria-selected', String(active));

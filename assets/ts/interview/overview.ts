@@ -118,6 +118,7 @@ function wireOverviewLevelFilter(root: HTMLElement, catalog: readonly CatalogIte
   const labels = root.dataset;
   const startLabel = labels['ivTrackStart'] ?? 'Start →';
   const continueLabel = labels['ivTrackContinue'] ?? 'Continue →';
+  const browseTemplate = labels['ivTrackBrowse'] ?? 'All {count}';
 
   const byTrack = new Map<string, readonly { item: CatalogItem; progress: Progress }[]>();
   for (const card of cards) {
@@ -136,9 +137,20 @@ function wireOverviewLevelFilter(root: HTMLElement, catalog: readonly CatalogIte
       const matching = level === 'all' ? allInTrack : allInTrack.filter(({ item }) => item.level === level);
       const countBadge = card.querySelector<HTMLElement>('[data-iv-track-count]');
       const startLink = card.querySelector<HTMLAnchorElement>('[data-iv-track-start]');
+      const browseLink = card.querySelector<HTMLAnchorElement>('.iv-track-browse');
 
       if (countBadge !== null) countBadge.textContent = String(matching.length);
       card.classList.toggle('iv-track-card--empty', matching.length === 0);
+
+      if (browseLink !== null) {
+        if (matching.length === 0) {
+          browseLink.textContent = fillTemplate(browseTemplate, { count: allInTrack.length });
+          browseLink.href = trackUrl;
+        } else {
+          browseLink.textContent = fillTemplate(browseTemplate, { count: matching.length });
+          browseLink.href = level === 'all' ? trackUrl : `${trackUrl}#${level}`;
+        }
+      }
 
       if (startLink !== null) {
         if (matching.length === 0) {
@@ -236,7 +248,15 @@ function wireTrackFilters(root: HTMLElement): void {
       const targetId = jump.getAttribute('href')?.slice(1) ?? '';
       jump.hidden = !visibleIds.has(targetId);
     }
-    if (emptyNotice !== null) emptyNotice.hidden = visibleCount > 0;
+    if (emptyNotice !== null) {
+      emptyNotice.hidden = visibleCount > 0;
+      const msgEl = emptyNotice.querySelector<HTMLElement>('.iv-answer-hint');
+      if (msgEl !== null && visibleCount === 0) {
+        msgEl.textContent = mode === 'review'
+          ? (root.dataset['ivReviewEmpty'] ?? root.dataset['ivFilterEmpty'] ?? '')
+          : (root.dataset['ivFilterEmpty'] ?? '');
+      }
+    }
   };
 
   for (const btn of buttons) {
@@ -254,6 +274,18 @@ function wireProgressBackup(root: HTMLElement, catalog: readonly CatalogItem[]):
   const resetBtn = document.getElementById('iv-progress-reset');
   const statusEl = document.getElementById('iv-progress-status');
   if (exportBtn === null || importInput === null || resetBtn === null) return;
+  const backupMenu = exportBtn.closest<HTMLDetailsElement>('.iv-stories-backup-menu');
+  if (backupMenu !== null) {
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && backupMenu.open) {
+        backupMenu.open = false;
+        backupMenu.querySelector<HTMLElement>('summary')?.focus();
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (backupMenu.open && !backupMenu.contains(event.target as Node)) backupMenu.open = false;
+    });
+  }
   const labels = root.dataset;
   const validKeys = new Set(catalog.map((item) => item.key));
   const importStatusKey = 'interview:import-status';

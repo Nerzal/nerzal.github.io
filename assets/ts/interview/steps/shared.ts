@@ -190,6 +190,8 @@ export function optionGroupsRunner(
       const firstCheck = groupStates[activeIndex]?.fieldset.querySelector<HTMLInputElement>('input.iv-check');
       firstCheck?.focus();
     });
+    checkBtn.append(' ', shortcutKbd(labels.shortcutHint));
+    nextGroupBtn.append(' ', shortcutKbd(labels.shortcutHint));
     nextGroupBtn.hidden = true;
 
     const fieldset = element('fieldset', { class: 'iv-group' }, [

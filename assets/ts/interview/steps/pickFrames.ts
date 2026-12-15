@@ -3,7 +3,7 @@ import { attemptScore, evaluateLevers } from '../domain/evaluate';
 import { format, plural } from '../labels';
 import type { FlameFrame, FlameProfile, PickFramesStep } from '../types';
 import type { StepContext, StepRenderer } from './context';
-import { actions, button, createFeedback } from './shared';
+import { actions, button, createFeedback, shortcutKbd } from './shared';
 
 interface PlacedFrame {
   readonly frame: FlameFrame;
@@ -56,8 +56,20 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
   const hintList = element('ul', { class: 'iv-hints', hidden: true });
   let attempts = 0;
 
+  const clearButton = element('button', { type: 'button', class: 'iv-button iv-button--ghost', hidden: true }, [labels.clearSelection]);
+  clearButton.addEventListener('click', () => {
+    selected.clear();
+    for (const trigger of triggers) {
+      trigger.setAttribute('aria-pressed', 'false');
+      trigger.classList.remove('iv-frame--matched', 'iv-frame--extra');
+    }
+    updateSelectionStatus();
+    feedback.markStale();
+  });
+
   const updateSelectionStatus = (): void => {
     statusLine.textContent = format(labels.selectedCount, { selected: selected.size, total: step.levers.length });
+    clearButton.hidden = selected.size < 2;
   };
 
   const toggle = (id: string): void => {
@@ -126,6 +138,7 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
 
   const originalView = pprofOriginal(step, profile.command, context);
   const checkButton = button(labels.check, 'primary', () => { check(); });
+  checkButton.append(' ', shortcutKbd(labels.shortcutHint));
   const revealButton = button(labels.reveal, 'secondary', () => { finish(true, true); });
   revealButton.hidden = true;
   updateSelectionStatus();
@@ -183,6 +196,7 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     hintList.hidden = false;
     originalView.hidden = originalView.childElementCount === 0;
     statusLine.hidden = true;
+    clearButton.hidden = true;
     checkButton.hidden = true;
     revealButton.hidden = true;
     if (record) {
@@ -211,7 +225,7 @@ export const renderPickFrames: StepRenderer<PickFramesStep> = (step, context) =>
     feedback.element,
     hintList,
     originalView,
-    actions(checkButton, revealButton),
+    actions(checkButton, revealButton, clearButton),
   ]);
 
   if (context.results.has(step.id)) {

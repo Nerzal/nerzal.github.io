@@ -4,7 +4,7 @@ import { format, plural } from '../labels';
 import type { PickNodesStep } from '../types';
 import { renderDiagram, type NodeHandle } from '../ui/diagram';
 import type { StepRenderer } from './context';
-import { actions, button, createFeedback } from './shared';
+import { actions, button, createFeedback, shortcutKbd } from './shared';
 
 /** Tap the components that answer the prompt; both diagram layouts share one selection. */
 export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
@@ -18,8 +18,21 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
   let attempts = 0;
   let finished = false;
 
+  const clearButton = element('button', { type: 'button', class: 'iv-button iv-button--ghost', hidden: true }, [labels.clearSelection]);
+  clearButton.addEventListener('click', () => {
+    if (finished) return;
+    selected.clear();
+    for (const handle of handles) {
+      handle.target.setAttribute('aria-pressed', 'false');
+      handle.target.classList.remove('iv-node--matched', 'iv-node--extra');
+    }
+    updateSelectionStatus();
+    feedback.markStale();
+  });
+
   const updateSelectionStatus = (): void => {
     statusLine.textContent = format(labels.selectedCount, { selected: selected.size, total: step.targets.length });
+    clearButton.hidden = selected.size < 2;
   };
 
   const toggle = (id: string): void => {
@@ -50,6 +63,7 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
   });
 
   const checkButton = button(labels.check, 'primary', () => { check(); });
+  checkButton.append(' ', shortcutKbd(labels.shortcutHint));
   const revealButton = button(labels.reveal, 'secondary', () => { finish(true, true); });
   revealButton.hidden = true;
   updateSelectionStatus();
@@ -106,6 +120,7 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     hintList.replaceChildren(...step.targets.map((target) => element('li', {}, [context.text(target.note)])));
     hintList.hidden = false;
     statusLine.hidden = true;
+    clearButton.hidden = true;
     checkButton.hidden = true;
     revealButton.hidden = true;
     if (record) {
@@ -127,6 +142,6 @@ export const renderPickNodes: StepRenderer<PickNodesStep> = (step, context) => {
     statusLine,
     feedback.element,
     hintList,
-    actions(checkButton, revealButton),
+    actions(checkButton, revealButton, clearButton),
   ]);
 };

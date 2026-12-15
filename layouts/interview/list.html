@@ -12,10 +12,12 @@
   data-iv-started="{{ i18n "interviewProgressStarted" }}"
   data-iv-review="{{ i18n "interviewProgressReview" }}"
   data-iv-filter-empty="{{ i18n "interviewFilterEmpty" }}"
+  data-iv-review-empty="{{ i18n "interviewFilterReviewEmpty" }}"
   data-iv-resume-heading="{{ i18n "interviewResumeHeading" }}"
   data-iv-review-heading="{{ i18n "interviewReviewHeading" }}"
   data-iv-track-start="{{ i18n "interviewTrackStart" }}"
   data-iv-track-continue="{{ i18n "interviewTrackContinue" }}"
+  data-iv-track-browse="{{ i18n "interviewTrackBrowse" }}"
   data-iv-reset-confirm="{{ i18n "interviewProgressResetConfirm" }}"
   data-iv-exported="{{ i18n "interviewProgressExported" }}"
   data-iv-imported="{{ i18n "interviewProgressImported" }}"
@@ -182,7 +184,7 @@
             {{- $exData := . | transform.Unmarshal -}}
             {{- with index $exData.intro $.Language.Lang -}}
               {{- $firstPara := index (split . "\n") 0 -}}
-              {{- $teaser = $firstPara | truncate 145 -}}
+              {{- $teaser = $firstPara -}}
             {{- end -}}
           {{- end -}}
         {{- end -}}

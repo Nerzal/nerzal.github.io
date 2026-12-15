@@ -25,7 +25,7 @@ export const emptyProgress: Progress = { version: 1, stepIndex: 0, results: [] }
 
 export interface ProgressStore {
   load(): Progress;
-  save(progress: Progress): void;
+  save(progress: Progress): boolean;
 }
 
 function isProgress(value: unknown): value is Progress {
@@ -45,11 +45,12 @@ export function localProgressStore(key: string): ProgressStore {
         return emptyProgress;
       }
     },
-    save(progress: Progress): void {
+    save(progress: Progress): boolean {
       try {
         window.localStorage.setItem(key, JSON.stringify({ ...progress, updatedAt: Date.now() }));
+        return true;
       } catch {
-        // see function comment
+        return false;
       }
     },
   };
