@@ -19,6 +19,35 @@ export interface QuizTopic {
   readonly diagram?: Diagram;
 }
 
+/** Contract for assets/interview/quiz/system-design-scenarios.json: a problem, four candidate components, one fits. */
+export interface QuizScenario {
+  readonly id: string;
+  readonly title: Localized;
+  readonly prompt: Localized;
+  /** Exactly one correct: the component (or pair) that solves the problem best. */
+  readonly options: readonly QuizOption[];
+  /** The full solution; the nodes listed in gap are hidden until the answer is checked. */
+  readonly diagram: Diagram;
+  readonly gap: readonly string[];
+}
+
+/**
+ * The scenario diagram before the answer: gap nodes become "?" boxes, and every label that names
+ * or describes the missing component (its note, labels on its edges, the title) is dropped.
+ */
+export function diagramWithGap(diagram: Diagram, gap: readonly string[], caption: Localized): Diagram {
+  const hidden = new Set(gap);
+  const unknown: Localized = { en: '?', de: '?' };
+  return {
+    title: caption,
+    layers: diagram.layers,
+    nodes: diagram.nodes.map((node) => (hidden.has(node.id) ? { id: node.id, label: unknown, kind: 'gap' } : node)),
+    edges: diagram.edges.map((edge) => (hidden.has(edge.from) || hidden.has(edge.to)
+      ? { from: edge.from, to: edge.to, ...(edge.dashed === undefined ? {} : { dashed: edge.dashed }) }
+      : edge)),
+  };
+}
+
 export interface OptionJudgement {
   readonly option: QuizOption;
   readonly selected: boolean;

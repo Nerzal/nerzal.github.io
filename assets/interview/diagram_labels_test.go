@@ -65,7 +65,7 @@ func TestDiagramLabelsDoNotCollide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files = append(files, filepath.Join("quiz", "system-design.json"))
+	files = append(files, filepath.Join("quiz", "system-design.json"), filepath.Join("quiz", "system-design-scenarios.json"))
 	for _, file := range files {
 		content, err := os.ReadFile(file)
 		if err != nil {

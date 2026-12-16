@@ -1,13 +1,16 @@
-/** System design quiz: for each term, pick the problem it solves, then judge which trade-offs apply. Nothing is stored. */
+/**
+ * System design quiz, two question kinds mixed in one round. Term: pick the problem it solves, then judge which
+ * trade-offs apply. Scenario: pick the component that fills the gap in a diagram. Nothing is stored.
+ */
 import { element, readJson, uniqueId } from './dom';
 import { seededShuffle } from './domain/evaluate';
-import { judgeOptions, topicScore, type OptionJudgement, type QuizOption, type QuizTopic } from './domain/quiz';
+import { diagramWithGap, judgeOptions, topicScore, type OptionJudgement, type QuizOption, type QuizScenario, type QuizTopic } from './domain/quiz';
 import { format, labelsByLanguage } from './labels';
 import type { Language, Localized } from './types';
 import { renderDiagram } from './ui/diagram';
 
 const ui = {
-  topicProgress: { en: 'Term {current} of {total}', de: 'Begriff {current} von {total}' },
+  topicProgress: { en: 'Question {current} of {total}', de: 'Frage {current} von {total}' },
   score: { en: 'Score: {earned} of {possible}', de: 'Punkte: {earned} von {possible}' },
   problemPrompt: { en: 'Which problem does this solve?', de: 'Welches Problem löst das?' },
   diagramAfter: { en: 'The architecture diagram appears after you check, because it would give the answer away.', de: 'Das Architekturdiagramm erscheint nach dem Prüfen, vorher würde es die Antwort verraten.' },
@@ -17,23 +20,31 @@ const ui = {
   pickOne: { en: 'Pick one answer first.', de: 'Wähle zuerst eine Antwort.' },
   solvedBy: { en: 'Solves this', de: 'Löst das' },
   notThis: { en: 'Not this', de: 'Nicht das' },
-  nextTerm: { en: 'Next term', de: 'Nächster Begriff' },
+  nextTerm: { en: 'Next question', de: 'Nächste Frage' },
+  scenarioPrompt: { en: 'Which component belongs in the gap?', de: 'Welche Komponente gehört in die Lücke?' },
+  scenarioCaption: { en: 'The box with the question mark is missing', de: 'Der Kasten mit dem Fragezeichen fehlt' },
+  scenarioRight: { en: 'Right, that fits best.', de: 'Richtig, das passt am besten.' },
+  scenarioWrong: { en: 'Not the best fit. The diagram now shows the marked answer in place.', de: 'Nicht die beste Wahl. Das Diagramm zeigt jetzt die markierte Antwort an ihrem Platz.' },
+  fitsBest: { en: 'Fits best', de: 'Passt am besten' },
+  weakerFit: { en: 'Weaker fit', de: 'Passt schlechter' },
   doneTitle: { en: 'Done', de: 'Geschafft' },
-  doneText: { en: 'You scored {earned} of {possible} points. Problems solved: {problems} of {total}.', de: 'Du hast {earned} von {possible} Punkten. Probleme richtig zugeordnet: {problems} von {total}.' },
+  doneText: { en: 'You scored {earned} of {possible} points. Right problem or component: {problems} of {total}.', de: 'Du hast {earned} von {possible} Punkten. Problem oder Komponente richtig: {problems} von {total}.' },
   weakHeading: { en: 'Worth another look', de: 'Lohnt einen zweiten Blick' },
   again: { en: 'New round', de: 'Neue Runde' },
 } as const satisfies Record<string, Localized>;
 
 type UiKey = keyof typeof ui;
 
+type QuizItem = { readonly kind: 'term'; readonly topic: QuizTopic } | { readonly kind: 'scenario'; readonly scenario: QuizScenario };
+
 interface TopicResult {
-  readonly topic: QuizTopic;
+  readonly title: Localized;
   readonly earned: number;
   readonly possible: number;
   readonly problemSolved: boolean;
 }
 
-function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
+function start(root: HTMLElement, topics: readonly QuizTopic[], scenarios: readonly QuizScenario[]): void {
   const language: Language = root.dataset['lang'] === 'de' ? 'de' : 'en';
   const labels = labelsByLanguage[language];
   const text = (value: Localized): string => value[language];
@@ -42,7 +53,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
   const stage = element('div', { class: 'iv-quiz-stage' });
   root.replaceChildren(stage, live);
 
-  let order: readonly QuizTopic[] = [];
+  let order: readonly QuizItem[] = [];
   let results: TopicResult[] = [];
   let seed = '';
 
@@ -53,7 +64,11 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
   function newRound(): void {
     // A fresh seed per round keeps answer positions from being memorised across rounds.
     seed = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
-    order = seededShuffle(topics, seed);
+    const items: readonly QuizItem[] = [
+      ...topics.map((topic): QuizItem => ({ kind: 'term', topic })),
+      ...scenarios.map((scenario): QuizItem => ({ kind: 'scenario', scenario })),
+    ];
+    order = seededShuffle(items, seed);
     results = [];
     showTopic(0);
   }
@@ -128,12 +143,71 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
       showResults();
       return;
     }
-    const topic: QuizTopic = next;
     const header = element('div', { class: 'iv-quiz-meta' }, [
       element('span', {}, [format(say('topicProgress'), { current: index + 1, total: order.length })]),
       element('span', {}, [scoreText()]),
     ]);
     const progress = element('progress', { class: 'iv-quiz-progress', max: String(order.length), value: String(index), 'aria-hidden': 'true' });
+    const card = next.kind === 'term' ? termCard(next.topic, index, header) : scenarioCard(next.scenario, index, header);
+    stage.replaceChildren(element('section', { class: 'iv-quiz-card' }, [header, progress, ...card.children]));
+    if (index > 0) {
+      card.heading.focus({ preventScroll: true });
+      stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function nextButtonFor(index: number): HTMLButtonElement {
+    const created = actionButton(index + 1 < order.length ? say('nextTerm') : labels.finish, 'primary', () => {
+      showTopic(index + 1);
+    });
+    created.hidden = true;
+    return created;
+  }
+
+  function scenarioCard(scenario: QuizScenario, index: number, header: HTMLElement): { heading: HTMLElement; children: readonly HTMLElement[] } {
+    const heading = element('h2', { class: 'iv-quiz-term', tabindex: '-1' }, [text(scenario.title)]);
+    const diagramHost = element('div', {}, [renderDiagram(diagramWithGap(scenario.diagram, scenario.gap, ui.scenarioCaption), { language, labels })]);
+    const choices = optionList(scenario.options, 'radio', `${scenario.id}/options`);
+    const feedback = feedbackLine();
+    const nextButton = nextButtonFor(index);
+    const check = actionButton(labels.check, 'primary', () => {
+      const selected = choices.selected();
+      if (selected.size === 0) {
+        feedback.show(say('pickOne'), 'neutral');
+        return;
+      }
+      const judgements = judgeOptions(scenario.options, selected);
+      choices.reveal(
+        judgements,
+        (judgement) => (judgement.option.correct ? say('fitsBest') : say('weakerFit')),
+        (judgement) => (judgement.option.correct ? 'right' : judgement.selected ? 'wrong' : undefined),
+      );
+      const solved = judgements.every((judgement) => judgement.judgedCorrectly);
+      results = [...results, { title: scenario.title, earned: solved ? 1 : 0, possible: 1, problemSolved: solved }];
+      feedback.show(say(solved ? 'scenarioRight' : 'scenarioWrong'), solved ? 'good' : 'bad');
+      diagramHost.replaceChildren(renderDiagram(scenario.diagram, { language, labels }));
+      header.lastElementChild?.replaceChildren(scoreText());
+      check.hidden = true;
+      nextButton.hidden = false;
+      nextButton.focus();
+    });
+    return {
+      heading,
+      children: [
+        heading,
+        element('p', { class: 'iv-quiz-scenario' }, [text(scenario.prompt)]),
+        diagramHost,
+        element('fieldset', { class: 'iv-quiz-group' }, [
+          element('legend', { class: 'iv-quiz-prompt' }, [say('scenarioPrompt')]),
+          choices.list,
+          feedback.element,
+          element('div', { class: 'iv-actions' }, [check, nextButton]),
+        ]),
+      ],
+    };
+  }
+
+  function termCard(topic: QuizTopic, index: number, header: HTMLElement): { heading: HTMLElement; children: readonly HTMLElement[] } {
     const heading = element('h2', { class: 'iv-quiz-term', tabindex: '-1' }, [text(topic.term)]);
 
     const problems = optionList(topic.problems, 'radio', `${topic.id}/problems`);
@@ -165,10 +239,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
     function showTradeoffs(problemJudgements: readonly OptionJudgement[]): void {
       const tradeoffs = optionList(topic.tradeoffs, 'checkbox', `${topic.id}/tradeoffs`);
       const tradeoffFeedback = feedbackLine();
-      const nextButton = actionButton(index + 1 < order.length ? say('nextTerm') : labels.finish, 'primary', () => {
-        showTopic(index + 1);
-      });
-      nextButton.hidden = true;
+      const nextButton = nextButtonFor(index);
       const tradeoffCheck = actionButton(labels.check, 'primary', () => {
         const selected = tradeoffs.selected();
         if (selected.size === 0) {
@@ -181,7 +252,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
           return judgement.option.correct ? labels.verdictMissed : labels.verdictFalsePick;
         }, (judgement) => (judgement.judgedCorrectly ? 'right' : 'wrong'));
         const score = topicScore(problemJudgements, judgements);
-        results = [...results, { topic, ...score, problemSolved: problemJudgements.every((judgement) => judgement.judgedCorrectly) }];
+        results = [...results, { title: topic.term, ...score, problemSolved: problemJudgements.every((judgement) => judgement.judgedCorrectly) }];
         const correct = judgements.filter((judgement) => judgement.judgedCorrectly).length;
         tradeoffFeedback.show(format(labels.correctlyJudged, { correct, total: judgements.length }), correct === judgements.length ? 'good' : 'neutral');
         tradeoffCheck.hidden = true;
@@ -197,24 +268,21 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
       ]));
     }
 
-    stage.replaceChildren(element('section', { class: 'iv-quiz-card' }, [
-      header,
-      progress,
+    return {
       heading,
-      element('fieldset', { class: 'iv-quiz-group' }, [
-        element('legend', { class: 'iv-quiz-prompt' }, [say('problemPrompt')]),
-        problems.list,
-        problemFeedback.element,
-        element('div', { class: 'iv-actions' }, [problemCheck]),
-        topic.diagram === undefined ? null : diagramNote,
-      ]),
-      diagramHost,
-      tradeoffHost,
-    ]));
-    if (index > 0) {
-      heading.focus({ preventScroll: true });
-      stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+      children: [
+        heading,
+        element('fieldset', { class: 'iv-quiz-group' }, [
+          element('legend', { class: 'iv-quiz-prompt' }, [say('problemPrompt')]),
+          problems.list,
+          problemFeedback.element,
+          element('div', { class: 'iv-actions' }, [problemCheck]),
+          topic.diagram === undefined ? null : diagramNote,
+        ]),
+        diagramHost,
+        tradeoffHost,
+      ],
+    };
   }
 
   function showResults(): void {
@@ -228,7 +296,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
       element('p', {}, [format(say('doneText'), { earned, possible, problems: problemsSolved, total: results.length })]),
       weak.length === 0 ? null : element('h3', { class: 'iv-section-label' }, [say('weakHeading')]),
       weak.length === 0 ? null : element('ul', { class: 'iv-quiz-weak' }, weak.map((result) => element('li', {}, [
-        `${text(result.topic.term)} (${String(result.earned)}/${String(result.possible)})`,
+        `${text(result.title)} (${String(result.earned)}/${String(result.possible)})`,
       ]))),
       element('div', { class: 'iv-actions' }, [actionButton(say('again'), 'primary', newRound)]),
     ]));
@@ -242,8 +310,9 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
 function main(): void {
   const root = document.getElementById('iv-quiz');
   const topics = readJson('iv-quiz-data') as readonly QuizTopic[] | undefined;
+  const scenarios = (readJson('iv-quiz-scenarios') as readonly QuizScenario[] | undefined) ?? [];
   if (root === null || topics === undefined || topics.length === 0) return;
-  start(root, topics);
+  start(root, topics, scenarios);
 }
 
 main();

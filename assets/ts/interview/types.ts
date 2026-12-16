@@ -50,7 +50,8 @@ export interface DataTable {
   readonly source: Localized;
 }
 
-export type DiagramNodeKind = 'client' | 'service' | 'store' | 'queue' | 'cache' | 'external';
+/** 'gap' is runtime-only: the quiz draws the missing component of a scenario with it. */
+export type DiagramNodeKind = 'client' | 'service' | 'store' | 'queue' | 'cache' | 'external' | 'gap';
 
 export interface DiagramNode {
   readonly id: string;

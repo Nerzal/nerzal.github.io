@@ -1,4 +1,4 @@
-{{- /* System design quiz (term -> problem -> trade-offs). Not an exercise: data in assets/interview/quiz/system-design.json (gate: assets/interview/quiz_test.go), driven by assets/ts/interview/quiz.ts. */ -}}
+{{- /* System design quiz (term -> problem -> trade-offs). Not an exercise: data in assets/interview/quiz/system-design.json and system-design-scenarios.json (gate: assets/interview/quiz_test.go), driven by assets/ts/interview/quiz.ts. */ -}}
 {{ define "head" }}
 {{ partial "head-additions.html" . }}
 {{ partial "interview-style.html" . }}
@@ -20,6 +20,7 @@
   </div>
 </article>
 <script type="application/json" id="iv-quiz-data">{{ replace (resources.Get "interview/quiz/system-design.json").Content "</" "<\\/" | safeJS }}</script>
+<script type="application/json" id="iv-quiz-scenarios">{{ replace (resources.Get "interview/quiz/system-design-scenarios.json").Content "</" "<\\/" | safeJS }}</script>
 {{ $script := resources.Get "ts/interview/quiz.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
 <script src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" defer></script>
 {{ end }}

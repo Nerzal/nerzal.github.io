@@ -1786,6 +1786,17 @@ a.iv-level-chip:hover {
 .iv-node--cache { --iv-node-color: var(--iv-node-cache); }
 .iv-node--client { --iv-node-color: var(--iv-node-client); }
 .iv-node--external { --iv-node-color: var(--iv-node-client); }
+.iv-node--gap { --iv-node-color: var(--iv-warn); }
+
+/* The missing component of a quiz scenario: a dashed outline with a question mark. */
+.iv-node--gap .iv-node-shape {
+    stroke-dasharray: 6 4;
+    fill: rgba(var(--text-rgb), 0.04);
+}
+
+.iv-node--gap .iv-node-label {
+    font-size: 1.25em;
+}
 
 .iv-node-shape {
     fill: var(--iv-surface);
@@ -2809,6 +2820,13 @@ label.iv-button {
     color: var(--text-color);
     font-size: 1.125rem;
     font-weight: 600;
+}
+
+.iv-quiz-scenario {
+    max-width: 65ch;
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.6;
 }
 
 .iv-quiz-hint {

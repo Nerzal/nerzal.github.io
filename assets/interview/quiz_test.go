@@ -1,4 +1,5 @@
-// Content gate for the system design quiz (assets/interview/quiz/system-design.json), rendered by assets/ts/interview/quiz.ts.
+// Content gate for the system design quiz (assets/interview/quiz/system-design.json and
+// system-design-scenarios.json), rendered by assets/ts/interview/quiz.ts.
 package interview_test
 
 import (
@@ -16,9 +17,21 @@ type quizTopic struct {
 	Diagram   *diagram  `json:"diagram,omitempty"`
 }
 
+type quizScenario struct {
+	ID      string    `json:"id"`
+	Title   localized `json:"title"`
+	Prompt  localized `json:"prompt"`
+	Options []option  `json:"options"`
+	Diagram diagram   `json:"diagram"`
+	Gap     []string  `json:"gap"`
+}
+
 const (
-	minimumQuizTopics   = 50
-	minimumQuizDiagrams = 50
+	minimumQuizTopics    = 50
+	minimumQuizDiagrams  = 50
+	minimumQuizScenarios = 50
+	// Options name components ("Load balancer + Apache Kafka"), not sentences.
+	maximumScenarioOptionLength = 60
 )
 
 // Absolute words make wrong options guessable without knowing the topic.
@@ -31,6 +44,73 @@ func TestSystemDesignQuiz(t *testing.T) {
 	}
 	for _, problem := range checkQuiz(topics) {
 		t.Error(problem)
+	}
+}
+
+func TestSystemDesignQuizScenarios(t *testing.T) {
+	var scenarios []quizScenario
+	if err := decodeStrict("quiz/system-design-scenarios.json", &scenarios); err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range checkScenarios(scenarios) {
+		t.Error(problem)
+	}
+}
+
+func checkScenarios(scenarios []quizScenario) []string {
+	var problems []string
+	report := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
+	if len(scenarios) < minimumQuizScenarios {
+		report("quiz has %d scenarios, want at least %d", len(scenarios), minimumQuizScenarios)
+	}
+	seen := map[string]bool{}
+	longestCorrect := 0
+	for _, scenario := range scenarios {
+		if scenario.ID == "" || seen[scenario.ID] {
+			report("scenario id %q is empty or duplicate", scenario.ID)
+		}
+		seen[scenario.ID] = true
+		checkText(report, scenario.ID+".title", scenario.Title)
+		checkText(report, scenario.ID+".prompt", scenario.Prompt)
+		checkQuizOptions(report, scenario.ID+".options", scenario.Options)
+		if countCorrect(scenario.Options) != 1 {
+			report("%s.options needs exactly 1 correct option", scenario.ID)
+		}
+		for _, current := range scenario.Options {
+			for _, text := range []string{current.Text.En, current.Text.De} {
+				if utf8.RuneCountInString(text) > maximumScenarioOptionLength {
+					report("%s.options.%s.text is longer than %d characters; name the components only", scenario.ID, current.ID, maximumScenarioOptionLength)
+				}
+			}
+		}
+		checkDiagram(report, scenario.ID+".diagram", scenario.Diagram)
+		checkGap(report, scenario)
+		if correctIsLongest(scenario.Options) {
+			longestCorrect++
+		}
+	}
+	if len(scenarios) > 0 && longestCorrect*100 > len(scenarios)*40 {
+		report("correct option is the longest in %d of %d scenarios; balance lengths", longestCorrect, len(scenarios))
+	}
+	return problems
+}
+
+// The gap hides one or two nodes of the solution diagram; the rest must still show the context.
+func checkGap(report func(string, ...any), scenario quizScenario) {
+	if len(scenario.Gap) < 1 || len(scenario.Gap) > 2 {
+		report("%s.gap needs 1 or 2 node ids, has %d", scenario.ID, len(scenario.Gap))
+	}
+	nodes := map[string]bool{}
+	for _, node := range scenario.Diagram.Nodes {
+		nodes[node.ID] = true
+	}
+	for _, id := range scenario.Gap {
+		if !nodes[id] {
+			report("%s.gap names unknown node %q", scenario.ID, id)
+		}
+	}
+	if len(scenario.Diagram.Nodes)-len(scenario.Gap) < 2 {
+		report("%s.diagram needs at least 2 visible nodes besides the gap", scenario.ID)
 	}
 }
 
