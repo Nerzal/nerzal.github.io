@@ -16,6 +16,10 @@ export interface Labels {
   readonly restartConfirm: string;
   readonly choose: string;
   readonly chosen: string;
+  readonly choicesNav: string;
+  readonly previousChoice: string;
+  readonly nextChoice: string;
+  readonly choiceOf: string;
   readonly allFound: string;
   readonly allFoundAttempts: string;
   readonly foundCount: string;
@@ -106,6 +110,10 @@ const english: Labels = {
   restartConfirm: 'Really start over?',
   choose: 'Select',
   chosen: 'Selected',
+  choicesNav: 'Answers',
+  previousChoice: 'Previous answer',
+  nextChoice: 'Next answer',
+  choiceOf: '{current} of {total}',
   allFound: 'All problems found.',
   allFoundAttempts: 'All problems found (attempt {attempts}).',
   foundCount: '{found} of {total} problems found.',
@@ -196,6 +204,10 @@ const german: Labels = {
   restartConfirm: 'Wirklich von vorn?',
   choose: 'Auswählen',
   chosen: 'Ausgewählt',
+  choicesNav: 'Antworten',
+  previousChoice: 'Vorherige Antwort',
+  nextChoice: 'Nächste Antwort',
+  choiceOf: '{current} von {total}',
   allFound: 'Alle Probleme gefunden.',
   allFoundAttempts: 'Alle Probleme gefunden (Versuch {attempts}).',
   foundCount: '{found} von {total} Problemen gefunden.',
