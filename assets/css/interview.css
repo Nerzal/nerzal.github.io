@@ -3398,6 +3398,25 @@ label.iv-button {
     text-decoration: none;
 }
 
+.iv-live-cm .cm-tooltip-hover,
+.iv-live-cm .cm-tooltip-lint {
+    max-width: min(40rem, 90vw);
+}
+
+.iv-live-hover,
+.iv-live-cm .cm-diagnostic {
+    margin: 0;
+    padding: 0.375rem 0.625rem;
+    font-family: var(--iv-mono);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+.iv-live-cm .cm-diagnostic-error {
+    border-left: 3px solid rgb(var(--iv-bad-rgb));
+}
+
 .iv-live-results {
     display: grid;
     gap: 0.75rem;

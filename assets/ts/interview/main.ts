@@ -30,6 +30,9 @@ function main(): void {
       workerUrl: liveHost.dataset['workerUrl'] ?? '',
       editorUrl: liveHost.dataset['editorUrl'] ?? '',
       completionsUrl: liveHost.dataset['completionsUrl'] ?? '',
+      analysisWorkerUrl: liveHost.dataset['analysisWorkerUrl'] ?? '',
+      analysisWasmUrl: liveHost.dataset['analysisWasmUrl'] ?? '',
+      analysisBundleUrl: liveHost.dataset['analysisBundleUrl'] ?? '',
       files: liveFiles,
     });
   }

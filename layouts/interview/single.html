@@ -49,7 +49,8 @@
     {{ with resources.Get (printf "%s/practice/practice.go" $folder) }}
     {{ $worker := resources.Get "ts/interview/goRunnerWorker.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
     {{ $editor := resources.Get "ts/interview/goEditor.ts" | js.Build (dict "target" "es2020" "format" "esm" "minify" hugo.IsProduction) | fingerprint }}
-    <section class="iv-live" id="iv-live" data-editor-url="{{ $editor.RelPermalink }}" data-completions-url="{{ "interview/go/completions.json" | relURL }}" data-worker-url="{{ $worker.RelPermalink }}" data-runtime-url="{{ "interview/go/wasm_exec.js" | relURL }}" data-wasm-url="{{ "interview/go/runner.wasm" | relURL }}"></section>
+    {{ $analysisWorker := resources.Get "ts/interview/goAnalysisWorker.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
+    <section class="iv-live" id="iv-live" data-analysis-worker-url="{{ $analysisWorker.RelPermalink }}" data-analysis-wasm-url="{{ "interview/go/analysis.wasm" | relURL }}" data-analysis-bundle-url="{{ "interview/go/stdlib.bundle" | relURL }}" data-editor-url="{{ $editor.RelPermalink }}" data-completions-url="{{ "interview/go/completions.json" | relURL }}" data-worker-url="{{ $worker.RelPermalink }}" data-runtime-url="{{ "interview/go/wasm_exec.js" | relURL }}" data-wasm-url="{{ "interview/go/runner.wasm" | relURL }}"></section>
     <script type="application/json" id="iv-live-files">{{ dict "practice" .Content "test" (resources.Get (printf "%s/practice/practice_test.go" $folder)).Content "cases" (resources.Get (printf "%s/cases.json" $folder)).Content | jsonify | replaceRE "</" "<\\/" | safeJS }}</script>
     {{ end }}
     <div class="iv-app" id="iv-app">

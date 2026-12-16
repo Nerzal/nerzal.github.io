@@ -8,7 +8,6 @@
 package main
 
 import (
-	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -22,27 +21,16 @@ import (
 	"github.com/traefik/yaegi/interp"
 
 	"nerzal.github.io/interview/cmd/gorunner/symbols"
+	"nerzal.github.io/interview/internal/runnerstd"
 )
 
 // practiceImportPath is where the learner's files live inside the interpreter's virtual GOPATH.
 const practiceImportPath = "exercise/practice"
 
-//go:embed generic/cmp.go.txt
-var cmpSource string
-
-//go:embed generic/slices.go.txt
-var slicesSource string
-
-//go:embed generic/maps.go.txt
-var mapsSource string
-
-//go:embed generic/builtins.go.txt
-var builtinsSource string
-
 var ownsMinMax = regexp.MustCompile(`(?m)^func\s+(min|max)\s*[\[(]`)
 
 // runnerSymbols is the standard library subset without Yaegi's own generic package sources: those cannot
-// infer type parameters from ~[]E, so cmp, slices and maps come from the simpler sources in generic/.
+// infer type parameters from ~[]E, so cmp, slices and maps come from internal/runnerstd.
 // The "fmt/./fmt" key keeps fmt but skips the hook in Interpreter.Use that loads Yaegi's generic sources.
 func runnerSymbols() interp.Exports {
 	exports := interp.Exports{}
@@ -66,7 +54,7 @@ func practiceFiles(files map[string]string) fstest.MapFS {
 		filesystem["src/exercise/"+name] = &fstest.MapFile{Data: []byte(content)}
 	}
 	if !ownsMinMax.MatchString(userCode.String()) {
-		filesystem["src/exercise/practice/zz_builtins.go"] = &fstest.MapFile{Data: []byte(builtinsSource)}
+		filesystem["src/exercise/practice/zz_builtins.go"] = &fstest.MapFile{Data: []byte(runnerstd.Builtins)}
 	}
 	return filesystem
 }
@@ -81,8 +69,8 @@ func compileTests(files map[string]string) ([]testing.InternalTest, error) {
 	if err := interpreter.Use(runnerSymbols()); err != nil {
 		return nil, err
 	}
-	for _, source := range []string{cmpSource, slicesSource, mapsSource} {
-		if _, err := interpreter.Compile(source); err != nil {
+	for _, generic := range runnerstd.GenericPackages() {
+		if _, err := interpreter.Compile(generic.Source); err != nil {
 			return nil, fmt.Errorf("generic stdlib: %w", err)
 		}
 	}

@@ -93,14 +93,16 @@ jobs:
         with:
           go-version-file: assets/interview/go.mod
           cache-dependency-path: assets/interview/go.sum
-      # Live-coding editor on the algorithm exercises: Yaegi compiled to WebAssembly (assets/interview/cmd/gorunner).
-      - name: Build Go runner (wasm)
+      # Live-coding editor: test runner (Yaegi, cmd/gorunner) and language service (go/types, cmd/goanalysis) as WebAssembly.
+      - name: Build Go runner and language service (wasm)
         working-directory: assets/interview
         run: |
           mkdir -p ../../static/interview/go
           GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o ../../static/interview/go/runner.wasm ./cmd/gorunner
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" ../../static/interview/go/
           go run ./cmd/gorunner -completions ../../static/interview/go/completions.json
+          GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o ../../static/interview/go/analysis.wasm ./cmd/goanalysis
+          go run ./cmd/goanalysis -bundle ../../static/interview/go/stdlib.bundle
       - name: Setup Node
         uses: actions/setup-node@v7
         with:

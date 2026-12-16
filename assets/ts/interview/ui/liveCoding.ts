@@ -5,7 +5,8 @@
  * The code is kept in localStorage; the 3 MB runner loads on the first run, not with the page.
  */
 import { element } from '../dom';
-import type { GoEditor, createGoEditor } from '../goEditor';
+import type { AnalysisResponse, AnalysisStart } from '../goAnalysisWorker';
+import type { AnalysisClient, GoEditor, createGoEditor } from '../goEditor';
 import type { RunRequest, RunResponse } from '../goRunnerWorker';
 import type { Language, Localized } from '../types';
 
@@ -57,6 +58,10 @@ export interface LiveCodingOptions {
   /** ES module with createGoEditor (assets/ts/interview/goEditor.ts); the textarea stays if it fails. */
   readonly editorUrl: string;
   readonly completionsUrl: string;
+  /** Language service (assets/interview/cmd/goanalysis): its worker, wasm and stdlib export data. */
+  readonly analysisWorkerUrl: string;
+  readonly analysisWasmUrl: string;
+  readonly analysisBundleUrl: string;
   readonly files: { readonly practice: string; readonly test: string; readonly cases: string };
 }
 
@@ -90,6 +95,58 @@ export function parseTestOutput(output: string): readonly CaseResult[] {
   }
   // A parent test is only a container when it has subtests; count the leaves.
   return results.filter((result) => !results.some((other) => other.name.startsWith(`${result.name}/`)));
+}
+
+const ANALYSIS_TIMEOUT_MS = 2000;
+
+/** Starts the language service worker; requests before it is ready, or slower than 2 s, resolve undefined. */
+function analysisClient(options: LiveCodingOptions): AnalysisClient {
+  const worker = new Worker(options.analysisWorkerUrl);
+  const pending = new Map<number, (json: string | undefined) => void>();
+  const readyListeners: (() => void)[] = [];
+  let isReady = false;
+  let nextId = 0;
+  worker.onmessage = (event: MessageEvent<AnalysisResponse>) => {
+    const message = event.data;
+    if (message.kind === 'ready') {
+      isReady = true;
+      readyListeners.forEach((listener) => {
+        listener();
+      });
+      return;
+    }
+    pending.get(message.id)?.(message.json);
+    pending.delete(message.id);
+  };
+  const start: AnalysisStart = {
+    kind: 'start', runtimeUrl: options.runtimeUrl, wasmUrl: options.analysisWasmUrl, bundleUrl: options.analysisBundleUrl, test: options.files.test,
+  };
+  worker.postMessage(start);
+  return {
+    ready: () => isReady,
+    onReady: (listener) => {
+      if (isReady) listener();
+      else readyListeners.push(listener);
+    },
+    request: (operation, source, cursor) => new Promise((resolve) => {
+      if (!isReady) {
+        resolve(undefined);
+        return;
+      }
+      nextId += 1;
+      const id = nextId;
+      const timer = window.setTimeout(() => {
+        pending.delete(id);
+        resolve(undefined);
+      }, ANALYSIS_TIMEOUT_MS);
+      pending.set(id, (json) => {
+        window.clearTimeout(timer);
+        const parsed = json === undefined ? undefined : JSON.parse(json) as { result?: unknown };
+        resolve(parsed?.result);
+      });
+      worker.postMessage({ kind: 'request', id, operation, source, cursor });
+    }),
+  };
 }
 
 function format(template: string, values: Readonly<Record<string, string | number>>): string {
@@ -393,6 +450,7 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
         completions,
         onChange: save,
         onRun: run,
+        analysis: analysisClient(options),
       });
       editorFrame.replaceChildren(host);
       editorFrame.classList.add('iv-live-editor--cm');

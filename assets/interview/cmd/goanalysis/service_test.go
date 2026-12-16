@@ -1,0 +1,191 @@
+//go:build !js
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+)
+
+var (
+	sharedService     *Service
+	sharedServiceErr  error
+	sharedServiceOnce sync.Once
+)
+
+// newTestService builds the export data bundle the way CI does and loads it through the bundle format.
+func newTestService(t *testing.T) *Service {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("builds the standard library for js/wasm")
+	}
+	sharedServiceOnce.Do(func() {
+		packages, order, err := exportData()
+		if err != nil {
+			sharedServiceErr = err
+			return
+		}
+		decoded, err := decodeBundle(encodeBundle(packages, order))
+		if err != nil {
+			sharedServiceErr = err
+			return
+		}
+		sharedService, sharedServiceErr = NewService(decoded)
+	})
+	if sharedServiceErr != nil {
+		t.Fatal(sharedServiceErr)
+	}
+	return sharedService
+}
+
+var packageClause = regexp.MustCompile(`(?m)^package \w+`)
+
+// TestEveryReferenceSolutionChecksClean: the service must know everything the runner runs; a false error
+// on a correct solution would teach the learner something wrong.
+func TestEveryReferenceSolutionChecksClean(t *testing.T) {
+	service := newTestService(t)
+	solutions, _ := filepath.Glob(filepath.Join("..", "..", "algorithms", "*", "solution.go"))
+	if len(solutions) == 0 {
+		t.Fatal("no solutions found")
+	}
+	for _, solution := range solutions {
+		exercise := filepath.Dir(solution)
+		source, err := os.ReadFile(solution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		test, err := os.ReadFile(filepath.Join(exercise, "practice", "practice_test.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		service.SetTest(string(test))
+		if diagnostics := service.Diagnose(packageClause.ReplaceAllString(string(source), "package practice")); len(diagnostics) > 0 {
+			t.Errorf("%s: %+v", filepath.Base(exercise), diagnostics)
+		}
+	}
+	service.SetTest("")
+}
+
+// completeAt completes at the "|" marker and returns the labels.
+func completeAt(t *testing.T, service *Service, source string) []string {
+	t.Helper()
+	cursor := strings.Index(source, "|")
+	result := service.Complete(strings.Replace(source, "|", "", 1), cursor)
+	var labels []string
+	for _, option := range result.Options {
+		labels = append(labels, option.Label)
+	}
+	return labels
+}
+
+const lruHeader = `package practice
+
+import (
+	"container/list"
+	"strings"
+)
+
+type entry struct{ key, value int }
+
+type base struct{ hits int }
+
+func (b *base) Reset() { b.hits = 0 }
+
+type Cache struct {
+	base
+	capacity int
+	order    *list.List
+	items    map[int]*list.Element
+}
+
+func (cache *Cache) Get(key int) (int, bool) {
+`
+
+func TestCompletionOnUnfinishedCode(t *testing.T) {
+	service := newTestService(t)
+	for _, test := range []struct {
+		name    string
+		source  string
+		want    []string
+		without []string
+	}{
+		{"dangling dot before the next statement", lruHeader + "\tcache.|\n\treturn 0, false\n}\n", []string{"capacity", "order", "items", "Get", "hits", "Reset"}, nil},
+		{"partial word", lruHeader + "\tcache.it|\n\treturn 0, false\n}\n", []string{"items"}, nil},
+		{"method on a stdlib type", lruHeader + "\tcache.order.|\n\treturn 0, false\n}\n", []string{"PushFront", "MoveToFront", "Len"}, []string{"root", "len"}},
+		{"field of a map value", lruHeader + "\tif element, ok := cache.items[key]; ok {\n\t\telement.|\n\t}\n\treturn 0, false\n}\n", []string{"Value", "Next"}, nil},
+		{"dot inside an expression", lruHeader + "\treturn cache.|, false\n}\n", []string{"capacity"}, nil},
+		{"package member", lruHeader + "\t_ = strings.|\n\treturn 0, false\n}\n", []string{"Split", "Builder", "Fields"}, []string{"indexFunc"}},
+		{"runner slices, not the real one", "package practice\n\nimport \"slices\"\n\nfunc F() {\n\tslices.|\n}\n", []string{"Sort", "SortFunc", "Contains"}, []string{"Collect", "All"}},
+		{"package not imported yet", "package practice\n\nfunc F() {\n\tstrings.|\n}\n", []string{"Split"}, nil},
+		{"names in scope", lruHeader + "\tvalue := 1\n\tva|\n\treturn 0, false\n}\n", []string{"value", "key", "cache", "list", "entry", "min", "len"}, nil},
+		{"locals declared later are not in scope", lruHeader + "\tva|\n\tvalue := 1\n\t_ = value\n\treturn 0, false\n}\n", []string{"key"}, []string{"value"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			labels := completeAt(t, service, test.source)
+			for _, want := range test.want {
+				if !slices.Contains(labels, want) {
+					t.Errorf("missing %q in %v", want, labels)
+				}
+			}
+			for _, unwanted := range test.without {
+				if slices.Contains(labels, unwanted) {
+					t.Errorf("unexpected %q", unwanted)
+				}
+			}
+		})
+	}
+}
+
+func TestCompletionReplacesFromTheWordStart(t *testing.T) {
+	service := newTestService(t)
+	// "ä" is 2 bytes but 1 UTF-16 unit: offsets must stay in the editor's units.
+	source := "package practice\n\n// Größe\nfunc F(cache map[int]int) {\n\t_ = len(cac|\n}\n"
+	cursor := strings.Index(source, "|")
+	result := service.Complete(strings.Replace(source, "|", "", 1), len([]rune(source[:cursor])))
+	if want := len([]rune(source[:cursor])) - len("cac"); result.From != want {
+		t.Errorf("from = %d, want %d", result.From, want)
+	}
+}
+
+func TestDiagnostics(t *testing.T) {
+	service := newTestService(t)
+	for _, test := range []struct {
+		name, source, want string
+	}{
+		{"undefined name", "package practice\n\nfunc F() int {\n\treturn missing\n}\n", "undefined: missing"},
+		{"syntax error", "package practice\n\nfunc F() int {\n\treturn (\n}\n", "expected"},
+		{"package outside the runner", "package practice\n\nimport \"net/http\"\n\nvar _ = http.Get\n", "not available in the browser runner"},
+		{"wrong type", "package practice\n\nfunc F() int {\n\treturn \"x\"\n}\n", "cannot use"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			diagnostics := service.Diagnose(test.source)
+			if len(diagnostics) == 0 || !strings.Contains(diagnostics[0].Message, test.want) {
+				t.Errorf("want a diagnostic containing %q, got %+v", test.want, diagnostics)
+			}
+		})
+	}
+}
+
+func TestTestFileErrorsSurface(t *testing.T) {
+	service := newTestService(t)
+	service.SetTest("package practice\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) {\n\t_ = F(1)\n}\n")
+	defer service.SetTest("")
+	diagnostics := service.Diagnose("package practice\n\nfunc F() int { return 0 }\n")
+	if len(diagnostics) != 1 || !strings.Contains(diagnostics[0].Message, "practice_test.go:6") {
+		t.Errorf("want the test file's error on line 1, got %+v", diagnostics)
+	}
+}
+
+func TestHover(t *testing.T) {
+	service := newTestService(t)
+	source := lruHeader + "\tcache.order.PushFront(key)\n\treturn 0, false\n}\n"
+	hover := service.Hover(source, strings.Index(source, "PushFront")+2)
+	if hover == nil || !strings.Contains(hover.Text, "func (*list.List).PushFront(v any) *list.Element") {
+		t.Errorf("hover = %+v", hover)
+	}
+}

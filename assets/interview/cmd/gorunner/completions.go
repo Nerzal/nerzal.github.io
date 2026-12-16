@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"nerzal.github.io/interview/internal/runnerstd"
 )
 
 // Completion is one package member the editor offers after "package.".
@@ -30,8 +32,9 @@ func completions() map[string][]Completion {
 			byPackage[path] = append(byPackage[path], completionFor(name, value))
 		}
 	}
-	for path, source := range map[string]string{"cmp": cmpSource, "slices": slicesSource, "maps": mapsSource} {
-		for _, match := range genericFunc.FindAllStringSubmatch(source, -1) {
+	for _, generic := range runnerstd.GenericPackages() {
+		path := generic.Path
+		for _, match := range genericFunc.FindAllStringSubmatch(generic.Source, -1) {
 			byPackage[path] = append(byPackage[path], Completion{Label: match[1], Type: "function", Detail: "func" + match[2] + strings.TrimSpace(match[3])})
 		}
 		if path == "cmp" {

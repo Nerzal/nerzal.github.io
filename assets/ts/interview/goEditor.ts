@@ -2,13 +2,17 @@
  * CodeMirror 6 Go editor for the live-coding panel, built as its own ES module and imported only when
  * the panel opens (assets/ts/interview/ui/liveCoding.ts). Tokens get Chroma's class names, so the
  * site's code colours (assets/css/_code.css, light and dark) apply unchanged.
+ *
+ * Completion, diagnostics and hover come from the language service (goAnalysisWorker.ts) once it is
+ * ready; until then completion falls back to keywords, local names and the runner's package members.
  */
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { go, goLanguage } from '@codemirror/lang-go';
-import { bracketMatching, indentOnInput, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
-import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { goLanguage, localCompletionSource, snippets } from '@codemirror/lang-go';
+import { bracketMatching, indentOnInput, indentUnit, LanguageSupport, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { forceLinting, linter, type Diagnostic } from '@codemirror/lint';
+import { EditorState, type Extension } from '@codemirror/state';
+import { EditorView, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumbers } from '@codemirror/view';
 import { tagHighlighter, tags } from '@lezer/highlight';
 
 export interface GoEditorOptions {
@@ -19,7 +23,30 @@ export interface GoEditorOptions {
   readonly completions: Readonly<Record<string, readonly Completion[]>>;
   readonly onChange: (code: string) => void;
   readonly onRun: () => void;
+  readonly analysis: AnalysisClient;
 }
+
+/** The language service as the editor sees it; request resolves undefined when it has no answer. */
+export interface AnalysisClient {
+  readonly ready: () => boolean;
+  readonly onReady: (listener: () => void) => void;
+  readonly request: (operation: 'complete' | 'diagnose' | 'hover', source: string, cursor: number) => Promise<unknown>;
+}
+
+interface ServiceCompletions {
+  readonly from: number;
+  readonly options: readonly Completion[] | null;
+}
+
+interface ServiceHover {
+  readonly from: number;
+  readonly to: number;
+  readonly text: string;
+}
+
+const keywords: readonly Completion[] = ('break case chan const continue default defer else fallthrough for func go goto if import '
+  + 'interface map package range return select struct switch type var true false nil')
+  .split(' ').map((label) => ({ label, type: 'keyword' }));
 
 export interface GoEditor {
   readonly value: () => string;
@@ -86,6 +113,64 @@ function packageNames(completions: GoEditorOptions['completions']) {
   };
 }
 
+function insideStringOrComment(context: CompletionContext): boolean {
+  const node = syntaxTree(context.state).resolveInner(context.pos, -1);
+  return node.name === 'String' || node.name === 'RawString' || node.name === 'Rune' || node.name.includes('Comment');
+}
+
+/** Before the service is ready: runner package members after a dot, else keywords, snippets and local names. */
+async function fallbackCompletions(context: CompletionContext, completions: GoEditorOptions['completions']): Promise<CompletionResult | null> {
+  const members = packageMembers(completions)(context);
+  if (members !== null) return members;
+  const names = packageNames(completions)(context);
+  if (names === null) return null;
+  const locals = await localCompletionSource(context);
+  return { ...names, options: [...names.options, ...keywords, ...snippets, ...(locals?.options ?? [])] };
+}
+
+function completionSource(options: GoEditorOptions) {
+  return async (context: CompletionContext): Promise<CompletionResult | null> => {
+    if (insideStringOrComment(context)) return null;
+    const afterDot = context.matchBefore(/\.\w*$/) !== null;
+    const word = context.matchBefore(/\w+$/);
+    if (!afterDot && word === null && !context.explicit) return null;
+    if (!options.analysis.ready()) return fallbackCompletions(context, options.completions);
+    const result = await options.analysis.request('complete', context.state.doc.toString(), context.pos) as ServiceCompletions | undefined;
+    if (result === undefined) return fallbackCompletions(context, options.completions);
+    const typed = [...(result.options ?? [])];
+    return { from: result.from, options: afterDot ? typed : [...typed, ...keywords, ...snippets], validFor: /^\w*$/ };
+  };
+}
+
+function diagnostics(analysis: AnalysisClient) {
+  return async (view: EditorView): Promise<Diagnostic[]> => {
+    if (!analysis.ready()) return [];
+    const found = await analysis.request('diagnose', view.state.doc.toString(), 0) as Diagnostic[] | undefined;
+    const length = view.state.doc.length;
+    // CodeMirror drops results for an outdated document; clamping guards the moment in between.
+    return (found ?? []).map((diagnostic) => ({ ...diagnostic, from: Math.min(diagnostic.from, length), to: Math.min(Math.max(diagnostic.to, diagnostic.from), length) }));
+  };
+}
+
+function hover(analysis: AnalysisClient): Extension {
+  return hoverTooltip(async (view, position) => {
+    if (!analysis.ready()) return null;
+    const found = await analysis.request('hover', view.state.doc.toString(), position) as ServiceHover | null | undefined;
+    if (found === undefined || found === null) return null;
+    return {
+      pos: found.from,
+      end: found.to,
+      above: true,
+      create: () => {
+        const dom = document.createElement('pre');
+        dom.className = 'iv-live-hover';
+        dom.textContent = found.text;
+        return { dom };
+      },
+    };
+  });
+}
+
 export function createGoEditor(options: GoEditorOptions): GoEditor {
   const view = new EditorView({
     parent: options.parent,
@@ -101,10 +186,10 @@ export function createGoEditor(options: GoEditorOptions): GoEditor {
         EditorState.tabSize.of(4),
         bracketMatching(),
         closeBrackets(),
-        go(),
-        goLanguage.data.of({ autocomplete: packageMembers(options.completions) }),
-        goLanguage.data.of({ autocomplete: packageNames(options.completions) }),
-        autocompletion({ activateOnTypingDelay: 80, icons: false }),
+        new LanguageSupport(goLanguage),
+        autocompletion({ override: [completionSource(options)], activateOnTypingDelay: 80, icons: false }),
+        linter(diagnostics(options.analysis), { delay: 500 }),
+        hover(options.analysis),
         syntaxHighlighting(chromaClasses),
         keymap.of([
           { key: 'Mod-Enter', run: () => { options.onRun(); return true; } },
@@ -124,6 +209,9 @@ export function createGoEditor(options: GoEditorOptions): GoEditor {
         EditorView.domEventHandlers({ keydown: (event) => { event.stopPropagation(); return false; } }),
       ],
     }),
+  });
+  options.analysis.onReady(() => {
+    forceLinting(view);
   });
   return {
     value: () => view.state.doc.toString(),
