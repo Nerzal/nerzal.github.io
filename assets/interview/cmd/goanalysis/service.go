@@ -108,6 +108,75 @@ func NewService(exportData map[string][]byte) (*Service, error) {
 	return service, nil
 }
 
+// Span is [From, To) in UTF-16 offsets.
+type Span struct {
+	From int `json:"from"`
+	To   int `json:"to"`
+}
+
+// References lists every use of the name under the cursor in practice.go. Renamable is false when
+// renaming would break the code; Reason is "tests" (the tests use the name) or "outside" (not declared in
+// practice.go). The editor words it in the page's language.
+type References struct {
+	Spans      []Span `json:"spans"`
+	Definition *Span  `json:"definition,omitempty"`
+	Renamable  bool   `json:"renamable"`
+	Reason     string `json:"reason,omitempty"`
+}
+
+// References resolves the identifier at cursor (a UTF-16 offset) to its object and collects its uses.
+func (service *Service) References(source string, cursor int) *References {
+	result := service.check([]byte(source))
+	position := result.tokenFile.Pos(byteOffset(result.source, cursor))
+	var target types.Object
+	ast.Inspect(result.file, func(node ast.Node) bool {
+		if identifier, ok := node.(*ast.Ident); ok && identifier.Pos() <= position && position <= identifier.End() {
+			if target = result.info.Uses[identifier]; target == nil {
+				target = result.info.Defs[identifier]
+			}
+		}
+		return target == nil
+	})
+	if target == nil {
+		return nil
+	}
+	if _, isPackage := target.(*types.PkgName); isPackage {
+		return nil
+	}
+	references := &References{Renamable: true}
+	span := func(identifier *ast.Ident) Span {
+		start := result.tokenFile.Offset(identifier.Pos())
+		return Span{From: utf16Offset(result.source, start), To: utf16Offset(result.source, start+len(identifier.Name))}
+	}
+	usedByTests := false
+	collect := func(uses map[*ast.Ident]types.Object) {
+		for identifier, object := range uses {
+			if object != target {
+				continue
+			}
+			if !result.inPractice(identifier.Pos()) {
+				usedByTests = true
+				continue
+			}
+			found := span(identifier)
+			references.Spans = append(references.Spans, found)
+			if identifier.Pos() == target.Pos() {
+				references.Definition = &found
+			}
+		}
+	}
+	collect(result.info.Defs)
+	collect(result.info.Uses)
+	slices.SortFunc(references.Spans, func(a, b Span) int { return a.From - b.From })
+	switch {
+	case target.Pkg() != result.pkg || !result.inPractice(target.Pos()):
+		references.Renamable, references.Reason = false, "outside"
+	case usedByTests:
+		references.Renamable, references.Reason = false, "tests"
+	}
+	return references
+}
+
 // SetDocs sets the standard library doc index.
 func (service *Service) SetDocs(docs map[string]string) {
 	service.docs = docs

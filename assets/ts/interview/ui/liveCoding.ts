@@ -28,6 +28,12 @@ const text = {
   loading: { en: 'Loading Go in your browser (about 3 MB, once)…', de: 'Lade Go in deinen Browser (etwa 3 MB, einmalig)…' },
   reset: { en: 'Reset code', de: 'Code zurücksetzen' },
   format: { en: 'Format', de: 'Formatieren' },
+  keys: {
+    en: 'Ctrl+Space suggestions · Ctrl+click go to definition · F2 rename all uses · Shift+Alt+F format · Ctrl+Enter run tests',
+    de: 'Ctrl+Leertaste Vorschläge · Ctrl+Klick zur Definition · F2 alle Vorkommen umbenennen · Shift+Alt+F formatieren · Ctrl+Enter Tests',
+  },
+  renameTests: { en: 'The tests call {name} by this name; renaming it would break them.', de: 'Die Tests rufen {name} unter diesem Namen auf. Umbenennen würde sie kaputt machen.' },
+  renameOutside: { en: '{name} is declared outside your code and cannot be renamed.', de: '{name} ist außerhalb deines Codes deklariert und lässt sich nicht umbenennen.' },
   resetConfirm: { en: 'Click again to discard your code', de: 'Nochmal klicken verwirft deinen Code' },
   start: { en: 'Start', de: 'Start' },
   pause: { en: 'Pause', de: 'Pause' },
@@ -351,6 +357,7 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
   const formatButton = element('button', { type: 'button', class: 'iv-button iv-button--secondary', hidden: true, disabled: true }, [
     say('format'), ' ', element('kbd', { class: 'iv-kbd' }, ['Shift+Alt+F']),
   ]);
+  const keysHint = element('p', { class: 'iv-live-keys', hidden: true }, [say('keys')]);
   formatButton.addEventListener('click', () => {
     void upgraded?.format();
   });
@@ -436,6 +443,7 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
       stopwatch(language),
       editorFrame,
       element('div', { class: 'iv-actions' }, [runButton, formatButton, resetButton]),
+      keysHint,
       results,
     ]),
   ]);
@@ -462,12 +470,14 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
         parent: host,
         doc: textarea.value,
         label: say('editorLabel'),
+        renameRefused: { tests: say('renameTests'), outside: say('renameOutside') },
         completions,
         onChange: save,
         onRun: run,
         analysis,
       });
       formatButton.hidden = false;
+      keysHint.hidden = false;
       analysis.onReady(() => {
         formatButton.disabled = false;
       });

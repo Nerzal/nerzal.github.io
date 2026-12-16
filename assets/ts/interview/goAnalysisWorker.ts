@@ -4,7 +4,7 @@
  * terminated on endless loops. The first message starts Go; every message gets one reply with its id.
  */
 
-export type AnalysisOperation = 'complete' | 'diagnose' | 'hover' | 'format' | 'signature';
+export type AnalysisOperation = 'complete' | 'diagnose' | 'hover' | 'format' | 'signature' | 'references';
 
 export interface AnalysisStart {
   readonly kind: 'start';

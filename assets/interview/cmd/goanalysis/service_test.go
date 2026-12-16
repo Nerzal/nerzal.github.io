@@ -339,3 +339,34 @@ func TestHoverDocs(t *testing.T) {
 		}
 	}
 }
+
+func TestReferences(t *testing.T) {
+	service := newTestService(t)
+	service.SetTest("package practice\n\nimport \"testing\"\n\nfunc TestSum(t *testing.T) {\n\t_ = Sum([]int{1})\n}\n")
+	defer service.SetTest("")
+	source := "package practice\n\ntype pair struct{ total int }\n\nfunc Sum(values []int) int {\n\tresult := pair{}\n\tfor _, value := range values {\n\t\tresult.total += value\n\t}\n\treturn result.total\n}\n"
+	at := func(word string, occurrence int) int {
+		index := -1
+		for range occurrence {
+			index += 1 + strings.Index(source[index+1:], word)
+		}
+		return index + 1
+	}
+	local := service.References(source, at("result", 2))
+	if local == nil || len(local.Spans) != 3 || !local.Renamable || local.Definition == nil || local.Definition.From != strings.Index(source, "result") {
+		t.Fatalf("local variable: %+v", local)
+	}
+	field := service.References(source, at("total", 1))
+	if field == nil || len(field.Spans) != 3 || !field.Renamable {
+		t.Errorf("field: %+v", field)
+	}
+	if called := service.References(source, at("Sum", 1)); called == nil || called.Renamable || called.Reason != "tests" {
+		t.Errorf("function the tests call: %+v", called)
+	}
+	if builtin := service.References(source, at("int", 1)); builtin == nil || builtin.Renamable {
+		t.Errorf("predeclared type: %+v", builtin)
+	}
+	if none := service.References(source, at("for", 1)); none != nil {
+		t.Errorf("keyword: %+v", none)
+	}
+}

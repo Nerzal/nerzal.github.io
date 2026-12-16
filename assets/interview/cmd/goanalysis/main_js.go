@@ -61,6 +61,8 @@ func main() {
 				return service.Format(source)
 			case "signature":
 				return service.Signature(source, cursor)
+			case "references":
+				return service.References(source, cursor)
 			}
 			return nil
 		})
