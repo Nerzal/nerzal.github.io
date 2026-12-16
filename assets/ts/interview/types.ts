@@ -103,6 +103,8 @@ export interface SingleChoiceStep {
   readonly title: Localized;
   readonly prompt: Localized;
   readonly diagram?: Diagram;
+  /** "output": the answer bodies are program output and render like a terminal. */
+  readonly answerFormat?: 'output';
   readonly choices: readonly Choice[];
 }
 

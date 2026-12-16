@@ -136,6 +136,8 @@ type step struct {
 	Groups  []optionGroup `json:"groups,omitempty"`
 	// single-choice
 	Choices []choice `json:"choices,omitempty"`
+	// AnswerFormat "output" renders single-choice bodies as program output.
+	AnswerFormat string `json:"answerFormat,omitempty"`
 	// choice-followup
 	ChoiceStep     string                   `json:"choiceStep,omitempty"`
 	GroupsByChoice map[string][]optionGroup `json:"groupsByChoice,omitempty"`
@@ -321,6 +323,9 @@ func checkStep(report func(string, ...any), folder string, current step, previou
 	case "single-choice":
 		if len(current.Choices) < 2 {
 			report("%s: needs at least two choices", prefix)
+		}
+		if current.AnswerFormat != "" && current.AnswerFormat != "output" {
+			report("%s: answerFormat must be empty or \"output\"", prefix)
 		}
 		valid := 0
 		for _, item := range current.Choices {

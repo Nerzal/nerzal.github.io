@@ -749,6 +749,7 @@ p.iv-intro {
     gap: 0.5rem;
     font-size: 1.0625rem;
     margin: 0;
+    color: var(--text-color);
 }
 
 .iv-choice-title--selectable {
@@ -2826,13 +2827,158 @@ label.iv-button {
 
 /* ── Single-choice carousel ───────────────────────────────── */
 
-.iv-choice-context {
-    margin: 0 0 1.25rem;
-}
-
-.iv-choice-context .iv-code {
+/* Answers sit right under the code they are about: one step gap, not a section gap. */
+.iv-step--choice > .iv-code {
     max-height: 34rem;
     overflow-y: auto;
+}
+
+.iv-choice-options {
+    display: grid;
+    gap: 1rem;
+}
+
+.iv-answers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Two columns keep four answers a 2x2 block; three columns left one orphan row. */
+@media (min-width: 48em) {
+    .iv-answers {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.iv-answer {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.875rem 1rem 1rem;
+    border: 1px solid var(--iv-line-strong);
+    border-radius: var(--iv-radius);
+    background: var(--iv-surface-subtle);
+    transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.iv-answer:hover:not(.iv-answer--valid, .iv-answer--invalid) {
+    border-color: rgba(var(--highlight-rgb), 0.55);
+}
+
+/* The radio stays in the accessibility tree and keyboard order; the letter chip is its visible state. */
+.iv-answer-radio {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.iv-answer-label {
+    display: grid;
+    gap: 0.75rem;
+    cursor: pointer;
+}
+
+.iv-answer-radio:disabled + .iv-answer-label {
+    cursor: default;
+}
+
+.iv-answer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.iv-answer-letter {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1.5px solid var(--iv-line-strong);
+    border-radius: 50%;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-weight: 700;
+    transition: border-color 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.iv-answer-title {
+    flex: 1 1 12rem;
+    color: var(--text-color);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.iv-answer-radio:focus-visible + .iv-answer-label .iv-answer-letter {
+    outline: 2px solid var(--highlight-color);
+    outline-offset: 2px;
+}
+
+.iv-answer--selected {
+    border-color: var(--highlight-color);
+    background: rgba(var(--highlight-rgb), 0.07);
+}
+
+.iv-answer--selected .iv-answer-letter {
+    border-color: var(--highlight-color);
+    background: var(--highlight-color);
+    color: var(--background-color);
+}
+
+.iv-answer--valid {
+    border-color: rgba(var(--iv-good-rgb), 0.7);
+    background: rgba(var(--iv-good-rgb), 0.06);
+}
+
+.iv-answer--valid .iv-answer-letter {
+    border-color: var(--iv-good);
+    color: var(--iv-good);
+}
+
+.iv-answer--invalid {
+    border-color: rgba(var(--iv-bad-rgb), 0.75);
+    background: rgba(var(--iv-bad-rgb), 0.06);
+}
+
+.iv-answer--invalid .iv-answer-letter {
+    border-color: var(--iv-bad);
+    color: var(--iv-bad);
+}
+
+.iv-answer .iv-explanation {
+    font-size: 0.9375rem;
+    line-height: 1.55;
+}
+
+.iv-answer .iv-prose p {
+    margin: 0;
+}
+
+/* Program output reads like a terminal: monospace, one line per line, never reflowed. */
+.iv-output {
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    overflow-x: auto;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text-color);
+    font-family: var(--iv-mono);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+[data-theme="light"] .iv-output {
+    background: rgba(var(--text-rgb), 0.06);
 }
 
 .iv-carousel {
@@ -2844,8 +2990,7 @@ label.iv-button {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+    gap: 0.5rem 1.5rem;
 }
 
 .iv-carousel-tabs,
