@@ -285,11 +285,7 @@
             "edges": [
               {
                 "from": "leader",
-                "to": "lease",
-                "label": {
-                  "en": "renew every 10 s",
-                  "de": "Erneuern alle 10 s"
-                }
+                "to": "lease"
               },
               {
                 "from": "follower",
@@ -840,11 +836,7 @@
         "edges": [
           {
             "from": "leader",
-            "to": "lease",
-            "label": {
-              "en": "renew every 10 s",
-              "de": "Erneuern alle 10 s"
-            }
+            "to": "lease"
           },
           {
             "from": "follower",

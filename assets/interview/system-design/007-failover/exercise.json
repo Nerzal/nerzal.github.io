@@ -230,9 +230,9 @@
                 "client"
               ],
               [
-                "a",
+                "c",
                 "b",
-                "c"
+                "a"
               ]
             ],
             "nodes": [
@@ -346,9 +346,9 @@
                 "client"
               ],
               [
-                "a",
+                "c",
                 "b",
-                "c"
+                "a"
               ]
             ],
             "nodes": [
@@ -457,9 +457,9 @@
                 "client"
               ],
               [
-                "a",
+                "c",
                 "b",
-                "c"
+                "a"
               ]
             ],
             "nodes": [
@@ -523,18 +523,14 @@
               },
               {
                 "from": "client",
-                "to": "a",
-                "label": {
-                  "en": "every request",
-                  "de": "jede Anfrage"
-                }
+                "to": "a"
               },
               {
                 "from": "client",
                 "to": "b",
                 "label": {
-                  "en": "every request",
-                  "de": "jede Anfrage"
+                  "en": "every request, to A and B",
+                  "de": "jede Anfrage, an A und B"
                 }
               }
             ]
@@ -568,9 +564,9 @@
                 "client"
               ],
               [
-                "a",
+                "c",
                 "b",
-                "c"
+                "a"
               ]
             ],
             "nodes": [
@@ -944,9 +940,9 @@
             "client"
           ],
           [
-            "a",
+            "c",
             "b",
-            "c"
+            "a"
           ]
         ],
         "nodes": [
@@ -1194,9 +1190,9 @@
             "client"
           ],
           [
-            "a",
+            "c",
             "b",
-            "c"
+            "a"
           ]
         ],
         "nodes": [

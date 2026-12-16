@@ -274,6 +274,10 @@
                   "en": "Dashboards",
                   "de": "Dashboards"
                 },
+                "note": {
+                  "en": "drill-down reads raw data",
+                  "de": "Drill-down liest Rohdaten"
+                },
                 "kind": "client"
               }
             ],
@@ -309,10 +313,6 @@
               {
                 "from": "dash",
                 "to": "raw",
-                "label": {
-                  "en": "drill-down",
-                  "de": "Drill-down"
-                },
                 "dashed": true
               }
             ]
@@ -866,6 +866,10 @@
               "en": "Dashboards",
               "de": "Dashboards"
             },
+            "note": {
+              "en": "drill-down reads raw data",
+              "de": "Drill-down liest Rohdaten"
+            },
             "kind": "client"
           }
         ],
@@ -901,10 +905,6 @@
           {
             "from": "dash",
             "to": "raw",
-            "label": {
-              "en": "drill-down",
-              "de": "Drill-down"
-            },
             "dashed": true
           }
         ]

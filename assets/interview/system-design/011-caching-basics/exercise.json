@@ -267,7 +267,7 @@
                 "to": "db",
                 "label": {
                   "en": "on miss, and writes",
-                  "de": "bei Miss und beim Schreiben"
+                  "de": "bei Miss und Write"
                 }
               }
             ]
@@ -700,7 +700,7 @@
             "to": "db",
             "label": {
               "en": "on miss, and writes",
-              "de": "bei Miss und beim Schreiben"
+              "de": "bei Miss und Write"
             }
           }
         ]
@@ -896,11 +896,7 @@
           },
           {
             "from": "svc",
-            "to": "db",
-            "label": {
-              "en": "200 queries/s at 90% hits",
-              "de": "200 Abfragen/s bei 90% Hits"
-            }
+            "to": "db"
           }
         ]
       }

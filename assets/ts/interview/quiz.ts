@@ -57,7 +57,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
     showTopic(0);
   }
 
-  function optionList(options: readonly QuizOption[], type: 'radio' | 'checkbox', seedKey: string): { list: HTMLElement; selected: () => ReadonlySet<string>; reveal: (judgements: readonly OptionJudgement[], badge: (judgement: OptionJudgement) => string) => void } {
+  function optionList(options: readonly QuizOption[], type: 'radio' | 'checkbox', seedKey: string): { list: HTMLElement; selected: () => ReadonlySet<string>; reveal: (judgements: readonly OptionJudgement[], badge: (judgement: OptionJudgement) => string, tone: (judgement: OptionJudgement) => 'right' | 'wrong' | undefined) => void } {
     const name = uniqueId('iv-quiz');
     const entries = seededShuffle(options, `${seed}/${seedKey}`).map((option) => {
       const id = uniqueId('iv-option');
@@ -68,14 +68,15 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
     return {
       list: element('ul', { class: 'iv-options' }, entries.map((entry) => entry.item)),
       selected: () => new Set(entries.filter((entry) => entry.input.checked).map((entry) => entry.option.id)),
-      reveal(judgements, badge) {
+      reveal(judgements, badge, tone) {
         for (const entry of entries) {
           entry.input.disabled = true;
           const judgement = judgements.find((candidate) => candidate.option.id === entry.option.id);
           if (judgement === undefined) continue;
-          entry.item.classList.add(judgement.judgedCorrectly ? 'iv-option--right' : 'iv-option--wrong');
+          const verdict = tone(judgement);
+          if (verdict !== undefined) entry.item.classList.add(`iv-option--${verdict}`);
           entry.item.append(element('p', { class: 'iv-why' }, [
-            element('span', { class: `iv-verdict-badge ${judgement.judgedCorrectly ? 'iv-verdict-badge--right' : 'iv-verdict-badge--wrong'}` }, [badge(judgement)]),
+            element('span', { class: verdict === undefined ? 'iv-verdict-badge' : `iv-verdict-badge iv-verdict-badge--${verdict}` }, [badge(judgement)]),
             ' ',
             text(entry.option.why),
           ]));
@@ -134,7 +135,12 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
         return;
       }
       const judgements = judgeOptions(topic.problems, selected);
-      problems.reveal(judgements, (judgement) => (judgement.option.correct ? say('solvedBy') : say('notThis')));
+      // Radio semantics: the right answer is green, a wrong pick red, untouched wrong answers stay neutral.
+      problems.reveal(
+        judgements,
+        (judgement) => (judgement.option.correct ? say('solvedBy') : say('notThis')),
+        (judgement) => (judgement.option.correct ? 'right' : judgement.selected ? 'wrong' : undefined),
+      );
       const solved = judgements.every((judgement) => judgement.judgedCorrectly);
       problemFeedback.show(say(solved ? 'problemRight' : 'problemWrong'), solved ? 'good' : 'bad');
       problemCheck.hidden = true;
@@ -159,7 +165,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
         tradeoffs.reveal(judgements, (judgement) => {
           if (judgement.judgedCorrectly) return judgement.selected ? labels.verdictRightSelected : labels.verdictRightSkipped;
           return judgement.option.correct ? labels.verdictMissed : labels.verdictFalsePick;
-        });
+        }, (judgement) => (judgement.judgedCorrectly ? 'right' : 'wrong'));
         const score = topicScore(problemJudgements, judgements);
         results = [...results, { topic, ...score, problemSolved: problemJudgements.every((judgement) => judgement.judgedCorrectly) }];
         const correct = judgements.filter((judgement) => judgement.judgedCorrectly).length;

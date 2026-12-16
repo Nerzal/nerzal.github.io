@@ -1500,7 +1500,7 @@
     "diagram": {
       "title": {
         "en": "New node takes only 1/N of keys",
-        "de": "Neuer Knoten übernimmt nur 1/N"
+        "de": "Neuer Knoten übernimmt nur 1/N der Keys"
       },
       "layers": [
         [
@@ -1811,7 +1811,7 @@
           "to": "p3",
           "label": {
             "en": "scales out",
-            "de": "skaliert hoch"
+            "de": "startet Pod 3"
           },
           "dashed": true
         }
@@ -2339,7 +2339,7 @@
     "diagram": {
       "title": {
         "en": "Connections opened once, reused",
-        "de": "Verbindungen einmal öffnen"
+        "de": "Verbindungen einmal öffnen, dann wiederverwenden"
       },
       "layers": [
         [
@@ -5027,7 +5027,7 @@
     "diagram": {
       "title": {
         "en": "Open breaker fails fast with a fallback",
-        "de": "Offener Breaker scheitert sofort mit Fallback"
+        "de": "Offener Breaker antwortet sofort mit Fallback"
       },
       "layers": [
         [
@@ -5860,7 +5860,7 @@
           },
           "note": {
             "en": "resolves payment, then calls",
-            "de": "löst payment auf, ruft dann"
+            "de": "Lookup payment, dann Aufruf"
           },
           "kind": "service"
         },
@@ -6935,7 +6935,7 @@
           },
           "note": {
             "en": "full stack",
-            "de": "kompletter Stack"
+            "de": "voller Stack"
           },
           "kind": "service"
         },
@@ -9678,7 +9678,7 @@
     "diagram": {
       "title": {
         "en": "The cursor carries the last seen key",
-        "de": "Der Cursor trägt den letzten Schlüssel"
+        "de": "Der Cursor enthält den zuletzt gelesenen Key"
       },
       "layers": [
         [
@@ -10289,7 +10289,7 @@
     "diagram": {
       "title": {
         "en": "Switch all traffic, switch back on error",
-        "de": "Ganzer Traffic umschalten, bei Fehler zurück"
+        "de": "Gesamten Traffic umschalten, bei Fehler zurück"
       },
       "layers": [
         [
@@ -10941,8 +10941,8 @@
     ],
     "diagram": {
       "title": {
-        "en": "Desired state in, pods placed and healed",
-        "de": "Sollzustand rein, Pods verteilt und geheilt"
+        "en": "Kubernetes places pods and replaces lost ones",
+        "de": "Kubernetes verteilt Pods und ersetzt verlorene"
       },
       "layers": [
         [
