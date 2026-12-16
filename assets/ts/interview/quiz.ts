@@ -35,6 +35,9 @@ const ui = {
 
 type UiKey = keyof typeof ui;
 
+/** Half terms, half scenarios per round; a new round draws a new sample from all 108 questions. */
+const QUESTIONS_PER_KIND = 10;
+
 type QuizItem = { readonly kind: 'term'; readonly topic: QuizTopic } | { readonly kind: 'scenario'; readonly scenario: QuizScenario };
 
 interface TopicResult {
@@ -65,8 +68,8 @@ function start(root: HTMLElement, topics: readonly QuizTopic[], scenarios: reado
     // A fresh seed per round keeps answer positions from being memorised across rounds.
     seed = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
     const items: readonly QuizItem[] = [
-      ...topics.map((topic): QuizItem => ({ kind: 'term', topic })),
-      ...scenarios.map((scenario): QuizItem => ({ kind: 'scenario', scenario })),
+      ...seededShuffle(topics, `${seed}/terms`).slice(0, QUESTIONS_PER_KIND).map((topic): QuizItem => ({ kind: 'term', topic })),
+      ...seededShuffle(scenarios, `${seed}/scenarios`).slice(0, QUESTIONS_PER_KIND).map((scenario): QuizItem => ({ kind: 'scenario', scenario })),
     ];
     order = seededShuffle(items, seed);
     results = [];
