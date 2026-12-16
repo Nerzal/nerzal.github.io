@@ -104,13 +104,13 @@ func (service *Service) Import(path string) (*types.Package, error) {
 
 // checked is one type-checked version of practice.go.
 type checked struct {
-	file       *ast.File
-	tokenFile  *token.File
-	source     []byte
-	info       *types.Info
-	pkg        *types.Package
-	parseErrs  scanner.ErrorList
-	typeErrs   []types.Error
+	file      *ast.File
+	tokenFile *token.File
+	source    []byte
+	info      *types.Info
+	pkg       *types.Package
+	parseErrs scanner.ErrorList
+	typeErrs  []types.Error
 	// testErrors are already formatted: the test file leaves the file set before they are reported.
 	testErrors []string
 }
