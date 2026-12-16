@@ -27,6 +27,7 @@ const text = {
   running: { en: 'Running…', de: 'Läuft…' },
   loading: { en: 'Loading Go in your browser (about 3 MB, once)…', de: 'Lade Go in deinen Browser (etwa 3 MB, einmalig)…' },
   reset: { en: 'Reset code', de: 'Code zurücksetzen' },
+  format: { en: 'Format', de: 'Formatieren' },
   resetConfirm: { en: 'Click again to discard your code', de: 'Nochmal klicken verwirft deinen Code' },
   start: { en: 'Start', de: 'Start' },
   pause: { en: 'Pause', de: 'Pause' },
@@ -106,6 +107,7 @@ function analysisClient(options: LiveCodingOptions): AnalysisClient {
   const readyListeners: (() => void)[] = [];
   let isReady = false;
   let nextId = 0;
+  let timeouts = 0;
   worker.onmessage = (event: MessageEvent<AnalysisResponse>) => {
     const message = event.data;
     if (message.kind === 'ready') {
@@ -137,10 +139,14 @@ function analysisClient(options: LiveCodingOptions): AnalysisClient {
       const id = nextId;
       const timer = window.setTimeout(() => {
         pending.delete(id);
+        // A worker that stopped answering would delay every completion; fall back to the static lists.
+        timeouts += 1;
+        if (timeouts >= 2) isReady = false;
         resolve(undefined);
       }, ANALYSIS_TIMEOUT_MS);
       pending.set(id, (json) => {
         window.clearTimeout(timer);
+        timeouts = 0;
         const parsed = json === undefined ? undefined : JSON.parse(json) as { result?: unknown };
         resolve(parsed?.result);
       });
@@ -340,6 +346,13 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
   const results = element('div', { class: 'iv-live-results', 'aria-live': 'polite' });
   const runButton = element('button', { type: 'button', class: 'iv-button iv-button--primary' }, [say('run'), ' ', element('kbd', { class: 'iv-kbd' }, ['Ctrl+Enter'])]);
   const resetButton = element('button', { type: 'button', class: 'iv-button iv-button--secondary' }, [say('reset')]);
+  // gofmt runs in the language service, so the button appears with the editor and works once it is ready.
+  const formatButton = element('button', { type: 'button', class: 'iv-button iv-button--secondary', hidden: true, disabled: true }, [
+    say('format'), ' ', element('kbd', { class: 'iv-kbd' }, ['Shift+Alt+F']),
+  ]);
+  formatButton.addEventListener('click', () => {
+    void upgraded?.format();
+  });
 
   let worker: Worker | undefined;
   let loaded = false;
@@ -421,7 +434,7 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
       element('p', { class: 'iv-live-intro' }, [say('introBefore'), element('code', {}, ['go test -tags practice']), say('introAfter')]),
       stopwatch(language),
       editorFrame,
-      element('div', { class: 'iv-actions' }, [runButton, resetButton]),
+      element('div', { class: 'iv-actions' }, [runButton, formatButton, resetButton]),
       results,
     ]),
   ]);
@@ -443,6 +456,7 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
       ]);
       const hadFocus = document.activeElement === textarea;
       const host = element('div', { class: 'iv-live-cm' });
+      const analysis = analysisClient(options);
       upgraded = module.createGoEditor({
         parent: host,
         doc: textarea.value,
@@ -450,7 +464,11 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
         completions,
         onChange: save,
         onRun: run,
-        analysis: analysisClient(options),
+        analysis,
+      });
+      formatButton.hidden = false;
+      analysis.onReady(() => {
+        formatButton.disabled = false;
       });
       editorFrame.replaceChildren(host);
       editorFrame.classList.add('iv-live-editor--cm');

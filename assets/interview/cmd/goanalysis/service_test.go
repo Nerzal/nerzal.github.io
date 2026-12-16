@@ -189,3 +189,88 @@ func TestHover(t *testing.T) {
 		t.Errorf("hover = %+v", hover)
 	}
 }
+
+func TestTestFileNamesStayOutOfCompletion(t *testing.T) {
+	service := newTestService(t)
+	service.SetTest("package practice\n\nimport \"testing\"\n\nfunc TestCache(t *testing.T) {}\n\nfunc helperFromTest() {}\n")
+	defer service.SetTest("")
+	labels := completeAt(t, service, "package practice\n\nfunc F() {\n\the|\n}\n")
+	if slices.Contains(labels, "TestCache") || slices.Contains(labels, "helperFromTest") {
+		t.Errorf("test file names offered: %v", labels)
+	}
+	if !slices.Contains(labels, "F") {
+		t.Errorf("own function missing: %v", labels)
+	}
+}
+
+// applyCompletion applies option and its import edit the way the editor does, from the "|" marker.
+func applyCompletion(t *testing.T, service *Service, source, label string) string {
+	t.Helper()
+	cursor := strings.Index(source, "|")
+	plain := strings.Replace(source, "|", "", 1)
+	result := service.Complete(plain, cursor)
+	for _, option := range result.Options {
+		if option.Label != label {
+			continue
+		}
+		units := []rune(plain) // ASCII test sources: runes and UTF-16 units coincide
+		text := string(units[:result.From]) + label + string(units[cursor:])
+		if option.Edit != nil {
+			text = string(units[:option.Edit.From]) + option.Edit.Insert + string(units[option.Edit.To:result.From]) + label + string(units[cursor:])
+		}
+		return text
+	}
+	t.Fatalf("%q not offered", label)
+	return ""
+}
+
+func TestAutoImport(t *testing.T) {
+	service := newTestService(t)
+	for _, test := range []struct{ name, source, label string }{
+		{"no imports yet", "//go:build practice\n\n// Package practice.\npackage practice\n\nfunc F() []string {\n\treturn strings.|\n}\n", "Fields"},
+		{"single import", "package practice\n\nimport \"sort\"\n\nvar _ = sort.Ints\n\nfunc F() []string {\n\treturn strings.|\n}\n", "Fields"},
+		{"import block", "package practice\n\nimport (\n\t\"sort\"\n)\n\nvar _ = sort.Ints\n\nfunc F() []string {\n\treturn strings.|\n}\n", "Fields"},
+		{"nested path", "package practice\n\nfunc F() {\n\tvar items []int\n\theap.|\n}\n", "Init"},
+		{"package name", "package practice\n\nfunc F() []string {\n\treturn stri|\n}\n", "strings"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			text := applyCompletion(t, service, test.source, test.label)
+			if test.label == "Fields" {
+				text = strings.Replace(text, "strings.Fields", "strings.Fields(\"a b\")", 1)
+			}
+			if test.label == "strings" {
+				text = strings.Replace(text, "return strings", "return strings.Fields(\"a\")", 1)
+			}
+			if test.label == "Init" {
+				text = strings.Replace(text, "heap.Init", "_ = heap.Init\n\t_ = items", 1)
+			}
+			if diagnostics := service.Diagnose(text); len(diagnostics) > 0 {
+				t.Errorf("after the import:\n%s\n%+v", text, diagnostics)
+			}
+			if formatted := service.Format(text); formatted == nil || *formatted != text {
+				t.Errorf("gofmt changes the result:\n%s", text)
+			}
+		})
+	}
+}
+
+func TestImportedUnderAliasNeedsNoEdit(t *testing.T) {
+	service := newTestService(t)
+	source := "package practice\n\nimport str \"strings\"\n\nfunc F() []string {\n\treturn str.|\n}\n"
+	cursor := strings.Index(source, "|")
+	for _, option := range service.Complete(strings.Replace(source, "|", "", 1), cursor).Options {
+		if option.Edit != nil {
+			t.Fatalf("%s carries an import edit", option.Label)
+		}
+	}
+}
+
+func TestFormat(t *testing.T) {
+	service := newTestService(t)
+	if formatted := service.Format("package practice\nfunc F( ) int {return 1}\n"); formatted == nil || *formatted != "package practice\n\nfunc F() int { return 1 }\n" {
+		t.Errorf("format = %v", formatted)
+	}
+	if service.Format("package practice\nfunc F( {\n") != nil {
+		t.Error("broken code must not be formatted")
+	}
+}

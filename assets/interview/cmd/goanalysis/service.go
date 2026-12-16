@@ -14,11 +14,13 @@ import (
 	"bytes"
 	"fmt"
 	"go/ast"
+	"go/format"
 	"go/parser"
 	"go/scanner"
 	"go/token"
 	"go/types"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/gcexportdata"
@@ -40,11 +42,20 @@ type Service struct {
 	testSource string
 }
 
-// Completion is one suggestion; Type is a CodeMirror completion type.
+// Completion is one suggestion; Type is a CodeMirror completion type. Edit, when set, is applied
+// together with the completion (the import a package member needs).
 type Completion struct {
-	Label  string `json:"label"`
-	Type   string `json:"type"`
-	Detail string `json:"detail,omitempty"`
+	Label  string    `json:"label"`
+	Type   string    `json:"type"`
+	Detail string    `json:"detail,omitempty"`
+	Edit   *TextEdit `json:"edit,omitempty"`
+}
+
+// TextEdit replaces From to To (UTF-16 offsets into practice.go) with Insert.
+type TextEdit struct {
+	From   int    `json:"from"`
+	To     int    `json:"to"`
+	Insert string `json:"insert"`
 }
 
 // CompletionResult replaces the source from From (a UTF-16 offset) up to the cursor.
@@ -100,6 +111,12 @@ func (service *Service) Import(path string) (*types.Package, error) {
 		return nil, fmt.Errorf("package %s is not available in the browser runner", path)
 	}
 	return gcexportdata.Read(bytes.NewReader(data), service.fileSet, service.packages, path)
+}
+
+// inPractice reports whether position lies in practice.go; the test file shares the package scope.
+func (result *checked) inPractice(position token.Pos) bool {
+	base := result.tokenFile.Base()
+	return int(position) >= base && int(position) <= base+result.tokenFile.Size()
 }
 
 // checked is one type-checked version of practice.go.
@@ -211,7 +228,8 @@ func (service *Service) Complete(source string, cursor int) CompletionResult {
 		}
 		return CompletionResult{From: from, Options: nil}
 	}
-	return CompletionResult{From: from, Options: scopeNames(result, position)}
+	names := scopeNames(result, position)
+	return CompletionResult{From: from, Options: append(names, service.unimportedPackages(result, names)...)}
 }
 
 func selectorAt(file *ast.File, position token.Pos) *ast.SelectorExpr {
@@ -233,12 +251,15 @@ func (service *Service) members(result *checked, expression ast.Expr) []Completi
 			return packageMembers(pkgName.Imported(), qualifier)
 		}
 		if result.info.Uses[identifier] == nil {
-			// Not imported yet: offer the runner package of that name; the import error says what is missing.
-			for path := range service.availablePaths() {
-				if path == identifier.Name || strings.HasSuffix(path, "/"+identifier.Name) {
-					if imported, err := service.Import(path); err == nil {
-						return packageMembers(imported, qualifier)
+			// Not imported yet: offer the runner package of that name and add its import on acceptance.
+			if path, found := service.pathForName(identifier.Name); found {
+				if imported, err := service.Import(path); err == nil {
+					options := packageMembers(imported, qualifier)
+					edit := importEdit(result, path)
+					for index := range options {
+						options[index].Edit = edit
 					}
+					return options
 				}
 			}
 		}
@@ -248,6 +269,39 @@ func (service *Service) members(result *checked, expression ast.Expr) []Completi
 		return nil
 	}
 	return typeMembers(typeAndValue.Type, result.pkg, qualifier)
+}
+
+// pathForName finds the runner package whose last path element is name ("heap" -> "container/heap").
+func (service *Service) pathForName(name string) (string, bool) {
+	for path := range service.availablePaths() {
+		if path == name || strings.HasSuffix(path, "/"+name) {
+			return path, true
+		}
+	}
+	return "", false
+}
+
+// importEdit adds path to the import block, or as its own import declaration after the last one or the
+// package clause. Formatting afterwards keeps it as is.
+func importEdit(result *checked, path string) *TextEdit {
+	at := func(position token.Pos) int { return utf16Offset(result.source, result.tokenFile.Offset(position)) }
+	var last *ast.GenDecl
+	for _, declaration := range result.file.Decls {
+		if general, ok := declaration.(*ast.GenDecl); ok && general.Tok == token.IMPORT {
+			last = general
+		}
+	}
+	switch {
+	case last != nil && last.Rparen.IsValid():
+		offset := at(last.Rparen)
+		return &TextEdit{From: offset, To: offset, Insert: "\t" + strconv.Quote(path) + "\n"}
+	case last != nil:
+		offset := at(last.End())
+		return &TextEdit{From: offset, To: offset, Insert: "\nimport " + strconv.Quote(path)}
+	default:
+		offset := at(result.file.Name.End())
+		return &TextEdit{From: offset, To: offset, Insert: "\n\nimport " + strconv.Quote(path)}
+	}
 }
 
 func (service *Service) availablePaths() map[string]bool {
@@ -334,7 +388,7 @@ func scopeNames(result *checked, position token.Pos) []Completion {
 			if seen[name] || name == "_" || (local && object.Pos() > position) {
 				continue
 			}
-			if object.Pkg() == result.pkg && object.Pos().IsValid() && result.tokenFile.Base() > int(object.Pos()) {
+			if object.Pkg() == result.pkg && object.Pos().IsValid() && !result.inPractice(object.Pos()) {
 				continue // declared in the test file
 			}
 			seen[name] = true
@@ -342,6 +396,34 @@ func scopeNames(result *checked, position token.Pos) []Completion {
 		}
 	}
 	return options
+}
+
+// unimportedPackages offers runner packages the file does not import yet, each with its import.
+func (service *Service) unimportedPackages(result *checked, known []Completion) []Completion {
+	seen := map[string]bool{}
+	for _, option := range known {
+		seen[option.Label] = true
+	}
+	var options []Completion
+	for path := range service.availablePaths() {
+		name := path[strings.LastIndex(path, "/")+1:]
+		if !seen[name] {
+			seen[name] = true
+			options = append(options, Completion{Label: name, Type: "namespace", Detail: path, Edit: importEdit(result, path)})
+		}
+	}
+	slices.SortFunc(options, func(a, b Completion) int { return strings.Compare(a.Label, b.Label) })
+	return options
+}
+
+// Format is gofmt; nil when the file does not parse.
+func (service *Service) Format(source string) *string {
+	formatted, err := format.Source([]byte(source))
+	if err != nil {
+		return nil
+	}
+	text := string(formatted)
+	return &text
 }
 
 func qualifierFor(current *types.Package) types.Qualifier {

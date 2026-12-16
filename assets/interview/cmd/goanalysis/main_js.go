@@ -53,6 +53,8 @@ func main() {
 				return service.Diagnose(source)
 			case "hover":
 				return service.Hover(source, cursor)
+			case "format":
+				return service.Format(source)
 			}
 			return nil
 		})

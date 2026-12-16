@@ -30,12 +30,23 @@ export interface GoEditorOptions {
 export interface AnalysisClient {
   readonly ready: () => boolean;
   readonly onReady: (listener: () => void) => void;
-  readonly request: (operation: 'complete' | 'diagnose' | 'hover', source: string, cursor: number) => Promise<unknown>;
+  readonly request: (operation: 'complete' | 'diagnose' | 'hover' | 'format', source: string, cursor: number) => Promise<unknown>;
+}
+
+interface TextEdit {
+  readonly from: number;
+  readonly to: number;
+  readonly insert: string;
+}
+
+interface ServiceCompletion extends Completion {
+  /** The import a package member needs, applied in the same transaction. */
+  readonly edit?: TextEdit;
 }
 
 interface ServiceCompletions {
   readonly from: number;
-  readonly options: readonly Completion[] | null;
+  readonly options: readonly ServiceCompletion[] | null;
 }
 
 interface ServiceHover {
@@ -52,6 +63,8 @@ export interface GoEditor {
   readonly value: () => string;
   readonly replace: (code: string) => void;
   readonly focus: () => void;
+  /** gofmt through the language service; false when it is not ready, the code does not parse, or it changed meanwhile. */
+  readonly format: () => Promise<boolean>;
 }
 
 const chromaClasses = tagHighlighter([
@@ -137,9 +150,41 @@ function completionSource(options: GoEditorOptions) {
     if (!options.analysis.ready()) return fallbackCompletions(context, options.completions);
     const result = await options.analysis.request('complete', context.state.doc.toString(), context.pos) as ServiceCompletions | undefined;
     if (result === undefined) return fallbackCompletions(context, options.completions);
-    const typed = [...(result.options ?? [])];
+    const typed = (result.options ?? []).map(withImport);
     return { from: result.from, options: afterDot ? typed : [...typed, ...keywords, ...snippets], validFor: /^\w*$/ };
   };
+}
+
+function withImport(option: ServiceCompletion): Completion {
+  const { edit, ...completion } = option;
+  if (edit === undefined) return completion;
+  return {
+    ...completion,
+    apply: (view, _completion, from, to) => {
+      const changes = view.state.changes([{ from, to, insert: completion.label }, edit]);
+      view.dispatch({ changes, selection: { anchor: changes.mapPos(to, 1) }, userEvent: 'input.complete' });
+    },
+  };
+}
+
+/** Replaces only the changed middle, so the cursor and scroll position survive formatting. */
+async function formatDocument(view: EditorView, analysis: AnalysisClient): Promise<boolean> {
+  if (!analysis.ready()) return false;
+  const before = view.state.doc.toString();
+  const formatted = await analysis.request('format', before, 0) as string | null | undefined;
+  if (typeof formatted !== 'string' || view.state.doc.toString() !== before) return false;
+  let start = 0;
+  while (start < before.length && start < formatted.length && before[start] === formatted[start]) start += 1;
+  let endBefore = before.length;
+  let endAfter = formatted.length;
+  while (endBefore > start && endAfter > start && before[endBefore - 1] === formatted[endAfter - 1]) {
+    endBefore -= 1;
+    endAfter -= 1;
+  }
+  if (start !== endBefore || start !== endAfter) {
+    view.dispatch({ changes: { from: start, to: endBefore, insert: formatted.slice(start, endAfter) }, userEvent: 'input.format' });
+  }
+  return true;
 }
 
 function diagnostics(analysis: AnalysisClient) {
@@ -193,6 +238,7 @@ export function createGoEditor(options: GoEditorOptions): GoEditor {
         syntaxHighlighting(chromaClasses),
         keymap.of([
           { key: 'Mod-Enter', run: () => { options.onRun(); return true; } },
+          { key: 'Shift-Alt-f', run: (target) => { void formatDocument(target, options.analysis); return true; } },
           ...closeBracketsKeymap,
           ...completionKeymap,
           ...defaultKeymap,
@@ -221,5 +267,6 @@ export function createGoEditor(options: GoEditorOptions): GoEditor {
     focus: () => {
       view.focus();
     },
+    format: () => formatDocument(view, options.analysis),
   };
 }
