@@ -10,6 +10,7 @@ const ui = {
   topicProgress: { en: 'Term {current} of {total}', de: 'Begriff {current} von {total}' },
   score: { en: 'Score: {earned} of {possible}', de: 'Punkte: {earned} von {possible}' },
   problemPrompt: { en: 'Which problem does this solve?', de: 'Welches Problem löst das?' },
+  diagramAfter: { en: 'The architecture diagram appears after you check, because it would give the answer away.', de: 'Das Architekturdiagramm erscheint nach dem Prüfen, vorher würde es die Antwort verraten.' },
   tradeoffPrompt: { en: 'Which drawbacks and trade-offs does it bring? One to four apply.', de: 'Welche Nachteile und Trade-offs bringt es mit? Eins bis vier treffen zu.' },
   problemRight: { en: 'Right, that is the problem it solves.', de: 'Richtig, genau das Problem löst es.' },
   problemWrong: { en: 'Not this one. The marked answer is the problem it solves.', de: 'Das nicht. Die markierte Antwort ist das Problem, das es löst.' },
@@ -59,22 +60,33 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
 
   function optionList(options: readonly QuizOption[], type: 'radio' | 'checkbox', seedKey: string): { list: HTMLElement; selected: () => ReadonlySet<string>; reveal: (judgements: readonly OptionJudgement[], badge: (judgement: OptionJudgement) => string, tone: (judgement: OptionJudgement) => 'right' | 'wrong' | undefined) => void } {
     const name = uniqueId('iv-quiz');
-    const entries = seededShuffle(options, `${seed}/${seedKey}`).map((option) => {
+    const entries = seededShuffle(options, `${seed}/${seedKey}`).map((option, index) => {
       const id = uniqueId('iv-option');
-      const input = element('input', { type, id, name, class: 'iv-check', value: option.id });
-      const item = element('li', { class: 'iv-option' }, [input, element('label', { for: id }, [text(option.text)])]);
+      const input = element('input', { type, id, name, class: 'iv-answer-radio', value: option.id });
+      const item = element('li', { class: 'iv-answer' }, [input, element('label', { for: id, class: 'iv-answer-label' }, [
+        element('span', { class: 'iv-answer-head' }, [
+          element('span', { class: 'iv-answer-letter', 'aria-hidden': 'true' }, [String.fromCharCode(65 + index)]),
+          element('span', { class: 'iv-answer-text' }, [text(option.text)]),
+        ]),
+      ])]);
       return { option, input, item };
     });
+    // Radios uncheck silently, so every change repaints the whole group.
+    const paintSelection = (): void => {
+      for (const entry of entries) entry.item.classList.toggle('iv-answer--selected', entry.input.checked);
+    };
+    for (const entry of entries) entry.input.addEventListener('change', paintSelection);
     return {
-      list: element('ul', { class: 'iv-options' }, entries.map((entry) => entry.item)),
+      list: element('ul', { class: `iv-answers iv-answers--stack iv-answers--${type}` }, entries.map((entry) => entry.item)),
       selected: () => new Set(entries.filter((entry) => entry.input.checked).map((entry) => entry.option.id)),
       reveal(judgements, badge, tone) {
         for (const entry of entries) {
           entry.input.disabled = true;
+          entry.item.classList.remove('iv-answer--selected');
           const judgement = judgements.find((candidate) => candidate.option.id === entry.option.id);
           if (judgement === undefined) continue;
           const verdict = tone(judgement);
-          if (verdict !== undefined) entry.item.classList.add(`iv-option--${verdict}`);
+          if (verdict !== undefined) entry.item.classList.add(verdict === 'right' ? 'iv-answer--valid' : 'iv-answer--invalid');
           entry.item.append(element('p', { class: 'iv-why' }, [
             element('span', { class: verdict === undefined ? 'iv-verdict-badge' : `iv-verdict-badge iv-verdict-badge--${verdict}` }, [badge(judgement)]),
             ' ',
@@ -127,6 +139,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
     const problems = optionList(topic.problems, 'radio', `${topic.id}/problems`);
     const problemFeedback = feedbackLine();
     const diagramHost = element('div');
+    const diagramNote = element('p', { class: 'iv-quiz-hint' }, [say('diagramAfter')]);
     const tradeoffHost = element('div');
     const problemCheck = actionButton(labels.check, 'primary', () => {
       const selected = problems.selected();
@@ -144,6 +157,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
       const solved = judgements.every((judgement) => judgement.judgedCorrectly);
       problemFeedback.show(say(solved ? 'problemRight' : 'problemWrong'), solved ? 'good' : 'bad');
       problemCheck.hidden = true;
+      diagramNote.hidden = true;
       if (topic.diagram !== undefined) diagramHost.replaceChildren(renderDiagram(topic.diagram, { language, labels }));
       showTradeoffs(judgements);
     });
@@ -175,8 +189,8 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
         header.lastElementChild?.replaceChildren(scoreText());
         nextButton.focus();
       });
-      tradeoffHost.replaceChildren(element('fieldset', { class: 'iv-group' }, [
-        element('legend', {}, [say('tradeoffPrompt')]),
+      tradeoffHost.replaceChildren(element('fieldset', { class: 'iv-quiz-group' }, [
+        element('legend', { class: 'iv-quiz-prompt' }, [say('tradeoffPrompt')]),
         tradeoffs.list,
         tradeoffFeedback.element,
         element('div', { class: 'iv-actions' }, [tradeoffCheck, nextButton]),
@@ -187,11 +201,12 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
       header,
       progress,
       heading,
-      element('fieldset', { class: 'iv-group' }, [
-        element('legend', {}, [say('problemPrompt')]),
+      element('fieldset', { class: 'iv-quiz-group' }, [
+        element('legend', { class: 'iv-quiz-prompt' }, [say('problemPrompt')]),
         problems.list,
         problemFeedback.element,
         element('div', { class: 'iv-actions' }, [problemCheck]),
+        topic.diagram === undefined ? null : diagramNote,
       ]),
       diagramHost,
       tradeoffHost,

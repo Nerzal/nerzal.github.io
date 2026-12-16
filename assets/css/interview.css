@@ -2789,7 +2789,61 @@ label.iv-button {
 
 .iv-quiz-card {
     display: grid;
+    gap: 1.5rem;
+    max-width: 50rem;
+}
+
+/* Fieldset keeps the radio group semantics; the boxed legend look is reset. */
+.iv-quiz-group {
+    display: grid;
     gap: 1rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.iv-quiz-prompt {
+    margin-bottom: 0.875rem;
+    padding: 0;
+    color: var(--text-color);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.iv-quiz-hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+/* Sentence-long options read better one per row; doubled class beats the 2x2 rule further down. */
+.iv-answers.iv-answers--stack {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Checkboxes get square chips so "pick several" reads differently from "pick one". */
+.iv-answers--checkbox .iv-answer-letter {
+    border-radius: 6px;
+}
+
+.iv-answer-head:has(.iv-answer-text) {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+}
+
+.iv-answer-text {
+    padding-top: 0.125rem;
+    color: var(--text-color);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.iv-answer .iv-why {
+    grid-column: auto;
+    margin: 0 0 0 2.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.55;
 }
 
 .iv-quiz-meta {
