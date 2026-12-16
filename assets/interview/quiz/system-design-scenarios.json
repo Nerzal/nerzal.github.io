@@ -43,7 +43,7 @@
         },
         "why": {
           "en": "A CDN caches responses for reads; order POSTs pass straight through. A cache in front of the services buffers nothing and is not a durable record of the order.",
-          "de": "Ein CDN cacht Antworten für Lesezugriffe, Bestell-POSTs gehen einfach durch. Ein Cache vor den Diensten puffert nichts und ist kein dauerhafter Beleg für die Bestellung."
+          "de": "Ein CDN cacht Antworten für Lesezugriffe, Bestell-POSTs gehen direkt durch. Ein Cache vor den Diensten puffert nichts und ist kein dauerhafter Beleg für die Bestellung."
         }
       },
       {
@@ -207,7 +207,7 @@
         },
         "why": {
           "en": "The service reads from Redis first and loads from PostgreSQL only on a miss. With 95% of reads on 2,000 hot products, the hit rate is high and the database load drops sharply. A TTL or a delete on price change keeps entries fresh.",
-          "de": "Der Service liest zuerst aus Redis und lädt nur bei einem Miss aus PostgreSQL. Bei 95 % der Zugriffe auf 2.000 heiße Produkte ist die Trefferquote hoch, und die Datenbanklast sinkt stark. Eine TTL oder ein Löschen bei Preisänderung hält die Einträge aktuell."
+          "de": "Der Service liest zuerst aus Redis und lädt nur bei einem Miss aus PostgreSQL. Bei 95 % der Zugriffe auf 2.000 heiße Produkte ist die Trefferquote hoch, und die Datenbanklast sinkt stark. Eine TTL oder das Löschen des Eintrags bei einer Preisänderung hält die Daten aktuell."
         }
       },
       {
@@ -231,7 +231,7 @@
         },
         "why": {
           "en": "A queue smooths out writes that can wait. A page view needs its answer now, so queueing reads only adds latency.",
-          "de": "Eine Queue glättet Writes, die warten dürfen. Ein Seitenaufruf braucht seine Antwort sofort, Reads in eine Queue zu stellen bringt nur Latenz."
+          "de": "Eine Queue glättet Writes, die warten dürfen. Ein Seitenaufruf braucht seine Antwort sofort. Reads in eine Queue zu stellen, kostet nur zusätzliche Latenz."
         }
       },
       {
@@ -319,7 +319,7 @@
           "to": "cache",
           "label": {
             "en": "1. lookup",
-            "de": "1. nachsehen"
+            "de": "1. Lookup"
           }
         },
         {
@@ -389,7 +389,7 @@
         },
         "why": {
           "en": "A machine that handles 8,000 requests per second may not exist at a sensible price, and it stays a single point of failure. If it goes down on Black Friday, every checkout fails.",
-          "de": "Eine Maschine für 8.000 Requests pro Sekunde gibt es vielleicht nicht zu einem sinnvollen Preis, und sie bleibt ein Single Point of Failure. Fällt sie an Black Friday aus, scheitert jeder Checkout."
+          "de": "Eine Maschine für 8.000 Requests pro Sekunde gibt es vielleicht nicht zu einem sinnvollen Preis, und sie bleibt ein Single Point of Failure. Fällt sie am Black Friday aus, scheitert jeder Checkout."
         }
       }
     ],
@@ -519,7 +519,7 @@
     },
     "prompt": {
       "en": "A mobile app calls 12 microservices directly, each on its own hostname. Every service validates JWTs and applies rate limits in its own way, and two of them got it wrong last quarter. App store releases take two weeks, so moving a service to a new URL breaks old app versions. What do you put between the app and the services?",
-      "de": "Eine Mobile-App ruft 12 Microservices direkt auf, jeden unter eigenem Hostnamen. Jeder Dienst prüft JWTs und setzt Rate Limits auf seine eigene Art um, und zwei davon hatten das letztes Quartal falsch. Releases im App Store dauern zwei Wochen, ein Dienst unter neuer URL bricht also alte App-Versionen. Was setzt du zwischen App und Dienste?"
+      "de": "Eine Mobile-App ruft 12 Microservices direkt auf, jeden unter eigenem Hostnamen. Jeder Dienst prüft JWTs und setzt Rate Limits auf seine eigene Art um, und bei zwei davon ging das im letzten Quartal schief. Ein Release im App Store dauert zwei Wochen. Zieht ein Dienst auf eine neue URL um, gehen deshalb alte App-Versionen kaputt. Was setzt du zwischen App und Dienste?"
     },
     "options": [
       {
@@ -567,7 +567,7 @@
         },
         "why": {
           "en": "A shared library removes some copy-paste, but every service still has to upgrade it, and the app still calls 12 hostnames. A bug fix needs 12 deployments, and URL moves still break old app versions.",
-          "de": "Eine gemeinsame Library spart etwas Copy-Paste, aber jeder Dienst muss sie trotzdem aktualisieren, und die App ruft weiter 12 Hostnamen auf. Ein Bugfix braucht 12 Deployments, und umgezogene URLs brechen weiter alte App-Versionen."
+          "de": "Eine gemeinsame Library spart etwas Copy-Paste, aber jeder Dienst muss sie trotzdem aktualisieren, und die App ruft weiter 12 Hostnamen auf. Ein Bugfix braucht 12 Deployments, und umgezogene URLs machen alte App-Versionen weiter kaputt."
         }
       }
     ],
@@ -839,7 +839,7 @@
     },
     "prompt": {
       "en": "A food ordering API on Kubernetes gets 300 requests per second at night and 6,000 between 11:30 and 13:30. One pod handles about 500 per second. The team runs a fixed 14 pods, pays for them all night, and once forgot to scale up before a holiday. What do you add?",
-      "de": "Eine Essensbestell-API auf Kubernetes bekommt nachts 300 Requests pro Sekunde und zwischen 11:30 und 13:30 Uhr 6.000. Ein Pod schafft etwa 500 pro Sekunde. Das Team betreibt fest 14 Pods, bezahlt sie die ganze Nacht und hat einmal vergessen, vor einem Feiertag hochzuskalieren. Was ergänzt du?"
+      "de": "Eine API für Essensbestellungen läuft auf Kubernetes und bekommt nachts 300 Requests pro Sekunde, zwischen 11:30 und 13:30 Uhr 6.000. Ein Pod schafft etwa 500 pro Sekunde. Das Team betreibt fest 14 Pods, bezahlt sie die ganze Nacht und hat einmal vergessen, vor einem Feiertag hochzuskalieren. Was ergänzt du?"
     },
     "options": [
       {
@@ -863,7 +863,7 @@
         },
         "why": {
           "en": "A limit would protect fewer pods from the lunch peak by rejecting half of the orders. Hungry customers then see errors instead of a confirmation.",
-          "de": "Ein Limit würde weniger Pods vor der Mittagsspitze schützen, indem es die Hälfte der Bestellungen ablehnt. Hungrige Kunden sehen dann Fehler statt einer Bestätigung."
+          "de": "Ein Limit würde eine kleinere Zahl Pods vor der Mittagsspitze schützen, indem es die Hälfte der Bestellungen ablehnt. Hungrige Kunden sehen dann Fehler statt einer Bestätigung."
         }
       },
       {
@@ -887,7 +887,7 @@
         },
         "why": {
           "en": "A queue would buffer the lunch orders, but the customer waits on the screen for a confirmation. Orders processed minutes later are a worse experience, and the pod count still never adapts.",
-          "de": "Eine Queue würde die Mittagsbestellungen puffern, aber der Kunde wartet am Bildschirm auf eine Bestätigung. Erst Minuten später verarbeitete Bestellungen sind schlechter für ihn, und die Pod-Anzahl passt sich trotzdem nicht an."
+          "de": "Eine Queue würde die Mittagsbestellungen puffern, aber der Kunde wartet am Bildschirm auf eine Bestätigung. Werden Bestellungen erst Minuten später verarbeitet, ist das für ihn schlechter, und die Pod-Anzahl passt sich trotzdem nicht an."
         }
       }
     ],
@@ -1021,7 +1021,7 @@
         },
         "why": {
           "en": "Autoscaling would add pods until the 4,000 requests per second fit, and you would pay for a free-tier key that breaks its contract. The script can grow again tomorrow.",
-          "de": "Autoscaling würde Pods hinzufügen, bis die 4.000 Requests pro Sekunde passen, und du bezahlst für einen Free-Tier-Key, der seinen Vertrag bricht. Morgen kann das Skript wieder wachsen."
+          "de": "Autoscaling würde Pods hinzufügen, bis die 4.000 Requests pro Sekunde passen, und du würdest für einen Free-Tier-Key zahlen, der sich nicht an seinen Vertrag hält. Morgen kann das Skript wieder wachsen."
         }
       },
       {
@@ -1033,7 +1033,7 @@
         },
         "why": {
           "en": "A circuit breaker opens when calls fail and then rejects traffic from every caller. It cannot tell the scraper apart from well-behaved customers, so everyone loses access together.",
-          "de": "Ein Circuit Breaker öffnet bei fehlschlagenden Calls und lehnt dann Traffic von allen Aufrufern ab. Er kann den Scraper nicht von braven Kunden unterscheiden, also verlieren alle gemeinsam den Zugang."
+          "de": "Ein Circuit Breaker öffnet, wenn Aufrufe fehlschlagen, und lehnt dann den Traffic aller Aufrufer ab. Er kann den Scraper nicht von braven Kunden unterscheiden, also verlieren alle gemeinsam den Zugang."
         }
       },
       {
@@ -1045,7 +1045,7 @@
         },
         "why": {
           "en": "Each key gets a bucket that refills at 10 tokens per second. The scraper receives 429 Too Many Requests for everything above that, and the other customers' 2,000 requests per second stay well under the 5,000 the backend can handle.",
-          "de": "Jeder Key bekommt einen Bucket, der sich mit 10 Tokens pro Sekunde füllt. Der Scraper bekommt für alles darüber 429 Too Many Requests, und die 2.000 Requests pro Sekunde der anderen Kunden bleiben deutlich unter den 5.000, die das Backend schafft."
+          "de": "Jeder Key bekommt einen Bucket, der sich mit 10 Tokens pro Sekunde wieder auffüllt. Der Scraper bekommt für alles darüber 429 Too Many Requests, und die 2.000 Requests pro Sekunde der anderen Kunden bleiben deutlich unter den 5.000, die das Backend schafft."
         }
       },
       {
@@ -1228,7 +1228,7 @@
     "diagram": {
       "title": {
         "en": "Reads moved off the primary",
-        "de": "Reads vom Primary weg"
+        "de": "Reads auf die Replica verlagert"
       },
       "layers": [
         [
@@ -1350,7 +1350,7 @@
         },
         "why": {
           "en": "Replicas copy every write, so each of them has to absorb the same 120,000 writes per second. They help with reads, and the bottleneck here is writes.",
-          "de": "Replicas übernehmen jeden Write, jede von ihnen muss also dieselben 120.000 Writes pro Sekunde verkraften. Sie helfen bei Reads, und der Engpass hier sind Writes."
+          "de": "Replicas übernehmen jeden Write, jede von ihnen muss also dieselben 120.000 Writes pro Sekunde verkraften. Sie helfen bei Reads, der Engpass sind hier aber die Writes."
         }
       },
       {
@@ -1652,7 +1652,7 @@
         "correct": false,
         "text": {
           "en": "Add more Redis Cluster primaries",
-          "de": "Mehr Primaries zum Redis Cluster"
+          "de": "Mehr Primaries im Redis Cluster"
         },
         "why": {
           "en": "Redis Cluster maps each key to one hash slot, and each slot lives on one primary. More primaries spread other keys, but likes:post:42 still lands on a single shard with all 250,000 increments.",
@@ -1702,7 +1702,7 @@
     "diagram": {
       "title": {
         "en": "One hot key split into many",
-        "de": "Ein heißer Key aufgeteilt"
+        "de": "Ein heißer Key, auf viele verteilt"
       },
       "layers": [
         [
@@ -1818,7 +1818,7 @@
     },
     "prompt": {
       "en": "40 API pods serve 20,000 requests per second, and each request needs a homepage config object that sits in Redis with a 60 second TTL. When it expires, about 3,000 requests miss at the same moment and all run the same 400 ms query. The database connection count spikes once a minute. What do you add in the pods?",
-      "de": "40 API-Pods bedienen 20.000 Requests pro Sekunde, und jeder Request braucht ein Homepage-Config-Objekt, das mit 60 Sekunden TTL in Redis liegt. Läuft es ab, verfehlen etwa 3.000 Requests gleichzeitig den Cache und führen alle dieselbe 400-ms-Query aus. Die Zahl der Datenbankverbindungen springt einmal pro Minute nach oben. Was ergänzt du in den Pods?"
+      "de": "40 API-Pods bedienen 20.000 Requests pro Sekunde, und jeder Request braucht ein Homepage-Config-Objekt, das mit 60 Sekunden TTL in Redis liegt. Läuft es ab, laufen etwa 3.000 Requests gleichzeitig in einen Cache Miss und führen alle dieselbe 400-ms-Query aus. Die Zahl der Datenbankverbindungen springt einmal pro Minute nach oben. Was ergänzt du in den Pods?"
     },
     "options": [
       {
@@ -1934,7 +1934,7 @@
           },
           "note": {
             "en": "one load per key per pod",
-            "de": "ein Load pro Key pro Pod"
+            "de": "ein Ladevorgang pro Key und Pod"
           },
           "kind": "service"
         },
@@ -1987,7 +1987,7 @@
     },
     "prompt": {
       "en": "60 API pods each open a pool of 50 connections to PostgreSQL, so the database would need 3,000 connections. It is configured with max_connections = 500, and at peak new pods fail with \"too many clients\". Monitoring shows that most connections sit idle between short transactions. What do you put between the pods and PostgreSQL?",
-      "de": "60 API-Pods öffnen jeweils einen Pool mit 50 Verbindungen zu PostgreSQL, die Datenbank bräuchte also 3.000 Verbindungen. Sie ist mit max_connections = 500 konfiguriert, und zur Spitze scheitern neue Pods mit \"too many clients\". Das Monitoring zeigt, dass die meisten Verbindungen zwischen kurzen Transaktionen im Leerlauf sind. Was setzt du zwischen die Pods und PostgreSQL?"
+      "de": "60 API-Pods öffnen jeweils einen Pool mit 50 Verbindungen zu PostgreSQL, die Datenbank bräuchte also 3.000 Verbindungen. Sie ist mit max_connections = 500 konfiguriert, und in der Spitze scheitern neue Pods mit \"too many clients\". Das Monitoring zeigt, dass die meisten Verbindungen zwischen kurzen Transaktionen im Leerlauf sind. Was setzt du zwischen die Pods und PostgreSQL?"
     },
     "options": [
       {
@@ -2151,7 +2151,7 @@
         "correct": false,
         "text": {
           "en": "CDN caching the bid list for 1 second",
-          "de": "CDN cacht die Gebotsliste für 1 Sekunde"
+          "de": "CDN, das die Gebotsliste 1 Sekunde cacht"
         },
         "why": {
           "en": "The CDN would absorb most of the polling, but the browsers still ask once per second, and a cached list can be a second old. A new bid then needs up to two seconds to appear, far above 200 ms.",
@@ -2202,7 +2202,7 @@
     "diagram": {
       "title": {
         "en": "Bids pushed over open connections",
-        "de": "Gebote über offene Verbindungen"
+        "de": "Gebote per Push über offene Verbindungen"
       },
       "layers": [
         [
@@ -2304,7 +2304,7 @@
     },
     "prompt": {
       "en": "A mobile app uploads photos of about 20 MB through the API pods, which stream them on to an S3 bucket. At peak there are 500 uploads per minute, and the pods run out of memory and hit request timeouts on slow mobile networks. The API only needs to know which user uploaded which file. What do you add?",
-      "de": "Eine Mobile-App lädt Fotos von etwa 20 MB über die API-Pods hoch, die sie an einen S3-Bucket weiterstreamen. Zur Spitze sind es 500 Uploads pro Minute, und den Pods geht der Speicher aus, während sie bei langsamen Mobilnetzen in Request-Timeouts laufen. Die API muss nur wissen, welcher Nutzer welche Datei hochgeladen hat. Was ergänzt du?"
+      "de": "Eine Mobile-App lädt Fotos von etwa 20 MB über die API-Pods hoch, die sie an einen S3-Bucket weiterstreamen. In der Spitze sind es 500 Uploads pro Minute. Den Pods geht der Speicher aus, und bei langsamen Mobilnetzen laufen sie außerdem in Request-Timeouts. Die API muss nur wissen, welcher Nutzer welche Datei hochgeladen hat. Was ergänzt du?"
     },
     "options": [
       {
@@ -2340,7 +2340,7 @@
         },
         "why": {
           "en": "The app could upload straight to S3, but anyone can pull the keys out of the app package and write, read or delete whatever the keys allow. Rotating them needs an app release.",
-          "de": "Die App könnte direkt nach S3 hochladen, aber jeder kann die Keys aus dem App-Paket ziehen und alles schreiben, lesen oder löschen, was sie erlauben. Sie zu rotieren braucht ein App-Release."
+          "de": "Die App könnte direkt nach S3 hochladen, aber jeder kann die Keys aus dem App-Paket ziehen und alles schreiben, lesen oder löschen, was sie erlauben. Für jede Rotation braucht es ein App-Release."
         }
       },
       {
@@ -2352,7 +2352,7 @@
         },
         "why": {
           "en": "The pods would be out of the path, but anyone could write any object into the bucket. You lose the link between user and file, and strangers can fill the bucket at your cost.",
-          "de": "Die Pods wären aus dem Pfad, aber jeder könnte beliebige Objekte in den Bucket schreiben. Die Verbindung zwischen Nutzer und Datei geht verloren, und Fremde können den Bucket auf deine Kosten füllen."
+          "de": "Die Pods lägen nicht mehr im Datenpfad, aber jeder könnte beliebige Objekte in den Bucket schreiben. Die Verbindung zwischen Nutzer und Datei geht verloren, und Fremde können den Bucket auf deine Kosten füllen."
         }
       }
     ],
@@ -2464,7 +2464,7 @@
         "correct": false,
         "text": {
           "en": "Shared NFS volume mounted in every pod",
-          "de": "Geteiltes NFS-Volume in jedem Pod gemountet"
+          "de": "Gemeinsames NFS-Volume, in jedem Pod gemountet"
         },
         "why": {
           "en": "NFS takes the bytes out of the database, but you now run a file server with its own capacity planning, backups and locking. Every pod depends on the mount, and one storage node becomes a shared point of failure.",
@@ -2504,7 +2504,7 @@
         },
         "why": {
           "en": "Redis keeps its data in RAM. Holding 6 TB of rarely read PDFs in memory costs far more than disk, and every restart has to load them back into RAM.",
-          "de": "Redis hält seine Daten im RAM. 6 TB selten gelesene PDFs im Speicher zu halten kostet ein Vielfaches von Disk, und jeder Neustart muss sie wieder in den RAM laden."
+          "de": "Redis hält seine Daten im RAM. 6 TB selten gelesene PDFs im Speicher zu halten, kostet ein Vielfaches von Plattenspeicher, und jeder Neustart muss sie wieder in den RAM laden."
         }
       }
     ],
@@ -2642,7 +2642,7 @@
         },
         "why": {
           "en": "Pages are keyed by offset, and every new row shifts all of them, so cached pages go stale within seconds. Deep pages are rarely requested twice, so most of them miss anyway.",
-          "de": "Seiten hängen am Offset, und jede neue Zeile verschiebt alle, gecachte Seiten veralten also in Sekunden. Tiefe Seiten werden selten zweimal abgerufen, die meisten verfehlen den Cache ohnehin."
+          "de": "Seiten hängen am Offset, und jede neue Zeile verschiebt alle, gecachte Seiten veralten also in Sekunden. Tiefe Seiten werden selten zweimal abgerufen, bei den meisten gibt es ohnehin einen Cache Miss."
         }
       },
       {
@@ -2782,7 +2782,7 @@
         },
         "why": {
           "en": "Each position becomes a geohash, a string where a longer shared prefix means a nearby cell. A radius query reads only the rider's cell and its neighbours, so it checks a few hundred drivers instead of the whole city. Redis GEO stores positions this way in a sorted set and answers with GEOSEARCH.",
-          "de": "Jede Position wird zu einem Geohash, einem String, bei dem ein längerer gemeinsamer Präfix eine nahe Zelle bedeutet. Eine Umkreissuche liest nur die Zelle des Fahrgasts und ihre Nachbarn, prüft also ein paar hundert Fahrer statt der ganzen Stadt. Redis GEO speichert Positionen so in einem Sorted Set und antwortet per GEOSEARCH."
+          "de": "Jede Position wird zu einem Geohash, einem String, bei dem ein längeres gemeinsames Präfix eine nahe Zelle bedeutet. Eine Umkreissuche liest nur die Zelle des Fahrgasts und ihre Nachbarn, prüft also ein paar hundert Fahrer statt der ganzen Stadt. Redis GEO speichert Positionen so in einem Sorted Set und antwortet per GEOSEARCH."
         }
       },
       {
@@ -2921,7 +2921,7 @@
     },
     "prompt": {
       "en": "Every checkout calls an external exchange rate API to show prices in the buyer's currency. The shop sends 5,000 requests per second, the provider answers in 1.2 seconds at p99, charges per call and allows 100 calls per minute on the current plan. The provider updates its rates once a minute. What do you add?",
-      "de": "Jeder Checkout ruft eine externe Wechselkurs-API auf, um Preise in der Währung des Käufers anzuzeigen. Der Shop schickt 5.000 Requests pro Sekunde, der Anbieter antwortet im p99 in 1,2 Sekunden, berechnet jeden Call und erlaubt im aktuellen Tarif 100 Calls pro Minute. Der Anbieter aktualisiert seine Kurse einmal pro Minute. Was ergänzt du?"
+      "de": "Jeder Checkout ruft eine externe Wechselkurs-API auf, um Preise in der Währung des Käufers anzuzeigen. Der Shop schickt 5.000 Requests pro Sekunde, der Anbieter antwortet im p99 in 1,2 Sekunden, rechnet pro Call ab und erlaubt im aktuellen Tarif 100 Calls pro Minute. Der Anbieter aktualisiert seine Kurse einmal pro Minute. Was ergänzt du?"
     },
     "options": [
       {
@@ -2945,7 +2945,7 @@
         },
         "why": {
           "en": "A breaker stops calls once the provider fails and lets checkouts fail fast. It still makes one call per checkout while closed, and when open, buyers see no prices at all.",
-          "de": "Ein Breaker stoppt die Calls, sobald der Anbieter versagt, und lässt Checkouts schnell scheitern. Geschlossen macht er weiter einen Call pro Checkout, und offen sehen Käufer gar keine Preise."
+          "de": "Ein Breaker stoppt die Calls, sobald der Anbieter ausfällt, und lässt Checkouts schnell scheitern. Solange er geschlossen ist, macht er weiter einen Call pro Checkout, und ist er offen, sehen Käufer gar keine Preise."
         }
       },
       {
@@ -2957,7 +2957,7 @@
         },
         "why": {
           "en": "The service keeps the rate table in a cache for 60 seconds, matching how often the provider updates. Checkout reads it in about a millisecond, and the provider gets about one call per minute instead of 300,000. Serving the last known rates on provider errors keeps checkout working.",
-          "de": "Der Service hält die Kurstabelle 60 Sekunden im Cache, passend dazu, wie oft der Anbieter aktualisiert. Der Checkout liest sie in etwa einer Millisekunde, und der Anbieter bekommt etwa einen Call pro Minute statt 300.000. Bei Fehlern des Anbieters die zuletzt bekannten Kurse auszuliefern hält den Checkout am Laufen."
+          "de": "Der Service hält die Kurstabelle 60 Sekunden im Cache, passend zum Update-Intervall des Anbieters. Der Checkout liest sie in etwa einer Millisekunde, und der Anbieter bekommt etwa einen Call pro Minute statt 300.000. Liefert der Service bei Fehlern des Anbieters die zuletzt bekannten Kurse aus, läuft der Checkout weiter."
         }
       },
       {
@@ -3071,7 +3071,7 @@
     },
     "prompt": {
       "en": "Customers upload a spreadsheet and get a PDF report back. Rendering takes 20 to 40 seconds, and at peak 300 uploads arrive per minute. The load balancer cuts HTTP requests after 30 seconds, so about half of the reports fail and users click again. What do you put between the API and the rendering code?",
-      "de": "Kunden laden eine Tabelle hoch und bekommen einen PDF-Report zurück. Das Rendern dauert 20 bis 40 Sekunden, in der Spitze kommen 300 Uploads pro Minute. Der Load Balancer bricht HTTP-Requests nach 30 Sekunden ab, also scheitert etwa die Hälfte der Reports und die Nutzer klicken erneut. Was setzt du zwischen API und Render-Code?"
+      "de": "Kunden laden eine Tabelle hoch und bekommen einen PDF-Report zurück. Das Rendern dauert 20 bis 40 Sekunden, in der Spitze kommen 300 Uploads pro Minute. Der Load Balancer bricht HTTP-Requests nach 30 Sekunden ab, also scheitert etwa die Hälfte der Reports, und die Nutzer klicken erneut. Was setzt du zwischen API und Render-Code?"
     },
     "options": [
       {
@@ -3119,7 +3119,7 @@
         },
         "why": {
           "en": "A cache helps when the same report is requested again. Every upload here is new data, so the first render still runs inside the request and still hits the 30-second limit.",
-          "de": "Ein Cache hilft, wenn derselbe Report noch einmal angefragt wird. Hier bringt jeder Upload neue Daten, also läuft das erste Rendern weiter im Request und stößt weiter an die 30-Sekunden-Grenze."
+          "de": "Ein Cache hilft, wenn derselbe Report noch einmal angefragt wird. Hier bringt jeder Upload neue Daten. Das erste Rendern läuft also weiter im Request und stößt an die 30-Sekunden-Grenze."
         }
       }
     ],
@@ -3422,7 +3422,7 @@
         },
         "why": {
           "en": "The service inserts the order and the event row into an outbox table in the same local transaction, so both commit or neither does. A relay reads the outbox and publishes to Kafka, retrying until it succeeds. Consumers may see an event twice, so shipping deduplicates by order ID.",
-          "de": "Der Service schreibt die Bestellung und eine Event-Zeile in die Outbox-Tabelle in derselben lokalen Transaktion, also committen beide oder keine. Ein Relay liest die Outbox und veröffentlicht auf Kafka, mit Retries bis zum Erfolg. Consumer können ein Event doppelt sehen, deshalb dedupliziert der Versand per Bestell-ID."
+          "de": "Der Service schreibt die Bestellung und in derselben lokalen Transaktion eine Event-Zeile in die Outbox-Tabelle, also committen beide oder keine. Ein Relay liest die Outbox und veröffentlicht auf Kafka, mit Retries bis zum Erfolg. Consumer können ein Event doppelt sehen, deshalb dedupliziert der Versand per Bestell-ID."
         }
       },
       {
@@ -3605,7 +3605,7 @@
     },
     "prompt": {
       "en": "A vendor ERP writes customer records to MySQL, about 500 inserts, updates and deletes per second. You may not change its code. The search team and the CRM need every change, deletes included, within a few seconds. What do you put between MySQL and the two consumers?",
-      "de": "Ein ERP eines Herstellers schreibt Kundendaten in MySQL, etwa 500 Inserts, Updates und Deletes pro Sekunde. Seinen Code darfst du nicht ändern. Das Suchteam und das CRM brauchen jede Änderung, Deletes eingeschlossen, innerhalb weniger Sekunden. Was setzt du zwischen MySQL und die beiden Abnehmer?"
+      "de": "Ein zugekauftes ERP schreibt Kundendaten in MySQL, etwa 500 Inserts, Updates und Deletes pro Sekunde. Seinen Code darfst du nicht ändern. Das Suchteam und das CRM brauchen jede Änderung, Deletes eingeschlossen, innerhalb weniger Sekunden. Was setzt du zwischen MySQL und die beiden Abnehmer?"
     },
     "options": [
       {
@@ -3641,7 +3641,7 @@
         },
         "why": {
           "en": "Polling sees inserts and updates if every table keeps updated_at correct. A deleted row leaves nothing to find, and two updates within one interval show up as one, so search and CRM drift from the source.",
-          "de": "Polling sieht Inserts und Updates, falls jede Tabelle updated_at sauber pflegt. Eine gelöschte Zeile hinterlässt nichts zum Finden, und zwei Updates im selben Intervall erscheinen als eines. Suche und CRM laufen so von der Quelle weg."
+          "de": "Polling sieht Inserts und Updates, falls jede Tabelle updated_at sauber pflegt. Von einer gelöschten Zeile bleibt nichts übrig, das sich finden ließe, und zwei Updates im selben Intervall erscheinen als eines. So driften Suche und CRM von der Quelle weg."
         }
       },
       {
@@ -3653,7 +3653,7 @@
         },
         "why": {
           "en": "A nightly batch gets all changes, deletes included if it diffs full tables. The data is up to a day old, and the requirement is a few seconds.",
-          "de": "Ein nächtlicher Batch erfasst alle Änderungen, Deletes auch, wenn er ganze Tabellen vergleicht. Die Daten sind dann aber bis zu einen Tag alt, gefordert sind ein paar Sekunden."
+          "de": "Ein nächtlicher Batch erfasst alle Änderungen, Deletes eingeschlossen, sofern er ganze Tabellen vergleicht. Die Daten sind dann aber bis zu einen Tag alt, gefordert sind ein paar Sekunden."
         }
       }
     ],
@@ -3688,7 +3688,7 @@
           "id": "erp",
           "label": {
             "en": "Vendor ERP",
-            "de": "ERP des Herstellers"
+            "de": "Zugekauftes ERP"
           },
           "note": {
             "en": "code frozen",
@@ -3829,7 +3829,7 @@
         },
         "why": {
           "en": "Retries help with timeouts. When no car is available for those dates, retrying fails every time, and the customer still holds a flight and hotel they cannot use.",
-          "de": "Retries helfen bei Timeouts. Ist für die Daten kein Wagen frei, scheitert jeder Versuch, und der Kunde hat weiter Flug und Hotel, die er nicht nutzen kann."
+          "de": "Retries helfen bei Timeouts. Ist für den Zeitraum kein Wagen frei, scheitert jeder Versuch, und der Kunde hat weiter Flug und Hotel, die er nicht nutzen kann."
         }
       }
     ],
@@ -3959,7 +3959,7 @@
     },
     "prompt": {
       "en": "A mobile app sends POST /payments, and on a 10-second timeout it retries. On flaky train connections the first request often did reach the server, so about 0.2% of 40,000 daily payments are charged twice. What do you add so a retry cannot charge again?",
-      "de": "Eine Mobile-App schickt POST /payments und wiederholt nach 10 Sekunden Timeout. In wackligen Zugverbindungen ist der erste Request oft doch beim Server angekommen, deshalb werden etwa 0,2 % von 40.000 Zahlungen am Tag doppelt abgebucht. Was ergänzt du, damit ein Retry nicht noch einmal abbucht?"
+      "de": "Eine Mobile-App schickt POST /payments und wiederholt den Request nach einem Timeout von 10 Sekunden. Bei wackligen Verbindungen im Zug ist der erste Request oft doch beim Server angekommen, deshalb werden etwa 0,2 % von 40.000 Zahlungen am Tag doppelt abgebucht. Was ergänzt du, damit ein Retry nicht noch einmal abbucht?"
     },
     "options": [
       {
@@ -4129,7 +4129,7 @@
     },
     "prompt": {
       "en": "An insurance claims system takes 50 writes per second, each checked against many business rules, in a normalized PostgreSQL schema with 40 tables. 3,000 agents keep dashboards open that send 2,000 reads per second, each a join over 12 tables. Reads take 3 seconds and slow down the writes. Agents want dashboards to load in under half a second. What do you change?",
-      "de": "Ein Schadenssystem einer Versicherung nimmt 50 Writes pro Sekunde an, jeder gegen viele Geschäftsregeln geprüft, in einem normalisierten PostgreSQL-Schema mit 40 Tabellen. 3.000 Sachbearbeiter haben Dashboards offen, die 2.000 Reads pro Sekunde schicken, jeder ein Join über 12 Tabellen. Reads brauchen 3 Sekunden und bremsen die Writes. Die Sachbearbeiter wollen Dashboards in unter einer halben Sekunde. Was änderst du?"
+      "de": "Das Schadenssystem einer Versicherung nimmt 50 Writes pro Sekunde an und prüft jeden gegen viele Geschäftsregeln. Die Daten liegen in einem normalisierten PostgreSQL-Schema mit 40 Tabellen. 3.000 Sachbearbeiter haben Dashboards offen, die 2.000 Reads pro Sekunde schicken, jeder davon ein Join über 12 Tabellen. Reads brauchen 3 Sekunden und bremsen die Writes. Die Sachbearbeiter wollen, dass Dashboards in unter einer halben Sekunde laden. Was änderst du?"
     },
     "options": [
       {
@@ -4149,7 +4149,7 @@
         "correct": false,
         "text": {
           "en": "PostgreSQL read replicas",
-          "de": "PostgreSQL Read Replicas"
+          "de": "PostgreSQL-Read-Replicas"
         },
         "why": {
           "en": "Replicas take the reads off the primary, so writes recover. Each dashboard query still runs the same 12-table join and still takes 3 seconds, and you need several replicas to carry 2,000 of them per second.",
@@ -4165,7 +4165,7 @@
         },
         "why": {
           "en": "Each agent filters by their own claims, region and status, so few queries repeat. The hit rate stays low, and cached claim states go stale while agents work on them.",
-          "de": "Jeder Sachbearbeiter filtert nach seinen Fällen, Region und Status, es wiederholen sich also wenige Queries. Die Trefferquote bleibt niedrig, und gecachte Fallstände veralten, während daran gearbeitet wird."
+          "de": "Jeder Sachbearbeiter filtert nach eigenen Fällen, Region und Status, es wiederholen sich also wenige Queries. Die Trefferquote bleibt niedrig, und gecachte Fallstände veralten, während daran gearbeitet wird."
         }
       },
       {
@@ -4306,7 +4306,7 @@
         },
         "why": {
           "en": "Each change is stored as an immutable event such as MoneyDeposited or FeeCharged, and the balance is derived by replaying them. Replay up to a date and you have the balance on that date, with each step explained. Projections keep a current-balance table for fast reads.",
-          "de": "Jede Änderung wird als unveränderliches Event wie MoneyDeposited oder FeeCharged gespeichert, und der Kontostand ergibt sich aus dem Abspielen. Spielst du bis zu einem Datum ab, hast du den Stand an diesem Tag, mit jedem Schritt erklärt. Projektionen halten eine Tabelle mit aktuellen Ständen für schnelle Reads."
+          "de": "Jede Änderung wird als unveränderliches Event wie MoneyDeposited oder FeeCharged gespeichert, und der Kontostand ergibt sich, wenn du diese Events abspielst. Spielst du bis zu einem Datum ab, hast du den Stand an diesem Tag, mit jedem Schritt erklärt. Projektionen halten eine Tabelle mit aktuellen Ständen für schnelle Reads."
         }
       },
       {
@@ -4318,7 +4318,7 @@
         },
         "why": {
           "en": "The triggers record old and new values next to the balance table. The table you UPDATE stays the truth, the audit rows are a side record that can drift from it, and a past balance means walking the changes backwards from today.",
-          "de": "Die Trigger halten alte und neue Werte neben der Kontotabelle fest. Wahrheit bleibt aber die Tabelle, die du per UPDATE änderst, die Audit-Zeilen sind eine Nebenaufzeichnung, die davon abweichen kann, und ein alter Stand heißt, die Änderungen von heute rückwärts abzuarbeiten."
+          "de": "Die Trigger halten alte und neue Werte neben der Kontotabelle fest. Die Wahrheit bleibt aber die Tabelle, die du per UPDATE änderst. Die Audit-Zeilen sind nur eine Nebenaufzeichnung, die davon abweichen kann, und für einen alten Stand musst du die Änderungen von heute aus rückwärts abarbeiten."
         }
       },
       {
@@ -4342,7 +4342,7 @@
         },
         "why": {
           "en": "CDC captures every row change, but with 7 days of retention the history older than a week is gone. The events also describe row updates, so a fee or a deposit shows up as a changed number with no reason attached.",
-          "de": "CDC erfasst jede Zeilenänderung, aber bei 7 Tagen Retention ist alles ab einer Woche weg. Die Events beschreiben außerdem Zeilen-Updates, eine Gebühr oder Einzahlung erscheint also als geänderte Zahl ohne Grund."
+          "de": "CDC erfasst jede Zeilenänderung, aber bei 7 Tagen Retention ist alles weg, was älter als eine Woche ist. Die Events beschreiben außerdem Zeilen-Updates, eine Gebühr oder Einzahlung erscheint also als geänderte Zahl ohne Grund."
         }
       }
     ],
@@ -4397,7 +4397,7 @@
           },
           "note": {
             "en": "append-only",
-            "de": "nur anhängen"
+            "de": "Append-only"
           },
           "kind": "store"
         },
@@ -4405,7 +4405,7 @@
           "id": "projector",
           "label": {
             "en": "Projector",
-            "de": "Projektor"
+            "de": "Projector"
           },
           "kind": "service"
         },
@@ -4475,7 +4475,7 @@
         },
         "why": {
           "en": "A buffered Go channel with, say, 10,000 slots blocks the reader once it is full. The reader then fetches from Kafka only as fast as the writer drains, about 8,000 per second, and the rest waits in Kafka, which keeps it on disk. Memory stays flat.",
-          "de": "Ein gepufferter Go-Channel mit etwa 10.000 Plätzen blockiert den Reader, sobald er voll ist. Der Reader holt dann nur so schnell aus Kafka, wie der Writer abarbeitet, etwa 8.000 pro Sekunde, und der Rest wartet in Kafka auf der Platte. Der Speicher bleibt flach."
+          "de": "Ein gepufferter Go-Channel mit etwa 10.000 Plätzen blockiert den Reader, sobald er voll ist. Der Reader holt dann nur so schnell aus Kafka, wie der Writer abarbeitet, etwa 8.000 pro Sekunde, und der Rest wartet in Kafka auf der Platte. Der Speicherverbrauch bleibt konstant."
         }
       },
       {
@@ -4511,7 +4511,7 @@
         },
         "why": {
           "en": "More pods read even faster from Kafka. The limit is the database at 8,000 writes per second, so every pod builds its own backlog and runs out of memory.",
-          "de": "Mehr Pods lesen noch schneller aus Kafka. Die Grenze ist aber die Datenbank mit 8.000 Writes pro Sekunde, also baut jeder Pod seinen eigenen Rückstau auf und läuft voll."
+          "de": "Mehr Pods lesen noch schneller aus Kafka. Die Grenze ist aber die Datenbank mit 8.000 Writes pro Sekunde, also baut jeder Pod seinen eigenen Rückstau auf, bis ihm der Speicher ausgeht."
         }
       }
     ],
@@ -4647,7 +4647,7 @@
     },
     "prompt": {
       "en": "200 support agents edit customer records in a web form. Editing takes a few minutes, and a few times a day two agents open the same record. The one who saves second silently overwrites the first agent's changes. What do you add to the save path?",
-      "de": "200 Support-Agents bearbeiten Kundendaten in einem Webformular. Eine Bearbeitung dauert ein paar Minuten, und ein paar Mal am Tag öffnen zwei Agents denselben Datensatz. Wer als Zweiter speichert, überschreibt still die Änderungen des Ersten. Was ergänzt du beim Speichern?"
+      "de": "200 Support-Agents bearbeiten Kundendaten in einem Webformular. Eine Bearbeitung dauert ein paar Minuten, und ein paar Mal am Tag öffnen zwei Agents denselben Datensatz. Wer als Zweiter speichert, überschreibt stillschweigend die Änderungen des Ersten. Was ergänzt du beim Speichern?"
     },
     "options": [
       {
@@ -4695,7 +4695,7 @@
         },
         "why": {
           "en": "That is the current behaviour with a timestamp added. The later save still wins, and the first agent's changes are still lost without a warning.",
-          "de": "Das ist das heutige Verhalten mit einem Zeitstempel dazu. Das spätere Speichern gewinnt weiter, und die Änderungen des ersten Agents gehen weiter ohne Warnung verloren."
+          "de": "Das ist das heutige Verhalten mit einem Zeitstempel dazu. Wer später speichert, gewinnt weiterhin, und die Änderungen des ersten Agents gehen ohne Warnung verloren."
         }
       }
     ],
@@ -4705,7 +4705,7 @@
     "diagram": {
       "title": {
         "en": "Stale saves detected",
-        "de": "Veraltete Saves erkannt"
+        "de": "Veraltete Stände beim Speichern erkannt"
       },
       "layers": [
         [
@@ -4822,7 +4822,7 @@
         },
         "why": {
           "en": "Close: one leader doing every refresh removes the race. It also puts all 4,000 tenants behind one process, and a failover gap delays refreshes for everyone, while a lock per tenant lets any instance do the work.",
-          "de": "Knapp daneben: Ein Leader, der alle Refreshes macht, beseitigt das Rennen. Damit hängen aber alle 4.000 Mandanten an einem Prozess, und eine Lücke beim Failover verzögert Refreshes für alle. Mit einem Lock pro Mandant kann jede Instanz die Arbeit machen."
+          "de": "Knapp daneben: Ein Leader, der alle Refreshes macht, beseitigt die Race Condition. Damit hängen aber alle 4.000 Mandanten an einem Prozess, und eine Lücke beim Failover verzögert Refreshes für alle. Mit einem Lock pro Mandant kann jede Instanz die Arbeit machen."
         }
       },
       {
@@ -4834,7 +4834,7 @@
         },
         "why": {
           "en": "A mutex stops two goroutines in one instance from refreshing together. The race here is between 30 separate instances, which do not share memory.",
-          "de": "Ein Mutex verhindert, dass zwei Goroutinen in einer Instanz gleichzeitig erneuern. Das Rennen läuft hier aber zwischen 30 getrennten Instanzen, die keinen Speicher teilen."
+          "de": "Ein Mutex verhindert, dass zwei Goroutinen in einer Instanz gleichzeitig erneuern. Die Race Condition entsteht hier aber zwischen 30 getrennten Instanzen, die keinen Speicher teilen."
         }
       },
       {
@@ -4974,7 +4974,7 @@
         },
         "why": {
           "en": "Every replica competes for a Lease object, for example with client-go's leaderelection package. The holder runs the scheduler and keeps renewing; the other five serve requests. When the leader dies, the lease expires after its duration, say 15 seconds, and another replica takes it.",
-          "de": "Jede Replica bewirbt sich um ein Lease-Objekt, etwa mit dem Paket leaderelection aus client-go. Der Halter führt den Scheduler aus und erneuert laufend, die anderen fünf bedienen Requests. Stirbt der Leader, läuft das Lease nach seiner Dauer ab, etwa 15 Sekunden, und eine andere Replica übernimmt."
+          "de": "Jede Replica bewirbt sich um ein Lease-Objekt, etwa mit dem Paket leaderelection aus client-go. Wer das Lease hält, führt den Scheduler aus und erneuert es laufend, die anderen fünf bedienen Requests. Stirbt der Leader, läuft das Lease nach seiner Dauer ab, etwa 15 Sekunden, und eine andere Replica übernimmt."
         }
       },
       {
@@ -5020,7 +5020,7 @@
     "diagram": {
       "title": {
         "en": "One scheduler at a time",
-        "de": "Ein Scheduler zur Zeit"
+        "de": "Nur ein Scheduler gleichzeitig"
       },
       "layers": [
         [
@@ -5124,7 +5124,7 @@
     },
     "prompt": {
       "en": "A messaging app moved its messages table from one MySQL server to 16 shards. AUTO_INCREMENT now produces the same IDs on different shards. The new IDs must fit the existing BIGINT columns in apps and APIs, sort roughly by creation time, and be created at 50,000 inserts per second without a central round trip. What do you use?",
-      "de": "Eine Messaging-App hat ihre Nachrichtentabelle von einem MySQL-Server auf 16 Shards verteilt. AUTO_INCREMENT erzeugt jetzt auf verschiedenen Shards dieselben IDs. Die neuen IDs müssen in die bestehenden BIGINT-Spalten in Apps und APIs passen, grob nach Erstellzeit sortieren und bei 50.000 Inserts pro Sekunde ohne zentralen Roundtrip entstehen. Was nimmst du?"
+      "de": "Eine Messaging-App hat ihre Nachrichtentabelle von einem MySQL-Server auf 16 Shards verteilt. AUTO_INCREMENT erzeugt jetzt auf verschiedenen Shards dieselben IDs. Die neuen IDs müssen in die bestehenden BIGINT-Spalten in Apps und APIs passen, sich grob nach Erstellungszeit sortieren lassen und bei 50.000 Inserts pro Sekunde ohne zentralen Roundtrip entstehen. Was nimmst du?"
     },
     "options": [
       {
@@ -5136,7 +5136,7 @@
         },
         "why": {
           "en": "Each service instance builds IDs from a 41-bit millisecond timestamp, a 10-bit worker ID and a 12-bit sequence. That fits a BIGINT, sorts by time, and each worker can create 4,096 IDs per millisecond without asking anyone. The only coordination is handing out unique worker IDs.",
-          "de": "Jede Service-Instanz baut IDs aus einem 41-Bit-Zeitstempel in Millisekunden, einer 10-Bit-Worker-ID und einer 12-Bit-Sequenz. Das passt in ein BIGINT, sortiert nach Zeit, und jeder Worker kann 4.096 IDs pro Millisekunde erzeugen, ohne jemanden zu fragen. Abstimmen musst du nur die Vergabe eindeutiger Worker-IDs."
+          "de": "Jede Service-Instanz baut IDs aus einem 41-Bit-Zeitstempel in Millisekunden, einer 10-Bit-Worker-ID und einer 12-Bit-Sequenz. Das passt in ein BIGINT, lässt sich nach Zeit sortieren, und jeder Worker kann 4.096 IDs pro Millisekunde erzeugen, ohne jemanden zu fragen. Abstimmen musst du nur die Vergabe eindeutiger Worker-IDs."
         }
       },
       {
@@ -5307,7 +5307,7 @@
     "id": "revenue-dashboard",
     "title": {
       "en": "A 40-second morning dashboard",
-      "de": "Ein Dashboard mit 40 Sekunden Ladezeit"
+      "de": "Das 40-Sekunden-Dashboard am Morgen"
     },
     "prompt": {
       "en": "A sales dashboard shows revenue per region and month, computed from 300 million order rows in PostgreSQL. The query takes 40 seconds, and 200 managers open the dashboard between 8 and 9 in the morning. Each manager filters by their own regions and date range. Finance is fine with numbers up to an hour old. What do you add?",
@@ -5343,11 +5343,11 @@
         "correct": false,
         "text": {
           "en": "Redis cache with 1-hour TTL",
-          "de": "Redis-Cache mit 1 Stunde TTL"
+          "de": "Redis-Cache mit einer TTL von 1 Stunde"
         },
         "why": {
           "en": "Cached results come back fast. Each expiry or new filter combination runs the 40-second query again, and at 8 o'clock many managers miss the cache at once and start it in parallel.",
-          "de": "Gecachte Ergebnisse kommen schnell. Jeder Ablauf und jede neue Filterkombination startet aber wieder die 40-Sekunden-Query, und um 8 Uhr verfehlen viele Manager gleichzeitig den Cache und starten sie parallel."
+          "de": "Gecachte Ergebnisse kommen schnell. Jeder Ablauf und jede neue Filterkombination startet aber wieder die 40-Sekunden-Query, und um 8 Uhr laufen viele Manager gleichzeitig in einen Cache Miss und starten sie parallel."
         }
       },
       {
@@ -5466,7 +5466,7 @@
         },
         "why": {
           "en": "Checkout writes product name, price paid and seller name into each order item. The history page then reads one table by customer ID without joins, and old orders keep the price that was actually paid. The cost is duplicated data that does not follow later renames, which is what an order record should do anyway.",
-          "de": "Der Checkout schreibt Produktname, gezahlten Preis und Verkäufernamen in jede Position. Die Historie liest dann eine Tabelle per Kunden-ID ohne Joins, und alte Bestellungen behalten den tatsächlich gezahlten Preis. Der Preis dafür sind doppelte Daten, die späteren Umbenennungen nicht folgen, und genau das soll ein Bestellbeleg ohnehin."
+          "de": "Der Checkout schreibt Produktname, gezahlten Preis und Verkäufernamen in jede Position. Die Historie liest dann eine Tabelle per Kunden-ID ohne Joins, und alte Bestellungen behalten den tatsächlich gezahlten Preis. Der Nachteil sind doppelte Daten, die späteren Umbenennungen nicht folgen, und genau so soll sich ein Bestellbeleg ohnehin verhalten."
         }
       },
       {
@@ -5478,7 +5478,7 @@
         },
         "why": {
           "en": "Reads get faster, but the view still joins the current price table on every refresh, so old orders still show today's price, and refreshing a view over all orders costs a lot when new orders arrive every second.",
-          "de": "Die Reads werden schneller, aber die View joint bei jedem Refresh weiter die aktuelle Preistabelle, alte Bestellungen zeigen also weiter den heutigen Preis, und eine View über alle Bestellungen zu aktualisieren kostet viel, wenn jede Sekunde neue dazukommen."
+          "de": "Die Reads werden schneller, aber die View joint bei jedem Refresh weiter die aktuelle Preistabelle. Alte Bestellungen zeigen also weiter den heutigen Preis, und eine View über alle Bestellungen zu aktualisieren, kostet viel, wenn jede Sekunde neue dazukommen."
         }
       },
       {
@@ -5617,7 +5617,7 @@
     },
     "prompt": {
       "en": "A hardware shop has 8 million products in PostgreSQL. Search runs WHERE name ILIKE '%term%', takes about 3 seconds, finds nothing for \"screwdrver\", and the team wants filters by brand and price with counts next to them. What do you add for search?",
-      "de": "Ein Baumarkt-Shop hat 8 Millionen Produkte in PostgreSQL. Die Suche läuft mit WHERE name ILIKE '%begriff%', braucht etwa 3 Sekunden, findet nichts für \"Schraubenziher\", und das Team will Filter nach Marke und Preis mit Trefferzahlen daneben. Was ergänzt du für die Suche?"
+      "de": "Ein Online-Baumarkt hat 8 Millionen Produkte in PostgreSQL. Die Suche läuft mit WHERE name ILIKE '%begriff%', braucht etwa 3 Sekunden, findet nichts für \"Schraubenziher\", und das Team will Filter nach Marke und Preis mit Trefferzahlen daneben. Was ergänzt du für die Suche?"
     },
     "options": [
       {
@@ -5653,7 +5653,7 @@
         },
         "why": {
           "en": "A B-tree helps with prefix searches like 'screw%'. A leading wildcard such as '%term%' cannot use it, and it does nothing for typos or counts.",
-          "de": "Ein B-Tree hilft bei Präfixsuchen wie 'Schraub%'. Ein führendes Wildcard wie '%begriff%' kann ihn nicht nutzen, und für Tippfehler oder Trefferzahlen tut er nichts."
+          "de": "Ein B-Tree hilft bei Präfixsuchen wie 'Schraub%'. Eine führende Wildcard wie '%begriff%' kann ihn nicht nutzen, und für Tippfehler oder Trefferzahlen tut er nichts."
         }
       },
       {
@@ -5665,7 +5665,7 @@
         },
         "why": {
           "en": "Popular searches come back fast from the cache. The long tail of rare queries still takes 3 seconds, and a cache cannot find results the ILIKE query never returned.",
-          "de": "Beliebte Suchen kommen schnell aus dem Cache. Der lange Schwanz seltener Queries braucht weiter 3 Sekunden, und ein Cache findet keine Treffer, die die ILIKE-Query nie geliefert hat."
+          "de": "Beliebte Suchen kommen schnell aus dem Cache. Der Long Tail seltener Queries braucht weiter 3 Sekunden, und ein Cache findet keine Treffer, die die ILIKE-Query nie geliefert hat."
         }
       }
     ],
@@ -5835,7 +5835,7 @@
         },
         "why": {
           "en": "A nightly export gives the fraud team history, but up to a day late. Their live rules need the events within seconds, so you would run a second path for live data next to the export.",
-          "de": "Ein nächtlicher Export liefert dem Fraud-Team Historie, aber bis zu einen Tag verspätet. Ihre Live-Regeln brauchen die Events in Sekunden, du bräuchtest also neben dem Export einen zweiten Weg für Live-Daten."
+          "de": "Ein nächtlicher Export liefert dem Fraud-Team Historie, aber bis zu einen Tag verspätet. Seine Live-Regeln brauchen die Events in Sekunden, du bräuchtest also neben dem Export einen zweiten Weg für Live-Daten."
         }
       }
     ],
@@ -5845,7 +5845,7 @@
     "diagram": {
       "title": {
         "en": "Events kept for replay",
-        "de": "Events zum erneuten Lesen gehalten"
+        "de": "Events für Replays aufbewahrt"
       },
       "layers": [
         [
@@ -5974,7 +5974,7 @@
         },
         "why": {
           "en": "Backoff helps with short glitches. In a ten-minute outage every request now waits for several timeouts in a row, so users wait longer and the provider gets even more calls.",
-          "de": "Backoff hilft bei kurzen Aussetzern. Bei einem Ausfall von zehn Minuten wartet jeder Request jetzt mehrere Timeouts hintereinander ab, die Nutzer warten länger und der Anbieter bekommt noch mehr Aufrufe."
+          "de": "Backoff hilft bei kurzen Aussetzern. Bei einem Ausfall von zehn Minuten wartet jeder Request jetzt mehrere Timeouts hintereinander ab, die Nutzer warten länger, und der Anbieter bekommt noch mehr Aufrufe."
         }
       },
       {
@@ -6159,7 +6159,7 @@
         },
         "why": {
           "en": "New instances take a minute or more to start, while the spike arrives within one second. More servers already failed to break the cycle.",
-          "de": "Neue Instanzen brauchen eine Minute oder länger zum Starten, die Spitze kommt aber innerhalb einer Sekunde. Mehr Server haben den Kreislauf schon nicht beendet."
+          "de": "Neue Instanzen brauchen eine Minute oder länger zum Starten, die Spitze kommt aber innerhalb einer Sekunde. Mit mehr Servern ließ sich der Kreislauf schon vorher nicht durchbrechen."
         }
       }
     ],
@@ -6276,7 +6276,7 @@
         },
         "why": {
           "en": "A breaker opens on failures and timeouts. The exports succeed, they just take long, so it stays closed and they keep holding every worker.",
-          "de": "Ein Breaker öffnet bei Fehlern und Timeouts. Die Exporte klappen, sie dauern nur lange, also bleibt er zu und sie belegen weiter jeden Worker."
+          "de": "Ein Breaker öffnet bei Fehlern und Timeouts. Die Exporte klappen, sie dauern nur lange, also bleibt er geschlossen, und sie belegen weiter jeden Worker."
         }
       },
       {
@@ -6288,7 +6288,7 @@
         },
         "why": {
           "en": "A limit of, say, 10 requests per minute caps how often a tenant may start an export. Ten slow exports from each of ten tenants still fill the shared pool.",
-          "de": "Ein Limit von etwa 10 Requests pro Minute begrenzt, wie oft ein Tenant einen Export startet. Zehn langsame Exporte von je zehn Tenants füllen den gemeinsamen Pool trotzdem."
+          "de": "Ein Limit von etwa 10 Requests pro Minute begrenzt, wie oft ein Tenant einen Export starten darf. Zehn langsame Exporte von je zehn Tenants füllen den gemeinsamen Pool trotzdem."
         }
       },
       {
@@ -6495,7 +6495,7 @@
         },
         "why": {
           "en": "A deadlocked pod holds its connections open, so it may even look busy and get fewer requests. Pods that are still loading have no connections and get the most traffic.",
-          "de": "Ein hängender Pod hält seine Verbindungen offen und sieht dadurch vielleicht beschäftigt aus. Pods, die noch laden, haben keine Verbindungen und bekommen den meisten Traffic."
+          "de": "Ein hängender Pod hält seine Verbindungen offen, sieht dadurch vielleicht sogar beschäftigt aus und bekommt weniger Requests. Pods, die noch laden, haben keine Verbindungen und bekommen den meisten Traffic."
         }
       }
     ],
@@ -6584,7 +6584,7 @@
           },
           "note": {
             "en": "2 GB model",
-            "de": "Modell, 2 GB"
+            "de": "2-GB-Modell"
           },
           "kind": "store"
         }
@@ -6635,7 +6635,7 @@
         },
         "why": {
           "en": "A stable name is a step forward, but someone still has to update the records, and clients cache stale IPs for up to an hour. Failed instances are not taken out on their own.",
-          "de": "Ein fester Name ist ein Fortschritt, aber jemand muss die Records pflegen, und Clients cachen alte IPs bis zu einer Stunde. Ausgefallene Instanzen verschwinden nicht von selbst."
+          "de": "Ein fester Name ist ein Fortschritt, aber jemand muss die Records pflegen, und Clients cachen alte IPs bis zu eine Stunde lang. Ausgefallene Instanzen verschwinden nicht von selbst."
         }
       },
       {
@@ -6671,7 +6671,7 @@
         },
         "why": {
           "en": "Each instance registers itself in Consul on start, Consul health checks remove it when it stops answering, and callers resolve inventory.service.consul to the current addresses. The list is right within seconds, without a deploy job.",
-          "de": "Jede Instanz meldet sich beim Start in Consul an, Consuls Health Checks entfernen sie, wenn sie nicht mehr antwortet, und Aufrufer lösen inventory.service.consul zu den aktuellen Adressen auf. Die Liste stimmt nach Sekunden, ohne Deploy-Job."
+          "de": "Jede Instanz meldet sich beim Start in Consul an, die Health Checks von Consul entfernen sie, wenn sie nicht mehr antwortet, und Aufrufer lösen inventory.service.consul in die aktuellen Adressen auf. Die Liste ist innerhalb von Sekunden aktuell, ohne Deploy-Job."
         }
       }
     ],
@@ -6812,7 +6812,7 @@
         },
         "why": {
           "en": "ALL on writes and reads returns the latest value, but every request needs all three replicas. With one replica down, saves and reads fail, which breaks the second requirement.",
-          "de": "ALL bei Writes und Reads liefert den neuesten Wert, aber jeder Request braucht alle drei Replikate. Fällt eins aus, scheitern Speichern und Lesen, das verletzt die zweite Anforderung."
+          "de": "ALL bei Writes und Reads liefert den neuesten Wert, aber jeder Request braucht alle drei Replikate. Fällt eins aus, scheitern Speichern und Lesen. Damit ist die zweite Anforderung verletzt."
         }
       },
       {
@@ -6956,7 +6956,7 @@
     },
     "prompt": {
       "en": "A shopping list app lets families share lists and edit them offline, sometimes for hours. When two phones sync, the server keeps the version with the later timestamp, so items added on the other phone disappear. Support gets 300 complaints a week. What do you use for the list data so offline edits merge?",
-      "de": "Eine Einkaufslisten-App lässt Familien Listen teilen und offline bearbeiten, manchmal stundenlang. Synchronisieren zwei Handys, behält der Server die Version mit dem späteren Zeitstempel, und Einträge vom anderen Handy verschwinden. Der Support bekommt 300 Beschwerden pro Woche. Was nimmst du für die Listendaten, damit Offline-Änderungen zusammenfließen?"
+      "de": "Eine Einkaufslisten-App lässt Familien Listen teilen und offline bearbeiten, manchmal stundenlang. Synchronisieren zwei Handys, behält der Server die Version mit dem späteren Zeitstempel, und Einträge vom anderen Handy verschwinden. Der Support bekommt 300 Beschwerden pro Woche. Was nimmst du für die Listendaten, damit Offline-Änderungen zusammengeführt werden?"
     },
     "options": [
       {
@@ -6968,7 +6968,7 @@
         },
         "why": {
           "en": "The second phone to sync gets a conflict instead of silently losing data. The user then has to redo the edits by hand, and with hours offline that happens all the time.",
-          "de": "Das zweite Handy bekommt beim Sync einen Konflikt, statt still Daten zu verlieren. Der Nutzer muss seine Änderungen dann von Hand wiederholen, und bei stundenlangem Offline-Betrieb passiert das ständig."
+          "de": "Das zweite Handy bekommt beim Sync einen Konflikt, statt stillschweigend Daten zu verlieren. Der Nutzer muss seine Änderungen dann von Hand wiederholen, und bei stundenlangem Offline-Betrieb passiert das ständig."
         }
       },
       {
@@ -6980,7 +6980,7 @@
         },
         "why": {
           "en": "Each phone records its edits as operations on a CRDT list, and the merge is commutative, associative and idempotent. Phones and server reach the same list in any sync order, and both added items stay.",
-          "de": "Jedes Handy speichert seine Änderungen als Operationen auf einer CRDT-Liste, und das Merge ist kommutativ, assoziativ und idempotent. Handys und Server erreichen in jeder Sync-Reihenfolge dieselbe Liste, und beide neuen Einträge bleiben."
+          "de": "Jedes Handy speichert seine Änderungen als Operationen auf einer CRDT-Liste, und der Merge ist kommutativ, assoziativ und idempotent. Handys und Server erreichen in jeder Sync-Reihenfolge dieselbe Liste, und beide neuen Einträge bleiben."
         }
       },
       {
@@ -7014,7 +7014,7 @@
     "diagram": {
       "title": {
         "en": "Edits merge in any order",
-        "de": "Änderungen verschmelzen in jeder Reihenfolge"
+        "de": "Merge in beliebiger Reihenfolge"
       },
       "layers": [
         [
@@ -7113,7 +7113,7 @@
     },
     "prompt": {
       "en": "A booking platform runs in one AWS region in Frankfurt, while 40% of its users are in North America and see about 120 ms extra round-trip time per request. Last year a regional outage took the site down for four hours. The goal is low latency on both continents and staying up if a whole region fails. What architecture do you choose?",
-      "de": "Eine Buchungsplattform läuft in einer AWS-Region in Frankfurt, 40 % der Nutzer sitzen aber in Nordamerika und haben pro Request etwa 120 ms zusätzliche Round-Trip-Zeit. Letztes Jahr hat ein regionaler Ausfall die Seite vier Stunden lahmgelegt. Ziel: niedrige Latenz auf beiden Kontinenten und weiterlaufen, wenn eine ganze Region ausfällt. Welche Architektur wählst du?"
+      "de": "Eine Buchungsplattform läuft in einer AWS-Region in Frankfurt, 40 % der Nutzer sitzen aber in Nordamerika und haben pro Request etwa 120 ms zusätzliche Round-Trip-Zeit. Letztes Jahr hat ein regionaler Ausfall die Seite vier Stunden lahmgelegt. Ziel sind niedrige Latenz auf beiden Kontinenten und ein Betrieb, der den Ausfall einer ganzen Region übersteht. Welche Architektur wählst du?"
     },
     "options": [
       {
@@ -7125,7 +7125,7 @@
         },
         "why": {
           "en": "Both regions run the full stack and serve live traffic. Geo DNS sends each user to the nearest healthy region, and the data replicates between regions. If Frankfurt fails, DNS shifts its users to the US region.",
-          "de": "Beide Regionen betreiben den kompletten Stack und bedienen Live-Traffic. Geo DNS schickt jeden Nutzer in die nächste gesunde Region, die Daten replizieren zwischen den Regionen. Fällt Frankfurt aus, verschiebt DNS die Nutzer in die US-Region."
+          "de": "Beide Regionen betreiben den kompletten Stack und bedienen Live-Traffic. Geo DNS schickt jeden Nutzer in die nächste gesunde Region, und die Daten werden zwischen den Regionen repliziert. Fällt Frankfurt aus, verschiebt DNS die Nutzer in die US-Region."
         }
       },
       {
@@ -7137,7 +7137,7 @@
         },
         "why": {
           "en": "Close. It covers the region outage after a failover, but all traffic still goes to Frankfurt in normal operation, so US users keep their 120 ms.",
-          "de": "Knapp daneben. Es deckt den Regionsausfall nach einem Failover ab, im Normalbetrieb geht aber weiter aller Traffic nach Frankfurt, und US-Nutzer behalten ihre 120 ms."
+          "de": "Knapp daneben. Damit übersteht die Seite einen Regionsausfall nach einem Failover, im Normalbetrieb geht aber weiter der gesamte Traffic nach Frankfurt, und US-Nutzer behalten ihre 120 ms."
         }
       },
       {
@@ -7312,7 +7312,7 @@
         },
         "why": {
           "en": "Each customer reads their own list, so most requests are first reads or follow a new order. Those misses still pay the 4-second scan.",
-          "de": "Jeder Kunde liest seine eigene Liste, die meisten Requests sind also erste Reads oder kommen nach einer neuen Bestellung. Diese Misses zahlen weiter den Scan von 4 Sekunden."
+          "de": "Jeder Kunde liest seine eigene Liste, die meisten Requests sind also erste Reads oder kommen nach einer neuen Bestellung. Bei diesen Misses fällt weiter der Scan von 4 Sekunden an."
         }
       },
       {
@@ -7771,7 +7771,7 @@
         },
         "why": {
           "en": "Cassandra writes to a commit log and an in-memory memtable, flushes it as a sorted SSTable with sequential I/O and merges files later in compaction. With conversation_id as partition key and time as clustering key, the latest 50 messages are one sorted read.",
-          "de": "Cassandra schreibt in ein Commit Log und eine Memtable im Speicher, schreibt sie als sortierte SSTable mit sequenziellem I/O auf Platte und führt Dateien später per Compaction zusammen. Mit conversation_id als Partition Key und der Zeit als Clustering Key sind die letzten 50 Nachrichten ein sortierter Read."
+          "de": "Cassandra schreibt in ein Commit Log und eine Memtable im Speicher, flusht sie als sortierte SSTable mit sequenziellem I/O auf die Platte und führt Dateien später per Compaction zusammen. Mit conversation_id als Partition Key und der Zeit als Clustering Key sind die letzten 50 Nachrichten ein sortierter Read."
         }
       },
       {
@@ -7779,7 +7779,7 @@
         "correct": false,
         "text": {
           "en": "PostgreSQL read replicas",
-          "de": "PostgreSQL Read Replicas"
+          "de": "PostgreSQL-Read-Replicas"
         },
         "why": {
           "en": "Replicas take reads off the primary, but reads are not the problem. Every write still lands on the one primary, and each replica has to replay all of them.",
@@ -7807,7 +7807,7 @@
         },
         "why": {
           "en": "Faster disks buy time. The B-tree still updates pages in place at random spots, and the next growth step brings the same problem back on hardware that cannot get much bigger.",
-          "de": "Schnellere Platten verschaffen Zeit. Der B-Tree aktualisiert Seiten aber weiter an zufälligen Stellen, und der nächste Wachstumsschritt bringt das Problem auf Hardware zurück, die kaum noch größer geht."
+          "de": "Schnellere Platten verschaffen Zeit. Der B-Tree aktualisiert Seiten aber weiter an zufälligen Stellen, und der nächste Wachstumsschritt bringt das Problem auf Hardware zurück, die sich kaum noch vergrößern lässt."
         }
       }
     ],
@@ -7908,7 +7908,7 @@
     "id": "checkout-latency-nine-services",
     "title": {
       "en": "Checkout is slow, every service looks fine",
-      "de": "Checkout ist langsam, jeder Service sieht gut aus"
+      "de": "Der Checkout ist langsam, jeder Service wirkt gesund"
     },
     "prompt": {
       "en": "After a release, checkout p99 latency went from 300 ms to 2.4 s. One checkout request passes through nine services owned by five teams, and each team's logs and dashboards show their own service as healthy. Nobody can tell which hop adds the time. What do you add?",
@@ -7936,7 +7936,7 @@
         },
         "why": {
           "en": "A trace ID travels with the request in the W3C traceparent header, and each service records spans with start time and duration. Tempo shows the whole call tree as a waterfall, so the hop that grew from 20 ms to 2 s stands out.",
-          "de": "Eine Trace-ID wandert im W3C-Header traceparent mit dem Request, und jeder Service zeichnet Spans mit Startzeit und Dauer auf. Tempo zeigt den ganzen Aufrufbaum als Wasserfall, der Hop, der von 20 ms auf 2 s gewachsen ist, fällt sofort auf."
+          "de": "Eine Trace-ID wandert im W3C-Header traceparent mit dem Request, und jeder Service zeichnet Spans mit Startzeit und Dauer auf. Tempo zeigt den ganzen Aufrufbaum als Wasserfall. Der Hop, der von 20 ms auf 2 s gewachsen ist, fällt sofort auf."
         }
       },
       {
@@ -7948,7 +7948,7 @@
         },
         "why": {
           "en": "Health checks tell you whether an instance is up. All nine are up, so the checks stay green and say nothing about latency.",
-          "de": "Health Checks sagen, ob eine Instanz läuft. Alle neun laufen, die Checks bleiben grün und sagen nichts über Latenz."
+          "de": "Health Checks sagen, ob eine Instanz läuft. Alle neun laufen, also bleiben die Checks grün und sagen nichts über Latenz."
         }
       },
       {
@@ -7960,7 +7960,7 @@
         },
         "why": {
           "en": "Each team already has metrics per service. More panels still show averages per service, not which call inside one request waits on which other service.",
-          "de": "Jedes Team hat schon Metriken pro Service. Mehr Panels zeigen weiter Durchschnitte pro Service, nicht welcher Aufruf in einem Request auf welchen anderen Service wartet."
+          "de": "Jedes Team hat schon Metriken pro Service. Mehr Panels zeigen weiter Durchschnitte pro Service, aber nicht, welcher Aufruf in einem Request auf welchen anderen Service wartet."
         }
       }
     ],
@@ -8109,7 +8109,7 @@
     },
     "prompt": {
       "en": "A monolith on four servers is upgraded in place, which means 20 minutes of downtime and 25 minutes to roll back. The next release carries new prices that must apply to all customers from midnight, and QA wants to test the exact production setup beforehand. There is enough capacity to run a second copy. How do you release?",
-      "de": "Ein Monolith auf vier Servern wird an Ort und Stelle aktualisiert, das heißt 20 Minuten Downtime und 25 Minuten für einen Rollback. Das nächste Release bringt neue Preise, die ab Mitternacht für alle Kunden gelten müssen, und QA will vorher genau das Produktions-Setup testen. Kapazität für eine zweite Kopie ist da. Wie releast du?"
+      "de": "Ein Monolith auf vier Servern wird direkt auf den laufenden Servern aktualisiert, das heißt 20 Minuten Downtime und 25 Minuten für einen Rollback. Das nächste Release bringt neue Preise, die ab Mitternacht für alle Kunden gelten müssen, und QA will vorher genau das Produktions-Setup testen. Kapazität für eine zweite Kopie ist da. Wie releast du?"
     },
     "options": [
       {
@@ -8121,7 +8121,7 @@
         },
         "why": {
           "en": "A canary runs both versions for users at the same time and shifts traffic step by step. Here every customer must see the new prices at midnight, so mixing old and new prices for hours does not work.",
-          "de": "Ein Canary lässt beide Versionen gleichzeitig für Nutzer laufen und verschiebt den Traffic schrittweise. Hier müssen alle Kunden um Mitternacht die neuen Preise sehen, alte und neue Preise stundenlang zu mischen geht nicht."
+          "de": "Ein Canary lässt beide Versionen gleichzeitig für Nutzer laufen und verschiebt den Traffic schrittweise. Hier müssen alle Kunden um Mitternacht die neuen Preise sehen. Alte und neue Preise stundenlang gemischt anzuzeigen, geht nicht."
         }
       },
       {
@@ -8276,7 +8276,7 @@
     },
     "prompt": {
       "en": "A recommendation service for 12 million users deploys about 50 times a week. Last week a library upgrade passed every test, but under real traffic it raised the 5xx rate from 0.1% to 4%, and all users saw errors for 40 minutes. The team wants the next bad build to reach only a few users and roll back without a human. How do you release?",
-      "de": "Ein Empfehlungs-Service für 12 Millionen Nutzer wird etwa 50 Mal pro Woche deployt. Letzte Woche hat ein Library-Upgrade alle Tests bestanden, unter echtem Traffic aber die 5xx-Rate von 0,1 % auf 4 % gehoben, und alle Nutzer sahen 40 Minuten lang Fehler. Das Team will, dass der nächste schlechte Build nur wenige Nutzer erreicht und ohne Menschen zurückgerollt wird. Wie releast du?"
+      "de": "Ein Empfehlungs-Service für 12 Millionen Nutzer wird etwa 50 Mal pro Woche deployt. Letzte Woche hat ein Library-Upgrade alle Tests bestanden, unter echtem Traffic aber die 5xx-Rate von 0,1 % auf 4 % getrieben, und alle Nutzer sahen 40 Minuten lang Fehler. Das Team will, dass der nächste schlechte Build nur wenige Nutzer erreicht und ohne menschliches Eingreifen zurückgerollt wird. Wie releast du?"
     },
     "options": [
       {
@@ -8312,7 +8312,7 @@
         },
         "why": {
           "en": "Flags switch new code paths you wrote on purpose. A library upgrade changes code everywhere, and nothing in it sits behind a flag you could turn off.",
-          "de": "Flags schalten gezielt geschriebene neue Codepfade. Ein Library-Upgrade ändert Code überall, und nichts davon steckt hinter einem Flag, das du abschalten könntest."
+          "de": "Flags schalten neue Codepfade, die du gezielt dafür geschrieben hast. Ein Library-Upgrade ändert Code überall, und nichts davon steckt hinter einem Flag, das du abschalten könntest."
         }
       },
       {
@@ -8324,7 +8324,7 @@
         },
         "why": {
           "en": "Worth having, but the bug only showed under real traffic patterns. More tests in staging would most likely have passed again.",
-          "de": "Lohnt sich, aber der Fehler zeigte sich nur unter echten Traffic-Mustern. Mehr Tests in Staging wären sehr wahrscheinlich wieder grün gewesen."
+          "de": "Sinnvoll, aber der Fehler zeigte sich nur unter echten Traffic-Mustern. Mehr Tests in Staging wären sehr wahrscheinlich wieder grün gewesen."
         }
       }
     ],
@@ -8630,7 +8630,7 @@
         },
         "why": {
           "en": "Close. It unifies the code, but you maintain it in four languages, every team must upgrade, and certificate rotation is still each service's job.",
-          "de": "Knapp daneben. Es vereinheitlicht den Code, aber du pflegst ihn in vier Sprachen, jedes Team muss upgraden, und die Zertifikatsrotation bleibt Aufgabe jedes Services."
+          "de": "Knapp daneben. Sie vereinheitlicht den Code, aber du pflegst sie in vier Sprachen, jedes Team muss upgraden, und die Zertifikatsrotation bleibt Aufgabe jedes Services."
         }
       },
       {
