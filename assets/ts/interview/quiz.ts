@@ -1,0 +1,224 @@
+/** System design quiz: for each term, pick the problem it solves, then judge which trade-offs apply. Nothing is stored. */
+import { element, readJson, uniqueId } from './dom';
+import { seededShuffle } from './domain/evaluate';
+import { judgeOptions, topicScore, type OptionJudgement, type QuizOption, type QuizTopic } from './domain/quiz';
+import { format, labelsByLanguage } from './labels';
+import type { Language, Localized } from './types';
+
+const ui = {
+  topicProgress: { en: 'Term {current} of {total}', de: 'Begriff {current} von {total}' },
+  score: { en: 'Score: {earned} of {possible}', de: 'Punkte: {earned} von {possible}' },
+  problemPrompt: { en: 'Which problem does this solve?', de: 'Welches Problem löst das?' },
+  tradeoffPrompt: { en: 'Which drawbacks and trade-offs does it bring? One to four apply.', de: 'Welche Nachteile und Trade-offs bringt es mit? Eins bis vier treffen zu.' },
+  problemRight: { en: 'Right, that is the problem it solves.', de: 'Richtig, genau das Problem löst es.' },
+  problemWrong: { en: 'Not this one. The marked answer is the problem it solves.', de: 'Das nicht. Die markierte Antwort ist das Problem, das es löst.' },
+  pickOne: { en: 'Pick one answer first.', de: 'Wähle zuerst eine Antwort.' },
+  solvedBy: { en: 'Solves this', de: 'Löst das' },
+  notThis: { en: 'Not this', de: 'Nicht das' },
+  nextTerm: { en: 'Next term', de: 'Nächster Begriff' },
+  doneTitle: { en: 'Done', de: 'Geschafft' },
+  doneText: { en: 'You scored {earned} of {possible} points. Problems solved: {problems} of {total}.', de: 'Du hast {earned} von {possible} Punkten. Probleme richtig zugeordnet: {problems} von {total}.' },
+  weakHeading: { en: 'Worth another look', de: 'Lohnt einen zweiten Blick' },
+  again: { en: 'New round', de: 'Neue Runde' },
+} as const satisfies Record<string, Localized>;
+
+type UiKey = keyof typeof ui;
+
+interface TopicResult {
+  readonly topic: QuizTopic;
+  readonly earned: number;
+  readonly possible: number;
+  readonly problemSolved: boolean;
+}
+
+function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
+  const language: Language = root.dataset['lang'] === 'de' ? 'de' : 'en';
+  const labels = labelsByLanguage[language];
+  const text = (value: Localized): string => value[language];
+  const say = (key: UiKey): string => ui[key][language];
+  const live = element('p', { class: 'iv-visually-hidden', role: 'status', 'aria-live': 'polite' });
+  const stage = element('div', { class: 'iv-quiz-stage' });
+  root.replaceChildren(stage, live);
+
+  let order: readonly QuizTopic[] = [];
+  let results: TopicResult[] = [];
+  let seed = '';
+
+  const announce = (message: string): void => {
+    live.textContent = message;
+  };
+
+  function newRound(): void {
+    // A fresh seed per round keeps answer positions from being memorised across rounds.
+    seed = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    order = seededShuffle(topics, seed);
+    results = [];
+    showTopic(0);
+  }
+
+  function optionList(options: readonly QuizOption[], type: 'radio' | 'checkbox', seedKey: string): { list: HTMLElement; selected: () => ReadonlySet<string>; reveal: (judgements: readonly OptionJudgement[], badge: (judgement: OptionJudgement) => string) => void } {
+    const name = uniqueId('iv-quiz');
+    const entries = seededShuffle(options, `${seed}/${seedKey}`).map((option) => {
+      const id = uniqueId('iv-option');
+      const input = element('input', { type, id, name, class: 'iv-check', value: option.id });
+      const item = element('li', { class: 'iv-option' }, [input, element('label', { for: id }, [text(option.text)])]);
+      return { option, input, item };
+    });
+    return {
+      list: element('ul', { class: 'iv-options' }, entries.map((entry) => entry.item)),
+      selected: () => new Set(entries.filter((entry) => entry.input.checked).map((entry) => entry.option.id)),
+      reveal(judgements, badge) {
+        for (const entry of entries) {
+          entry.input.disabled = true;
+          const judgement = judgements.find((candidate) => candidate.option.id === entry.option.id);
+          if (judgement === undefined) continue;
+          entry.item.classList.add(judgement.judgedCorrectly ? 'iv-option--right' : 'iv-option--wrong');
+          entry.item.append(element('p', { class: 'iv-why' }, [
+            element('span', { class: `iv-verdict-badge ${judgement.judgedCorrectly ? 'iv-verdict-badge--right' : 'iv-verdict-badge--wrong'}` }, [badge(judgement)]),
+            ' ',
+            text(entry.option.why),
+          ]));
+        }
+      },
+    };
+  }
+
+  function feedbackLine(): { element: HTMLElement; show: (message: string, tone: 'neutral' | 'good' | 'bad') => void } {
+    const paragraph = element('p', { class: 'iv-feedback', hidden: true });
+    return {
+      element: paragraph,
+      show(message, tone) {
+        paragraph.hidden = false;
+        paragraph.textContent = message;
+        paragraph.className = `iv-feedback iv-feedback--${tone}`;
+        announce(message);
+      },
+    };
+  }
+
+  function actionButton(label: string, variant: 'primary' | 'secondary', onClick: () => void): HTMLButtonElement {
+    const created = element('button', { type: 'button', class: `iv-button iv-button--${variant}` }, [label]);
+    created.addEventListener('click', onClick);
+    return created;
+  }
+
+  function scoreText(): string {
+    const earned = results.reduce((sum, result) => sum + result.earned, 0);
+    const possible = results.reduce((sum, result) => sum + result.possible, 0);
+    return format(say('score'), { earned, possible });
+  }
+
+  function showTopic(index: number): void {
+    const next = order[index];
+    if (next === undefined) {
+      showResults();
+      return;
+    }
+    const topic: QuizTopic = next;
+    const header = element('div', { class: 'iv-quiz-meta' }, [
+      element('span', {}, [format(say('topicProgress'), { current: index + 1, total: order.length })]),
+      element('span', {}, [scoreText()]),
+    ]);
+    const progress = element('progress', { class: 'iv-quiz-progress', max: String(order.length), value: String(index), 'aria-hidden': 'true' });
+    const heading = element('h2', { class: 'iv-quiz-term', tabindex: '-1' }, [text(topic.term)]);
+
+    const problems = optionList(topic.problems, 'radio', `${topic.id}/problems`);
+    const problemFeedback = feedbackLine();
+    const tradeoffHost = element('div');
+    const problemCheck = actionButton(labels.check, 'primary', () => {
+      const selected = problems.selected();
+      if (selected.size === 0) {
+        problemFeedback.show(say('pickOne'), 'neutral');
+        return;
+      }
+      const judgements = judgeOptions(topic.problems, selected);
+      problems.reveal(judgements, (judgement) => (judgement.option.correct ? say('solvedBy') : say('notThis')));
+      const solved = judgements.every((judgement) => judgement.judgedCorrectly);
+      problemFeedback.show(say(solved ? 'problemRight' : 'problemWrong'), solved ? 'good' : 'bad');
+      problemCheck.hidden = true;
+      showTradeoffs(judgements);
+    });
+
+    function showTradeoffs(problemJudgements: readonly OptionJudgement[]): void {
+      const tradeoffs = optionList(topic.tradeoffs, 'checkbox', `${topic.id}/tradeoffs`);
+      const tradeoffFeedback = feedbackLine();
+      const nextButton = actionButton(index + 1 < order.length ? say('nextTerm') : labels.finish, 'primary', () => {
+        showTopic(index + 1);
+      });
+      nextButton.hidden = true;
+      const tradeoffCheck = actionButton(labels.check, 'primary', () => {
+        const selected = tradeoffs.selected();
+        if (selected.size === 0) {
+          tradeoffFeedback.show(labels.nothingSelected, 'neutral');
+          return;
+        }
+        const judgements = judgeOptions(topic.tradeoffs, selected);
+        tradeoffs.reveal(judgements, (judgement) => {
+          if (judgement.judgedCorrectly) return judgement.selected ? labels.verdictRightSelected : labels.verdictRightSkipped;
+          return judgement.option.correct ? labels.verdictMissed : labels.verdictFalsePick;
+        });
+        const score = topicScore(problemJudgements, judgements);
+        results = [...results, { topic, ...score, problemSolved: problemJudgements.every((judgement) => judgement.judgedCorrectly) }];
+        const correct = judgements.filter((judgement) => judgement.judgedCorrectly).length;
+        tradeoffFeedback.show(format(labels.correctlyJudged, { correct, total: judgements.length }), correct === judgements.length ? 'good' : 'neutral');
+        tradeoffCheck.hidden = true;
+        nextButton.hidden = false;
+        header.lastElementChild?.replaceChildren(scoreText());
+        nextButton.focus();
+      });
+      tradeoffHost.replaceChildren(element('fieldset', { class: 'iv-group' }, [
+        element('legend', {}, [say('tradeoffPrompt')]),
+        tradeoffs.list,
+        tradeoffFeedback.element,
+        element('div', { class: 'iv-actions' }, [tradeoffCheck, nextButton]),
+      ]));
+    }
+
+    stage.replaceChildren(element('section', { class: 'iv-quiz-card' }, [
+      header,
+      progress,
+      heading,
+      element('fieldset', { class: 'iv-group' }, [
+        element('legend', {}, [say('problemPrompt')]),
+        problems.list,
+        problemFeedback.element,
+        element('div', { class: 'iv-actions' }, [problemCheck]),
+      ]),
+      tradeoffHost,
+    ]));
+    if (index > 0) {
+      heading.focus({ preventScroll: true });
+      stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function showResults(): void {
+    const earned = results.reduce((sum, result) => sum + result.earned, 0);
+    const possible = results.reduce((sum, result) => sum + result.possible, 0);
+    const problemsSolved = results.filter((result) => result.problemSolved).length;
+    const weak = results.filter((result) => !result.problemSolved || result.earned < result.possible - 1);
+    const heading = element('h2', { class: 'iv-quiz-term', tabindex: '-1' }, [say('doneTitle')]);
+    stage.replaceChildren(element('section', { class: 'iv-quiz-card' }, [
+      heading,
+      element('p', {}, [format(say('doneText'), { earned, possible, problems: problemsSolved, total: results.length })]),
+      weak.length === 0 ? null : element('h3', { class: 'iv-section-label' }, [say('weakHeading')]),
+      weak.length === 0 ? null : element('ul', { class: 'iv-quiz-weak' }, weak.map((result) => element('li', {}, [
+        `${text(result.topic.term)} (${String(result.earned)}/${String(result.possible)})`,
+      ]))),
+      element('div', { class: 'iv-actions' }, [actionButton(say('again'), 'primary', newRound)]),
+    ]));
+    heading.focus({ preventScroll: true });
+    stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  newRound();
+}
+
+function main(): void {
+  const root = document.getElementById('iv-quiz');
+  const topics = readJson('iv-quiz-data') as readonly QuizTopic[] | undefined;
+  if (root === null || topics === undefined || topics.length === 0) return;
+  start(root, topics);
+}
+
+main();

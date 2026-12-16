@@ -118,7 +118,17 @@
       </li>
       {{ end }}
     </ul>
-
+    {{ with .GetPage "system-design-quiz" }}
+    <section class="iv-behavioral-wrap" aria-labelledby="iv-quiz-heading">
+      <div class="iv-stories-banner">
+        <div class="iv-stories-banner-text">
+          <h2 class="iv-stories-banner-title" id="iv-quiz-heading">{{ .Title }}</h2>
+          {{ with .Description }}<p class="iv-track-text">{{ . }}</p>{{ end }}
+        </div>
+        <a href="{{ .RelPermalink }}" class="iv-button iv-button--secondary iv-stories-open">{{ i18n "interviewQuizOpen" }}</a>
+      </div>
+    </section>
+    {{ end }}
     {{ with .GetPage "stories" }}
     <section class="iv-behavioral-wrap" aria-labelledby="iv-behavioral-heading">
       <div class="iv-stories-banner">
