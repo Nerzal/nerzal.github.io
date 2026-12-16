@@ -1,0 +1,22 @@
+package practice
+
+import "cmp"
+
+// Interpreter stand-ins for the Go 1.21 builtins min and max.
+func min[T cmp.Ordered](x T, rest ...T) T {
+	for _, v := range rest {
+		if v < x {
+			x = v
+		}
+	}
+	return x
+}
+
+func max[T cmp.Ordered](x T, rest ...T) T {
+	for _, v := range rest {
+		if v > x {
+			x = v
+		}
+	}
+	return x
+}

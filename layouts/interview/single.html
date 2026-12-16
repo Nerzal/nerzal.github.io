@@ -45,6 +45,12 @@
       <h1 class="iv-title iv-title--exercise">{{ index $exercise.title $lang }}</h1>
       <p class="iv-intro">{{ index $exercise.intro $lang }}</p>
     </header>
+    {{- /* Live-coding editor for exercises with a Go practice stub (algorithms). The runner (static/interview/go/, built by CI from assets/interview/cmd/gorunner) loads on the first run. */ -}}
+    {{ with resources.Get (printf "%s/practice/practice.go" $folder) }}
+    {{ $worker := resources.Get "ts/interview/goRunnerWorker.ts" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
+    <section class="iv-live" id="iv-live" data-worker-url="{{ $worker.RelPermalink }}" data-runtime-url="{{ "interview/go/wasm_exec.js" | relURL }}" data-wasm-url="{{ "interview/go/runner.wasm" | relURL }}"></section>
+    <script type="application/json" id="iv-live-files">{{ dict "practice" .Content "test" (resources.Get (printf "%s/practice/practice_test.go" $folder)).Content "cases" (resources.Get (printf "%s/cases.json" $folder)).Content | jsonify | replaceRE "</" "<\\/" | safeJS }}</script>
+    {{ end }}
     <div class="iv-app" id="iv-app">
       <noscript><p class="iv-noscript">{{ i18n "interviewNoScript" }}</p></noscript>
       {{ with index $files 0 }}

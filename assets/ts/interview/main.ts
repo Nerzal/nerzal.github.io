@@ -4,6 +4,7 @@ import { labelsByLanguage } from './labels';
 import type { Exercise, FlameProfile, GoDocs, Language } from './types';
 import { templateSourceFiles } from './ui/code';
 import { createDocPanel } from './ui/docs';
+import { mountLiveCoding } from './ui/liveCoding';
 
 // JSON is produced at build time from files that the Go content gate (assets/interview/exercises_test.go) validates.
 function main(): void {
@@ -17,6 +18,19 @@ function main(): void {
   const nextTitle = article.dataset['nextTitle'];
   const trackUrl = article.dataset['trackUrl'];
   const trackTitle = article.dataset['trackTitle'];
+  const liveHost = document.getElementById('iv-live');
+  const liveFiles = readJson('iv-live-files') as { practice: string; test: string; cases: string } | undefined;
+  if (liveHost !== null && liveFiles !== undefined) {
+    mountLiveCoding({
+      host: liveHost,
+      language,
+      storageKey: `interview:${exercise.track}:${exercise.id}:code:v1`,
+      runtimeUrl: liveHost.dataset['runtimeUrl'] ?? '',
+      wasmUrl: liveHost.dataset['wasmUrl'] ?? '',
+      workerUrl: liveHost.dataset['workerUrl'] ?? '',
+      files: liveFiles,
+    });
+  }
   startApp({
     root,
     exercise,

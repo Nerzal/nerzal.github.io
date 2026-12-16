@@ -88,6 +88,18 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: assets/interview/go.mod
+          cache-dependency-path: assets/interview/go.sum
+      # Live-coding editor on the algorithm exercises: Yaegi compiled to WebAssembly (assets/interview/cmd/gorunner).
+      - name: Build Go runner (wasm)
+        working-directory: assets/interview
+        run: |
+          mkdir -p ../../static/interview/go
+          GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o ../../static/interview/go/runner.wasm ./cmd/gorunner
+          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" ../../static/interview/go/
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v6

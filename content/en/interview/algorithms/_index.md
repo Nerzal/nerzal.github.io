@@ -1,10 +1,10 @@
 ---
 title: "Algorithms for coding interviews"
-description: "Recognise the common coding interview patterns, pick an approach with its complexity, spot the bug in a rushed solution, then solve the task locally in Go or Python."
+description: "Recognise the common coding interview patterns, pick an approach with its complexity, spot the bug in a rushed solution, then solve the task in the in-browser Go editor or locally in Go or Python."
 weight: -2
 ---
 
-Each task trains one coding-interview pattern: in the browser you pick an approach and state its complexity, spot the bug in a rushed solution and answer follow-ups — optionally solve the same task locally in Go or Python.
+Each task trains one coding-interview pattern. In the browser you pick an approach and state its complexity, spot the bug in a rushed solution and answer follow-ups. Then you write the solution yourself: every task page has a Go editor with a stopwatch that runs the task's real tests in your browser, or you solve it locally in Go or Python.
 
 <details class="iv-setup-details">
 <summary>Local setup for Go &amp; Python (optional)</summary>
