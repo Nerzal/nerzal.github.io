@@ -13,9 +13,13 @@ type quizTopic struct {
 	Term      localized `json:"term"`
 	Problems  []option  `json:"problems"`
 	Tradeoffs []option  `json:"tradeoffs"`
+	Diagram   *diagram  `json:"diagram,omitempty"`
 }
 
-const minimumQuizTopics = 50
+const (
+	minimumQuizTopics   = 50
+	minimumQuizDiagrams = 50
+)
 
 // Absolute words make wrong options guessable without knowing the topic.
 var absoluteWords = regexp.MustCompile(`(?i)\b(always|never|only ever|guaranteed to|completely|immer|nie|niemals|garantiert|vollständig)\b`)
@@ -39,6 +43,7 @@ func checkQuiz(topics []quizTopic) []string {
 	seen := map[string]bool{}
 	correctCounts := map[int]int{}
 	longestCorrect := 0
+	diagrams := 0
 	for _, topic := range topics {
 		if topic.ID == "" || seen[topic.ID] {
 			report("topic id %q is empty or duplicate", topic.ID)
@@ -55,6 +60,10 @@ func checkQuiz(topics []quizTopic) []string {
 			report("%s.tradeoffs needs at least 1 correct option", topic.ID)
 		}
 		correctCounts[tradeoffsCorrect]++
+		if topic.Diagram != nil {
+			checkDiagram(report, topic.ID+".diagram", *topic.Diagram)
+			diagrams++
+		}
 		if correctIsLongest(topic.Problems) {
 			longestCorrect++
 		}
@@ -63,6 +72,10 @@ func checkQuiz(topics []quizTopic) []string {
 		// Random order would make the correct answer the longest in 25% of topics.
 		if longestCorrect*100 > len(topics)*35 {
 			report("correct problem is the longest option in %d of %d topics; balance lengths", longestCorrect, len(topics))
+		}
+		// Topics without a useful picture (e.g. optimistic locking) may skip the diagram; most should have one.
+		if diagrams < minimumQuizDiagrams {
+			report("only %d topics have a diagram, want at least %d", diagrams, minimumQuizDiagrams)
 		}
 		for count := 1; count <= 4; count++ {
 			if correctCounts[count] < 3 {

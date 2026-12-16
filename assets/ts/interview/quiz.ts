@@ -4,6 +4,7 @@ import { seededShuffle } from './domain/evaluate';
 import { judgeOptions, topicScore, type OptionJudgement, type QuizOption, type QuizTopic } from './domain/quiz';
 import { format, labelsByLanguage } from './labels';
 import type { Language, Localized } from './types';
+import { renderDiagram } from './ui/diagram';
 
 const ui = {
   topicProgress: { en: 'Term {current} of {total}', de: 'Begriff {current} von {total}' },
@@ -124,6 +125,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
 
     const problems = optionList(topic.problems, 'radio', `${topic.id}/problems`);
     const problemFeedback = feedbackLine();
+    const diagramHost = element('div');
     const tradeoffHost = element('div');
     const problemCheck = actionButton(labels.check, 'primary', () => {
       const selected = problems.selected();
@@ -136,6 +138,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
       const solved = judgements.every((judgement) => judgement.judgedCorrectly);
       problemFeedback.show(say(solved ? 'problemRight' : 'problemWrong'), solved ? 'good' : 'bad');
       problemCheck.hidden = true;
+      if (topic.diagram !== undefined) diagramHost.replaceChildren(renderDiagram(topic.diagram, { language, labels }));
       showTradeoffs(judgements);
     });
 
@@ -184,6 +187,7 @@ function start(root: HTMLElement, topics: readonly QuizTopic[]): void {
         problemFeedback.element,
         element('div', { class: 'iv-actions' }, [problemCheck]),
       ]),
+      diagramHost,
       tradeoffHost,
     ]));
     if (index > 0) {

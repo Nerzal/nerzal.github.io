@@ -149,7 +149,8 @@ interface Segment { readonly x1: number; readonly y1: number; readonly x2: numbe
 
 /** Vertical edges run bottom to top between rows; same-row edges run side to side. Reverse pairs are offset so both stay visible. */
 function edgeSegment(from: PlacedNode, to: PlacedNode, nodeWidth: number, offset: number): Segment {
-  if (Math.abs(from.y - to.y) < 1 && from.height === to.height) {
+  // Nodes in one row share their vertical centre even when their heights differ.
+  if (Math.abs(from.y + from.height / 2 - (to.y + to.height / 2)) < 1) {
     const leftToRight = from.x < to.x;
     const y = from.y + from.height / 2 + offset;
     return { x1: leftToRight ? from.x + nodeWidth : from.x, y1: y, x2: leftToRight ? to.x : to.x + nodeWidth, y2: y };
@@ -163,7 +164,19 @@ function edgeSegment(from: PlacedNode, to: PlacedNode, nodeWidth: number, offset
   };
 }
 
-function edgeElement(edge: DiagramEdge, layout: DiagramLayout, metrics: Metrics, hasReverse: boolean, language: Language, markerId: string): SVGElement | null {
+/**
+ * Where along an edge its label sits (0 = start, 1 = end). Labels of edges fanning out of one node, or into one node,
+ * would collide at the midpoints, so they move toward the spread-out end where the edges are furthest apart.
+ */
+export function labelPosition(edge: DiagramEdge, edges: readonly DiagramEdge[]): number {
+  const labeled = edges.filter((other) => other.label !== undefined);
+  const fansOut = labeled.filter((other) => other.from === edge.from).length > 1;
+  const fansIn = labeled.filter((other) => other.to === edge.to).length > 1;
+  if (fansOut === fansIn) return 0.5;
+  return fansOut ? 0.72 : 0.28;
+}
+
+function edgeElement(edge: DiagramEdge, layout: DiagramLayout, metrics: Metrics, hasReverse: boolean, position: number, language: Language, markerId: string): SVGElement | null {
   const from = layout.nodes.get(edge.from);
   const to = layout.nodes.get(edge.to);
   if (from === undefined || to === undefined) return null;
@@ -175,10 +188,12 @@ function edgeElement(edge: DiagramEdge, layout: DiagramLayout, metrics: Metrics,
     'marker-end': `url(#${markerId})`,
   });
   if (edge.label === undefined) return line;
+  // The gap between two boxes in one row is narrower than most labels, so same-row labels sit above the row instead.
+  const sameRow = segment.y1 === segment.y2;
   const label = svg('text', {
-    x: (segment.x1 + segment.x2) / 2 + (hasReverse ? offset * 1.5 : 0),
-    y: (segment.y1 + segment.y2) / 2 + metrics.noteSize / 3,
-    'text-anchor': hasReverse ? (offset < 0 ? 'end' : 'start') : 'middle',
+    x: sameRow ? (segment.x1 + segment.x2) / 2 : segment.x1 + (segment.x2 - segment.x1) * position + (hasReverse ? offset * 1.5 : 0),
+    y: sameRow ? Math.min(from.y, to.y) - (hasReverse && offset > 0 ? metrics.noteSize * 1.4 : 0) - 4 : segment.y1 + (segment.y2 - segment.y1) * position + metrics.noteSize / 3,
+    'text-anchor': hasReverse && !sameRow ? (offset < 0 ? 'end' : 'start') : 'middle',
     'font-size': metrics.noteSize,
     class: 'iv-edge-label',
   }, [edge.label[language]]);
@@ -216,7 +231,9 @@ function drawing(diagram: Diagram, metrics: Metrics, className: string, options:
     ])]),
   ]);
   for (const edge of diagram.edges) {
-    const drawn = edgeElement(edge, layout, metrics, pairs.has(`${edge.to}>${edge.from}`), options.language, markerId);
+    const hasReverse = pairs.has(`${edge.to}>${edge.from}`);
+    const position = hasReverse ? 0.5 : labelPosition(edge, diagram.edges);
+    const drawn = edgeElement(edge, layout, metrics, hasReverse, position, options.language, markerId);
     if (drawn !== null) root.append(drawn);
   }
   for (const placed of layout.nodes.values()) {

@@ -1,4 +1,4 @@
-import type { Localized } from '../types';
+import type { Diagram, Localized } from '../types';
 
 // Contract for assets/interview/quiz/system-design.json; assets/interview/quiz_test.go validates the same rules.
 export interface QuizOption {
@@ -15,6 +15,8 @@ export interface QuizTopic {
   readonly problems: readonly QuizOption[];
   /** One to four correct: real drawbacks of the term. */
   readonly tradeoffs: readonly QuizOption[];
+  /** Shown after the problem is checked, because it would give the answer away before. */
+  readonly diagram?: Diagram;
 }
 
 export interface OptionJudgement {

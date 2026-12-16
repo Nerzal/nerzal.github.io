@@ -104,7 +104,101 @@
           "de": "Lesen löscht in Kafka nichts. Die Retention wird pro Topic über Zeit oder Größe festgelegt, und beliebig viele Consumer Groups können dieselben Daten lesen, solange sie vorgehalten werden."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One log, independent consumer groups",
+        "de": "Ein Log, unabhängige Consumer Groups"
+      },
+      "layers": [
+        [
+          "producer"
+        ],
+        [
+          "topic"
+        ],
+        [
+          "search",
+          "analytics"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "producer",
+          "label": {
+            "en": "Order service",
+            "de": "Order-Service"
+          },
+          "note": {
+            "en": "producer",
+            "de": "Producer"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "topic",
+          "label": {
+            "en": "orders topic",
+            "de": "Topic orders"
+          },
+          "note": {
+            "en": "3 partitions, retention 7 days",
+            "de": "3 Partitionen, Retention 7 Tage"
+          },
+          "kind": "queue"
+        },
+        {
+          "id": "search",
+          "label": {
+            "en": "Search team group",
+            "de": "Group Search-Team"
+          },
+          "note": {
+            "en": "offset 1042",
+            "de": "Offset 1042"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "analytics",
+          "label": {
+            "en": "Analytics team group",
+            "de": "Group Analytics-Team"
+          },
+          "note": {
+            "en": "rewound to offset 0",
+            "de": "auf Offset 0 zurückgespult"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "producer",
+          "to": "topic",
+          "label": {
+            "en": "append events",
+            "de": "Events anhängen"
+          }
+        },
+        {
+          "from": "topic",
+          "to": "search",
+          "label": {
+            "en": "reads at own pace",
+            "de": "liest im eigenen Tempo"
+          }
+        },
+        {
+          "from": "topic",
+          "to": "analytics",
+          "label": {
+            "en": "re-reads last week",
+            "de": "liest letzte Woche erneut"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "load-balancer",
@@ -211,7 +305,107 @@
           "de": "Ein Layer-4-Balancer kann den TCP-Strom unverändert weiterleiten (TLS Passthrough), dann terminiert das Backend TLS. Am Balancer zu terminieren ist eine Entscheidung, meist damit er nach HTTP-Pfaden routen kann. Er kann TLS auch terminieren und zu den Backends neu verschlüsseln."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Health checks steer traffic",
+        "de": "Health Checks lenken den Traffic"
+      },
+      "layers": [
+        [
+          "clients"
+        ],
+        [
+          "lb"
+        ],
+        [
+          "app1",
+          "app2",
+          "app3"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "clients",
+          "label": {
+            "en": "Clients",
+            "de": "Clients"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "lb",
+          "label": {
+            "en": "Load balancer",
+            "de": "Load Balancer"
+          },
+          "kind": "service",
+          "note": {
+            "en": "round robin, health check every 5 s",
+            "de": "Round Robin, Health Check alle 5 s"
+          }
+        },
+        {
+          "id": "app1",
+          "label": {
+            "en": "Instance 1",
+            "de": "Instanz 1"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "app2",
+          "label": {
+            "en": "Instance 2",
+            "de": "Instanz 2"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "app3",
+          "label": {
+            "en": "Instance 3",
+            "de": "Instanz 3"
+          },
+          "kind": "service",
+          "note": {
+            "en": "health check fails, out of rotation",
+            "de": "Health Check scheitert, aus Rotation"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "clients",
+          "to": "lb",
+          "label": {
+            "en": "all requests",
+            "de": "alle Requests"
+          }
+        },
+        {
+          "from": "lb",
+          "to": "app1",
+          "label": {
+            "en": "request 1",
+            "de": "Request 1"
+          }
+        },
+        {
+          "from": "lb",
+          "to": "app2",
+          "label": {
+            "en": "request 2",
+            "de": "Request 2"
+          }
+        },
+        {
+          "from": "lb",
+          "to": "app3",
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "api-gateway",
@@ -318,7 +512,123 @@
           "de": "Ein Gateway ist ein Reverse Proxy, der HTTP- oder gRPC-Aufrufe an getrennte Upstream-Adressen weiterreicht. Jeder Service behält seinen eigenen Build und sein eigenes Deployment, das Gateway muss nur wissen, wohin es routet."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One entry point for all services",
+        "de": "Ein Einstieg für alle Services"
+      },
+      "layers": [
+        [
+          "web",
+          "mobile"
+        ],
+        [
+          "gw"
+        ],
+        [
+          "orders",
+          "users",
+          "payments"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "web",
+          "label": {
+            "en": "Web app",
+            "de": "Web-App"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "mobile",
+          "label": {
+            "en": "Mobile app",
+            "de": "Mobile App"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "gw",
+          "label": {
+            "en": "API gateway",
+            "de": "API Gateway"
+          },
+          "kind": "service",
+          "note": {
+            "en": "token check, rate limit, routing",
+            "de": "Token-Prüfung, Rate Limit, Routing"
+          }
+        },
+        {
+          "id": "orders",
+          "label": {
+            "en": "Order service",
+            "de": "Order-Service"
+          },
+          "note": {
+            "en": "/orders",
+            "de": "/orders"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "users",
+          "label": {
+            "en": "User service",
+            "de": "User-Service"
+          },
+          "note": {
+            "en": "/users",
+            "de": "/users"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "payments",
+          "label": {
+            "en": "Payment service",
+            "de": "Payment-Service"
+          },
+          "note": {
+            "en": "/payments",
+            "de": "/payments"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "web",
+          "to": "gw",
+          "label": {
+            "en": "api.shop.com",
+            "de": "api.shop.com"
+          }
+        },
+        {
+          "from": "mobile",
+          "to": "gw",
+          "label": {
+            "en": "api.shop.com",
+            "de": "api.shop.com"
+          }
+        },
+        {
+          "from": "gw",
+          "to": "orders"
+        },
+        {
+          "from": "gw",
+          "to": "users"
+        },
+        {
+          "from": "gw",
+          "to": "payments"
+        }
+      ]
+    }
   },
   {
     "id": "cdn",
@@ -425,7 +735,73 @@
           "de": "Bei einem Cache Hit antwortet die Edge allein, der Origin bekommt nichts mit. Nur Misses, abgelaufene Einträge und nicht cachebare Anfragen gehen zum Origin. Deshalb ist die Hit Ratio die wichtigste CDN-Kennzahl."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Files served from a nearby edge",
+        "de": "Dateien vom nahen Edge-Standort"
+      },
+      "layers": [
+        [
+          "user"
+        ],
+        [
+          "edge"
+        ],
+        [
+          "origin"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "user",
+          "label": {
+            "en": "Browser in São Paulo",
+            "de": "Browser in São Paulo"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "edge",
+          "label": {
+            "en": "CDN edge São Paulo",
+            "de": "CDN-Edge São Paulo"
+          },
+          "kind": "cache",
+          "note": {
+            "en": "caches JS bundles and images",
+            "de": "cacht JS-Bundles und Bilder"
+          }
+        },
+        {
+          "id": "origin",
+          "label": {
+            "en": "Origin in Frankfurt",
+            "de": "Origin in Frankfurt"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "user",
+          "to": "edge",
+          "label": {
+            "en": "~20 ms instead of 400 ms",
+            "de": "~20 ms statt 400 ms"
+          }
+        },
+        {
+          "from": "edge",
+          "to": "origin",
+          "label": {
+            "en": "cache miss only",
+            "de": "nur bei Cache Miss"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "cache-aside",
@@ -532,7 +908,90 @@
           "de": "Anders als bei einem Read-Through-Cache erledigt das niemand für dich, und Redis ist ein weiteres System, das betrieben und überwacht werden will. In Go wird daraus meist ein kleiner Wrapper pro Repository, den jede neue Abfrage nutzen muss."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Check Redis first, then the DB",
+        "de": "Erst Redis fragen, dann die DB"
+      },
+      "layers": [
+        [
+          "req"
+        ],
+        [
+          "app"
+        ],
+        [
+          "redis",
+          "db"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "req",
+          "label": {
+            "en": "Product page request",
+            "de": "Request Produktseite"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "app",
+          "label": {
+            "en": "App server",
+            "de": "App-Server"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "redis",
+          "label": {
+            "en": "Redis",
+            "de": "Redis"
+          },
+          "kind": "cache",
+          "note": {
+            "en": "SET after a miss, TTL 1 h",
+            "de": "SET nach einem Miss, TTL 1 h"
+          }
+        },
+        {
+          "id": "db",
+          "label": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "kind": "store",
+          "note": {
+            "en": "query takes 80 ms",
+            "de": "Query dauert 80 ms"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "req",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "redis",
+          "label": {
+            "en": "1. GET: hit in < 1 ms",
+            "de": "1. GET: Hit in < 1 ms"
+          }
+        },
+        {
+          "from": "app",
+          "to": "db",
+          "label": {
+            "en": "2. on miss: SELECT",
+            "de": "2. bei Miss: SELECT"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "read-replica",
@@ -639,7 +1098,92 @@
           "de": "Eine Replica ist eine vollständige Kopie des Primary, jede einzelne Replica kann also jede Leseabfrage allein beantworten. Zeilen auf Knoten aufzuteilen beschreibt Sharding, eine andere Technik."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Reads move to the replica",
+        "de": "Lesezugriffe wandern zum Replica"
+      },
+      "layers": [
+        [
+          "writer",
+          "dash"
+        ],
+        [
+          "primary",
+          "replica"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "writer",
+          "label": {
+            "en": "Order service",
+            "de": "Order-Service"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "dash",
+          "label": {
+            "en": "Dashboards and lists",
+            "de": "Dashboards und Listen"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "primary",
+          "label": {
+            "en": "Primary",
+            "de": "Primary"
+          },
+          "kind": "store",
+          "note": {
+            "en": "handles the 5% writes",
+            "de": "übernimmt die 5% Writes"
+          }
+        },
+        {
+          "id": "replica",
+          "label": {
+            "en": "Read replica",
+            "de": "Read Replica"
+          },
+          "kind": "store",
+          "note": {
+            "en": "answers SELECT queries",
+            "de": "beantwortet SELECT-Queries"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "writer",
+          "to": "primary",
+          "label": {
+            "en": "INSERT, UPDATE",
+            "de": "INSERT, UPDATE"
+          }
+        },
+        {
+          "from": "dash",
+          "to": "replica",
+          "label": {
+            "en": "SELECT",
+            "de": "SELECT"
+          }
+        },
+        {
+          "from": "primary",
+          "to": "replica",
+          "label": {
+            "en": "async replication",
+            "de": "asynchrone Replikation"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "sharding",
@@ -746,7 +1290,106 @@
           "de": "Eine Migration, die auf der Hälfte der Shards lief und auf der anderen nicht, lässt die App vor zwei Schemas stehen. Tools wie Vitess für MySQL oder Citus für PostgreSQL nehmen einen Teil dieser Arbeit ab, aber der Cluster hat trotzdem mehr bewegliche Teile."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Rows split by customer_id",
+        "de": "Zeilen nach customer_id verteilt"
+      },
+      "layers": [
+        [
+          "app"
+        ],
+        [
+          "router"
+        ],
+        [
+          "s1",
+          "s2",
+          "s3"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "app",
+          "label": {
+            "en": "Order service",
+            "de": "Order-Service"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "router",
+          "label": {
+            "en": "Shard router",
+            "de": "Shard-Router"
+          },
+          "kind": "service",
+          "note": {
+            "en": "shard = hash(customer_id) mod 3",
+            "de": "Shard = hash(customer_id) mod 3"
+          }
+        },
+        {
+          "id": "s1",
+          "label": {
+            "en": "Shard 1",
+            "de": "Shard 1"
+          },
+          "kind": "store",
+          "note": {
+            "en": "customer 17, 4 TB, ~13k writes/s",
+            "de": "Kunde 17, 4 TB, ~13k Writes/s"
+          }
+        },
+        {
+          "id": "s2",
+          "label": {
+            "en": "Shard 2",
+            "de": "Shard 2"
+          },
+          "kind": "store",
+          "note": {
+            "en": "customer 42, 4 TB, ~13k writes/s",
+            "de": "Kunde 42, 4 TB, ~13k Writes/s"
+          }
+        },
+        {
+          "id": "s3",
+          "label": {
+            "en": "Shard 3",
+            "de": "Shard 3"
+          },
+          "kind": "store",
+          "note": {
+            "en": "customer 98, 4 TB, ~13k writes/s",
+            "de": "Kunde 98, 4 TB, ~13k Writes/s"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "app",
+          "to": "router",
+          "label": {
+            "en": "40,000 writes/s",
+            "de": "40.000 Writes/s"
+          }
+        },
+        {
+          "from": "router",
+          "to": "s1"
+        },
+        {
+          "from": "router",
+          "to": "s2"
+        },
+        {
+          "from": "router",
+          "to": "s3"
+        }
+      ]
+    }
   },
   {
     "id": "consistent-hashing",
@@ -853,7 +1496,111 @@
           "de": "Mit Mitgliederliste und Hash-Funktion berechnet jeder Client den Ring selbst und findet den Knoten eines Keys ohne Netzwerkaufruf. Memcached-Clientbibliotheken wie ketama machen genau das."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "New node takes only 1/N of keys",
+        "de": "Neuer Knoten übernimmt nur 1/N"
+      },
+      "layers": [
+        [
+          "client"
+        ],
+        [
+          "ring"
+        ],
+        [
+          "a",
+          "b",
+          "d"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "client",
+          "label": {
+            "en": "Cache client",
+            "de": "Cache-Client"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "ring",
+          "label": {
+            "en": "Hash ring",
+            "de": "Hash-Ring"
+          },
+          "kind": "service",
+          "note": {
+            "en": "key goes to next node clockwise",
+            "de": "Key: nächster Knoten im Uhrzeigersinn"
+          }
+        },
+        {
+          "id": "a",
+          "label": {
+            "en": "Node A",
+            "de": "Knoten A"
+          },
+          "kind": "cache",
+          "note": {
+            "en": "keys unchanged",
+            "de": "Keys unverändert"
+          }
+        },
+        {
+          "id": "b",
+          "label": {
+            "en": "Node B",
+            "de": "Knoten B"
+          },
+          "kind": "cache"
+        },
+        {
+          "id": "d",
+          "label": {
+            "en": "New node K",
+            "de": "Neuer Knoten K"
+          },
+          "kind": "cache",
+          "note": {
+            "en": "about 1/N of all keys",
+            "de": "etwa 1/N aller Keys"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "ring",
+          "label": {
+            "en": "hash(user:7)",
+            "de": "hash(user:7)"
+          }
+        },
+        {
+          "from": "ring",
+          "to": "a"
+        },
+        {
+          "from": "ring",
+          "to": "b"
+        },
+        {
+          "from": "ring",
+          "to": "d"
+        },
+        {
+          "from": "b",
+          "to": "d",
+          "label": {
+            "en": "hands over one key range",
+            "de": "gibt einen Key-Bereich ab"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "autoscaling",
@@ -960,7 +1707,116 @@
           "de": "Cloud-Compute wird pro Sekunde oder pro Stunde Laufzeit abgerechnet, eine beendete Instanz kostet also nichts mehr. Genau dieses Pay-per-Use-Modell macht Autoscaling günstiger als die Auslegung auf die Spitze."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Instances follow the load curve",
+        "de": "Instanzen folgen der Lastkurve"
+      },
+      "layers": [
+        [
+          "users"
+        ],
+        [
+          "lb",
+          "hpa"
+        ],
+        [
+          "p1",
+          "p3",
+          "p2"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "users",
+          "label": {
+            "en": "Users",
+            "de": "Nutzer"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "lb",
+          "label": {
+            "en": "Load balancer",
+            "de": "Load Balancer"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "hpa",
+          "label": {
+            "en": "Autoscaler (HPA)",
+            "de": "Autoscaler (HPA)"
+          },
+          "kind": "service",
+          "note": {
+            "en": "target CPU 70%, 2 to 20 pods",
+            "de": "Ziel-CPU 70%, 2 bis 20 Pods"
+          }
+        },
+        {
+          "id": "p1",
+          "label": {
+            "en": "Pod 1",
+            "de": "Pod 1"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "p2",
+          "label": {
+            "en": "Pod 2",
+            "de": "Pod 2"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "p3",
+          "label": {
+            "en": "Pod 3 (new)",
+            "de": "Pod 3 (neu)"
+          },
+          "kind": "service",
+          "note": {
+            "en": "added at lunch peak",
+            "de": "zur Mittagsspitze hinzugefügt"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "users",
+          "to": "lb",
+          "label": {
+            "en": "6,000 req/s at lunch",
+            "de": "6.000 req/s mittags"
+          }
+        },
+        {
+          "from": "lb",
+          "to": "p1"
+        },
+        {
+          "from": "lb",
+          "to": "p2"
+        },
+        {
+          "from": "lb",
+          "to": "p3"
+        },
+        {
+          "from": "hpa",
+          "to": "p3",
+          "label": {
+            "en": "scales out",
+            "de": "skaliert hoch"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "hot-key-salting",
@@ -1067,7 +1923,123 @@
           "de": "Aufgeteilt werden nur die wenigen Hot Keys. Alle anderen Keys bleiben, wie sie sind, und ein Hot Key lässt sich im laufenden Betrieb salzen: in Teil-Keys schreiben und während der Umstellung alte und neue Teile zusammenzählen."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One hot key split into ten",
+        "de": "Ein heißer Key, zehn Teile"
+      },
+      "layers": [
+        [
+          "writers",
+          "reader"
+        ],
+        [
+          "app"
+        ],
+        [
+          "p1",
+          "p2",
+          "p3"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "writers",
+          "label": {
+            "en": "Like clicks",
+            "de": "Like-Klicks"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "reader",
+          "label": {
+            "en": "Like counter display",
+            "de": "Anzeige Like-Zähler"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "app",
+          "label": {
+            "en": "Counter service",
+            "de": "Counter-Service"
+          },
+          "kind": "service",
+          "note": {
+            "en": "write to likes:42#rand(0..9)",
+            "de": "schreibt auf likes:42#rand(0..9)"
+          }
+        },
+        {
+          "id": "p1",
+          "label": {
+            "en": "Partition 1",
+            "de": "Partition 1"
+          },
+          "note": {
+            "en": "keys likes:42#0 to #3",
+            "de": "Keys likes:42#0 bis #3"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "p2",
+          "label": {
+            "en": "Partition 2",
+            "de": "Partition 2"
+          },
+          "note": {
+            "en": "keys likes:42#4 to #6",
+            "de": "Keys likes:42#4 bis #6"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "p3",
+          "label": {
+            "en": "Partition 3",
+            "de": "Partition 3"
+          },
+          "note": {
+            "en": "keys likes:42#7 to #9",
+            "de": "Keys likes:42#7 bis #9"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "writers",
+          "to": "app",
+          "label": {
+            "en": "50,000 writes/s",
+            "de": "50.000 Writes/s"
+          }
+        },
+        {
+          "from": "reader",
+          "to": "app",
+          "label": {
+            "en": "read: sum of 10 keys",
+            "de": "Lesen: Summe der 10 Keys"
+          }
+        },
+        {
+          "from": "app",
+          "to": "p1"
+        },
+        {
+          "from": "app",
+          "to": "p2"
+        },
+        {
+          "from": "app",
+          "to": "p3"
+        }
+      ]
+    }
   },
   {
     "id": "request-coalescing",
@@ -1174,7 +2146,89 @@
           "de": "Es gibt kein Fenster. Der erste Aufrufer startet den Backend-Aufruf sofort, spätere Aufrufer hängen sich nur an, solange er noch läuft. Batching mit Zeitfenster ist eine andere Technik, etwa beim GraphQL DataLoader."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "3,000 misses, one DB query",
+        "de": "3.000 Misses, eine DB-Query"
+      },
+      "layers": [
+        [
+          "first",
+          "others"
+        ],
+        [
+          "group"
+        ],
+        [
+          "db"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "first",
+          "label": {
+            "en": "Request 1",
+            "de": "Request 1"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "others",
+          "label": {
+            "en": "Requests 2 to 3,000",
+            "de": "Requests 2 bis 3.000"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "group",
+          "label": {
+            "en": "singleflight.Group",
+            "de": "singleflight.Group"
+          },
+          "kind": "service",
+          "note": {
+            "en": "Do(\"product:42\") runs once",
+            "de": "Do(\"product:42\") läuft einmal"
+          }
+        },
+        {
+          "id": "db",
+          "label": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "first",
+          "to": "group",
+          "label": {
+            "en": "runs the query",
+            "de": "führt die Query aus"
+          }
+        },
+        {
+          "from": "others",
+          "to": "group",
+          "label": {
+            "en": "wait, share the result",
+            "de": "warten, teilen das Ergebnis"
+          }
+        },
+        {
+          "from": "group",
+          "to": "db",
+          "label": {
+            "en": "1 query, not 3,000",
+            "de": "1 Query statt 3.000"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "connection-pool",
@@ -1281,7 +2335,102 @@
           "de": "Ein Pool ist zum Wiederverwenden da: Nach einer Anfrage geht die Verbindung zurück in den Pool und bedient die nächste. Pools schließen Verbindungen nur bei Fehlern oder nach Limits wie SetConnMaxLifetime oder SetConnMaxIdleTime."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Connections opened once, reused",
+        "de": "Verbindungen einmal öffnen"
+      },
+      "layers": [
+        [
+          "h1",
+          "h2",
+          "h3"
+        ],
+        [
+          "pool"
+        ],
+        [
+          "pg"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "h1",
+          "label": {
+            "en": "Request 1",
+            "de": "Request 1"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "h2",
+          "label": {
+            "en": "Request 2",
+            "de": "Request 2"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "h3",
+          "label": {
+            "en": "Request 3",
+            "de": "Request 3"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "pool",
+          "label": {
+            "en": "Pool (*sql.DB)",
+            "de": "Pool (*sql.DB)"
+          },
+          "kind": "service",
+          "note": {
+            "en": "SetMaxOpenConns(20)",
+            "de": "SetMaxOpenConns(20)"
+          }
+        },
+        {
+          "id": "pg",
+          "label": {
+            "en": "PostgreSQL",
+            "de": "PostgreSQL"
+          },
+          "kind": "store",
+          "note": {
+            "en": "max_connections 100",
+            "de": "max_connections 100"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "h1",
+          "to": "pool"
+        },
+        {
+          "from": "h2",
+          "to": "pool"
+        },
+        {
+          "from": "h3",
+          "to": "pool",
+          "label": {
+            "en": "borrow, return",
+            "de": "ausleihen, zurückgeben"
+          }
+        },
+        {
+          "from": "pool",
+          "to": "pg",
+          "label": {
+            "en": "20 open connections",
+            "de": "20 offene Verbindungen"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "message-queue",
@@ -1388,7 +2537,110 @@
           "de": "Eine Queue puffert viele Nachrichten, oft Millionen. Producer veröffentlichen und machen weiter, deshalb setzt man eine Queue zwischen sie und langsame Worker. Längenlimits für Queues gibt es, aber die setzt du selbst."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Competing workers drain a job queue",
+        "de": "Konkurrierende Worker leeren eine Job-Queue"
+      },
+      "layers": [
+        [
+          "web"
+        ],
+        [
+          "queue"
+        ],
+        [
+          "worker1",
+          "worker2",
+          "worker3"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "web",
+          "label": {
+            "en": "Web handler",
+            "de": "Web-Handler"
+          },
+          "note": {
+            "en": "returns 202 at once",
+            "de": "antwortet sofort mit 202"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "queue",
+          "label": {
+            "en": "invoice-pdf queue",
+            "de": "Queue invoice-pdf"
+          },
+          "note": {
+            "en": "each job goes to one worker",
+            "de": "jeder Job geht an einen Worker"
+          },
+          "kind": "queue"
+        },
+        {
+          "id": "worker1",
+          "label": {
+            "en": "Worker 1",
+            "de": "Worker 1"
+          },
+          "note": {
+            "en": "job 17, acks when PDF done",
+            "de": "Job 17, ackt, wenn PDF fertig ist"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "worker2",
+          "label": {
+            "en": "Worker 2",
+            "de": "Worker 2"
+          },
+          "note": {
+            "en": "job 18",
+            "de": "Job 18"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "worker3",
+          "label": {
+            "en": "Worker 3",
+            "de": "Worker 3"
+          },
+          "note": {
+            "en": "job 19",
+            "de": "Job 19"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "web",
+          "to": "queue",
+          "label": {
+            "en": "enqueue job",
+            "de": "Job einreihen"
+          }
+        },
+        {
+          "from": "queue",
+          "to": "worker1"
+        },
+        {
+          "from": "queue",
+          "to": "worker2"
+        },
+        {
+          "from": "queue",
+          "to": "worker3"
+        }
+      ]
+    }
   },
   {
     "id": "dead-letter-queue",
@@ -1495,7 +2747,112 @@
           "de": "Verschoben werden nur Nachrichten, die eine Fehlerbedingung erfüllen: zu viele Zustellversuche, ein explizites Reject oder eine abgelaufene TTL. Erfolgreiche Nachrichten werden nirgendwohin kopiert."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Poison messages move aside",
+        "de": "Poison Messages werden aussortiert"
+      },
+      "layers": [
+        [
+          "queue"
+        ],
+        [
+          "consumer",
+          "dlq"
+        ],
+        [
+          "db",
+          "oncall"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "queue",
+          "label": {
+            "en": "orders queue",
+            "de": "Queue orders"
+          },
+          "note": {
+            "en": "maxReceiveCount 5",
+            "de": "maxReceiveCount 5"
+          },
+          "kind": "queue"
+        },
+        {
+          "id": "consumer",
+          "label": {
+            "en": "Order consumer",
+            "de": "Order-Consumer"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "dlq",
+          "label": {
+            "en": "orders-dlq",
+            "de": "orders-dlq"
+          },
+          "note": {
+            "en": "malformed order parked here",
+            "de": "fehlerhafte Order liegt hier"
+          },
+          "kind": "queue"
+        },
+        {
+          "id": "db",
+          "label": {
+            "en": "Orders DB",
+            "de": "Orders-DB"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "oncall",
+          "label": {
+            "en": "On-call engineer",
+            "de": "On-Call Engineer"
+          },
+          "kind": "client"
+        }
+      ],
+      "edges": [
+        {
+          "from": "queue",
+          "to": "consumer",
+          "label": {
+            "en": "valid messages",
+            "de": "gültige Messages"
+          }
+        },
+        {
+          "from": "queue",
+          "to": "dlq",
+          "label": {
+            "en": "after 5 failed tries",
+            "de": "nach 5 Fehlversuchen"
+          },
+          "dashed": true
+        },
+        {
+          "from": "consumer",
+          "to": "db",
+          "label": {
+            "en": "save order",
+            "de": "Order speichern"
+          }
+        },
+        {
+          "from": "dlq",
+          "to": "oncall",
+          "label": {
+            "en": "inspect, fix, redrive",
+            "de": "prüfen, fixen, erneut senden"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "outbox",
@@ -1602,7 +2959,118 @@
           "de": "Das Pattern gibt es gerade, um 2PC zu vermeiden. Die fachliche Transaktion berührt nur die Datenbank. Den Broker ruft später und asynchron das Relay auf."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Event and order commit together",
+        "de": "Event und Order committen gemeinsam"
+      },
+      "layers": [
+        [
+          "service"
+        ],
+        [
+          "orders",
+          "outbox"
+        ],
+        [
+          "relay"
+        ],
+        [
+          "broker"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "service",
+          "label": {
+            "en": "Order service",
+            "de": "Order-Service"
+          },
+          "note": {
+            "en": "one local transaction",
+            "de": "eine lokale Transaktion"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "orders",
+          "label": {
+            "en": "orders table",
+            "de": "Tabelle orders"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "outbox",
+          "label": {
+            "en": "outbox table",
+            "de": "Tabelle outbox"
+          },
+          "note": {
+            "en": "same database as orders",
+            "de": "gleiche Datenbank wie orders"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "relay",
+          "label": {
+            "en": "Outbox relay",
+            "de": "Outbox-Relay"
+          },
+          "note": {
+            "en": "marks rows as sent",
+            "de": "markiert Zeilen als gesendet"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "broker",
+          "label": {
+            "en": "Message broker",
+            "de": "Message Broker"
+          },
+          "kind": "queue"
+        }
+      ],
+      "edges": [
+        {
+          "from": "service",
+          "to": "orders",
+          "label": {
+            "en": "INSERT order",
+            "de": "INSERT order"
+          }
+        },
+        {
+          "from": "service",
+          "to": "outbox",
+          "label": {
+            "en": "INSERT OrderPlaced",
+            "de": "INSERT OrderPlaced"
+          }
+        },
+        {
+          "from": "outbox",
+          "to": "relay",
+          "label": {
+            "en": "poll new rows",
+            "de": "neue Zeilen abfragen"
+          },
+          "dashed": true
+        },
+        {
+          "from": "relay",
+          "to": "broker",
+          "label": {
+            "en": "publish OrderPlaced",
+            "de": "OrderPlaced publizieren"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "cdc",
@@ -1709,7 +3177,129 @@
           "de": "Debezium streamt aus dem Transaktionslog und sieht jede Änderung einmal, ohne die Tabellen abzufragen. Einen vollständigen Snapshot macht es nur beim ersten Start eines Connectors."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Row changes read from the WAL",
+        "de": "Zeilenänderungen aus dem WAL gelesen"
+      },
+      "layers": [
+        [
+          "app",
+          "postgres"
+        ],
+        [
+          "debezium"
+        ],
+        [
+          "kafka"
+        ],
+        [
+          "search",
+          "warehouse"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "app",
+          "label": {
+            "en": "Legacy app",
+            "de": "Legacy-App"
+          },
+          "note": {
+            "en": "writes as before, code unchanged",
+            "de": "schreibt wie bisher, Code unverändert"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "postgres",
+          "label": {
+            "en": "PostgreSQL",
+            "de": "PostgreSQL"
+          },
+          "note": {
+            "en": "WAL holds every commit",
+            "de": "WAL enthält jeden Commit"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "debezium",
+          "label": {
+            "en": "Debezium connector",
+            "de": "Debezium Connector"
+          },
+          "note": {
+            "en": "insert, update, delete events",
+            "de": "Insert-, Update-, Delete-Events"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "kafka",
+          "label": {
+            "en": "Kafka topic per table",
+            "de": "Kafka-Topic pro Tabelle"
+          },
+          "kind": "queue"
+        },
+        {
+          "id": "search",
+          "label": {
+            "en": "Search index",
+            "de": "Suchindex"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "warehouse",
+          "label": {
+            "en": "Data warehouse",
+            "de": "Data Warehouse"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "app",
+          "to": "postgres"
+        },
+        {
+          "from": "postgres",
+          "to": "debezium",
+          "label": {
+            "en": "logical replication",
+            "de": "logische Replikation"
+          }
+        },
+        {
+          "from": "debezium",
+          "to": "kafka",
+          "label": {
+            "en": "change events",
+            "de": "Change Events"
+          }
+        },
+        {
+          "from": "kafka",
+          "to": "search",
+          "label": {
+            "en": "within seconds",
+            "de": "binnen Sekunden"
+          }
+        },
+        {
+          "from": "kafka",
+          "to": "warehouse",
+          "label": {
+            "en": "within seconds",
+            "de": "binnen Sekunden"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "saga",
@@ -1816,7 +3406,115 @@
           "de": "Ein Timeout sagt dir nicht, ob der entfernte Schritt gelaufen ist. Die Saga wiederholt, und ein zweites 'Hotel reservieren' darf keine zwei Zimmer buchen. Gib Saga-ID plus Schrittname als Idempotency Key mit."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Orchestrated saga with compensation",
+        "de": "Orchestrierte Saga mit Kompensation"
+      },
+      "layers": [
+        [
+          "client"
+        ],
+        [
+          "orchestrator"
+        ],
+        [
+          "flight",
+          "hotel",
+          "car"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "client",
+          "label": {
+            "en": "Traveller",
+            "de": "Reisender"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "orchestrator",
+          "label": {
+            "en": "Trip orchestrator",
+            "de": "Reise-Orchestrator"
+          },
+          "note": {
+            "en": "tracks which steps succeeded",
+            "de": "merkt sich erfolgreiche Schritte"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "flight",
+          "label": {
+            "en": "Flight service",
+            "de": "Flug-Service"
+          },
+          "note": {
+            "en": "booked, then cancelled",
+            "de": "gebucht, dann storniert"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "hotel",
+          "label": {
+            "en": "Hotel service",
+            "de": "Hotel-Service"
+          },
+          "note": {
+            "en": "booked, then released",
+            "de": "gebucht, dann freigegeben"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "car",
+          "label": {
+            "en": "Car service",
+            "de": "Mietwagen-Service"
+          },
+          "note": {
+            "en": "3. booking fails",
+            "de": "3. Buchung schlägt fehl"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "orchestrator",
+          "label": {
+            "en": "book trip",
+            "de": "Reise buchen"
+          }
+        },
+        {
+          "from": "orchestrator",
+          "to": "flight",
+          "label": {
+            "en": "1. book, 5. cancel",
+            "de": "1. buchen, 5. stornieren"
+          }
+        },
+        {
+          "from": "orchestrator",
+          "to": "hotel",
+          "label": {
+            "en": "2. book, 4. cancel",
+            "de": "2. buchen, 4. stornieren"
+          }
+        },
+        {
+          "from": "orchestrator",
+          "to": "car",
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "two-phase-commit",
@@ -1923,7 +3621,93 @@
           "de": "Kafka-Transaktionen gelten nur innerhalb von Kafka, und ein REST-Aufruf lässt sich nicht vorbereiten und später zurückrollen. Auch database/sql in Go hat keine XA-API, PREPARE TRANSACTION müsstest du selbst schicken."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Prepare, vote, then commit",
+        "de": "Prepare, abstimmen, dann Commit"
+      },
+      "layers": [
+        [
+          "service"
+        ],
+        [
+          "coordinator"
+        ],
+        [
+          "bankA",
+          "bankB"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "service",
+          "label": {
+            "en": "Transfer service",
+            "de": "Überweisungs-Service"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "coordinator",
+          "label": {
+            "en": "Coordinator",
+            "de": "Koordinator"
+          },
+          "note": {
+            "en": "commits only if all vote yes",
+            "de": "Commit nur, wenn alle Ja sagen"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "bankA",
+          "label": {
+            "en": "PostgreSQL A",
+            "de": "PostgreSQL A"
+          },
+          "note": {
+            "en": "debit 100 EUR, votes yes",
+            "de": "belastet 100 EUR, stimmt Ja"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "bankB",
+          "label": {
+            "en": "PostgreSQL B",
+            "de": "PostgreSQL B"
+          },
+          "note": {
+            "en": "credit 100 EUR, votes yes",
+            "de": "schreibt 100 EUR gut, stimmt Ja"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "service",
+          "to": "coordinator",
+          "label": {
+            "en": "transfer 100 EUR",
+            "de": "100 EUR überweisen"
+          }
+        },
+        {
+          "from": "coordinator",
+          "to": "bankA",
+          "label": {
+            "en": "1. PREPARE 2. COMMIT",
+            "de": "1. PREPARE 2. COMMIT"
+          }
+        },
+        {
+          "from": "coordinator",
+          "to": "bankB"
+        }
+      ]
+    }
   },
   {
     "id": "idempotency-key",
@@ -2030,7 +3814,97 @@
           "de": "Der Key ist ein gewöhnlicher Request-Header und funktioniert mit jeder HTTP-Version. Auch der IETF-Entwurf für den Header Idempotency-Key hängt nicht von der Protokollversion ab."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "A retry returns the stored result",
+        "de": "Ein Retry liefert das gespeicherte Ergebnis"
+      },
+      "layers": [
+        [
+          "phone"
+        ],
+        [
+          "api"
+        ],
+        [
+          "keys",
+          "provider"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "phone",
+          "label": {
+            "en": "Phone app",
+            "de": "Handy-App"
+          },
+          "note": {
+            "en": "retries after timeout, same key",
+            "de": "Retry nach Timeout, gleicher Key"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "api",
+          "label": {
+            "en": "Payment API",
+            "de": "Payment API"
+          },
+          "note": {
+            "en": "known key: return stored result",
+            "de": "bekannter Key: altes Ergebnis zurück"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "keys",
+          "label": {
+            "en": "Idempotency keys",
+            "de": "Idempotency Keys"
+          },
+          "note": {
+            "en": "key 7f3c: charge ch_81, 201",
+            "de": "Key 7f3c: Charge ch_81, 201"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "provider",
+          "label": {
+            "en": "Card network",
+            "de": "Kartennetzwerk"
+          },
+          "kind": "external"
+        }
+      ],
+      "edges": [
+        {
+          "from": "phone",
+          "to": "api",
+          "label": {
+            "en": "Idempotency-Key: 7f3c",
+            "de": "Idempotency-Key: 7f3c"
+          }
+        },
+        {
+          "from": "api",
+          "to": "keys",
+          "label": {
+            "en": "store key and result",
+            "de": "Key und Ergebnis speichern"
+          }
+        },
+        {
+          "from": "api",
+          "to": "provider",
+          "label": {
+            "en": "charge once",
+            "de": "einmal belasten"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "cqrs",
@@ -2137,7 +4011,127 @@
           "de": "Beides wird oft kombiniert, aber CQRS funktioniert mit einem normalen relationalen Write-Model. Die Read-Seite lässt sich über eine Outbox, CDC oder sogar eine Datenbank-View füttern."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Separate write and read models",
+        "de": "Getrennte Schreib- und Lesemodelle"
+      },
+      "layers": [
+        [
+          "clients"
+        ],
+        [
+          "write",
+          "read"
+        ],
+        [
+          "writeStore",
+          "readStore"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "clients",
+          "label": {
+            "en": "Order UI and dashboards",
+            "de": "Order-UI und Dashboards"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "write",
+          "label": {
+            "en": "Command handler",
+            "de": "Command Handler"
+          },
+          "note": {
+            "en": "enforces order rules",
+            "de": "prüft die Order-Regeln"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "read",
+          "label": {
+            "en": "Query service",
+            "de": "Query-Service"
+          },
+          "note": {
+            "en": "scaled for 100x reads",
+            "de": "skaliert für 100x Lesezugriffe"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "writeStore",
+          "label": {
+            "en": "Write model",
+            "de": "Schreibmodell"
+          },
+          "note": {
+            "en": "normalized orders",
+            "de": "normalisierte Orders"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "readStore",
+          "label": {
+            "en": "Read models",
+            "de": "Lesemodelle"
+          },
+          "note": {
+            "en": "one table per dashboard view",
+            "de": "eine Tabelle pro Dashboard-Ansicht"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "clients",
+          "to": "write",
+          "label": {
+            "en": "commands",
+            "de": "Commands"
+          }
+        },
+        {
+          "from": "clients",
+          "to": "read",
+          "label": {
+            "en": "queries",
+            "de": "Queries"
+          }
+        },
+        {
+          "from": "write",
+          "to": "writeStore",
+          "label": {
+            "en": "validate and save",
+            "de": "prüfen und speichern"
+          }
+        },
+        {
+          "from": "read",
+          "to": "readStore",
+          "label": {
+            "en": "read ready-made view",
+            "de": "fertige Ansicht lesen"
+          }
+        },
+        {
+          "from": "writeStore",
+          "to": "readStore",
+          "label": {
+            "en": "events update views",
+            "de": "Events aktualisieren Views"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "event-sourcing",
@@ -2244,7 +4238,97 @@
           "de": "Ein Konto mit 100.000 Ereignissen spielt bei jedem Laden alle ab, solange du nicht alle N Ereignisse einen Snapshot speicherst. Eine Projektion über den ganzen Store neu aufzubauen liest jedes jemals geschriebene Ereignis."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "State derived by replaying events",
+        "de": "Zustand durch Replay der Events"
+      },
+      "layers": [
+        [
+          "service"
+        ],
+        [
+          "store"
+        ],
+        [
+          "balance",
+          "audit"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "service",
+          "label": {
+            "en": "Account service",
+            "de": "Konto-Service"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "store",
+          "label": {
+            "en": "Event store",
+            "de": "Event Store"
+          },
+          "note": {
+            "en": "append-only, never updated",
+            "de": "nur anhängen, nie ändern"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "balance",
+          "label": {
+            "en": "Current balance",
+            "de": "Aktueller Saldo"
+          },
+          "note": {
+            "en": "replay all events",
+            "de": "Replay aller Events"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "audit",
+          "label": {
+            "en": "Auditor",
+            "de": "Prüfer"
+          },
+          "note": {
+            "en": "sees the event behind each change",
+            "de": "sieht das Event hinter jeder Änderung"
+          },
+          "kind": "client"
+        }
+      ],
+      "edges": [
+        {
+          "from": "service",
+          "to": "store",
+          "label": {
+            "en": "append MoneyDeposited",
+            "de": "MoneyDeposited anhängen"
+          }
+        },
+        {
+          "from": "store",
+          "to": "balance",
+          "label": {
+            "en": "replay to now",
+            "de": "Replay bis jetzt"
+          }
+        },
+        {
+          "from": "store",
+          "to": "audit",
+          "label": {
+            "en": "replay to 2026-03-31",
+            "de": "Replay bis 31.03.2026"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "backpressure",
@@ -2351,7 +4435,99 @@
           "de": "Backpressure bremst den Producer auf das Tempo des Consumers. Kapazität hinzuzufügen ist Autoscaling, ein eigener Mechanismus, den man damit kombinieren kann."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "A bounded buffer slows the reader",
+        "de": "Ein begrenzter Puffer bremst den Reader"
+      },
+      "layers": [
+        [
+          "reader"
+        ],
+        [
+          "buffer"
+        ],
+        [
+          "writer"
+        ],
+        [
+          "db"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "reader",
+          "label": {
+            "en": "Importer reader",
+            "de": "Importer-Reader"
+          },
+          "note": {
+            "en": "could read 50,000/s, runs at 5,000/s",
+            "de": "könnte 50.000/s, läuft mit 5.000/s"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "buffer",
+          "label": {
+            "en": "Bounded buffer",
+            "de": "Begrenzter Puffer"
+          },
+          "note": {
+            "en": "capacity 1,000 records",
+            "de": "Kapazität 1.000 Datensätze"
+          },
+          "kind": "queue"
+        },
+        {
+          "id": "writer",
+          "label": {
+            "en": "DB writer",
+            "de": "DB-Writer"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "db",
+          "label": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "note": {
+            "en": "takes 5,000 records/s",
+            "de": "schafft 5.000 Datensätze/s"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "reader",
+          "to": "buffer",
+          "label": {
+            "en": "send blocks when full",
+            "de": "Senden blockiert wenn voll"
+          }
+        },
+        {
+          "from": "buffer",
+          "to": "writer",
+          "label": {
+            "en": "take next record",
+            "de": "nächsten Datensatz holen"
+          }
+        },
+        {
+          "from": "writer",
+          "to": "db",
+          "label": {
+            "en": "5,000 inserts/s",
+            "de": "5.000 Inserts/s"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "optimistic-locking",
@@ -2458,7 +4634,79 @@
           "de": "Es braucht nur eine Spalte version oder updated_at und ein bedingtes UPDATE, das läuft auf jeder SQL-Datenbank. Hibernates @Version oder das GORM-Plugin optimisticlock nehmen dir das ab."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Version check on every update",
+        "de": "Versionsprüfung bei jedem Update"
+      },
+      "layers": [
+        [
+          "agentA",
+          "agentB"
+        ],
+        [
+          "db"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "agentA",
+          "label": {
+            "en": "Agent A",
+            "de": "Agent A"
+          },
+          "note": {
+            "en": "saves first",
+            "de": "speichert zuerst"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "agentB",
+          "label": {
+            "en": "Agent B",
+            "de": "Agent B"
+          },
+          "note": {
+            "en": "gets a conflict, reloads",
+            "de": "bekommt Konflikt, lädt neu"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "db",
+          "label": {
+            "en": "tickets table",
+            "de": "Tabelle tickets"
+          },
+          "note": {
+            "en": "ticket 42: version 7 to 8",
+            "de": "Ticket 42: Version 7 auf 8"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "agentA",
+          "to": "db",
+          "label": {
+            "en": "version = 7: 1 row",
+            "de": "version = 7: 1 Zeile"
+          }
+        },
+        {
+          "from": "agentB",
+          "to": "db",
+          "label": {
+            "en": "version = 7: 0 rows",
+            "de": "version = 7: 0 Zeilen"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "rate-limiter",
@@ -2565,7 +4813,110 @@
           "de": "Lastspitzen zu erlauben ist gerade der Sinn eines Token Buckets. Tokens füllen sich mit der Durchschnittsrate auf und sammeln sich bis zur Bucket-Größe, ein ruhiger Client darf also einen Burst bis zu dieser Größe auf einmal senden. In Go nimmt golang.org/x/time/rate Rate und Burst als getrennte Parameter."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Per-tenant budget in front of the API",
+        "de": "Budget pro Mandant vor der API"
+      },
+      "layers": [
+        [
+          "tenant_a",
+          "tenant_b"
+        ],
+        [
+          "limiter"
+        ],
+        [
+          "api"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "tenant_a",
+          "label": {
+            "en": "Tenant A batch script",
+            "de": "Batch-Skript Mandant A"
+          },
+          "note": {
+            "en": "5,000 req/s",
+            "de": "5.000 req/s"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "tenant_b",
+          "label": {
+            "en": "Other tenants",
+            "de": "Andere Mandanten"
+          },
+          "note": {
+            "en": "normal load",
+            "de": "normale Last"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "limiter",
+          "label": {
+            "en": "Rate limiter",
+            "de": "Rate Limiter"
+          },
+          "note": {
+            "en": "token bucket, 100 req/s per API key",
+            "de": "Token Bucket, 100 req/s pro API-Key"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "api",
+          "label": {
+            "en": "API backend",
+            "de": "API-Backend"
+          },
+          "note": {
+            "en": "sees only in-budget traffic",
+            "de": "sieht nur Traffic im Budget"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "tenant_a",
+          "to": "limiter",
+          "label": {
+            "en": "5,000 req/s",
+            "de": "5.000 req/s"
+          }
+        },
+        {
+          "from": "limiter",
+          "to": "tenant_a",
+          "label": {
+            "en": "HTTP 429",
+            "de": "HTTP 429"
+          },
+          "dashed": true
+        },
+        {
+          "from": "tenant_b",
+          "to": "limiter",
+          "label": {
+            "en": "requests",
+            "de": "Requests"
+          }
+        },
+        {
+          "from": "limiter",
+          "to": "api",
+          "label": {
+            "en": "within budget",
+            "de": "im Budget"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "circuit-breaker",
@@ -2672,7 +5023,102 @@
           "de": "Breaker sind Zustandsautomaten im eigenen Prozess, etwa sony/gobreaker in Go oder Resilience4j in Java. Den Zustand zu prüfen ist ein Speicherzugriff. Jede Instanz hat ihre eigene Sicht auf die Abhängigkeit, und das reicht."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Open breaker fails fast with a fallback",
+        "de": "Offener Breaker scheitert sofort mit Fallback"
+      },
+      "layers": [
+        [
+          "web"
+        ],
+        [
+          "breaker"
+        ],
+        [
+          "recs",
+          "fallback"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "web",
+          "label": {
+            "en": "Web tier",
+            "de": "Web-Schicht"
+          },
+          "note": {
+            "en": "renders product page",
+            "de": "rendert Produktseite"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "breaker",
+          "label": {
+            "en": "Circuit breaker",
+            "de": "Circuit Breaker"
+          },
+          "note": {
+            "en": "open after 5 timeouts, cool-down 30 s",
+            "de": "offen nach 5 Timeouts, Pause 30 s"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "recs",
+          "label": {
+            "en": "Recommendation service",
+            "de": "Empfehlungs-Service"
+          },
+          "note": {
+            "en": "hangs",
+            "de": "hängt"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "fallback",
+          "label": {
+            "en": "Fallback",
+            "de": "Fallback"
+          },
+          "note": {
+            "en": "cached bestsellers",
+            "de": "gecachte Bestseller"
+          },
+          "kind": "cache"
+        }
+      ],
+      "edges": [
+        {
+          "from": "web",
+          "to": "breaker",
+          "label": {
+            "en": "get recommendations",
+            "de": "Empfehlungen holen"
+          }
+        },
+        {
+          "from": "breaker",
+          "to": "recs",
+          "label": {
+            "en": "trial call, half-open",
+            "de": "Testaufruf (half-open)"
+          },
+          "dashed": true
+        },
+        {
+          "from": "breaker",
+          "to": "fallback",
+          "label": {
+            "en": "1 ms answer, open",
+            "de": "Antwort in 1 ms (offen)"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "retry-backoff-jitter",
@@ -2779,7 +5225,94 @@
           "de": "Das beschreibt reinen Backoff ohne Jitter, also genau das Problem, das Jitter beheben soll. Jitter würfelt die Wartezeit, Full Jitter wählt zum Beispiel einen Wert zwischen 0 und dem aktuellen Backoff."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Jittered backoff spreads the retries",
+        "de": "Backoff mit Jitter verteilt die Retries"
+      },
+      "layers": [
+        [
+          "client_a",
+          "client_b",
+          "client_c"
+        ],
+        [
+          "database"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "client_a",
+          "label": {
+            "en": "Client A",
+            "de": "Client A"
+          },
+          "note": {
+            "en": "waits 70 ms, 310 ms, 650 ms",
+            "de": "wartet 70 ms, 310 ms, 650 ms"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "client_b",
+          "label": {
+            "en": "Client B",
+            "de": "Client B"
+          },
+          "note": {
+            "en": "waits 120 ms, 180 ms, 790 ms",
+            "de": "wartet 120 ms, 180 ms, 790 ms"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "client_c",
+          "label": {
+            "en": "Client C",
+            "de": "Client C"
+          },
+          "note": {
+            "en": "waits 40 ms, 390 ms, 510 ms",
+            "de": "wartet 40 ms, 390 ms, 510 ms"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "database",
+          "label": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "note": {
+            "en": "recovering after failover",
+            "de": "fährt nach Failover hoch"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "client_a",
+          "to": "database",
+          "dashed": true
+        },
+        {
+          "from": "client_b",
+          "to": "database",
+          "dashed": true
+        },
+        {
+          "from": "client_c",
+          "to": "database",
+          "label": {
+            "en": "retry, cap 10 s",
+            "de": "Retry, max. 10 s"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "bulkhead",
@@ -2886,7 +5419,106 @@
           "de": "Aus anderen Pools zu leihen würde die Isolation aufheben. Ein voller Bulkhead lehnt den Aufruf ab oder lässt ihn kurz und begrenzt warten, und der Aufrufer behandelt den Fehler."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One capped pool per feature",
+        "de": "Ein begrenzter Pool pro Feature"
+      },
+      "layers": [
+        [
+          "requests"
+        ],
+        [
+          "login_pool",
+          "checkout_pool",
+          "export_pool"
+        ],
+        [
+          "pdf"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "requests",
+          "label": {
+            "en": "Shop requests",
+            "de": "Shop-Requests"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "export_pool",
+          "label": {
+            "en": "Export pool",
+            "de": "Export-Pool"
+          },
+          "note": {
+            "en": "/export: 20 threads, full",
+            "de": "/export: 20 Threads, voll"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "login_pool",
+          "label": {
+            "en": "Login pool",
+            "de": "Login-Pool"
+          },
+          "note": {
+            "en": "/login: 80 threads, free",
+            "de": "/login: 80 Threads, frei"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "checkout_pool",
+          "label": {
+            "en": "Checkout pool",
+            "de": "Checkout-Pool"
+          },
+          "note": {
+            "en": "/checkout: 100 threads, free",
+            "de": "/checkout: 100 Threads, frei"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "pdf",
+          "label": {
+            "en": "PDF renderer",
+            "de": "PDF-Renderer"
+          },
+          "note": {
+            "en": "slow",
+            "de": "langsam"
+          },
+          "kind": "external"
+        }
+      ],
+      "edges": [
+        {
+          "from": "requests",
+          "to": "export_pool"
+        },
+        {
+          "from": "requests",
+          "to": "login_pool"
+        },
+        {
+          "from": "requests",
+          "to": "checkout_pool"
+        },
+        {
+          "from": "export_pool",
+          "to": "pdf",
+          "label": {
+            "en": "slow calls",
+            "de": "langsame Aufrufe"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "health-checks",
@@ -2993,7 +5625,110 @@
           "de": "Eine gescheiterte Readiness Probe nimmt den Pod nur aus den Endpoints des Service, er bekommt wieder Traffic, sobald die Probe besteht. Eine gescheiterte Liveness Probe startet den Container an Ort und Stelle neu; keine der beiden löscht den Pod."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Probes decide restart and routing",
+        "de": "Probes entscheiden über Neustart und Routing"
+      },
+      "layers": [
+        [
+          "kubelet",
+          "service"
+        ],
+        [
+          "pod_b",
+          "pod_c",
+          "pod_a"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "service",
+          "label": {
+            "en": "Service endpoints",
+            "de": "Service-Endpoints"
+          },
+          "note": {
+            "en": "only ready pods",
+            "de": "nur bereite Pods"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "kubelet",
+          "label": {
+            "en": "Kubelet probes",
+            "de": "Kubelet-Probes"
+          },
+          "note": {
+            "en": "every 10 s",
+            "de": "alle 10 s"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "pod_a",
+          "label": {
+            "en": "Pod A",
+            "de": "Pod A"
+          },
+          "note": {
+            "en": "live and ready",
+            "de": "live und bereit"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "pod_b",
+          "label": {
+            "en": "Pod B",
+            "de": "Pod B"
+          },
+          "note": {
+            "en": "deadlocked, gets restarted",
+            "de": "im Deadlock, wird neu gestartet"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "pod_c",
+          "label": {
+            "en": "Pod C",
+            "de": "Pod C"
+          },
+          "note": {
+            "en": "warming cache, no traffic yet",
+            "de": "wärmt Cache, noch kein Traffic"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "service",
+          "to": "pod_a"
+        },
+        {
+          "from": "kubelet",
+          "to": "pod_b",
+          "label": {
+            "en": "/healthz fails: restart",
+            "de": "/healthz scheitert: Neustart"
+          },
+          "dashed": true
+        },
+        {
+          "from": "kubelet",
+          "to": "pod_c",
+          "label": {
+            "en": "/readyz: 503",
+            "de": "/readyz: 503"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "service-discovery",
@@ -3100,7 +5835,100 @@
           "de": "Das Verzeichnis weiß nur dann, dass eine Instanz kaputt ist, wenn ein Check oder Heartbeat es ihm sagt. Bei schwachen Checks bekommen Aufrufer weiter die Adresse einer Instanz, die Verbindungen annimmt und dann hängt."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Callers resolve a stable name",
+        "de": "Aufrufer lösen einen festen Namen auf"
+      },
+      "layers": [
+        [
+          "caller",
+          "registry"
+        ],
+        [
+          "pod_new_a",
+          "pod_old"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "caller",
+          "label": {
+            "en": "Checkout service",
+            "de": "Checkout-Service"
+          },
+          "note": {
+            "en": "resolves payment, then calls",
+            "de": "löst payment auf, ruft dann"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "registry",
+          "label": {
+            "en": "Service registry",
+            "de": "Service Registry"
+          },
+          "note": {
+            "en": "payment: 10.0.3.7, 10.0.5.2",
+            "de": "payment: 10.0.3.7, 10.0.5.2"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "pod_new_a",
+          "label": {
+            "en": "2 payment pods",
+            "de": "2 Payment-Pods"
+          },
+          "note": {
+            "en": "registered on start",
+            "de": "beim Start eingetragen"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "pod_old",
+          "label": {
+            "en": "Old payment pod",
+            "de": "Alter Payment-Pod"
+          },
+          "note": {
+            "en": "10.0.1.9, stopped",
+            "de": "10.0.1.9, gestoppt"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "caller",
+          "to": "registry"
+        },
+        {
+          "from": "caller",
+          "to": "pod_new_a",
+          "label": {
+            "en": "call 10.0.3.7",
+            "de": "Aufruf an 10.0.3.7"
+          }
+        },
+        {
+          "from": "pod_new_a",
+          "to": "registry"
+        },
+        {
+          "from": "pod_old",
+          "to": "registry",
+          "label": {
+            "en": "removed on stop",
+            "de": "beim Stopp entfernt"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "leader-election",
@@ -3207,7 +6035,120 @@
           "de": "Konsensbasierte Wahl braucht eine Mehrheit. Bei drei Knoten reichen zwei, einer darf also ausfallen. Deshalb laufen Cluster wie etcd mit ungerader Mitgliederzahl: drei überstehen einen Ausfall, fünf zwei."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "The lease holder runs the job",
+        "de": "Wer den Lease hält, führt den Job aus"
+      },
+      "layers": [
+        [
+          "lease"
+        ],
+        [
+          "billing_1",
+          "billing_2",
+          "billing_3"
+        ],
+        [
+          "invoice_job"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "lease",
+          "label": {
+            "en": "Kubernetes Lease",
+            "de": "Kubernetes Lease"
+          },
+          "note": {
+            "en": "holder billing-1, expires in 15 s",
+            "de": "Halter billing-1, läuft in 15 s ab"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "billing_1",
+          "label": {
+            "en": "billing-1",
+            "de": "billing-1"
+          },
+          "note": {
+            "en": "leader",
+            "de": "Leader"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "billing_2",
+          "label": {
+            "en": "billing-2",
+            "de": "billing-2"
+          },
+          "note": {
+            "en": "candidate",
+            "de": "Kandidat"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "billing_3",
+          "label": {
+            "en": "billing-3",
+            "de": "billing-3"
+          },
+          "note": {
+            "en": "candidate",
+            "de": "Kandidat"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "invoice_job",
+          "label": {
+            "en": "Monthly invoice job",
+            "de": "Monatlicher Rechnungsjob"
+          },
+          "note": {
+            "en": "runs on the leader only",
+            "de": "läuft nur auf dem Leader"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "billing_1",
+          "to": "lease",
+          "label": {
+            "en": "renew every 5 s",
+            "de": "alle 5 s erneuern"
+          }
+        },
+        {
+          "from": "billing_2",
+          "to": "lease",
+          "label": {
+            "en": "acquire after expiry",
+            "de": "übernimmt bei Ablauf"
+          },
+          "dashed": true
+        },
+        {
+          "from": "billing_3",
+          "to": "lease",
+          "dashed": true
+        },
+        {
+          "from": "billing_1",
+          "to": "invoice_job",
+          "label": {
+            "en": "runs",
+            "de": "führt aus"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "distributed-lock",
@@ -3314,7 +6255,102 @@
           "de": "Der neue Primary kennt den Lock nicht, und ein zweiter Client bekommt ihn. Redlock versucht das mit mehreren unabhängigen Knoten zu lösen, seine Sicherheit ist aber umstritten. Locks in etcd oder ZooKeeper liegen dagegen auf einem Konsens-Log."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One lock holder per item",
+        "de": "Ein Lock-Halter pro Artikel"
+      },
+      "layers": [
+        [
+          "redis"
+        ],
+        [
+          "worker_1",
+          "worker_2"
+        ],
+        [
+          "erp"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "redis",
+          "label": {
+            "en": "Redis",
+            "de": "Redis"
+          },
+          "note": {
+            "en": "lock:item-42, TTL 30 s",
+            "de": "lock:item-42, TTL 30 s"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "worker_1",
+          "label": {
+            "en": "Worker on host 1",
+            "de": "Worker auf Host 1"
+          },
+          "note": {
+            "en": "holds the lock",
+            "de": "hält den Lock"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "worker_2",
+          "label": {
+            "en": "Worker on host 2",
+            "de": "Worker auf Host 2"
+          },
+          "note": {
+            "en": "waits and retries",
+            "de": "wartet und versucht erneut"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "erp",
+          "label": {
+            "en": "Legacy ERP",
+            "de": "Alt-ERP"
+          },
+          "note": {
+            "en": "no transactions",
+            "de": "keine Transaktionen"
+          },
+          "kind": "external"
+        }
+      ],
+      "edges": [
+        {
+          "from": "worker_1",
+          "to": "redis",
+          "label": {
+            "en": "SET NX: OK",
+            "de": "SET NX: OK"
+          }
+        },
+        {
+          "from": "worker_2",
+          "to": "redis",
+          "label": {
+            "en": "SET NX: key exists",
+            "de": "SET NX: Key existiert"
+          },
+          "dashed": true
+        },
+        {
+          "from": "worker_1",
+          "to": "erp",
+          "label": {
+            "en": "update stock item 42",
+            "de": "Bestand Artikel 42 ändern"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "quorum",
@@ -3421,7 +6457,112 @@
           "de": "Der Keyspace legt den Replikationsfaktor (N) fest. Das Consistency Level, etwa ONE, QUORUM oder ALL, setzt der Client pro Statement, eine App kann also schnelle und strenge Reads mischen."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "N=3, W=2, R=2: read and write sets overlap",
+        "de": "N=3, W=2, R=2: Read- und Write-Menge überlappen"
+      },
+      "layers": [
+        [
+          "writer",
+          "reader"
+        ],
+        [
+          "replica_1",
+          "replica_2",
+          "replica_3"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "writer",
+          "label": {
+            "en": "Writer",
+            "de": "Writer"
+          },
+          "note": {
+            "en": "W=2 acks",
+            "de": "W=2 Bestätigungen"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "reader",
+          "label": {
+            "en": "Reader",
+            "de": "Reader"
+          },
+          "note": {
+            "en": "R=2, newest version wins",
+            "de": "R=2, neueste Version gewinnt"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "replica_1",
+          "label": {
+            "en": "Replica 1",
+            "de": "Replikat 1"
+          },
+          "note": {
+            "en": "v2",
+            "de": "v2"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "replica_2",
+          "label": {
+            "en": "Replica 2",
+            "de": "Replikat 2"
+          },
+          "note": {
+            "en": "v2",
+            "de": "v2"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "replica_3",
+          "label": {
+            "en": "Replica 3",
+            "de": "Replikat 3"
+          },
+          "note": {
+            "en": "missed the write, still v1",
+            "de": "Write verpasst, noch v1"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "writer",
+          "to": "replica_1",
+          "label": {
+            "en": "write v2: ack",
+            "de": "Write v2: ack"
+          }
+        },
+        {
+          "from": "writer",
+          "to": "replica_2"
+        },
+        {
+          "from": "reader",
+          "to": "replica_2",
+          "label": {
+            "en": "read: v2",
+            "de": "Read: v2"
+          }
+        },
+        {
+          "from": "reader",
+          "to": "replica_3"
+        }
+      ]
+    }
   },
   {
     "id": "crdt",
@@ -3528,7 +6669,97 @@
           "de": "Zähler, Sets, Maps, Listen und Text haben jeweils eigene CRDT-Designs mit unterschiedlicher Semantik, etwa Add-wins- oder Remove-wins-Sets. Dein Domänenmodell muss sich in diesen Bausteinen ausdrücken lassen."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Both devices merge to the same note",
+        "de": "Beide Geräte landen bei derselben Notiz"
+      },
+      "layers": [
+        [
+          "phone_offline",
+          "laptop_offline"
+        ],
+        [
+          "phone_merged",
+          "laptop_merged"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "phone_offline",
+          "label": {
+            "en": "Phone, offline",
+            "de": "Handy, offline"
+          },
+          "note": {
+            "en": "adds \"milk\"",
+            "de": "fügt \"Milch\" hinzu"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "laptop_offline",
+          "label": {
+            "en": "Laptop, offline",
+            "de": "Laptop, offline"
+          },
+          "note": {
+            "en": "adds \"eggs\"",
+            "de": "fügt \"Eier\" hinzu"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "phone_merged",
+          "label": {
+            "en": "Phone after sync",
+            "de": "Handy nach Sync"
+          },
+          "note": {
+            "en": "milk, eggs",
+            "de": "Milch, Eier"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "laptop_merged",
+          "label": {
+            "en": "Laptop after sync",
+            "de": "Laptop nach Sync"
+          },
+          "note": {
+            "en": "milk, eggs",
+            "de": "Milch, Eier"
+          },
+          "kind": "client"
+        }
+      ],
+      "edges": [
+        {
+          "from": "phone_offline",
+          "to": "phone_merged"
+        },
+        {
+          "from": "laptop_offline",
+          "to": "phone_merged",
+          "label": {
+            "en": "sync ops, merge",
+            "de": "Ops syncen, mergen"
+          },
+          "dashed": true
+        },
+        {
+          "from": "phone_offline",
+          "to": "laptop_merged",
+          "dashed": true
+        },
+        {
+          "from": "laptop_offline",
+          "to": "laptop_merged"
+        }
+      ]
+    }
   },
   {
     "id": "multi-region-active-active",
@@ -3635,7 +6866,132 @@
           "de": "Bei Active-Active laufen die anderen Regionen schon mit replizierten Daten und bedienen Traffic. Failover heißt, Nutzer von der toten Region wegzulenken, meist per DNS mit Health Checks oder globalem Load Balancer, in Sekunden bis Minuten."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Every region serves live traffic",
+        "de": "Jede Region bedient echten Traffic"
+      },
+      "layers": [
+        [
+          "users_tokyo",
+          "users_frankfurt"
+        ],
+        [
+          "geo_dns"
+        ],
+        [
+          "region_tokyo",
+          "region_frankfurt",
+          "region_us"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "users_tokyo",
+          "label": {
+            "en": "Users in Tokyo",
+            "de": "Kunden in Tokio"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "users_frankfurt",
+          "label": {
+            "en": "Users in Frankfurt",
+            "de": "Kunden in Frankfurt"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "geo_dns",
+          "label": {
+            "en": "Geo DNS",
+            "de": "Geo-DNS"
+          },
+          "note": {
+            "en": "nearest healthy region",
+            "de": "nächste gesunde Region"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "region_tokyo",
+          "label": {
+            "en": "Region Tokyo",
+            "de": "Region Tokio"
+          },
+          "note": {
+            "en": "full stack, replicates orders",
+            "de": "voller Stack, repliziert Bestellungen"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "region_frankfurt",
+          "label": {
+            "en": "Region Frankfurt",
+            "de": "Region Frankfurt"
+          },
+          "note": {
+            "en": "full stack",
+            "de": "kompletter Stack"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "region_us",
+          "label": {
+            "en": "Region US East",
+            "de": "Region US East"
+          },
+          "note": {
+            "en": "down, gets no traffic",
+            "de": "ausgefallen, kein Traffic"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "users_tokyo",
+          "to": "geo_dns",
+          "label": {
+            "en": "shop.example",
+            "de": "shop.example"
+          }
+        },
+        {
+          "from": "users_frankfurt",
+          "to": "geo_dns",
+          "label": {
+            "en": "shop.example",
+            "de": "shop.example"
+          }
+        },
+        {
+          "from": "geo_dns",
+          "to": "region_tokyo",
+          "label": {
+            "en": "Asia traffic",
+            "de": "Asien-Traffic"
+          }
+        },
+        {
+          "from": "geo_dns",
+          "to": "region_frankfurt",
+          "label": {
+            "en": "EU + US traffic",
+            "de": "EU- und US-Traffic"
+          }
+        },
+        {
+          "from": "region_tokyo",
+          "to": "region_frankfurt",
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "db-index",
@@ -3742,7 +7098,103 @@
           "de": "B-Baum-Indexe in PostgreSQL, MySQL und ähnlichen Datenbanken werden in derselben Transaktion wie die Zeile aktualisiert. Nach dem Commit findet der Index die Zeile. REINDEX ist für Bloat oder Beschädigung da, nicht um Daten sichtbar zu machen."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "B-tree index on user_id",
+        "de": "B-Baum-Index auf user_id"
+      },
+      "layers": [
+        [
+          "app"
+        ],
+        [
+          "root"
+        ],
+        [
+          "leaf"
+        ],
+        [
+          "rows"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "app",
+          "label": {
+            "en": "Invoice service",
+            "de": "Rechnungsservice"
+          },
+          "note": {
+            "en": "WHERE user_id = 4711",
+            "de": "WHERE user_id = 4711"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "root",
+          "label": {
+            "en": "Index root page",
+            "de": "Index-Wurzelseite"
+          },
+          "note": {
+            "en": "sorted user_id ranges",
+            "de": "sortierte user_id-Bereiche"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "leaf",
+          "label": {
+            "en": "Leaf page 4700-4799",
+            "de": "Blattseite 4700-4799"
+          },
+          "note": {
+            "en": "user_id 4711: 30 row pointers",
+            "de": "user_id 4711: 30 Zeilenzeiger"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "rows",
+          "label": {
+            "en": "invoices table",
+            "de": "Tabelle invoices"
+          },
+          "note": {
+            "en": "30 of 80 M rows read",
+            "de": "30 von 80 Mio. Zeilen gelesen"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "app",
+          "to": "root",
+          "label": {
+            "en": "index scan",
+            "de": "Index Scan"
+          }
+        },
+        {
+          "from": "root",
+          "to": "leaf",
+          "label": {
+            "en": "follow key range",
+            "de": "Key-Bereich folgen"
+          }
+        },
+        {
+          "from": "leaf",
+          "to": "rows",
+          "label": {
+            "en": "fetch 30 rows",
+            "de": "30 Zeilen holen"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "denormalization",
@@ -3849,7 +7301,122 @@
           "de": "Jede relationale Tabelle kann redundante Spalten haben. In PostgreSQL- und MySQL-Schemas ist das Alltag, etwa eine Bestellposition, die den Produktpreis zum Kaufzeitpunkt speichert."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Copied fields replace four joins",
+        "de": "Kopierte Felder ersetzen vier Joins"
+      },
+      "layers": [
+        [
+          "customers",
+          "products"
+        ],
+        [
+          "orders"
+        ],
+        [
+          "api"
+        ],
+        [
+          "clients"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "customers",
+          "label": {
+            "en": "customers",
+            "de": "customers"
+          },
+          "note": {
+            "en": "source of name and address",
+            "de": "Quelle für Name und Adresse"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "products",
+          "label": {
+            "en": "products",
+            "de": "products"
+          },
+          "note": {
+            "en": "source of product title",
+            "de": "Quelle für Produkttitel"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "orders",
+          "label": {
+            "en": "orders row",
+            "de": "Zeile in orders"
+          },
+          "note": {
+            "en": "holds customer name, title",
+            "de": "enthält Kundenname, Titel"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "api",
+          "label": {
+            "en": "Order list API",
+            "de": "Bestelllisten-API"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "clients",
+          "label": {
+            "en": "Clients",
+            "de": "Clients"
+          },
+          "note": {
+            "en": "40,000 reads/s",
+            "de": "40.000 Lesezugriffe/s"
+          },
+          "kind": "client"
+        }
+      ],
+      "edges": [
+        {
+          "from": "customers",
+          "to": "orders",
+          "label": {
+            "en": "copy name on change",
+            "de": "Name nachziehen"
+          },
+          "dashed": true
+        },
+        {
+          "from": "products",
+          "to": "orders",
+          "label": {
+            "en": "copy title on change",
+            "de": "Titel nachziehen"
+          },
+          "dashed": true
+        },
+        {
+          "from": "orders",
+          "to": "api",
+          "label": {
+            "en": "one row, no joins",
+            "de": "eine Zeile, keine Joins"
+          }
+        },
+        {
+          "from": "api",
+          "to": "clients",
+          "label": {
+            "en": "order list",
+            "de": "Bestellliste"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "materialized-view",
@@ -3956,7 +7523,94 @@
           "de": "Die View besteht aus echten Daten. Jemand muss den Refresh anstoßen, etwa mit pg_cron, merken, wenn er fehlschlägt, und Indexe anlegen, damit Lesezugriffe auf die View schnell sind."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Dashboard reads a precomputed result",
+        "de": "Dashboard liest ein vorberechnetes Ergebnis"
+      },
+      "layers": [
+        [
+          "sales",
+          "refresh"
+        ],
+        [
+          "view"
+        ],
+        [
+          "dashboard"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "sales",
+          "label": {
+            "en": "sales table",
+            "de": "Tabelle sales"
+          },
+          "note": {
+            "en": "300 M rows",
+            "de": "300 Mio. Zeilen"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "refresh",
+          "label": {
+            "en": "Refresh job",
+            "de": "Refresh-Job"
+          },
+          "note": {
+            "en": "REFRESH MATERIALIZED VIEW, every 15 min",
+            "de": "REFRESH MATERIALIZED VIEW, alle 15 Min."
+          },
+          "kind": "service"
+        },
+        {
+          "id": "view",
+          "label": {
+            "en": "Materialized view",
+            "de": "Materialized View"
+          },
+          "note": {
+            "en": "revenue per region and day",
+            "de": "Umsatz pro Region und Tag"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "dashboard",
+          "label": {
+            "en": "Sales dashboard",
+            "de": "Vertriebs-Dashboard"
+          },
+          "kind": "client"
+        }
+      ],
+      "edges": [
+        {
+          "from": "sales",
+          "to": "view",
+          "label": {
+            "en": "GROUP BY on refresh only",
+            "de": "GROUP BY nur beim Refresh"
+          }
+        },
+        {
+          "from": "refresh",
+          "to": "view",
+          "dashed": true
+        },
+        {
+          "from": "view",
+          "to": "dashboard",
+          "label": {
+            "en": "read stored rows",
+            "de": "gespeicherte Zeilen lesen"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "columnar-storage",
@@ -4063,7 +7717,114 @@
           "de": "Typen mischt der Row Store. Eine Spaltendatei enthält Werte eines Typs, die sich oft wiederholen, deshalb wirken Dictionary-, Run-Length- und Delta-Encoding sehr gut. Deshalb sind Parquet-Dateien oft um ein Mehrfaches kleiner als dieselben Daten als CSV."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Query reads two of 60 columns",
+        "de": "Abfrage liest zwei von 60 Spalten"
+      },
+      "layers": [
+        [
+          "analyst"
+        ],
+        [
+          "engine"
+        ],
+        [
+          "country",
+          "revenue",
+          "other"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "analyst",
+          "label": {
+            "en": "Analyst",
+            "de": "Analyst"
+          },
+          "note": {
+            "en": "SUM(revenue) GROUP BY country",
+            "de": "SUM(revenue) GROUP BY country"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "engine",
+          "label": {
+            "en": "Column store engine",
+            "de": "Column-Store-Engine"
+          },
+          "note": {
+            "en": "vectorized batches",
+            "de": "vektorisierte Batches"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "country",
+          "label": {
+            "en": "country column",
+            "de": "Spalte country"
+          },
+          "note": {
+            "en": "compressed segment",
+            "de": "komprimiertes Segment"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "revenue",
+          "label": {
+            "en": "revenue column",
+            "de": "Spalte revenue"
+          },
+          "note": {
+            "en": "compressed segment",
+            "de": "komprimiertes Segment"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "other",
+          "label": {
+            "en": "58 other columns",
+            "de": "58 weitere Spalten"
+          },
+          "note": {
+            "en": "not read",
+            "de": "nicht gelesen"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "analyst",
+          "to": "engine",
+          "label": {
+            "en": "query 4 B events",
+            "de": "Abfrage über 4 Mrd. Events"
+          }
+        },
+        {
+          "from": "engine",
+          "to": "country",
+          "label": {
+            "en": "read",
+            "de": "lesen"
+          }
+        },
+        {
+          "from": "engine",
+          "to": "revenue",
+          "label": {
+            "en": "read",
+            "de": "lesen"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "object-storage",
@@ -4170,7 +7931,114 @@
           "de": "Es ist umgekehrt. In us-east-1 kostet S3 Standard laut Preisliste etwa 0,023 $ pro GB und Monat, EBS gp3 etwa 0,08 $. Archivklassen wie S3 Glacier Deep Archive kosten nur einen Bruchteil davon."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Photos as objects under a key",
+        "de": "Fotos als Objekte unter einem Key"
+      },
+      "layers": [
+        [
+          "app"
+        ],
+        [
+          "bucket"
+        ],
+        [
+          "az1",
+          "az2",
+          "az3"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "app",
+          "label": {
+            "en": "Photo app",
+            "de": "Foto-App"
+          },
+          "note": {
+            "en": "+5 TB per month",
+            "de": "+5 TB pro Monat"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "bucket",
+          "label": {
+            "en": "S3 bucket",
+            "de": "S3-Bucket"
+          },
+          "note": {
+            "en": "flat key namespace, 800 TB",
+            "de": "flacher Namensraum, 800 TB"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "az1",
+          "label": {
+            "en": "Zone A",
+            "de": "Zone A"
+          },
+          "note": {
+            "en": "copy",
+            "de": "Kopie"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "az2",
+          "label": {
+            "en": "Zone B",
+            "de": "Zone B"
+          },
+          "note": {
+            "en": "copy",
+            "de": "Kopie"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "az3",
+          "label": {
+            "en": "Zone C",
+            "de": "Zone C"
+          },
+          "note": {
+            "en": "copy",
+            "de": "Kopie"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "app",
+          "to": "bucket",
+          "label": {
+            "en": "PUT photos/4711.jpg",
+            "de": "PUT photos/4711.jpg"
+          }
+        },
+        {
+          "from": "bucket",
+          "to": "az1",
+          "label": {
+            "en": "replicate",
+            "de": "replizieren"
+          }
+        },
+        {
+          "from": "bucket",
+          "to": "az2"
+        },
+        {
+          "from": "bucket",
+          "to": "az3"
+        }
+      ]
+    }
   },
   {
     "id": "search-index",
@@ -4277,7 +8145,103 @@
           "de": "Elasticsearch kennt keine Transaktionen über mehrere Dokumente, und ein Neuaufbau braucht die Originaldaten. Die Datenbank bleibt deshalb die Quelle der Wahrheit, aus der sich der Index bei Bedarf neu aufbauen lässt."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Inverted index maps terms to documents",
+        "de": "Invertierter Index: Begriff zu Dokumenten"
+      },
+      "layers": [
+        [
+          "catalog"
+        ],
+        [
+          "analyzer"
+        ],
+        [
+          "index"
+        ],
+        [
+          "shoppers"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "catalog",
+          "label": {
+            "en": "Product catalog",
+            "de": "Produktkatalog"
+          },
+          "note": {
+            "en": "20 M products",
+            "de": "20 Mio. Produkte"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "analyzer",
+          "label": {
+            "en": "Analyzer",
+            "de": "Analyzer"
+          },
+          "note": {
+            "en": "lowercase, stemming, stop words",
+            "de": "Kleinschreibung, Stemming, Stoppwörter"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "index",
+          "label": {
+            "en": "Inverted index",
+            "de": "Invertierter Index"
+          },
+          "note": {
+            "en": "boot: doc 7, 42, 99",
+            "de": "schuh: Dok 7, 42, 99"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "shoppers",
+          "label": {
+            "en": "Shoppers",
+            "de": "Kunden"
+          },
+          "note": {
+            "en": "waterproof hiking boots",
+            "de": "wasserdichte Wanderschuhe"
+          },
+          "kind": "client"
+        }
+      ],
+      "edges": [
+        {
+          "from": "catalog",
+          "to": "analyzer",
+          "label": {
+            "en": "index documents",
+            "de": "Dokumente indexieren"
+          }
+        },
+        {
+          "from": "analyzer",
+          "to": "index",
+          "label": {
+            "en": "terms + posting lists",
+            "de": "Begriffe + Posting Lists"
+          }
+        },
+        {
+          "from": "index",
+          "to": "shoppers",
+          "label": {
+            "en": "hits ranked by BM25",
+            "de": "Treffer nach BM25 sortiert"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "lsm-tree",
@@ -4384,7 +8348,134 @@
           "de": "Das beschreibt einen B-Baum. Ein LSM-Tree hängt an: Writes landen in Memtable und Log, und geflushte SSTables werden sequenziell geschrieben und danach nicht mehr verändert."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "LSM tree write path",
+        "de": "Schreibpfad im LSM-Tree"
+      },
+      "layers": [
+        [
+          "writers"
+        ],
+        [
+          "memtable"
+        ],
+        [
+          "sst1",
+          "sst2"
+        ],
+        [
+          "merged"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "writers",
+          "label": {
+            "en": "Metric writers",
+            "de": "Metrik-Writer"
+          },
+          "note": {
+            "en": "500,000 writes/s",
+            "de": "500.000 Writes/s"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "memtable",
+          "label": {
+            "en": "Memtable (RAM)",
+            "de": "Memtable (RAM)"
+          },
+          "note": {
+            "en": "sorted, in memory",
+            "de": "sortiert, im Speicher"
+          },
+          "kind": "cache"
+        },
+        {
+          "id": "sst1",
+          "label": {
+            "en": "SSTable 1",
+            "de": "SSTable 1"
+          },
+          "note": {
+            "en": "sorted, immutable",
+            "de": "sortiert, unveränderlich"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "sst2",
+          "label": {
+            "en": "SSTable 2",
+            "de": "SSTable 2"
+          },
+          "note": {
+            "en": "sorted, immutable",
+            "de": "sortiert, unveränderlich"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "merged",
+          "label": {
+            "en": "Merged SSTable",
+            "de": "Zusammengeführte SSTable"
+          },
+          "note": {
+            "en": "next level",
+            "de": "nächstes Level"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "writers",
+          "to": "memtable",
+          "label": {
+            "en": "buffer write",
+            "de": "Write puffern"
+          }
+        },
+        {
+          "from": "memtable",
+          "to": "sst1",
+          "label": {
+            "en": "flush, sequential I/O",
+            "de": "Flush, sequenzielles I/O"
+          }
+        },
+        {
+          "from": "memtable",
+          "to": "sst2",
+          "label": {
+            "en": "next flush",
+            "de": "nächster Flush"
+          }
+        },
+        {
+          "from": "sst1",
+          "to": "merged",
+          "label": {
+            "en": "compaction",
+            "de": "Compaction"
+          },
+          "dashed": true
+        },
+        {
+          "from": "sst2",
+          "to": "merged",
+          "label": {
+            "en": "compaction",
+            "de": "Compaction"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "write-ahead-log",
@@ -4491,7 +8582,103 @@
           "de": "Lesezugriffe nutzen Datenseiten und Buffer Cache. Abgespielt wird das Log bei der Crash Recovery, ab dem letzten Checkpoint, und auf Replikaten, die es einspielen."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Log first, then confirm the commit",
+        "de": "Erst ins Log, dann Commit bestätigen"
+      },
+      "layers": [
+        [
+          "client"
+        ],
+        [
+          "db"
+        ],
+        [
+          "wal",
+          "pages"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "client",
+          "label": {
+            "en": "Order service",
+            "de": "Bestellservice"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "db",
+          "label": {
+            "en": "Database",
+            "de": "Datenbank"
+          },
+          "note": {
+            "en": "confirms after fsync",
+            "de": "bestätigt nach fsync"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "wal",
+          "label": {
+            "en": "Write-ahead log",
+            "de": "Write-Ahead Log"
+          },
+          "note": {
+            "en": "append-only, on disk",
+            "de": "nur anhängen, auf Platte"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "pages",
+          "label": {
+            "en": "Data pages",
+            "de": "Datenseiten"
+          },
+          "note": {
+            "en": "written later",
+            "de": "werden später geschrieben"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "db",
+          "label": {
+            "en": "COMMIT",
+            "de": "COMMIT"
+          }
+        },
+        {
+          "from": "db",
+          "to": "wal",
+          "label": {
+            "en": "append + fsync",
+            "de": "anhängen + fsync"
+          }
+        },
+        {
+          "from": "db",
+          "to": "pages",
+          "dashed": true
+        },
+        {
+          "from": "wal",
+          "to": "pages",
+          "label": {
+            "en": "replay after crash",
+            "de": "Replay nach Absturz"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "bloom-filter",
@@ -4598,7 +8785,89 @@
           "de": "Keys werden gehasht und dann verworfen. Die Größe hängt nur von der Anzahl der Keys und der gewünschten False-Positive-Rate ab, eine 200 Byte lange URL kostet also dieselben paar Bits wie ein 8-Byte-Integer."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Bloom filter skips most disk reads",
+        "de": "Bloom-Filter spart die meisten Plattenzugriffe"
+      },
+      "layers": [
+        [
+          "lookup"
+        ],
+        [
+          "bloom"
+        ],
+        [
+          "disk"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "lookup",
+          "label": {
+            "en": "Key lookup",
+            "de": "Key-Lookup"
+          },
+          "note": {
+            "en": "mostly missing keys",
+            "de": "meist nicht vorhandene Keys"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "bloom",
+          "label": {
+            "en": "Bloom filter (RAM)",
+            "de": "Bloom-Filter (RAM)"
+          },
+          "note": {
+            "en": "2.4 GB, 1% false positives",
+            "de": "2,4 GB, 1 % False Positives"
+          },
+          "kind": "cache"
+        },
+        {
+          "id": "disk",
+          "label": {
+            "en": "Key store on disk",
+            "de": "Key-Speicher auf Platte"
+          },
+          "note": {
+            "en": "2 billion keys",
+            "de": "2 Milliarden Keys"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "lookup",
+          "to": "bloom",
+          "label": {
+            "en": "check k hash bits",
+            "de": "k Hash-Bits prüfen"
+          }
+        },
+        {
+          "from": "bloom",
+          "to": "lookup",
+          "label": {
+            "en": "not here, no disk read",
+            "de": "nicht da, kein Disk-Read"
+          },
+          "dashed": true
+        },
+        {
+          "from": "bloom",
+          "to": "disk",
+          "label": {
+            "en": "maybe here: read disk",
+            "de": "vielleicht da: Platte lesen"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "geohash",
@@ -4705,7 +8974,99 @@
           "de": "Ein Geohash ist ein einfacher String wie u33dc0. Jede Datenbank mit Index auf einer Textspalte kann darauf Präfix-Abfragen ausführen."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Nearby drivers by geohash prefix",
+        "de": "Fahrer in der Nähe per Geohash-Präfix"
+      },
+      "layers": [
+        [
+          "drivers"
+        ],
+        [
+          "store"
+        ],
+        [
+          "matcher"
+        ],
+        [
+          "passenger"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "drivers",
+          "label": {
+            "en": "Driver apps",
+            "de": "Fahrer-Apps"
+          },
+          "note": {
+            "en": "300,000 moving drivers",
+            "de": "300.000 fahrende Fahrer"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "store",
+          "label": {
+            "en": "Sorted set by geohash",
+            "de": "Sorted Set nach Geohash"
+          },
+          "note": {
+            "en": "driver 81 at u33dc0",
+            "de": "Fahrer 81 bei u33dc0"
+          },
+          "kind": "store"
+        },
+        {
+          "id": "matcher",
+          "label": {
+            "en": "Matching service",
+            "de": "Matching-Service"
+          },
+          "note": {
+            "en": "exact 2 km check on candidates",
+            "de": "exakter 2-km-Check der Kandidaten"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "passenger",
+          "label": {
+            "en": "Passenger app",
+            "de": "Fahrgast-App"
+          },
+          "kind": "client"
+        }
+      ],
+      "edges": [
+        {
+          "from": "drivers",
+          "to": "store",
+          "label": {
+            "en": "position every 4 s",
+            "de": "Position alle 4 s"
+          }
+        },
+        {
+          "from": "matcher",
+          "to": "store",
+          "label": {
+            "en": "prefix range u33d*",
+            "de": "Präfix-Range u33d*"
+          }
+        },
+        {
+          "from": "matcher",
+          "to": "passenger",
+          "label": {
+            "en": "drivers within 2 km",
+            "de": "Fahrer im Umkreis 2 km"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "snowflake-id",
@@ -4919,7 +9280,109 @@
           "de": "Das beschreibt Polling. Nach dem einen HTTP-Upgrade-Handshake ist ein WebSocket-Frame-Header 2 bis 14 Bytes groß, kleine Nachrichten bleiben also günstig."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One open channel per tab, push both ways",
+        "de": "Ein offener Kanal pro Tab, Push in beide Richtungen"
+      },
+      "layers": [
+        [
+          "tabA",
+          "tabB"
+        ],
+        [
+          "ws"
+        ],
+        [
+          "bus"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "tabA",
+          "label": {
+            "en": "Browser tab A",
+            "de": "Browser-Tab A"
+          },
+          "note": {
+            "en": "user is typing",
+            "de": "Nutzer tippt"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "tabB",
+          "label": {
+            "en": "Browser tab B",
+            "de": "Browser-Tab B"
+          },
+          "note": {
+            "en": "shows message in < 100 ms",
+            "de": "zeigt Nachricht in < 100 ms"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "ws",
+          "label": {
+            "en": "WebSocket server",
+            "de": "WebSocket-Server"
+          },
+          "note": {
+            "en": "20,000 open connections",
+            "de": "20.000 offene Verbindungen"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "bus",
+          "label": {
+            "en": "Chat pub/sub",
+            "de": "Chat Pub/Sub"
+          },
+          "note": {
+            "en": "fans out to every WS node",
+            "de": "verteilt an jeden WS-Knoten"
+          },
+          "kind": "queue"
+        }
+      ],
+      "edges": [
+        {
+          "from": "tabA",
+          "to": "ws",
+          "label": {
+            "en": "Upgrade, then frames",
+            "de": "Upgrade, dann Frames"
+          }
+        },
+        {
+          "from": "ws",
+          "to": "tabB",
+          "label": {
+            "en": "pushes frame",
+            "de": "pusht Frame"
+          }
+        },
+        {
+          "from": "ws",
+          "to": "bus",
+          "label": {
+            "en": "publish typing event",
+            "de": "Tipp-Event publizieren"
+          }
+        },
+        {
+          "from": "bus",
+          "to": "ws",
+          "label": {
+            "en": "new message",
+            "de": "neue Nachricht"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "grpc",
@@ -5026,7 +9489,85 @@
           "de": "Protobuf erkennt Felder auf der Leitung an ihrer Nummer, nicht am Namen. Wird eine gelöschte Nummer wiederverwendet, lesen alte Binaries das neue Feld als das alte. Das Schlüsselwort reserved verhindert das, und Tools wie buf breaking fangen es in der CI ab."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One .proto contract, generated clients",
+        "de": "Ein .proto-Vertrag, generierte Clients"
+      },
+      "layers": [
+        [
+          "proto"
+        ],
+        [
+          "goClient",
+          "javaServer"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "proto",
+          "label": {
+            "en": "orders.proto",
+            "de": "orders.proto"
+          },
+          "note": {
+            "en": "protoc generates both sides",
+            "de": "protoc generiert beide Seiten"
+          }
+        },
+        {
+          "id": "goClient",
+          "label": {
+            "en": "Go service",
+            "de": "Go-Service"
+          },
+          "note": {
+            "en": "generated client stub",
+            "de": "generierter Client-Stub"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "javaServer",
+          "label": {
+            "en": "Java service",
+            "de": "Java-Service"
+          },
+          "note": {
+            "en": "generated server interface",
+            "de": "generiertes Server-Interface"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "proto",
+          "to": "goClient"
+        },
+        {
+          "from": "proto",
+          "to": "javaServer"
+        },
+        {
+          "from": "goClient",
+          "to": "javaServer",
+          "label": {
+            "en": "Protobuf over HTTP/2",
+            "de": "Protobuf über HTTP/2"
+          }
+        },
+        {
+          "from": "javaServer",
+          "to": "goClient",
+          "label": {
+            "en": "server stream of updates",
+            "de": "Server-Stream mit Updates"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "cursor-pagination",
@@ -5133,7 +9674,96 @@
           "de": "Der Cursor besteht nur aus kodierten Werten, oft dem letzten Sortierschlüssel in Base64, die der Client zurückschickt. Der Server bleibt zwischen den Requests zustandslos. Ein serverseitiger SQL-Cursor (DECLARE CURSOR) ist etwas anderes."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "The cursor carries the last seen key",
+        "de": "Der Cursor trägt den letzten Schlüssel"
+      },
+      "layers": [
+        [
+          "client"
+        ],
+        [
+          "api"
+        ],
+        [
+          "db"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "client",
+          "label": {
+            "en": "Client",
+            "de": "Client"
+          },
+          "note": {
+            "en": "keeps next_cursor from last page",
+            "de": "merkt sich next_cursor der letzten Seite"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "api",
+          "label": {
+            "en": "List API",
+            "de": "Listen-API"
+          },
+          "note": {
+            "en": "cursor = (created_at, id) of row 20",
+            "de": "Cursor = (created_at, id) von Zeile 20"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "db",
+          "label": {
+            "en": "Postgres",
+            "de": "Postgres"
+          },
+          "note": {
+            "en": "index on (created_at, id)",
+            "de": "Index auf (created_at, id)"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "api",
+          "label": {
+            "en": "GET /items?after=cursor",
+            "de": "GET /items?after=cursor"
+          }
+        },
+        {
+          "from": "api",
+          "to": "db",
+          "label": {
+            "en": "key < cursor, LIMIT 20",
+            "de": "key < Cursor, LIMIT 20"
+          }
+        },
+        {
+          "from": "db",
+          "to": "api",
+          "label": {
+            "en": "20 rows via index seek",
+            "de": "20 Zeilen per Index-Seek"
+          }
+        },
+        {
+          "from": "api",
+          "to": "client",
+          "label": {
+            "en": "items + next_cursor",
+            "de": "Items + next_cursor"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "presigned-urls",
@@ -5240,7 +9870,91 @@
           "de": "Presigned URLs bei S3, Google Cloud Storage und Azure (SAS) gelten bis zum Ablauf für beliebig viele Requests. Das macht Retries einfach und ist zugleich der Grund, warum ein geleakter Link ein Risiko ist."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Bytes go straight to object storage",
+        "de": "Bytes gehen direkt in den Object Storage"
+      },
+      "layers": [
+        [
+          "api"
+        ],
+        [
+          "app",
+          "storage"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "app",
+          "label": {
+            "en": "Mobile app",
+            "de": "Mobile App"
+          },
+          "note": {
+            "en": "holds no storage credentials",
+            "de": "hat keine Storage-Keys"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "api",
+          "label": {
+            "en": "Go API",
+            "de": "Go-API"
+          },
+          "note": {
+            "en": "signs PUT URL, valid 15 min",
+            "de": "signiert PUT-URL, 15 Min. gültig"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "storage",
+          "label": {
+            "en": "S3 bucket",
+            "de": "S3-Bucket"
+          },
+          "note": {
+            "en": "checks signature, 4. notifies API",
+            "de": "prüft Signatur, 4. meldet an API"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "app",
+          "to": "api",
+          "label": {
+            "en": "1. ask for URL",
+            "de": "1. URL anfragen"
+          }
+        },
+        {
+          "from": "api",
+          "to": "app",
+          "label": {
+            "en": "2. signed URL",
+            "de": "2. signierte URL"
+          }
+        },
+        {
+          "from": "app",
+          "to": "storage",
+          "label": {
+            "en": "3. PUT video",
+            "de": "3. PUT Video"
+          }
+        },
+        {
+          "from": "storage",
+          "to": "api",
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "distributed-tracing",
@@ -5347,7 +10061,124 @@
           "de": "OpenTelemetry hat SDKs für Go, Java, Python, .NET, JavaScript und mehr, und der W3C-Trace-Context-Header ist sprachneutral. Gemischte Stacks sind der Normalfall."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "One trace ID follows the request",
+        "de": "Eine Trace-ID folgt dem Request"
+      },
+      "layers": [
+        [
+          "gateway"
+        ],
+        [
+          "checkout"
+        ],
+        [
+          "inventory",
+          "payment",
+          "tracing"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "gateway",
+          "label": {
+            "en": "API gateway",
+            "de": "API Gateway"
+          },
+          "note": {
+            "en": "starts trace 4bf92f",
+            "de": "startet Trace 4bf92f"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "checkout",
+          "label": {
+            "en": "Checkout",
+            "de": "Checkout"
+          },
+          "note": {
+            "en": "span 60 ms",
+            "de": "Span 60 ms"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "payment",
+          "label": {
+            "en": "Payment",
+            "de": "Payment"
+          },
+          "note": {
+            "en": "span 1,700 ms",
+            "de": "Span 1.700 ms"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "inventory",
+          "label": {
+            "en": "Inventory",
+            "de": "Inventory"
+          },
+          "note": {
+            "en": "span 30 ms",
+            "de": "Span 30 ms"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "tracing",
+          "label": {
+            "en": "Jaeger / Tempo",
+            "de": "Jaeger / Tempo"
+          },
+          "note": {
+            "en": "waterfall shows the slow hop",
+            "de": "Wasserfall zeigt langsamen Schritt"
+          },
+          "kind": "store"
+        }
+      ],
+      "edges": [
+        {
+          "from": "gateway",
+          "to": "checkout",
+          "label": {
+            "en": "traceparent header",
+            "de": "Header traceparent"
+          }
+        },
+        {
+          "from": "checkout",
+          "to": "payment",
+          "label": {
+            "en": "same trace ID",
+            "de": "gleiche Trace-ID"
+          }
+        },
+        {
+          "from": "checkout",
+          "to": "inventory"
+        },
+        {
+          "from": "checkout",
+          "to": "tracing",
+          "dashed": true
+        },
+        {
+          "from": "payment",
+          "to": "tracing",
+          "label": {
+            "en": "spans",
+            "de": "Spans"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "blue-green",
@@ -5454,7 +10285,98 @@
           "de": "Beide Versionen laufen absichtlich parallel. Green startet und wird getestet, während blue den ganzen Traffic bedient, beim Umschalten gibt es also kein Downtime-Fenster."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Switch all traffic, switch back on error",
+        "de": "Ganzer Traffic umschalten, bei Fehler zurück"
+      },
+      "layers": [
+        [
+          "users"
+        ],
+        [
+          "lb"
+        ],
+        [
+          "blue",
+          "green"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "users",
+          "label": {
+            "en": "Users",
+            "de": "Nutzer"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "lb",
+          "label": {
+            "en": "Load balancer",
+            "de": "Load Balancer"
+          },
+          "note": {
+            "en": "one switch flips the target",
+            "de": "ein Schalter wechselt das Ziel"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "blue",
+          "label": {
+            "en": "Blue (v1.4)",
+            "de": "Blue (v1.4)"
+          },
+          "note": {
+            "en": "old version, still running",
+            "de": "alte Version, läuft weiter"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "green",
+          "label": {
+            "en": "Green (v1.5)",
+            "de": "Green (v1.5)"
+          },
+          "note": {
+            "en": "deployed and tested while idle",
+            "de": "im Leerlauf deployt und getestet"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "users",
+          "to": "lb",
+          "label": {
+            "en": "all traffic",
+            "de": "gesamter Traffic"
+          }
+        },
+        {
+          "from": "lb",
+          "to": "green",
+          "label": {
+            "en": "100% after switch",
+            "de": "100 % nach Umschalten"
+          }
+        },
+        {
+          "from": "lb",
+          "to": "blue",
+          "label": {
+            "en": "rollback: switch back",
+            "de": "Rollback"
+          },
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "canary",
@@ -5561,7 +10483,124 @@
           "de": "Ein Rollback leitet den Traffic zurück auf die stabile Version, die die ganze Zeit weiterlief. Backups sind für verlorene oder kaputte Daten da, nicht für ein schlechtes Release."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "A small traffic slice tests the new version",
+        "de": "Ein kleiner Traffic-Anteil testet die neue Version"
+      },
+      "layers": [
+        [
+          "users"
+        ],
+        [
+          "router",
+          "rollout"
+        ],
+        [
+          "stable",
+          "canary"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "users",
+          "label": {
+            "en": "Users",
+            "de": "Nutzer"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "router",
+          "label": {
+            "en": "Traffic router",
+            "de": "Traffic-Router"
+          },
+          "note": {
+            "en": "weighted split",
+            "de": "gewichtete Aufteilung"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "rollout",
+          "label": {
+            "en": "Argo Rollouts",
+            "de": "Argo Rollouts"
+          },
+          "note": {
+            "en": "compares error rate, p99 with stable",
+            "de": "vergleicht Fehlerquote, p99 mit Stable"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "stable",
+          "label": {
+            "en": "Stable v3",
+            "de": "Stable v3"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "canary",
+          "label": {
+            "en": "Canary v4",
+            "de": "Canary v4"
+          },
+          "note": {
+            "en": "new recommendations",
+            "de": "neue Empfehlungen"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "users",
+          "to": "router",
+          "label": {
+            "en": "real traffic",
+            "de": "echter Traffic"
+          }
+        },
+        {
+          "from": "router",
+          "to": "stable",
+          "label": {
+            "en": "98%",
+            "de": "98 %"
+          }
+        },
+        {
+          "from": "router",
+          "to": "canary",
+          "label": {
+            "en": "2%",
+            "de": "2 %"
+          }
+        },
+        {
+          "from": "rollout",
+          "to": "router",
+          "label": {
+            "en": "then 10%, 50%, 100%",
+            "de": "dann 10 %, 50 %, 100 %"
+          }
+        },
+        {
+          "from": "canary",
+          "to": "rollout",
+          "dashed": true
+        },
+        {
+          "from": "stable",
+          "to": "rollout",
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "feature-flags",
@@ -5668,7 +10707,131 @@
           "de": "Ein Schalter kann das Verhalten für alle Nutzer ändern, ohne Commit oder Review. Flag-Tools bieten Audit-Logs, Berechtigungen und Freigaben, damit sich eine Änderung wie ein Release nachvollziehen und zurücknehmen lässt."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Deployed off, released per tenant",
+        "de": "Ausgeschaltet deployt, pro Mandant freigegeben"
+      },
+      "layers": [
+        [
+          "pilot",
+          "others"
+        ],
+        [
+          "app",
+          "flags"
+        ],
+        [
+          "newPath",
+          "oldPath"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "pilot",
+          "label": {
+            "en": "Pilot tenant",
+            "de": "Pilotkunde"
+          },
+          "note": {
+            "en": "one of three",
+            "de": "einer von drei"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "others",
+          "label": {
+            "en": "Other tenants",
+            "de": "Andere Mandanten"
+          },
+          "kind": "client"
+        },
+        {
+          "id": "app",
+          "label": {
+            "en": "Billing app",
+            "de": "Abrechnungs-App"
+          },
+          "note": {
+            "en": "flags.Enabled(\"new-billing\")",
+            "de": "flags.Enabled(\"new-billing\")"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "flags",
+          "label": {
+            "en": "Flag service",
+            "de": "Flag-Service"
+          },
+          "note": {
+            "en": "on for 3 pilot tenants",
+            "de": "an für 3 Pilotkunden"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "newPath",
+          "label": {
+            "en": "New billing page",
+            "de": "Neue Abrechnungsseite"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "oldPath",
+          "label": {
+            "en": "Old billing page",
+            "de": "Alte Abrechnungsseite"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "pilot",
+          "to": "app",
+          "label": {
+            "en": "request",
+            "de": "Request"
+          }
+        },
+        {
+          "from": "others",
+          "to": "app",
+          "label": {
+            "en": "request",
+            "de": "Request"
+          }
+        },
+        {
+          "from": "app",
+          "to": "flags",
+          "label": {
+            "en": "evaluate for tenant",
+            "de": "für Mandant auswerten"
+          }
+        },
+        {
+          "from": "app",
+          "to": "newPath",
+          "label": {
+            "en": "flag on",
+            "de": "Flag an"
+          }
+        },
+        {
+          "from": "app",
+          "to": "oldPath",
+          "label": {
+            "en": "flag off (kill switch)",
+            "de": "Flag aus (Kill Switch)"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "kubernetes",
@@ -5775,7 +10938,118 @@
           "de": "Kubernetes packt viele Pods anhand ihrer Resource Requests auf jeden Node. Kleine Services dicht auf gemeinsame Nodes zu packen ist einer seiner größten Kostenvorteile."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Desired state in, pods placed and healed",
+        "de": "Sollzustand rein, Pods verteilt und geheilt"
+      },
+      "layers": [
+        [
+          "manifest"
+        ],
+        [
+          "control"
+        ],
+        [
+          "nodeA",
+          "nodeB",
+          "nodeC"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "manifest",
+          "label": {
+            "en": "Deployment",
+            "de": "Deployment"
+          },
+          "note": {
+            "en": "replicas: 6, cpu: 500m",
+            "de": "replicas: 6, cpu: 500m"
+          }
+        },
+        {
+          "id": "control",
+          "label": {
+            "en": "Control plane",
+            "de": "Control Plane"
+          },
+          "note": {
+            "en": "scheduler and controllers",
+            "de": "Scheduler und Controller"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "nodeA",
+          "label": {
+            "en": "Node A",
+            "de": "Node A"
+          },
+          "note": {
+            "en": "3 pods",
+            "de": "3 Pods"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "nodeB",
+          "label": {
+            "en": "Node B",
+            "de": "Node B"
+          },
+          "note": {
+            "en": "3 pods, 2 moved from C",
+            "de": "3 Pods, 2 von C verschoben"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "nodeC",
+          "label": {
+            "en": "Node C",
+            "de": "Node C"
+          },
+          "note": {
+            "en": "VM died, heartbeat lost",
+            "de": "VM ausgefallen, Heartbeat fehlt"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "manifest",
+          "to": "control",
+          "label": {
+            "en": "kubectl apply",
+            "de": "kubectl apply"
+          }
+        },
+        {
+          "from": "control",
+          "to": "nodeA",
+          "label": {
+            "en": "schedule pods",
+            "de": "Pods einplanen"
+          }
+        },
+        {
+          "from": "control",
+          "to": "nodeB",
+          "label": {
+            "en": "reschedule 2 pods",
+            "de": "2 Pods neu einplanen"
+          }
+        },
+        {
+          "from": "nodeC",
+          "to": "control",
+          "dashed": true
+        }
+      ]
+    }
   },
   {
     "id": "service-mesh",
@@ -5882,6 +11156,125 @@
           "de": "Der Proxy kann Spans aufzeichnen, aber eine eingehende Anfrage nicht mit den ausgehenden Aufrufen deines Codes verbinden. Die Istio-Doku verlangt, dass Apps Header wie traceparent kopieren; ein OpenTelemetry-SDK erledigt das für dich."
         }
       }
-    ]
+    ],
+    "diagram": {
+      "title": {
+        "en": "Proxies handle mTLS, retries and metrics",
+        "de": "Proxys übernehmen mTLS, Retries und Metriken"
+      },
+      "layers": [
+        [
+          "control"
+        ],
+        [
+          "proxyA",
+          "proxyB"
+        ],
+        [
+          "orders",
+          "payment"
+        ]
+      ],
+      "nodes": [
+        {
+          "id": "control",
+          "label": {
+            "en": "Mesh control plane",
+            "de": "Mesh Control Plane"
+          },
+          "note": {
+            "en": "Istio istiod, rotates certs",
+            "de": "Istio istiod, rotiert Zertifikate"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "proxyA",
+          "label": {
+            "en": "Envoy proxy",
+            "de": "Envoy-Proxy"
+          },
+          "note": {
+            "en": "retries, timeouts, metrics",
+            "de": "Retries, Timeouts, Metriken"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "proxyB",
+          "label": {
+            "en": "Envoy proxy",
+            "de": "Envoy-Proxy"
+          },
+          "note": {
+            "en": "verifies client certificate",
+            "de": "prüft Client-Zertifikat"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "orders",
+          "label": {
+            "en": "Orders service",
+            "de": "Order-Service"
+          },
+          "note": {
+            "en": "no TLS code",
+            "de": "kein TLS-Code"
+          },
+          "kind": "service"
+        },
+        {
+          "id": "payment",
+          "label": {
+            "en": "Payment service",
+            "de": "Payment-Service"
+          },
+          "note": {
+            "en": "no TLS code",
+            "de": "kein TLS-Code"
+          },
+          "kind": "service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "control",
+          "to": "proxyA",
+          "label": {
+            "en": "certs and policy",
+            "de": "Zertifikate und Policy"
+          }
+        },
+        {
+          "from": "control",
+          "to": "proxyB"
+        },
+        {
+          "from": "orders",
+          "to": "proxyA",
+          "label": {
+            "en": "plain call",
+            "de": "einfacher Aufruf"
+          }
+        },
+        {
+          "from": "proxyA",
+          "to": "proxyB",
+          "label": {
+            "en": "mTLS",
+            "de": "mTLS"
+          }
+        },
+        {
+          "from": "proxyB",
+          "to": "payment",
+          "label": {
+            "en": "plain call",
+            "de": "einfacher Aufruf"
+          }
+        }
+      ]
+    }
   }
 ]
