@@ -3314,6 +3314,90 @@ label.iv-button {
     background: rgba(var(--highlight-rgb), 0.28);
 }
 
+/* CodeMirror replaces the textarea once the panel opens (assets/ts/interview/goEditor.ts). */
+.iv-live-editor--cm {
+    display: block;
+}
+
+.iv-live-cm .cm-editor {
+    height: 28rem;
+    background: var(--code-bg);
+    font-size: 0.875rem;
+}
+
+.iv-live-cm .cm-editor.cm-focused {
+    outline: none;
+}
+
+.iv-live-cm .cm-scroller {
+    font-family: var(--iv-mono);
+    line-height: 1.6;
+}
+
+.iv-live-cm .cm-content {
+    padding: 0.75rem 0;
+    caret-color: var(--highlight-color);
+}
+
+.iv-live-cm .cm-cursor {
+    border-left-color: var(--highlight-color);
+}
+
+.iv-live-cm .cm-gutters {
+    border-right: 1px solid var(--iv-line);
+    background: var(--code-bg);
+    color: rgba(var(--text-rgb), 0.38);
+}
+
+.iv-live-cm .cm-activeLine,
+.iv-live-cm .cm-activeLineGutter {
+    background: rgba(var(--text-rgb), 0.04);
+}
+
+.iv-live-cm .cm-selectionBackground,
+.iv-live-cm .cm-editor.cm-focused .cm-selectionBackground {
+    background: rgba(var(--highlight-rgb), 0.22);
+}
+
+.iv-live-cm .cm-matchingBracket {
+    outline: 1px solid rgba(var(--highlight-rgb), 0.6);
+    background: transparent;
+}
+
+.iv-live-cm .cm-tooltip {
+    border: 1px solid var(--iv-line-strong);
+    border-radius: 8px;
+    background: var(--background-color);
+    color: var(--text-color);
+    overflow: hidden;
+}
+
+.iv-live-cm .cm-tooltip-autocomplete > ul {
+    max-height: 16rem;
+    font-family: var(--iv-mono);
+    font-size: 0.8125rem;
+}
+
+.iv-live-cm .cm-tooltip-autocomplete > ul > li {
+    padding: 0.2rem 0.75rem;
+}
+
+.iv-live-cm .cm-tooltip-autocomplete > ul > li[aria-selected] {
+    background: rgba(var(--highlight-rgb), 0.18);
+    color: var(--text-color);
+}
+
+.iv-live-cm .cm-completionDetail {
+    margin-left: 0.75rem;
+    color: var(--text-muted);
+    font-style: normal;
+}
+
+.iv-live-cm .cm-completionMatchedText {
+    color: var(--highlight-color);
+    text-decoration: none;
+}
+
 .iv-live-results {
     display: grid;
     gap: 0.75rem;
@@ -3403,7 +3487,8 @@ label.iv-button {
 }
 
 @media (max-width: 40em) {
-    .iv-live-code {
+    .iv-live-code,
+    .iv-live-cm .cm-editor {
         height: 22rem;
     }
 

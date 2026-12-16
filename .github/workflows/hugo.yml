@@ -100,6 +100,15 @@ jobs:
           mkdir -p ../../static/interview/go
           GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o ../../static/interview/go/runner.wasm ./cmd/gorunner
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" ../../static/interview/go/
+          go run ./cmd/gorunner -completions ../../static/interview/go/completions.json
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      # js.Build bundles CodeMirror (the live-coding editor) from node_modules.
+      - name: Install npm packages
+        run: npm ci --omit=dev
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v6

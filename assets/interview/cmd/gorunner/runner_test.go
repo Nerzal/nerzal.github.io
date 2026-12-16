@@ -109,3 +109,23 @@ func tail(output string) string {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	return strings.Join(lines[max(0, len(lines)-12):], "\n")
 }
+
+// TestCompletionsCoverWhatTheSolutionsUse: the editor suggests members the runner really offers, including
+// the generic replacements, which are not in the extracted symbols.
+func TestCompletionsCoverWhatTheSolutionsUse(t *testing.T) {
+	byPackage := completions()
+	for path, want := range map[string][]string{
+		"strings": {"Split", "Builder"}, "slices": {"Sort", "SortFunc", "Contains"}, "cmp": {"Compare", "Ordered"},
+		"container/heap": {"Push", "Interface"}, "container/list": {"New"}, "math": {"MaxInt"},
+	} {
+		labels := map[string]bool{}
+		for _, completion := range byPackage[path] {
+			labels[completion.Label] = true
+		}
+		for _, name := range want {
+			if !labels[name] {
+				t.Errorf("%s.%s missing from the completions", path, name)
+			}
+		}
+	}
+}

@@ -28,6 +28,8 @@ function main(): void {
       runtimeUrl: liveHost.dataset['runtimeUrl'] ?? '',
       wasmUrl: liveHost.dataset['wasmUrl'] ?? '',
       workerUrl: liveHost.dataset['workerUrl'] ?? '',
+      editorUrl: liveHost.dataset['editorUrl'] ?? '',
+      completionsUrl: liveHost.dataset['completionsUrl'] ?? '',
       files: liveFiles,
     });
   }

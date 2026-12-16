@@ -5,6 +5,7 @@
  * The code is kept in localStorage; the 3 MB runner loads on the first run, not with the page.
  */
 import { element } from '../dom';
+import type { GoEditor, createGoEditor } from '../goEditor';
 import type { RunRequest, RunResponse } from '../goRunnerWorker';
 import type { Language, Localized } from '../types';
 
@@ -53,6 +54,9 @@ export interface LiveCodingOptions {
   readonly runtimeUrl: string;
   readonly wasmUrl: string;
   readonly workerUrl: string;
+  /** ES module with createGoEditor (assets/ts/interview/goEditor.ts); the textarea stays if it fails. */
+  readonly editorUrl: string;
+  readonly completionsUrl: string;
   readonly files: { readonly practice: string; readonly test: string; readonly cases: string };
 }
 
@@ -264,12 +268,17 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
   });
   textarea.value = readStored(options.storageKey) ?? files.practice;
   let saveTimer: number | undefined;
-  textarea.addEventListener('input', () => {
+  const save = (code: string): void => {
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
-      store(options.storageKey, textarea.value === files.practice ? undefined : textarea.value);
+      store(options.storageKey, code === files.practice ? undefined : code);
     }, 400);
+  };
+  textarea.addEventListener('input', () => {
+    save(textarea.value);
   });
+  let upgraded: GoEditor | undefined;
+  const code = (): string => upgraded?.value() ?? textarea.value;
 
   const results = element('div', { class: 'iv-live-results', 'aria-live': 'polite' });
   const runButton = element('button', { type: 'button', class: 'iv-button iv-button--primary' }, [say('run'), ' ', element('kbd', { class: 'iv-kbd' }, ['Ctrl+Enter'])]);
@@ -317,7 +326,7 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
     const request: RunRequest = {
       runtimeUrl: options.runtimeUrl,
       wasmUrl: options.wasmUrl,
-      files: { 'practice/practice.go': textarea.value, 'practice/practice_test.go': files.test, 'cases.json': files.cases },
+      files: { 'practice/practice.go': code(), 'practice/practice_test.go': files.test, 'cases.json': files.cases },
     };
     current.postMessage(request);
   };
@@ -331,6 +340,10 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
     }
     resetArmed = false;
     resetButton.textContent = say('reset');
+    if (upgraded !== undefined) {
+      upgraded.replace(files.practice);
+      return;
+    }
     textarea.value = files.practice;
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   });
@@ -341,7 +354,8 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
   runButton.addEventListener('click', run);
   codeEditor(textarea, run);
 
-  options.host.replaceChildren(element('details', { class: 'iv-live-panel' }, [
+  const editorFrame = element('div', { class: 'iv-live-editor' }, [lineGutter(textarea), textarea]);
+  const panel = element('details', { class: 'iv-live-panel' }, [
     element('summary', { class: 'iv-live-summary' }, [
       element('span', { class: 'iv-live-summary-title' }, [say('summary')]),
       element('span', { class: 'iv-live-summary-hint' }, [say('summaryHint')]),
@@ -349,9 +363,43 @@ export function mountLiveCoding(options: LiveCodingOptions): void {
     element('div', { class: 'iv-live-body' }, [
       element('p', { class: 'iv-live-intro' }, [say('introBefore'), element('code', {}, ['go test -tags practice']), say('introAfter')]),
       stopwatch(language),
-      element('div', { class: 'iv-live-editor' }, [lineGutter(textarea), textarea]),
+      editorFrame,
       element('div', { class: 'iv-actions' }, [runButton, resetButton]),
       results,
     ]),
-  ]));
+  ]);
+  options.host.replaceChildren(panel);
+
+  // Highlighting and completion load with the panel, not with the page.
+  let upgrading = false;
+  panel.addEventListener('toggle', () => {
+    if (!panel.open || upgrading) return;
+    upgrading = true;
+    void upgradeEditor();
+  });
+
+  const upgradeEditor = async (): Promise<void> => {
+    try {
+      const [module, completions] = await Promise.all([
+        import(options.editorUrl) as Promise<{ createGoEditor: typeof createGoEditor }>,
+        fetch(options.completionsUrl).then(async (response) => (response.ok ? response.json() : {}) as Promise<Record<string, never[]>>),
+      ]);
+      const hadFocus = document.activeElement === textarea;
+      const host = element('div', { class: 'iv-live-cm' });
+      upgraded = module.createGoEditor({
+        parent: host,
+        doc: textarea.value,
+        label: say('editorLabel'),
+        completions,
+        onChange: save,
+        onRun: run,
+      });
+      editorFrame.replaceChildren(host);
+      editorFrame.classList.add('iv-live-editor--cm');
+      if (hadFocus) upgraded.focus();
+    } catch {
+      // The plain textarea keeps working; highlighting is an extra.
+      upgrading = false;
+    }
+  };
 }
