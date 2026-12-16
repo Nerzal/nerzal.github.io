@@ -4,13 +4,15 @@
  * terminated on endless loops. The first message starts Go; every message gets one reply with its id.
  */
 
-export type AnalysisOperation = 'complete' | 'diagnose' | 'hover';
+export type AnalysisOperation = 'complete' | 'diagnose' | 'hover' | 'format' | 'signature';
 
 export interface AnalysisStart {
   readonly kind: 'start';
   readonly runtimeUrl: string;
   readonly wasmUrl: string;
   readonly bundleUrl: string;
+  /** Standard library doc index for hover and signature help (goanalysis -docs); optional at runtime. */
+  readonly docsUrl: string;
   /** The exercise's practice_test.go, checked together with the learner's code. */
   readonly test: string;
 }
@@ -37,7 +39,7 @@ interface GoRuntime {
 
 interface WorkerScope {
   Go?: new () => GoRuntime;
-  goAnalysisInit?: (bundle: Uint8Array, test: string) => string;
+  goAnalysisInit?: (bundle: Uint8Array, test: string, docs: string) => string;
   goAnalysis?: (operation: string, source: string, cursor: number) => string;
   importScripts(...urls: string[]): void;
   postMessage(message: AnalysisResponse): void;
@@ -51,12 +53,13 @@ async function start(message: AnalysisStart): Promise<void> {
   scope.importScripts(message.runtimeUrl);
   if (scope.Go === undefined) throw new Error('wasm_exec.js did not load');
   const go = new scope.Go();
-  const [{ instance }, bundle] = await Promise.all([
+  const [{ instance }, bundle, docs] = await Promise.all([
     WebAssembly.instantiateStreaming(fetch(message.wasmUrl), go.importObject),
     fetch(message.bundleUrl).then(async (response) => new Uint8Array(await response.arrayBuffer())),
+    fetch(message.docsUrl).then(async (response) => (response.ok ? response.text() : '{}'), () => '{}'),
   ]);
   void go.run(instance);
-  const error = scope.goAnalysisInit?.(bundle, message.test) ?? 'language service did not start';
+  const error = scope.goAnalysisInit?.(bundle, message.test, docs) ?? 'language service did not start';
   if (error !== '') throw new Error(error);
 }
 

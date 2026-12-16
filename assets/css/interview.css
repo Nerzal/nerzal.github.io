@@ -3403,7 +3403,33 @@ label.iv-button {
     max-width: min(40rem, 90vw);
 }
 
-.iv-live-hover,
+.iv-live-info {
+    display: grid;
+    gap: 0.375rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.iv-live-info-code {
+    font-family: var(--iv-mono);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.iv-live-info-code strong {
+    color: var(--highlight-color);
+    font-weight: 700;
+}
+
+.iv-live-info-doc {
+    max-width: 60ch;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
 .iv-live-cm .cm-diagnostic {
     margin: 0;
     padding: 0.375rem 0.625rem;

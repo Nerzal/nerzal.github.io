@@ -11,8 +11,8 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { goLanguage, localCompletionSource, snippets } from '@codemirror/lang-go';
 import { bracketMatching, indentOnInput, indentUnit, LanguageSupport, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { forceLinting, linter, type Diagnostic } from '@codemirror/lint';
-import { EditorState, type Extension } from '@codemirror/state';
-import { EditorView, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumbers } from '@codemirror/view';
+import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
+import { EditorView, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumbers, showTooltip, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { tagHighlighter, tags } from '@lezer/highlight';
 
 export interface GoEditorOptions {
@@ -30,7 +30,7 @@ export interface GoEditorOptions {
 export interface AnalysisClient {
   readonly ready: () => boolean;
   readonly onReady: (listener: () => void) => void;
-  readonly request: (operation: 'complete' | 'diagnose' | 'hover' | 'format', source: string, cursor: number) => Promise<unknown>;
+  readonly request: (operation: 'complete' | 'diagnose' | 'hover' | 'format' | 'signature', source: string, cursor: number) => Promise<unknown>;
 }
 
 interface TextEdit {
@@ -53,6 +53,15 @@ interface ServiceHover {
   readonly from: number;
   readonly to: number;
   readonly text: string;
+  readonly doc?: string;
+}
+
+interface ServiceSignature {
+  readonly label: string;
+  /** [from, to) of each parameter in label. */
+  readonly parameters: readonly (readonly [number, number])[];
+  readonly active: number;
+  readonly doc?: string;
 }
 
 const keywords: readonly Completion[] = ('break case chan const continue default defer else fallthrough for func go goto if import '
@@ -197,6 +206,98 @@ function diagnostics(analysis: AnalysisClient) {
   };
 }
 
+/** Declaration (code) plus its doc paragraph; the label nodes let signature help bold the active parameter. */
+function infoBox(code: string | readonly Node[], doc: string | undefined): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'iv-live-info';
+  const declaration = document.createElement('code');
+  declaration.className = 'iv-live-info-code';
+  declaration.append(...(typeof code === 'string' ? [code] : code));
+  box.append(declaration);
+  if (doc !== undefined && doc !== '') {
+    const text = document.createElement('p');
+    text.className = 'iv-live-info-doc';
+    text.textContent = doc;
+    box.append(text);
+  }
+  return box;
+}
+
+const setSignature = StateEffect.define<{ readonly at: number; readonly signature: ServiceSignature } | null>();
+
+const signatureField = StateField.define<{ readonly at: number; readonly signature: ServiceSignature } | null>({
+  create: () => null,
+  update: (value, transaction) => {
+    for (const effect of transaction.effects) {
+      if (effect.is(setSignature)) return effect.value;
+    }
+    return value === null ? null : { ...value, at: transaction.changes.mapPos(value.at) };
+  },
+  provide: (field) => showTooltip.from(field, (value) => value === null ? null : {
+    pos: value.at,
+    above: true,
+    strictSide: true,
+    create: () => {
+      const { label, parameters, active } = value.signature;
+      const span = parameters[active];
+      const nodes: Node[] = span === undefined ? [document.createTextNode(label)] : [
+        document.createTextNode(label.slice(0, span[0])),
+        Object.assign(document.createElement('strong'), { textContent: label.slice(span[0], span[1]) }),
+        document.createTextNode(label.slice(span[1])),
+      ];
+      return { dom: infoBox(nodes, value.signature.doc) };
+    },
+  }),
+});
+
+const SIGNATURE_DELAY_MS = 150;
+
+/**
+ * Signature help: after typing or moving inside a call's parentheses, asks the service which call and
+ * parameter the cursor is in. An answer for a document that changed meanwhile is dropped.
+ */
+function signatureHelp(analysis: AnalysisClient): Extension {
+  const plugin = ViewPlugin.fromClass(class {
+    private timer = 0;
+
+    constructor(private readonly view: EditorView) {}
+
+    update(update: ViewUpdate): void {
+      if (!update.docChanged && !update.selectionSet) return;
+      window.clearTimeout(this.timer);
+      this.timer = window.setTimeout(() => {
+        void this.refresh();
+      }, SIGNATURE_DELAY_MS);
+    }
+
+    async refresh(): Promise<void> {
+      const { state } = this.view;
+      const cursor = state.selection.main.head;
+      const shown = state.field(signatureField) !== null;
+      // Ask only near a call: inside one that is shown already, or right after "(" or ",".
+      if (!analysis.ready() || (!shown && !/[(,]\s*$/.test(state.sliceDoc(Math.max(0, cursor - 40), cursor)))) {
+        if (shown) this.view.dispatch({ effects: setSignature.of(null) });
+        return;
+      }
+      const found = await analysis.request('signature', state.doc.toString(), cursor) as ServiceSignature | null | undefined;
+      if (this.view.state.doc !== state.doc || this.view.state.selection.main.head !== cursor) return;
+      this.view.dispatch({ effects: setSignature.of(found === undefined || found === null ? null : { at: cursor, signature: found }) });
+    }
+
+    destroy(): void {
+      window.clearTimeout(this.timer);
+    }
+  });
+  return [signatureField, plugin, keymap.of([{
+    key: 'Escape',
+    run: (view) => {
+      if (view.state.field(signatureField) === null) return false;
+      view.dispatch({ effects: setSignature.of(null) });
+      return true;
+    },
+  }])];
+}
+
 function hover(analysis: AnalysisClient): Extension {
   return hoverTooltip(async (view, position) => {
     if (!analysis.ready()) return null;
@@ -206,12 +307,7 @@ function hover(analysis: AnalysisClient): Extension {
       pos: found.from,
       end: found.to,
       above: true,
-      create: () => {
-        const dom = document.createElement('pre');
-        dom.className = 'iv-live-hover';
-        dom.textContent = found.text;
-        return { dom };
-      },
+      create: () => ({ dom: infoBox(found.text, found.doc) }),
     };
   });
 }
@@ -235,6 +331,7 @@ export function createGoEditor(options: GoEditorOptions): GoEditor {
         autocompletion({ override: [completionSource(options)], activateOnTypingDelay: 80, icons: false }),
         linter(diagnostics(options.analysis), { delay: 500 }),
         hover(options.analysis),
+        signatureHelp(options.analysis),
         syntaxHighlighting(chromaClasses),
         keymap.of([
           { key: 'Mod-Enter', run: () => { options.onRun(); return true; } },

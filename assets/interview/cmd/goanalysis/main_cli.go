@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,15 +17,28 @@ import (
 	"nerzal.github.io/interview/cmd/gorunner/symbols"
 )
 
-// Usage: goanalysis -bundle <file> writes the js/wasm export data of every package the runner offers.
+// Usage: goanalysis -bundle <file> writes the js/wasm export data of every package the runner offers;
+// goanalysis -docs <file> writes their doc comments (first paragraphs) as JSON for hover and signature help.
 func main() {
-	if len(os.Args) != 3 || os.Args[1] != "-bundle" {
-		fmt.Fprintln(os.Stderr, "usage: goanalysis -bundle <file>")
+	if len(os.Args) != 3 || (os.Args[1] != "-bundle" && os.Args[1] != "-docs") {
+		fmt.Fprintln(os.Stderr, "usage: goanalysis -bundle <file> | -docs <file>")
 		os.Exit(2)
 	}
-	packages, order, err := exportData()
-	if err == nil {
-		err = os.WriteFile(os.Args[2], encodeBundle(packages, order), 0o644)
+	var err error
+	if os.Args[1] == "-docs" {
+		var docs map[string]string
+		if docs, err = stdlibDocs(); err == nil {
+			var encoded []byte
+			if encoded, err = json.Marshal(docs); err == nil {
+				err = os.WriteFile(os.Args[2], encoded, 0o644)
+			}
+		}
+	} else {
+		var packages map[string][]byte
+		var order []string
+		if packages, order, err = exportData(); err == nil {
+			err = os.WriteFile(os.Args[2], encodeBundle(packages, order), 0o644)
+		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

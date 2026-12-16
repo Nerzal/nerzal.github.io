@@ -33,6 +33,7 @@ function main(): void {
       analysisWorkerUrl: liveHost.dataset['analysisWorkerUrl'] ?? '',
       analysisWasmUrl: liveHost.dataset['analysisWasmUrl'] ?? '',
       analysisBundleUrl: liveHost.dataset['analysisBundleUrl'] ?? '',
+      analysisDocsUrl: liveHost.dataset['analysisDocsUrl'] ?? '',
       files: liveFiles,
     });
   }

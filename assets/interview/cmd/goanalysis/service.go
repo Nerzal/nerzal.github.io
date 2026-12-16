@@ -40,6 +40,8 @@ type Service struct {
 	exportData map[string][]byte
 	packages   map[string]*types.Package
 	testSource string
+	// docs maps "path.Name" and "path.Type.Method" to doc text (goanalysis -docs).
+	docs map[string]string
 }
 
 // Completion is one suggestion; Type is a CodeMirror completion type. Edit, when set, is applied
@@ -77,6 +79,16 @@ type Hover struct {
 	From int    `json:"from"`
 	To   int    `json:"to"`
 	Text string `json:"text"`
+	Doc  string `json:"doc,omitempty"`
+}
+
+// Signature is the call around the cursor. Parameters holds [from, to) of each parameter in Label;
+// Active is the parameter being typed, or -1.
+type Signature struct {
+	Label      string   `json:"label"`
+	Parameters [][2]int `json:"parameters"`
+	Active     int      `json:"active"`
+	Doc        string   `json:"doc,omitempty"`
 }
 
 // NewService prepares the importer; the runner's generic packages are type-checked from source up front.
@@ -94,6 +106,11 @@ func NewService(exportData map[string][]byte) (*Service, error) {
 		service.packages[generic.Path] = checked
 	}
 	return service, nil
+}
+
+// SetDocs sets the standard library doc index.
+func (service *Service) SetDocs(docs map[string]string) {
+	service.docs = docs
 }
 
 // SetTest sets the exercise's test file, which is checked with every request.
@@ -137,7 +154,7 @@ func (service *Service) check(source []byte) *checked {
 		Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{},
 		Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{},
 	}}
-	file, err := parser.ParseFile(service.fileSet, practiceFile, source, parser.AllErrors|parser.SkipObjectResolution)
+	file, err := parser.ParseFile(service.fileSet, practiceFile, source, parser.AllErrors|parser.SkipObjectResolution|parser.ParseComments)
 	if list, ok := err.(scanner.ErrorList); ok {
 		result.parseErrs = list
 	}
@@ -496,7 +513,203 @@ func (service *Service) Hover(source string, cursor int) *Hover {
 		From: utf16Offset(result.source, start),
 		To:   utf16Offset(result.source, start+len(identifier.Name)),
 		Text: types.ObjectString(object, qualifierFor(result.pkg)),
+		Doc:  service.docFor(result, object),
 	}
+}
+
+// docFor is the doc comment of a declaration in practice.go, or the standard library's from the index.
+func (service *Service) docFor(result *checked, object types.Object) string {
+	if object.Pkg() == nil {
+		return ""
+	}
+	if object.Pkg() == result.pkg {
+		if result.inPractice(object.Pos()) {
+			return firstParagraphOf(declarationDoc(result.file, object.Pos()))
+		}
+		return ""
+	}
+	key := object.Pkg().Path() + "." + object.Name()
+	if function, ok := object.(*types.Func); ok && function.Signature().Recv() != nil {
+		receiver := function.Signature().Recv().Type()
+		if pointer, ok := receiver.(*types.Pointer); ok {
+			receiver = pointer.Elem()
+		}
+		if named, ok := receiver.(*types.Named); ok {
+			key = object.Pkg().Path() + "." + named.Obj().Name() + "." + object.Name()
+		}
+	}
+	return service.docs[key]
+}
+
+// declarationDoc finds the comment of whatever declares the name at position.
+func declarationDoc(file *ast.File, position token.Pos) string {
+	var found *ast.CommentGroup
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.FuncDecl:
+			if node.Name.Pos() == position {
+				found = node.Doc
+			}
+		case *ast.GenDecl:
+			for _, spec := range node.Specs {
+				var names []*ast.Ident
+				var doc *ast.CommentGroup
+				switch spec := spec.(type) {
+				case *ast.TypeSpec:
+					names, doc = []*ast.Ident{spec.Name}, spec.Doc
+				case *ast.ValueSpec:
+					names, doc = spec.Names, spec.Doc
+				}
+				for _, name := range names {
+					if name.Pos() == position {
+						found = doc
+						if found == nil {
+							found = node.Doc
+						}
+					}
+				}
+			}
+		case *ast.Field:
+			for _, name := range node.Names {
+				if name.Pos() == position {
+					found = node.Doc
+					if found == nil {
+						found = node.Comment
+					}
+				}
+			}
+		}
+		return found == nil
+	})
+	return found.Text()
+}
+
+func firstParagraphOf(text string) string {
+	paragraph, _, _ := strings.Cut(strings.TrimSpace(text), "\n\n")
+	return strings.Join(strings.Fields(paragraph), " ")
+}
+
+// Signature finds the call whose argument list holds the cursor. Unfinished calls ("f(a, ") are closed
+// with ")" for the type check; the argument index comes from the tokens, so commas in strings do not count.
+func (service *Service) Signature(source string, cursor int) *Signature {
+	original := []byte(source)
+	offset := byteOffset(original, cursor)
+	paren, active, ok := openCall(original[:offset])
+	if !ok {
+		return nil
+	}
+	result := service.check(original)
+	call := callAt(result, paren)
+	if call == nil {
+		result = service.check(slices.Concat(original[:offset], []byte(")"), original[offset:]))
+		call = callAt(result, paren)
+	}
+	if call == nil {
+		return nil
+	}
+	typeAndValue := result.info.Types[call.Fun]
+	signature, isSignature := typeAndValue.Type.(*types.Signature)
+	if !isSignature || typeAndValue.IsType() || typeAndValue.IsBuiltin() {
+		return nil
+	}
+	return service.describeCall(result, call, signature, active)
+}
+
+// openCall scans the tokens before the cursor for the innermost unclosed "(" and counts its commas.
+func openCall(before []byte) (paren int, commas int, ok bool) {
+	type open struct {
+		token  token.Token
+		offset int
+		commas int
+	}
+	var stack []open
+	var scan scanner.Scanner
+	fileSet := token.NewFileSet()
+	file := fileSet.AddFile("", -1, len(before))
+	scan.Init(file, before, nil, 0)
+	for {
+		position, tok, _ := scan.Scan()
+		switch tok {
+		case token.EOF:
+			if len(stack) == 0 || stack[len(stack)-1].token != token.LPAREN {
+				return 0, 0, false
+			}
+			top := stack[len(stack)-1]
+			return top.offset, top.commas, true
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			stack = append(stack, open{token: tok, offset: file.Offset(position)})
+		case token.RPAREN, token.RBRACK, token.RBRACE:
+			if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+		case token.COMMA:
+			if len(stack) > 0 {
+				stack[len(stack)-1].commas++
+			}
+		}
+	}
+}
+
+func callAt(result *checked, parenOffset int) *ast.CallExpr {
+	var found *ast.CallExpr
+	ast.Inspect(result.file, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok && result.tokenFile.Offset(call.Lparen) == parenOffset {
+			found = call
+		}
+		return found == nil
+	})
+	return found
+}
+
+func (service *Service) describeCall(result *checked, call *ast.CallExpr, signature *types.Signature, active int) *Signature {
+	qualifier := qualifierFor(result.pkg)
+	name := "func"
+	var object types.Object
+	switch fun := ast.Unparen(call.Fun).(type) {
+	case *ast.Ident:
+		name, object = fun.Name, result.info.Uses[fun]
+	case *ast.SelectorExpr:
+		name, object = fun.Sel.Name, result.info.Uses[fun.Sel]
+	}
+	var label strings.Builder
+	label.WriteString(name + "(")
+	params := signature.Params()
+	ranges := make([][2]int, 0, params.Len())
+	for index := range params.Len() {
+		if index > 0 {
+			label.WriteString(", ")
+		}
+		start := label.Len()
+		param := params.At(index)
+		if param.Name() != "" {
+			label.WriteString(param.Name() + " ")
+		}
+		if signature.Variadic() && index == params.Len()-1 {
+			label.WriteString("..." + types.TypeString(param.Type().(*types.Slice).Elem(), qualifier))
+		} else {
+			label.WriteString(types.TypeString(param.Type(), qualifier))
+		}
+		ranges = append(ranges, [2]int{start, label.Len()})
+	}
+	label.WriteString(")")
+	if results := signature.Results(); results.Len() > 0 {
+		resultTypes := types.TypeString(results, qualifier)
+		if results.Len() == 1 && results.At(0).Name() == "" {
+			resultTypes = strings.Trim(resultTypes, "()")
+		}
+		label.WriteString(" " + resultTypes)
+	}
+	switch {
+	case signature.Variadic() && active >= params.Len()-1:
+		active = params.Len() - 1
+	case active >= params.Len():
+		active = -1
+	}
+	described := &Signature{Label: label.String(), Parameters: ranges, Active: active}
+	if object != nil {
+		described.Doc = service.docFor(result, object)
+	}
+	return described
 }
 
 func isWordByte(character byte) bool {

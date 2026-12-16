@@ -103,6 +103,7 @@ jobs:
           go run ./cmd/gorunner -completions ../../static/interview/go/completions.json
           GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o ../../static/interview/go/analysis.wasm ./cmd/goanalysis
           go run ./cmd/goanalysis -bundle ../../static/interview/go/stdlib.bundle
+          go run ./cmd/goanalysis -docs ../../static/interview/go/docs.json
       - name: Setup Node
         uses: actions/setup-node@v7
         with:

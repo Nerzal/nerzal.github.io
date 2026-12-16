@@ -63,6 +63,7 @@ export interface LiveCodingOptions {
   readonly analysisWorkerUrl: string;
   readonly analysisWasmUrl: string;
   readonly analysisBundleUrl: string;
+  readonly analysisDocsUrl: string;
   readonly files: { readonly practice: string; readonly test: string; readonly cases: string };
 }
 
@@ -121,7 +122,7 @@ function analysisClient(options: LiveCodingOptions): AnalysisClient {
     pending.delete(message.id);
   };
   const start: AnalysisStart = {
-    kind: 'start', runtimeUrl: options.runtimeUrl, wasmUrl: options.analysisWasmUrl, bundleUrl: options.analysisBundleUrl, test: options.files.test,
+    kind: 'start', runtimeUrl: options.runtimeUrl, wasmUrl: options.analysisWasmUrl, bundleUrl: options.analysisBundleUrl, docsUrl: options.analysisDocsUrl, test: options.files.test,
   };
   worker.postMessage(start);
   return {

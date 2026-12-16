@@ -28,7 +28,7 @@ func respond(handle func() any) (response string) {
 }
 
 func main() {
-	// goAnalysisInit(bundle: Uint8Array, test: string): string ("" or an error).
+	// goAnalysisInit(bundle: Uint8Array, test: string, docs: string): string ("" or an error).
 	js.Global().Set("goAnalysisInit", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		bundle := make([]byte, args[0].Get("length").Int())
 		js.CopyBytesToGo(bundle, args[0])
@@ -40,6 +40,10 @@ func main() {
 			return err.Error()
 		}
 		service.SetTest(args[1].String())
+		docs := map[string]string{}
+		// Without docs hover and signature help still work, just without the text.
+		_ = json.Unmarshal([]byte(args[2].String()), &docs)
+		service.SetDocs(docs)
 		return ""
 	}))
 	// goAnalysis(operation, source, cursor): JSON {"result": …} or {"error": …}.
@@ -55,6 +59,8 @@ func main() {
 				return service.Hover(source, cursor)
 			case "format":
 				return service.Format(source)
+			case "signature":
+				return service.Signature(source, cursor)
 			}
 			return nil
 		})

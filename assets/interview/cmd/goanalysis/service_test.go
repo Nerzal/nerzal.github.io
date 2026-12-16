@@ -36,6 +36,11 @@ func newTestService(t *testing.T) *Service {
 			return
 		}
 		sharedService, sharedServiceErr = NewService(decoded)
+		if sharedServiceErr == nil {
+			docs, err := stdlibDocs()
+			sharedServiceErr = err
+			sharedService.SetDocs(docs)
+		}
 	})
 	if sharedServiceErr != nil {
 		t.Fatal(sharedServiceErr)
@@ -272,5 +277,65 @@ func TestFormat(t *testing.T) {
 	}
 	if service.Format("package practice\nfunc F( {\n") != nil {
 		t.Error("broken code must not be formatted")
+	}
+}
+
+func TestSignatureHelp(t *testing.T) {
+	service := newTestService(t)
+	for _, test := range []struct {
+		name, source, label, activeParam string
+	}{
+		{"just opened", "package practice\n\nimport \"strings\"\n\nfunc F() {\n\t_ = strings.Split(|\n}\n", "Split(s string, sep string) []string", "s string"},
+		{"second argument, unfinished", "package practice\n\nimport \"strings\"\n\nfunc F() {\n\t_ = strings.Split(\"a\", |\n}\n", "Split(s string, sep string) []string", "sep string"},
+		{"comma inside a string", "package practice\n\nimport \"strings\"\n\nfunc F() {\n\t_ = strings.Split(\"a,b\"|)\n}\n", "Split(s string, sep string) []string", "s string"},
+		{"nested call", "package practice\n\nimport \"strings\"\n\nfunc F() {\n\t_ = strings.Repeat(strings.ToUpper(|), 2)\n}\n", "ToUpper(s string) string", "s string"},
+		{"variadic", "package practice\n\nimport \"fmt\"\n\nfunc F() {\n\tfmt.Println(1, 2, |\n}\n", "Println(a ...any) (n int, err error)", "a ...any"},
+		{"method", "package practice\n\nimport \"container/list\"\n\nfunc F(l *list.List) {\n\tl.PushFront(|\n}\n", "PushFront(v any) *list.Element", "v any"},
+		{"own function", "package practice\n\n// Add sums two numbers.\nfunc Add(a, b int) int { return a + b }\n\nfunc F() {\n\t_ = Add(1, |)\n}\n", "Add(a int, b int) int", "b int"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cursor := strings.Index(test.source, "|")
+			signature := service.Signature(strings.Replace(test.source, "|", "", 1), cursor)
+			if signature == nil {
+				t.Fatal("no signature")
+			}
+			if signature.Label != test.label {
+				t.Errorf("label = %q, want %q", signature.Label, test.label)
+			}
+			if signature.Active < 0 {
+				t.Fatalf("no active parameter")
+			}
+			span := signature.Parameters[signature.Active]
+			if got := signature.Label[span[0]:span[1]]; got != test.activeParam {
+				t.Errorf("active = %q, want %q", got, test.activeParam)
+			}
+		})
+	}
+	for _, source := range []string{
+		"package practice\n\nfunc F(s []int) {\n\t_ = len(|\n}\n",
+		"package practice\n\nfunc F() {\n\t_ = int64(|\n}\n",
+		"package practice\n\nfunc F() {\n\t_ = []int{1, |}\n}\n",
+		"package practice\n\nfunc F() {\n\t|\n}\n",
+	} {
+		cursor := strings.Index(source, "|")
+		if signature := service.Signature(strings.Replace(source, "|", "", 1), cursor); signature != nil {
+			t.Errorf("no signature expected for %q, got %+v", source, signature)
+		}
+	}
+}
+
+func TestHoverDocs(t *testing.T) {
+	service := newTestService(t)
+	source := "package practice\n\nimport (\n\t\"container/list\"\n\t\"slices\"\n)\n\n// Cache keeps the newest entries.\ntype Cache struct {\n\torder *list.List // most recent first\n}\n\nfunc F(c *Cache, s []int) {\n\tc.order.PushFront(1)\n\tslices.Sort(s)\n}\n"
+	for word, want := range map[string]string{
+		"PushFront(1)": "inserts a new element e with value v at the front",
+		"Sort(s)":      "sorts a slice of any ordered type in ascending order",
+		"Cache, s":     "Cache keeps the newest entries.",
+		"order.Push":   "most recent first",
+	} {
+		hover := service.Hover(source, strings.Index(source, word)+1)
+		if hover == nil || !strings.Contains(hover.Doc, want) {
+			t.Errorf("hover on %q = %+v, want doc containing %q", word, hover, want)
+		}
 	}
 }
